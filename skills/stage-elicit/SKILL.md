@@ -1,6 +1,7 @@
 ---
-name: elicit
+name: stage-elicit
 description: Loupe stage 5. Get the user's direction before changing their UI — which findings to fix, which design direction to take, which trade-offs they accept — with questions tied to the numbered marks on the screenshots. Records the answers so they steer the fix and future runs.
+user-invocable: false
 ---
 
 # Elicit

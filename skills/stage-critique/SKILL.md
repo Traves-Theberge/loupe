@@ -1,6 +1,7 @@
 ---
-name: critique
+name: stage-critique
 description: Loupe stage 3. Judge each captured screen on eight axes (layout, typography/hierarchy, colour/contrast/polish, responsiveness, intent, over-complexity, dead behaviour, fit with the design system and references), rate every finding, tie it to an element selector and a concrete fix, and write findings.json.
+user-invocable: false
 ---
 
 # Critique

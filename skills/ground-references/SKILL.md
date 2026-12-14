@@ -1,6 +1,7 @@
 ---
-name: references
+name: ground-references
 description: Ground Loupe in design references — products, pages or images the user wants their UI to learn from ("make settings feel like Linear", a Figma export, a Dribbble shot, a competitor's checkout). Captures each reference at the same viewports, measures it, notes what to borrow and what to avoid, and keeps them in .loupe/references/ so critique and redesign can compare side by side.
+user-invocable: false
 ---
 
 # References
@@ -9,7 +10,7 @@ A reference turns "make it nicer" into "make it like *this*, in *these* ways". K
 
 ## Adding a reference
 
-Triggered by `/loupe:reference <url | image path> [what to borrow]`, or when the user names a product or attaches an image during Elicit.
+Triggered by `/loupe:add-reference <url | image path> [what to borrow]`, or when the user names a product or attaches an image during Elicit.
 
 1. **Capture.**
    - *URL* — open it in a separate browser so the user's app is untouched: `cdp.mjs --port 9333 launch <url> --headless`, then `shot` at the profile's desktop and mobile sizes. Public pages only; never sign in to anything, never accept terms or cookies beyond dismissing a banner, never submit forms. If it needs a login, ask the user for a screenshot instead.

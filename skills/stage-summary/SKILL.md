@@ -1,6 +1,7 @@
 ---
-name: summary
+name: stage-summary
 description: Loupe stage 4. Turn findings into something the user can see — numbered marks drawn on the live screenshots, an HTML report with every screen and finding, and a short chat summary that leads with the most important problems and shows the marked images.
+user-invocable: false
 ---
 
 # Summary

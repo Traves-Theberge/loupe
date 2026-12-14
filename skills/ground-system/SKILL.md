@@ -1,6 +1,7 @@
 ---
-name: system
+name: ground-system
 description: Ground Loupe in the project's design system. Builds (or refreshes) .loupe/system.json and system.md — tokens (colour roles, spacing, radii, type scale, shadows, motion), shared components and their variants, and the written rules — from the code and design docs, then checks them against the values the live app actually renders. Run in Discovery when no model exists or it is stale, and whenever the user says "use our design system".
+user-invocable: false
 ---
 
 # Design system

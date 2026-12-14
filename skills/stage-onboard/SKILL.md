@@ -1,6 +1,7 @@
 ---
-name: onboard
+name: stage-onboard
 description: Loupe's first-run intake. When Loupe is used in a project for the first time (no .loupe/brief.json), or the user asks to set Loupe up, guide them to state the task and intent, pick and capture the right design references, name constraints, and build the design-system model — then write the brief and profile every later run starts from. Short, friendly, and skippable.
+user-invocable: false
 ---
 
 # Onboarding
@@ -11,7 +12,7 @@ Run this when `.loupe/brief.json` doesn't exist (or the user says "set up loupe"
 
 ## Before asking anything — look
 
-Spend a minute so the questions are informed: read the profile if any, `package.json`, the design doc and tokens (a quick pass of `loupe:system` §1), the router for the screen list, and take one desktop screenshot of the app's main screen if it's reachable. You'll use these to make the questions concrete ("I see a settings page, a chat and a dashboard — which matter?").
+Spend a minute so the questions are informed: read the profile if any, `package.json`, the design doc and tokens (a quick pass of `loupe:ground-system` §1), the router for the screen list, and take one desktop screenshot of the app's main screen if it's reachable. You'll use these to make the questions concrete ("I see a settings page, a chat and a dashboard — which matter?").
 
 ## The intake (one round, max 4 questions)
 
@@ -23,7 +24,7 @@ Use AskUserQuestion when available; each question must stand on its own.
 3. **The feel** — the direction they're after, multi-select: *calm & minimal* · *dense & powerful* · *friendly & warm* · *bold & expressive* · *native-app polish* — and anything that bugs them today (free text via "Other").
 4. **References** — products whose UI they'd like this to learn from. Offer 3–4 well-known, public exemplars *suited to the screens they picked* (see the list below) plus "I'll paste a link or image" and "No references". Recommend the one closest to their stated feel.
 
-Then, for each reference chosen: capture and measure it with **`loupe:references`** (separate headless browser, public pages only), and **show it to the user** — start the gallery (Summary §3; references appear under `/refs/<slug>/`) or open the image with `report.mjs`-style `--open` — then confirm **what to borrow / avoid** in one short follow-up, offering the traits you observed as options.
+Then, for each reference chosen: capture and measure it with **`loupe:ground-references`** (separate headless browser, public pages only), and **show it to the user** — start the gallery (Summary §3; references appear under `/refs/<slug>/`) or open the image with `report.mjs`-style `--open` — then confirm **what to borrow / avoid** in one short follow-up, offering the traits you observed as options.
 
 Optionally a last check, only if unclear from the code: **constraints** — "anything that must not change?" (brand colours, a layout the team loves, a component library), and whether Loupe may start the app itself.
 
@@ -58,8 +59,8 @@ Pick by the user's feel too: *calm & minimal* → Linear, Vercel; *dense & power
 }
 ```
 
-- The profile (`.claude/loupe.json`) — create or update it as `/loupe:init` would, adding `references` and `system`.
-- Build the design-system model with **`loupe:system`** if it doesn't exist yet.
+- The profile (`.claude/loupe.json`) — create or update it as `/loupe:setup` would, adding `references` and `system`.
+- Build the design-system model with **`loupe:ground-system`** if it doesn't exist yet.
 - Standing rules from the constraints go into `.loupe/decisions.json`.
 
 ## Finish

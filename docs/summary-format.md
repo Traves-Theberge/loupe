@@ -143,7 +143,7 @@ Every question starts with where to look and names findings by id: *"In the Loup
 
 ## The worker's report (agent → main session)
 
-The `loupe` agent reports in the same vocabulary so the main session can paste, not rewrite:
+The `loupe:worker` agent reports in the same vocabulary so the main session can paste, not rewrite:
 
 ```
 run: <run id> · mode: <mode> · screens: <list>

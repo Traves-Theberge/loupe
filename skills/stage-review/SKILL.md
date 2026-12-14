@@ -1,6 +1,7 @@
 ---
-name: review
+name: stage-review
 description: Loupe stage 2. Capture every in-scope screen of the live app through Chrome DevTools — desktop and mobile viewports, meaningful states, full scroll coverage — and look at each screenshot. Produces the raw evidence the critique works from.
+user-invocable: false
 ---
 
 # Review

@@ -1,0 +1,11 @@
+---
+name: a11y
+description: Check a web UI's accessibility with Loupe — measured WCAG 2.2 AA checks on every screen (contrast, accessible names, alt text, target size, keyboard focus order and visibility, structure), marked in your browser. Use when asked about accessibility, contrast, keyboard or screen-reader support.
+argument-hint: "[screens — e.g. checkout and sign-up]"
+---
+
+Use the `loupe:look` skill in **a11y** mode — the mode is decided, so skip classification — on:
+
+$ARGUMENTS
+
+If no screens were given, use the brief's screens (with no brief, ask which screens to look at). Everything else — staging, grounding, the reporting format, safety — is as `loupe:look` describes.

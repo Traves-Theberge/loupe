@@ -47,10 +47,11 @@ Code review can't see a UI. A component can pass every test and still have a but
 Then, in any project with a running app:
 
 ```text
-/loupe:init                                         # the first-run brief (or just start — Loupe runs it for you)
-/loupe:review audit the settings page
-/loupe:review polish the editors — make them feel like https://linear.app/settings, ignore the chat
-/loupe:review check accessibility on checkout
+/loupe:setup                                              # the first-run brief (or just start — Loupe runs it for you)
+/loupe:look at the settings page — something feels off   # Loupe works out what you want
+/loupe:audit settings and the editors                     # what's wrong — changes nothing
+/loupe:polish the editors, like https://linear.app/settings — ignore the chat
+/loupe:a11y checkout and sign-up
 ```
 
 Every run can carry its own **instructions** and **attached references** (links or images) on top of the brief — Discovery stages them before anything is captured.
@@ -59,7 +60,7 @@ Every run can carry its own **instructions** and **attached references** (links 
 
 ## The pipeline
 
-A request goes to the **front door** (the `loupe` skill), which classifies it into a mode and runs only the stages that mode needs. Stages that talk to you run in your conversation; heavy stages (many screenshots, many edits) are handed to the **`loupe` agent**.
+A request goes to the **front door** (`/loupe:look`, or a mode call like `/loupe:polish` that skips the guessing), which picks a mode and runs only the stages that mode needs. Stages that talk to you run in your conversation; heavy stages (many screenshots, many edits) are handed to the **`loupe:worker` agent**.
 
 | # | Step | What happens | Runs in | Tools | Reads | Writes |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -87,7 +88,7 @@ Then **Summary** runs again with before → after.
 | ♿ **a11y** | "check accessibility" | as audit, with `cdp a11y` on every screen and the A-checks first |
 | 📐 **ground** | "use our design system", "learn from Linear" | System and/or References → 4 |
 
-Step 0 runs first whenever there's no brief yet. Say **"just do it"** and Loupe runs autonomously: the brief is inferred, Elicit is skipped, every high and medium finding is fixed within the cycle cap, and you get a full report at the end.
+Each mode has its own call (`/loupe:audit`, `/loupe:polish`, …); `/loupe:look` picks the mode for you. Step 0 runs first whenever there's no brief yet. Say **"just do it"** and Loupe runs autonomously: the brief is inferred, Elicit is skipped, every high and medium finding is fixed within the cycle cap, and you get a full report at the end.
 
 ## Grounding — design system and references
 
@@ -97,7 +98,7 @@ Loupe never judges by taste alone. Its yardsticks, in order:
 | --- | --- | --- |
 | **This run's instructions** · `run.json` | What you asked for this time, and references you attached to it | Overrides the brief for this run |
 | **Your design system** · `.loupe/system.json` | Tokens (CSS variables, Tailwind theme, theme files), shared components and variants, rules in your design docs — **reconciled with what the live app renders** (`cdp styles` samples every colour, size, radius and gap on screen) | Off-scale values become findings with counts and example elements: *"14px gap ×16 — your scale has 12 and 16"* |
-| **Your references** · `.loupe/references/` | Pages or images you point at (`/loupe:reference <url\|image>`, onboarding, or attached to a run), captured at your viewports in a separate browser, measured, with **borrow** and **avoid** lists | Gaps against *borrow* become findings; redesign directions are anchored in them; shown side by side in the report |
+| **Your references** · `.loupe/references/` | Pages or images you point at (`/loupe:add-reference <url\|image>`, onboarding, or attached to a run), captured at your viewports in a separate browser, measured, with **borrow** and **avoid** lists | Gaps against *borrow* become findings; redesign directions are anchored in them; shown side by side in the report |
 | **The rubric** · `docs/rubric.md` | Numbered checks with thresholds | Everything else — always cited |
 
 A difference from a reference you didn't ask to borrow is never a finding.
@@ -156,23 +157,34 @@ Every finding cites a numbered check from [`docs/rubric.md`](docs/rubric.md), so
 
 ## Tools
 
-### Commands
+### Calls
 
-| Command | Does |
-| --- | --- |
-| `/loupe:review <request>` | Runs the pipeline — instructions and attached references go in the request |
-| `/loupe:init` | The first-run brief: task, screens, feel, references, constraints |
-| `/loupe:system` | Builds or refreshes the design-system model and shows the drift |
-| `/loupe:reference <url\|image> [what to borrow]` | Captures, measures and stores a reference for future runs |
+Everything you type is `/loupe:<name>`. Each call's description says what it does and when to use it — written for you and for Claude, which picks Loupe up from plain requests too ("have a look at the checkout form").
 
-### Skills and agent
+| Call | Does | Changes code? |
+| --- | --- | --- |
+| `/loupe:look <request>` | Works out what you want from your words, then runs that mode | only what you approve |
+| `/loupe:audit <screens>` | Screenshots, critique, marked summary, your choice of what to fix | no |
+| `/loupe:polish <screens>` | Audit, then fixes what you approve in a screenshot-checked loop | yes, approved |
+| `/loupe:redesign <screen and goal>` | Two or three directions anchored in your references; builds the one you pick | yes, approved |
+| `/loupe:fix <defect>` | Reproduces one problem on a screenshot, fixes it, shows before and after | yes |
+| `/loupe:verify [screens]` | Re-captures and compares with the last run: fixed, still open, broken | no |
+| `/loupe:a11y <screens>` | Measured WCAG 2.2 AA checks on every screen | no |
+| `/loupe:setup` | The first-run brief: task, screens, feel, references, constraints | no |
+| `/loupe:learn-system` | Builds or refreshes the design-system model and shows the drift | no |
+| `/loupe:add-reference <url\|image> [what to borrow]` | Captures, measures and stores a reference | no |
+| `/loupe:gallery` | Opens the live gallery again | no |
+
+### Internal skills and the agent
+
+Hidden from your slash menu (`user-invocable: false`) — the calls above load them, and Claude can too.
 
 | Name | Role |
 | --- | --- |
-| `loupe` skill | Front door: identity, intent classification, routing, grounding order, ground rules |
-| `onboard` · `discovery` · `review` · `critique` · `summary` · `elicit` · `fix` | One skill per pipeline step — each holds that step's protocol |
-| `system` · `references` | Grounding: the design-system model; capturing and using references |
-| `loupe` agent | The worker for Review, Critique, Mark and Fix on many screens; never talks to you except through its report |
+| `loupe:look` | The front door behind every call: identity, intent classification, routing, grounding order, ground rules |
+| `loupe:stage-onboard` · `stage-discover` · `stage-review` · `stage-critique` · `stage-summary` · `stage-elicit` · `stage-fix` | One skill per pipeline step — each holds that step's protocol |
+| `loupe:ground-system` · `ground-references` | Grounding: the design-system model; capturing and using references |
+| `loupe:worker` agent | Runs Review, Critique, Mark and Fix on many screens with the stage skills preloaded; reports back in the standard format, never to you directly |
 
 ### Claude Code tools it uses
 
@@ -183,7 +195,7 @@ Every finding cites a numbered check from [`docs/rubric.md`](docs/rubric.md), so
 | **Edit / Write** | Fixing code (Fix only, approved findings only); writing `.loupe/` files |
 | **Glob / Grep** | Finding routes, tokens, components, design docs |
 | **Skill** | Loading each step's protocol |
-| **Agent** | Handing heavy steps to the `loupe` agent |
+| **Agent** | Handing heavy steps to the `loupe:worker` agent |
 | **AskUserQuestion** | Onboarding, staging a vague run, and Elicit |
 
 ### `scripts/cdp.mjs` — the DevTools helper
@@ -231,7 +243,7 @@ Every finding cites a numbered check from [`docs/rubric.md`](docs/rubric.md), so
     report.html                 the run, browsable
 ```
 
-Commit `.claude/loupe.json`, `brief.json`, `system.*`, `references/` and `decisions.json` so your team shares one yardstick; `/loupe:init` adds `.loupe/runs/` to `.gitignore`.
+Commit `.claude/loupe.json`, `brief.json`, `system.*`, `references/` and `decisions.json` so your team shares one yardstick; `/loupe:setup` adds `.loupe/runs/` to `.gitignore`.
 
 ## Project profile — `.claude/loupe.json`
 
@@ -274,9 +286,9 @@ Built to run against real apps with real data:
 
 ```
 .claude-plugin/       plugin + marketplace manifests
-skills/               loupe (front door) · onboard · discovery · review · critique · summary · elicit · fix · system · references
-agents/loupe.md       the worker
-commands/             review · init · system · reference
+skills/               calls: look · audit · polish · redesign · fix · verify · a11y · setup · learn-system · add-reference · gallery
+                      internal: stage-onboard · stage-discover · stage-review · stage-critique · stage-summary · stage-elicit · stage-fix · ground-system · ground-references
+agents/worker.md      loupe:worker
 scripts/              cdp.mjs · report.mjs · gallery.mjs
 docs/                 rubric.md · frameworks.md · summary-format.md
 templates/loupe.json  project profile template
