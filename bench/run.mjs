@@ -31,7 +31,8 @@ const root = resolve(here, '..')
 const exec = promisify(execFile)
 const args = process.argv.slice(2)
 const opt = (n, d) => (args.includes(`--${n}`) ? args[args.indexOf(`--${n}`) + 1] : d)
-const all = readdirSync(join(here, 'fixtures')).filter((f) => f.endsWith('.truth.json')).map((f) => JSON.parse(readFileSync(join(here, 'fixtures', f), 'utf8')).fixture.replace(/\.html$/, ''))
+// Tool-only fixtures (truth `toolsOnly`) plant no design defects — nothing for a model to find.
+const all = readdirSync(join(here, 'fixtures')).filter((f) => f.endsWith('.truth.json')).map((f) => JSON.parse(readFileSync(join(here, 'fixtures', f), 'utf8'))).filter((t) => !t.toolsOnly).map((t) => t.fixture.replace(/\.html$/, ''))
 const fixtures = opt('fixtures', all.join(',')).split(',').map((f) => f.trim()).filter(Boolean)
 const unknown = fixtures.filter((f) => !all.includes(f))
 if (unknown.length) { console.error(`unknown fixture(s): ${unknown.join(', ')} — have ${all.join(', ')}`); process.exit(2) }

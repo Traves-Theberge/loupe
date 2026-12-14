@@ -14,8 +14,10 @@
 // `userMark` that isn't U<n>, and `screens[].shots` / `screens[].scroll`
 // files that don't exist (warnings). A `feedback.json` beside the findings
 // (written by the gallery) is optional; when present it must parse, and
-// verdicts for unknown findings are warned about. Exit 1 on errors; warnings
-// don't fail.
+// verdicts for unknown findings are warned about. A `run.json` beside it is
+// checked too (warnings): `steps` entries are { name, status, note } with a
+// stage name and a known status — `id` in place of `name` is called out.
+// Exit 1 on errors; warnings don't fail.
 import { existsSync, readFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -98,6 +100,24 @@ if (existsSync(feedbackFile)) {
     for (const m of fb.marks ?? []) if (!/^U\d+$/.test(m.id ?? '')) warnings.push(`feedback.json: mark id ${JSON.stringify(m.id)} should look like U1`)
   } catch (e) {
     errors.push(`feedback.json is not valid JSON: ${e.message}`)
+  }
+}
+// run.json — optional here; the gallery's stepper reads its steps.
+const runFile = join(dir, 'run.json')
+if (existsSync(runFile)) {
+  const STAGES = ['onboard', 'discover', 'review', 'critique', 'summary', 'elicit', 'fix', 'handoff']
+  try {
+    const run = JSON.parse(readFileSync(runFile, 'utf8'))
+    if (run.steps != null && !Array.isArray(run.steps)) warnings.push('run.json: steps must be a list of { name, status, note }')
+    for (const [i, st] of (Array.isArray(run.steps) ? run.steps : []).entries()) {
+      const name = st?.name ?? st?.id
+      if (st?.name == null && st?.id != null) warnings.push(`run.json: steps[${i}] uses "id" — the field is "name" (docs/pipeline.md §run.json)`)
+      if (!STAGES.includes(String(name ?? '').replace(/^(loupe:)?stage-/, ''))) warnings.push(`run.json: steps[${i}] name ${JSON.stringify(name ?? null)} is not a stage (${STAGES.join(', ')})`)
+      if (st?.status != null && !['pending', 'running', 'done', 'skipped'].includes(st.status)) warnings.push(`run.json: steps[${i}] status "${st.status}" — use pending, running, done or skipped`)
+    }
+    if (run.stage != null && ![...STAGES, 'done'].includes(String(run.stage).replace(/^(loupe:)?stage-/, ''))) warnings.push(`run.json: stage "${run.stage}" is not a stage name`)
+  } catch (e) {
+    warnings.push(`run.json is not valid JSON: ${e.message}`)
   }
 }
 for (const w of warnings) console.log(`warning  ${w}`)

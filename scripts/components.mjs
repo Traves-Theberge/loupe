@@ -24,7 +24,7 @@
 //   shots. --help prints this; usage errors exit 2.
 import { readFileSync, readdirSync } from 'node:fs'
 import { basename, join, relative, resolve } from 'node:path'
-import { args, capture, connect, helpOrUsage, jsonOut, main, requireNode22, target, usageError, wait, writeFile, writeJson } from './lib/cdp-connect.mjs'
+import { NEXT_FRAME, args, capture, clipOf, connect, helpOrUsage, jsonOut, main, requireNode22, restoreScrolled, scrolledNow, target, usageError, wait, writeFile, writeJson } from './lib/cdp-connect.mjs'
 
 requireNode22()
 const usageText = 'usage: components.mjs map [out.json] [--repo <dir>] | states <selector> <out-prefix> | usage <ComponentName> [repo]   [--json out.json] [--port N] [--page TEXT]'
@@ -135,7 +135,15 @@ await main(async () => {
       if (!found) throw new Error(`nothing matches ${sel}`)
       const { root } = await conn.call('DOM.getDocument', { depth: -1 })
       const nodeId = (await conn.call('DOM.querySelector', { nodeId: root.nodeId, selector: '[data-loupe-state]' })).nodeId
-      const box = async () => conn.evaluate(`(() => { const el = document.querySelector('[data-loupe-state]'); el.scrollIntoView({ block: 'center' }); const r = el.getBoundingClientRect(); const cs = getComputedStyle(el); return { x: Math.max(0, r.left - 12), y: Math.max(0, r.top - 12), w: r.width + 24, h: r.height + 24, style: { color: cs.color, background: cs.backgroundColor, backgroundImage: cs.backgroundImage, border: cs.borderColor, outline: cs.outlineStyle + ' ' + cs.outlineWidth + ' ' + cs.outlineColor, shadow: cs.boxShadow, textDecoration: cs.textDecorationLine, transform: cs.transform, opacity: cs.opacity, cursor: cs.cursor } } })()`)
+      // Every scroll position (the page's and its panels') as it is now — put back afterwards.
+      await conn.evaluate(`window.__loupeStatesScroll = (${scrolledNow.toString()})()`)
+      // Brought into view instantly (smooth scrolling would move it after it is measured); the crop is
+      // in document pixels (clipOf), which is what Page.captureScreenshot's clip means.
+      const box = async () => {
+        await conn.evaluate("document.querySelector('[data-loupe-state]').scrollIntoView({ block: 'center', inline: 'nearest', behavior: 'instant' })")
+        await conn.evaluate(NEXT_FRAME)
+        return conn.evaluate(`(() => { const el = document.querySelector('[data-loupe-state]'); const cs = getComputedStyle(el); return { clip: (${clipOf.toString()})(el, 12), style: { color: cs.color, background: cs.backgroundColor, backgroundImage: cs.backgroundImage, border: cs.borderColor, outline: cs.outlineStyle + ' ' + cs.outlineWidth + ' ' + cs.outlineColor, shadow: cs.boxShadow, textDecoration: cs.textDecorationLine, transform: cs.transform, opacity: cs.opacity, cursor: cs.cursor } } })()`)
+      }
       const states = { default: [], hover: ['hover'], focus: ['focus'], 'focus-visible': ['focus', 'focus-visible'], active: ['active', 'hover'] }
       const results = {}
       const shots = []
@@ -146,7 +154,7 @@ await main(async () => {
           await conn.evaluate(`(() => { const el = document.querySelector('[data-loupe-state]'); el.style.setProperty('transition', 'none', 'important') })()`)
           await wait(120)
           const b = await box()
-          const png = await capture(conn, { clip: { x: b.x, y: b.y, width: b.w, height: b.h, scale: 1 } })
+          const png = await capture(conn, { clip: { ...b.clip, scale: 1 } })
           const file = `${prefix}-${state}.png`
           writeFile(file, png); shots.push(file)
           results[state] = b.style
@@ -154,6 +162,7 @@ await main(async () => {
       } finally {
         await conn.call('CSS.forcePseudoState', { nodeId, forcedPseudoClasses: [] })
         await conn.evaluate("(() => { const el = document.querySelector('[data-loupe-state]'); if (el) { el.style.removeProperty('transition'); el.removeAttribute('data-loupe-state') } })()")
+        await conn.evaluate(`(${restoreScrolled.toString()})(window.__loupeStatesScroll || []); delete window.__loupeStatesScroll`).catch(() => {})
       }
       const changes = {}
       for (const [state, style] of Object.entries(results)) if (state !== 'default') changes[state] = Object.fromEntries(Object.entries(style).filter(([k, v]) => v !== results.default[k]))

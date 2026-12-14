@@ -37,7 +37,7 @@ Contract: `${CLAUDE_PLUGIN_ROOT}/docs/pipeline.md` §2. Inputs: `scope.md`, `run
 
 Delete any capture that shows a secret (QR codes, keys, tokens) and say so in `notes.md`.
 
-**When a tool fails, say so — don't paper over it.** A shot that fails with "the page's window is hidden or minimised" means the app's window isn't on screen: never copy another capture in its place, never restore or raise the user's window yourself. In an interactive run, ask the user once to bring the window on screen; in an autonomous run, record what could not be captured in `notes.md` and the worker's report, and carry on with what can be measured without pixels (`inventory`, `styles`, `a11y`, `health`). Any other tool error or ad-hoc workaround (a patched page function, a selector found by `eval`) goes in the worker's report as a Loupe gap.
+**When a tool fails, say so — don't paper over it.** Every tool prints `warning: the window is hidden …` once when the app's window isn't on screen, and `cdp a11y` warns when the layout viewport is under 200 CSS px (a collapsed window — target sizes are then not measured; hold a real size with `cdp viewport`). A shot that fails with "the page's window is hidden or minimised" means the app's window isn't on screen: never copy another capture in its place, never restore or raise the user's window yourself. In an interactive run, ask the user once to bring the window on screen; in an autonomous run, record what could not be captured in `notes.md` and the worker's report, and carry on with what can be measured without pixels (`inventory`, `styles`, `a11y`, `health`). Any other tool error or ad-hoc workaround (a patched page function, a selector found by `eval`) goes in the worker's report as a Loupe gap.
 
 ## Done
 

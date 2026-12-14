@@ -1,0 +1,166 @@
+{
+  "fixture": "tooling.html",
+  "screen": "tooling",
+  "toolsOnly": true,
+  "scale": 1.2,
+  "about": "Tool repairs from a live Electron run (window hidden, devicePixelRatio 1.2). Runs in its own browser at scale 1.2; __window minimises it so document.visibilityState is really 'hidden'.",
+  "defects": [],
+  "toolChecks": [
+    {
+      "command": "mark",
+      "findings": [{ "id": "F1", "screen": "tooling", "severity": "medium", "title": "Current view", "selector": "button[aria-current]" }],
+      "expect": "sidecar",
+      "match": "\"id\":\"F1\".*\"ambiguous\":2"
+    },
+    {
+      "command": "mark",
+      "findings": [{ "id": "F1", "screen": "tooling", "severity": "medium", "title": "Current view", "selector": "button[aria-current]" }],
+      "expect": "stdout",
+      "match": "F1: marked \\(selector matches 2 elements"
+    },
+    {
+      "command": "mark",
+      "findings": [{ "id": "F1", "screen": "tooling", "severity": "medium", "title": "Current view", "selector": "button[aria-current]" }],
+      "expect": "stdout",
+      "match": "\\[s1\\]",
+      "negate": true
+    },
+    {
+      "command": "sequence",
+      "steps": [["nav", "{base}/tooling.html"], ["__window", "minimized"], ["eval", "document.body.classList.add('veiled')"], ["click", "text=Billing"], ["__window", "normal"]],
+      "expect": "stdout",
+      "match": "\"via\": \"dom-events\"[\\s\\S]*\"selectedTabs\": \\[\\s*\"Billing\""
+    },
+    {
+      "command": "sequence",
+      "steps": [["nav", "{base}/tooling.html"], ["__window", "minimized"], ["eval", "document.body.classList.add('veiled')"], ["click", "text=Billing"], ["__window", "normal"]],
+      "expect": "stderr",
+      "match": "warning: the window is hidden[^\\n]*bring it on screen"
+    },
+    {
+      "command": "sequence",
+      "steps": [["nav", "{base}/tooling.html"], ["eval", "document.body.classList.add('veiled')"], ["click", "text=Team"]],
+      "expect": "stdout",
+      "match": "\"selectedTabs\": \\[\\s*\"Team\""
+    },
+    {
+      "command": "sequence",
+      "steps": [["nav", "{base}/tooling.html"], ["eval", "document.body.classList.add('veiled')"], ["click", "text=Team"]],
+      "expect": "stderr",
+      "match": "window is hidden",
+      "negate": true
+    },
+    {
+      "command": "sequence",
+      "steps": [["nav", "{base}/tooling.html"], ["__window", "minimized"], ["eval", "document.body.classList.add('veiled')"], ["health", "--click", "text=Team", "--seconds", "1"], ["__window", "normal"]],
+      "expect": "stdout",
+      "match": "\"via\": \"dom-events\"[\\s\\S]*\"selectedTabs\": \\[\\s*\"Team\""
+    },
+    {
+      "command": "sequence",
+      "steps": [["nav", "{base}/tooling.html"], ["viewport", "700x500"], ["viewport", "off"]],
+      "expect": "stdout",
+      "match": "released 700x500 — now (?!700x500)\\d+x\\d+"
+    },
+    {
+      "command": "sequence",
+      "steps": [["viewport", "700x500"], ["__window", "minimized"], ["viewport", "off"], ["__window", "normal"]],
+      "expect": "stdout",
+      "match": "released 700x500 — now \\d+x\\d+ \\((still the held size: )?the window is hidden"
+    },
+    {
+      "command": "sequence",
+      "steps": [["nav", "{base}/tooling.html"], ["shot", "{tmp}/carry-a.png", "1440x900", "--scroll", "900"], ["shot", "{tmp}/carry-b.png", "390x844"]],
+      "expect": "stdout",
+      "match": "scrollY",
+      "negate": true
+    },
+    {
+      "command": "sequence",
+      "steps": [["nav", "{base}/tooling.html"], ["--viewport", "390x844", "eval", "scrollTo(0, 500)"], ["shot", "{tmp}/carry-c.png", "390x844"]],
+      "expect": "stdout",
+      "match": "scrollY 500"
+    },
+    {
+      "command": "sequence",
+      "steps": [["nav", "{base}/tooling.html"], ["shot", "{tmp}/carry-d.png", "1440x900", "--scroll", "900"], ["eval", "Math.round(scrollY)"]],
+      "expect": "stdout",
+      "match": "^0\\s*$"
+    },
+    {
+      "command": "a11y",
+      "expect": "unknownBackground",
+      "match": "Gradient heading.*not in the capture"
+    },
+    {
+      "command": "a11y",
+      "expect": "contrast",
+      "match": "Gradient heading",
+      "negate": true
+    },
+    {
+      "command": "a11y",
+      "expect": "contrastFromPixels",
+      "match": "Readable text on a gradient"
+    },
+    {
+      "command": "a11y",
+      "viewport": "700x150",
+      "expect": "targetsSkipped",
+      "match": "hold a real size"
+    },
+    {
+      "command": "a11y",
+      "viewport": "700x150",
+      "expect": "stderr",
+      "match": "WARNING: the layout viewport is \\d+×150"
+    },
+    {
+      "command": "shot",
+      "args": ["{tmp}/clip-deep.png", "--clip", "#deep-swatch"],
+      "png": "{tmp}/clip-deep.png",
+      "colour": "#ff00aa",
+      "min": 0.5
+    },
+    {
+      "command": "shot",
+      "args": ["{tmp}/clip-panel.png", "--scroll", "700", "--clip", "#panel-swatch"],
+      "png": "{tmp}/clip-panel.png",
+      "colour": "#00c8a0",
+      "min": 0.35
+    },
+    {
+      "command": "shot",
+      "args": ["{tmp}/clip-mobile.png", "390x844", "--clip", "#deep-swatch"],
+      "png": "{tmp}/clip-mobile.png",
+      "colour": "#ff00aa",
+      "min": 0.5
+    },
+    {
+      "command": "components",
+      "args": ["states", ".deep-btn", "{tmp}/deep-btn"],
+      "png": "{tmp}/deep-btn-default.png",
+      "colour": "#7a00ff",
+      "min": 0.4
+    },
+    {
+      "command": "sequence",
+      "steps": [["nav", "{base}/tooling.html"], ["components", "states", ".panel-btn", "{tmp}/panel-btn"], ["eval", "[document.querySelector('.panel').scrollTop, Math.round(scrollY)].join(',')"]],
+      "expect": "stdout",
+      "match": "\"0,0\""
+    },
+    {
+      "command": "validate",
+      "findings": [{ "id": "F1", "screen": "tooling", "axis": "layout", "severity": "low", "title": "Edges drift", "fix": "Align them", "evidence": { "rubric": "L1" } }],
+      "run": { "stage": "critique", "steps": [{ "id": "review", "status": "done" }, { "name": "critique", "status": "running" }] },
+      "expect": "stdout",
+      "match": "steps\\[0\\] uses \"id\""
+    },
+    {
+      "command": "progress",
+      "run": { "steps": [{ "id": "review", "status": "done" }, { "id": "critique", "status": "running" }, { "id": "summary", "status": "pending" }] },
+      "expect": "now.id",
+      "match": "^\"?critique\"?$"
+    }
+  ]
+}

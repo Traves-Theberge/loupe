@@ -16,9 +16,10 @@
 // error prints it on stderr and exits 2.
 //
 // Commands:
-//   launch <url> [--headless] [--width W --height H]
+//   launch <url> [--headless] [--width W --height H] [--scale DPR]
 //       Start Chrome/Edge with a temporary profile and DevTools on --port,
-//       open <url>. Prints the browser's PID. Refuses (exit 2) if something
+//       open <url>. Prints the browser's PID. --scale sets the device pixel
+//       ratio (1.25 reproduces an app zoomed to 125%). Refuses (exit 2) if something
 //       already answers on --port. Skip if your app already exposes a port
 //       (e.g. Electron started with --remote-debugging-port).
 //   close                       Close the browser on --port — only one Loupe launched
@@ -87,14 +88,17 @@
 //       a sidecar, <out>.json (…-s<n>.json): [{ id, x, y, w, h, badge: { x, y, w, h } }]
 //       in image pixels, for the gallery.
 //       `selector` may be CSS or `text=<exact text>` (smallest element with it).
+//       Scope selectors to the screen (`main nav button[aria-current]`, not
+//       `button[aria-current]`): when one matches several elements, the one on
+//       screen is marked, the output says how many matched, and the sidecar
+//       entry carries `ambiguous: <n>`.
 import { spawn } from 'node:child_process'
 import { existsSync, mkdtempSync, readFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { inflateSync } from 'node:zlib'
 import {
-  LoupeError, NEXT_FRAME, PAGE_HELPERS, args, capture, connect, emulate, fontsReady, guardedClick, heldSize, helpOrUsage, holdViewport, jsonOut, launchedOn,
+  LoupeError, NEXT_FRAME, PAGE_HELPERS, args, capture, connect, decodePng, emulate, isHidden, restoreScrolled, scrolledNow, fontsReady, guardedClick, heldSize, helpOrUsage, holdViewport, jsonOut, launchedOn,
   loadProfile, loaded, main, neverPattern, parseSize, readHolders, releaseHolders, rememberLaunched, forgetLaunched, requireNode22, settle,
   target, unmangleMsys, usageError, wait, writeFile, writeJson,
 } from './lib/cdp-connect.mjs'
@@ -103,7 +107,7 @@ requireNode22()
 const self = fileURLToPath(import.meta.url)
 
 const usage = `usage: cdp.mjs [--port N] [--page TEXT] [--viewport WxH] <command>   (--help for details)
-  launch <url> [--headless] [--width W --height H] | close | pages
+  launch <url> [--headless] [--width W --height H] [--scale DPR] | close | pages
   nav <url|#hash|/path|hash:route> [--hash route] | reload | wait "<js>" [ms]
   viewport [WxH|off] [--for <minutes>]
   shot <file.png> [WxH] [--full] [--clip <sel>] [--scroll top|bottom|<px>|<sel>]
@@ -142,6 +146,7 @@ async function run() {
   const tokensFile = a.flag('tokens', '')
   const width = Number(a.flag('width', 1440))
   const height = Number(a.flag('height', 900))
+  const scale = a.flag('scale', '')
   const COMMANDS = ['launch', 'close', 'pages', 'nav', 'viewport', 'reload', 'wait', 'shot', 'eval', 'errors', 'overflow', 'mark', 'styles', 'a11y', 'inventory', 'measure', 'click']
   const mode = a.argv[0]
   if (!mode || !COMMANDS.includes(mode)) usageError(usage, mode ? `unknown command "${mode}"` : '')
@@ -158,7 +163,8 @@ async function run() {
     console.log(JSON.stringify(outFile && brief ? brief : value, null, 1).slice(0, 12000))
   }
 
-  if (mode === 'launch') return launch(rest[0] ?? 'about:blank', { port, headless, width, height })
+  if (scale && !(Number(scale) > 0)) usageError(usage, '--scale must be a number, e.g. 1.25')
+  if (mode === 'launch') return launch(rest[0] ?? 'about:blank', { port, headless, width, height, scale })
   if (mode === 'close') return close(port)
 
   const conn = await connect({ port, pageMatch })
@@ -180,8 +186,16 @@ async function run() {
         console.log(h.length ? h.map((x) => `held at ${x.size} on ${x.url} (pid ${x.pid}, until ${x.until})`).join('\n') : `nothing held on port ${port}`)
       } else if (want === 'off') {
         const gone = releaseHolders(port, conn.page.id)
-        await wait(300)
-        console.log(gone.length ? `released ${gone.map((x) => x.size).join(', ')} — now ${await conn.evaluate('innerWidth + "x" + innerHeight')}` : 'nothing was held')
+        if (!gone.length) console.log('nothing was held')
+        else {
+          // The override goes when the holder's session closes: re-read until the size moves off the held one (or 2 s pass).
+          const was = gone.map((x) => x.size)
+          let now = ''
+          for (let i = 0; i < 10; i++) { await wait(200); now = await conn.evaluate('innerWidth + "x" + innerHeight'); if (!was.includes(now)) break }
+          const hidden = await isHidden(conn)
+          const same = was.includes(now)
+          console.log(`released ${was.join(', ')} — now ${now}${same ? ' (still the held size' + (hidden ? ': the window is hidden, so it may not re-lay out until it is on screen)' : ' — the window may be that size itself)') : hidden ? ' (the window is hidden — this is its last laid-out size)' : ''}`)
+        }
       } else {
         if (!parseSize(want)) usageError(usage, 'viewport needs WxH or off')
         releaseHolders(port, conn.page.id)
@@ -234,7 +248,7 @@ async function run() {
         for (let pass = 0; pass < 10 && remaining.length; pass++) {
           if (pass > 0) {
             const next = remaining[0]
-            await conn.evaluate(`(() => { ${PAGE_HELPERS} const el = findElement(${JSON.stringify(next.selector)}); if (el) el.scrollIntoView({ block: 'center', inline: 'nearest' }) })()`)
+            await conn.evaluate(`(() => { ${PAGE_HELPERS} const el = findElement(${JSON.stringify(next.selector)}); if (el) el.scrollIntoView({ block: 'center', inline: 'nearest', behavior: 'instant' }) })()`)
             await wait(300)
           }
           const last = pass === 9
@@ -303,14 +317,15 @@ async function run() {
       let clip
       if (clipSel) {
         // Crop to one element (plus 16px), so a detail check reads a small image instead of the whole screen.
-        const b = await conn.evaluate(`(() => { ${PAGE_HELPERS} const el = findElement(${JSON.stringify(clipSel)}); if (!el) return null; el.scrollIntoView({ block: 'nearest' }); const r = el.getBoundingClientRect(); return { x: Math.max(0, r.left - 16), y: Math.max(0, r.top - 16), w: r.width + 32, h: r.height + 32 } })()`)
-        if (!b) throw new Error(`--clip: nothing matches ${clipSel}`)
-        clip = { x: b.x, y: b.y, width: b.w, height: b.h, scale: 1 }
+        // Scrolled into view instantly (a page's smooth scrolling would move it after we measure), then measured in document pixels.
+        if (!(await conn.evaluate(`(() => { ${PAGE_HELPERS} const el = findElement(${JSON.stringify(clipSel)}); if (!el) return false; el.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: 'instant' }); return true })()`))) throw new Error(`--clip: nothing matches ${clipSel}`)
+        await conn.evaluate(NEXT_FRAME)
+        clip = { ...(await conn.evaluate(`(() => { ${PAGE_HELPERS} return clipOf(findElement(${JSON.stringify(clipSel)}), 16) })()`)), scale: 1 }
       } else if (full) {
         const d = await conn.evaluate('({ w: document.documentElement.scrollWidth, h: document.documentElement.scrollHeight })')
         clip = { x: 0, y: 0, width: d.w, height: d.h, scale: 1 }
       }
-      writeFile(file, await capture(conn, clip ? { clip, captureBeyondViewport: true } : {}))
+      writeFile(file, await capture(conn, clip ? { clip, captureBeyondViewport: full } : {}))
       const at = await conn.evaluate('({ href: location.href, size: innerWidth + "x" + innerHeight, scrollY: Math.round(scrollY) })')
       console.log('saved', file, at.size, at.scrollY ? `scrollY ${at.scrollY}` : '', '—', at.href)
     } else if (mode === 'errors') {
@@ -342,7 +357,7 @@ async function run() {
 }
 
 // ------------------------------------------------------------------ launch / close
-async function launch(url, { port, headless, width, height }) {
+async function launch(url, { port, headless, width, height, scale }) {
   const candidates =
     process.platform === 'win32'
       ? [
@@ -365,7 +380,7 @@ async function launch(url, { port, headless, width, height }) {
   const taken = await fetch(`http://127.0.0.1:${port}/json/version`).then(() => true, () => false)
   if (taken) throw new LoupeError(`port ${port} already has a browser — use it or pick --port`, 2)
   const userDir = mkdtempSync(join(tmpdir(), 'loupe-'))
-  const child = spawn(bin, [`--remote-debugging-port=${port}`, `--user-data-dir=${userDir}`, `--window-size=${width},${height}`, '--no-first-run', '--no-default-browser-check', ...(headless ? ['--headless=new'] : []), url], { detached: true, stdio: 'ignore' })
+  const child = spawn(bin, [`--remote-debugging-port=${port}`, `--user-data-dir=${userDir}`, `--window-size=${width},${height}`, '--no-first-run', '--no-default-browser-check', ...(headless ? ['--headless=new'] : []), ...(scale ? [`--force-device-scale-factor=${scale}`] : []), url], { detached: true, stdio: 'ignore' })
   child.unref()
   for (let i = 0; i < 50; i++) {
     try {
@@ -427,10 +442,11 @@ async function nav(conn, raw) {
 async function scrollPage(conn, where) {
   const r = await conn.evaluate(`(() => { ${PAGE_HELPERS}
     const w = ${JSON.stringify(where)}, doc = document.scrollingElement || document.documentElement
-    if (w === 'top') doc.scrollTop = 0
-    else if (w === 'bottom') doc.scrollTop = doc.scrollHeight
-    else if (/^\\d+$/.test(w)) doc.scrollTop = Number(w)
-    else { const el = findElement(w); if (!el) return null; el.scrollIntoView({ block: 'center', inline: 'nearest' }) }
+    // Instant, whatever the page's scroll-behavior: a smooth scroll would still be moving at the capture.
+    if (w === 'top') doc.scrollTo({ top: 0, behavior: 'instant' })
+    else if (w === 'bottom') doc.scrollTo({ top: doc.scrollHeight, behavior: 'instant' })
+    else if (/^\\d+$/.test(w)) doc.scrollTo({ top: Number(w), behavior: 'instant' })
+    else { const el = findElement(w); if (!el) return null; el.scrollIntoView({ block: 'center', inline: 'nearest', behavior: 'instant' }) }
     return Math.round(doc.scrollTop)
   })()`)
   if (r === null) throw new Error(`--scroll: nothing matches ${where}`)
@@ -443,12 +459,24 @@ async function a11y(conn, tabs, outFile) {
   // headings and landmarks, language, duplicate ids — then keyboard focus
   // order and visibility by pressing Tab (moves focus only; activates nothing).
   const report = await conn.evaluate(`(() => { ${PAGE_HELPERS} return (${auditPage.toString()})() })()`)
-  // Text on a gradient, image or glass: hide all text, capture, and measure
-  // against the pixels actually behind each line (the 10th-percentile worst).
+  // A layout viewport this small is a hidden or collapsed window (a 40×60 tray
+  // window), not a screen anyone uses: every control shrinks to fit it, so
+  // target sizes measured here mean nothing. Say so, and don't report them.
+  const { w: vw, h: vh } = report.viewport
+  if (vw < 200 || vh < 200) {
+    const why = `the layout viewport is ${vw}×${vh} CSS px — a hidden or collapsed window, not a real screen; target sizes are not measured. Hold a real size first: cdp.mjs viewport 1440x900 (and 390x844 for mobile)`
+    console.error(`WARNING: ${why}`)
+    report.targetsSkipped = why
+    report.targets = []
+  }
+  // Text on a gradient, image or glass: capture with the text shown, hide all
+  // text, capture again, and measure against the pixels actually behind each
+  // line (the 10th-percentile worst).
   if (report.unknownBackground.length) {
     // The page's text is hidden only for this one capture, and always put back —
     // even if the capture fails (a hidden window), it's someone's live app.
     let png = null
+    const withText = await capture(conn).catch(() => null)
     try {
       await conn.evaluate(`(() => { document.getElementById('loupe-hide-text')?.remove(); const s = document.createElement('style'); s.id = 'loupe-hide-text'; s.textContent = '*, *::before, *::after, ::placeholder { color: transparent !important; -webkit-text-fill-color: transparent !important; text-shadow: none !important; caret-color: transparent !important; text-decoration-color: transparent !important; transition: none !important }'; document.head.append(s) })()`)
       await conn.evaluate(NEXT_FRAME)
@@ -457,14 +485,30 @@ async function a11y(conn, tabs, outFile) {
       await conn.evaluate("document.querySelectorAll('#loupe-hide-text').forEach((s) => s.remove())").catch(() => {})
     }
     const img = png ? decodePng(png) : null
-    const vw = await conn.evaluate('innerWidth')
+    const shown = withText ? decodePng(withText) : null
+    const comparable = img && shown && img.width === shown.width && img.height === shown.height
+    // A capture that isn't this page as laid out is no measurement: one flat
+    // colour (a window that painted nothing), or a frame of another size
+    // (the window's own, not the held viewport's).
+    let unusable = ''
+    if (img && uniform(shown ?? img)) unusable = 'the capture is one flat colour (the window painted nothing)'
+    else if (img && Math.abs(img.width / img.height - vw / vh) > 0.03) unusable = `the capture is ${img.width}×${img.height}, not the ${vw}×${vh} viewport (a stale or hidden window's frame)`
     const still = []
-    const measured = img ? report.unknownBackground.map((u) => [u, pixelContrast(img, img.width / vw, u)]) : []
+    const measured = img && !unusable ? report.unknownBackground.map((u) => [u, pixelContrast(img, img.width / vw, u)]) : []
     // Every run at ~1:1 means the frame still shows the text itself (a stale
     // frame from a window that didn't repaint) — that is no measurement at all.
     const stale = measured.filter(([, m]) => m).length > 1 && measured.every(([, m]) => !m || m.ratio < 1.05)
     for (const [u, m] of measured.length ? measured : report.unknownBackground.map((u) => [u, null])) {
-      if (!m || stale) { still.push(stale ? { ...u, why: `${u.why} — the capture showed the text itself (stale frame)` } : u); continue }
+      // The text's own pixels must show in the capture with text and be gone
+      // from the one without; if the two are the same there, the text never
+      // reached the capture (blank, stale) or hiding it changed nothing
+      // (gradient-clipped text) — a ratio from that would be a made-up 1:1.
+      const notInCapture = m && comparable && !textDiffers(shown, img, img.width / vw, u.rects)
+      if (!m || stale || notInCapture || unusable) {
+        const why = unusable || (stale ? 'the capture showed the text itself (stale frame)' : notInCapture ? "the text's own pixels are not in the capture (blank or stale frame, or text painted by its background)" : '')
+        still.push(why ? { ...u, why: `${u.why} — ${why}` } : u)
+        continue
+      }
       const entry = { path: u.path, text: u.text, ratio: m.ratio, need: u.need, size: u.size, sc: '1.4.3', measuredFrom: `pixels (${u.why})`, background: m.background }
       if (m.ratio < u.need) report.contrast.push(entry)
       else (report.contrastFromPixels ??= []).push(entry)
@@ -499,45 +543,9 @@ async function a11y(conn, tabs, outFile) {
     structure: report.structure.length,
   }
   if (outFile) writeJson(outFile, report)
-  console.log(JSON.stringify(outFile ? { summary: report.summary, contrast: report.contrast.slice(0, 8), names: report.names.slice(0, 8), focusInvisible: report.focus.invisible.slice(0, 8), structure: report.structure } : report, null, 1).slice(0, 12000))
+  console.log(JSON.stringify(outFile ? { summary: report.summary, ...(report.targetsSkipped ? { targetsSkipped: report.targetsSkipped } : {}), contrast: report.contrast.slice(0, 8), names: report.names.slice(0, 8), focusInvisible: report.focus.invisible.slice(0, 8), structure: report.structure } : report, null, 1).slice(0, 12000))
   const { contrastUnmeasured, ...failures } = report.summary
   if (Object.values(failures).some((n) => n > 0)) process.exitCode = 1
-}
-
-// Node side: decode the PNG DevTools returns (8-bit RGB / RGBA, not interlaced).
-function decodePng(buf) {
-  let pos = 8, width = 0, height = 0, type = 6
-  const idat = []
-  while (pos < buf.length) {
-    const len = buf.readUInt32BE(pos), kind = buf.toString('ascii', pos + 4, pos + 8)
-    const data = buf.subarray(pos + 8, pos + 8 + len)
-    if (kind === 'IHDR') { width = data.readUInt32BE(0); height = data.readUInt32BE(4); type = data[9]; if (data[8] !== 8 || data[12] !== 0) return null }
-    else if (kind === 'IDAT') idat.push(data)
-    else if (kind === 'IEND') break
-    pos += 12 + len
-  }
-  const bpp = type === 6 ? 4 : type === 2 ? 3 : 0
-  if (!bpp) return null
-  const raw = inflateSync(Buffer.concat(idat))
-  const stride = width * bpp
-  const px = Buffer.alloc(height * stride)
-  for (let y = 0; y < height; y++) {
-    const f = raw[y * (stride + 1)]
-    const src = raw.subarray(y * (stride + 1) + 1, (y + 1) * (stride + 1))
-    const row = y * stride
-    for (let x = 0; x < stride; x++) {
-      const a = x >= bpp ? px[row + x - bpp] : 0
-      const b = y ? px[row - stride + x] : 0
-      const c = x >= bpp && y ? px[row - stride + x - bpp] : 0
-      let v = src[x]
-      if (f === 1) v += a
-      else if (f === 2) v += b
-      else if (f === 3) v += (a + b) >> 1
-      else if (f === 4) { const p = a + b - c, pa = Math.abs(p - a), pb = Math.abs(p - b), pc = Math.abs(p - c); v += pa <= pb && pa <= pc ? a : pb <= pc ? b : c }
-      px[row + x] = v & 255
-    }
-  }
-  return { width, height, bpp, px }
 }
 
 // Node side: the contrast of one text run against the pixels behind it.
@@ -566,6 +574,33 @@ function pixelContrast(img, scale, u) {
   ratios.sort((p, q) => p - q)
   const hex = (c) => '#' + c.map((v) => Math.round(v).toString(16).padStart(2, '0')).join('')
   return { ratio: Math.round(ratios[Math.floor(ratios.length * 0.1)] * 100) / 100, background: light.l - dark.l > 0.02 ? `${hex(dark.c)} … ${hex(light.c)}` : hex(light.c) }
+}
+
+// Node side: one flat colour across the whole image (sampled on a grid).
+function uniform(img) {
+  const lo = [255, 255, 255], hi = [0, 0, 0]
+  const step = Math.max(1, Math.floor(Math.sqrt((img.width * img.height) / 20000)))
+  for (let y = 0; y < img.height; y += step) for (let x = 0; x < img.width; x += step) {
+    const i = (y * img.width + x) * img.bpp
+    for (let c = 0; c < 3; c++) { lo[c] = Math.min(lo[c], img.px[i + c]); hi[c] = Math.max(hi[c], img.px[i + c]) }
+  }
+  return hi.every((v, c) => v - lo[c] <= 3)
+}
+
+// Node side: do the text's line boxes look different with the text shown than
+// hidden? (At least 0.5% of their pixels change by more than a hair.)
+function textDiffers(a, b, scale, rects) {
+  let total = 0, changed = 0
+  for (const r of rects) {
+    const x0 = Math.max(0, Math.floor(r.x * scale)), y0 = Math.max(0, Math.floor(r.y * scale))
+    const x1 = Math.min(a.width, Math.ceil((r.x + r.w) * scale)), y1 = Math.min(a.height, Math.ceil((r.y + r.h) * scale))
+    for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) {
+      const i = (y * a.width + x) * a.bpp
+      total++
+      if (Math.abs(a.px[i] - b.px[i]) > 8 || Math.abs(a.px[i + 1] - b.px[i + 1]) > 8 || Math.abs(a.px[i + 2] - b.px[i + 2]) > 8) changed++
+    }
+  }
+  return total > 0 && changed / total >= 0.005
 }
 
 // Runs in the page (with PAGE_HELPERS): outline each finding's element with a
@@ -611,14 +646,24 @@ function overlay(items, opts = {}) {
   const px = (r) => ({ x: Math.round(r.left * dpr), y: Math.round(r.top * dpr), w: Math.round((r.right - r.left) * dpr), h: Math.round((r.bottom - r.top) * dpr) })
   // Group by element: several findings on one element share an outline.
   const groups = new Map()
+  // A broad selector can match several elements (a header logo and the nav item
+  // both "button[aria-current]"): prefer the match really on screen now, and say
+  // how many there were, so the finding's selector gets scoped.
+  const pick = (sel) => {
+    if (!sel || sel.startsWith('text=')) return { el: findElement(sel), count: sel ? 1 : 0 }
+    let all
+    try { all = [...document.querySelectorAll(sel)].filter((e) => !e.closest('#loupe-overlay')) } catch { return { el: null, count: 0 } }
+    return { el: all.find((e) => onScreen(e)) ?? findElement(sel), count: all.length }
+  }
   items.forEach((it, i) => {
     const n = it.id || String(i + 1)
-    const el = findElement(it.selector)
+    const { el, count } = pick(it.selector)
+    const many = count > 1 ? ` (selector matches ${count} elements — scope it to the screen)` : ''
     const box = el && onScreen(el)
     if (!box && el && opts.defer) { deferred.push(n); return }
-    if (!box) { if (opts.legend !== false) { legend.push({ n, c: colour[it.severity] || '#a855f7', t: it.title }); report.push(`${n}: legend${el ? ' (off screen)' : it.selector ? ' (no match)' : ''}`) } return }
+    if (!box) { if (opts.legend !== false) { legend.push({ n, c: colour[it.severity] || '#a855f7', t: it.title }); report.push(`${n}: legend${el ? ' (off screen)' : it.selector ? ' (no match)' : ''}${many}`) } return }
     if (!groups.has(el)) groups.set(el, { box, items: [] })
-    groups.get(el).items.push({ ...it, n })
+    groups.get(el).items.push({ ...it, n, count, many })
   })
   const placed = []
   const hits = (a) => placed.some((b) => a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top)
@@ -662,8 +707,8 @@ function overlay(items, opts = {}) {
     placed.push(at)
     for (const it of its) marked.push(it.n)
     // Image pixels for the gallery: the outline, and this finding's own badge.
-    its.forEach((it, k) => { const b = row.children[k].getBoundingClientRect(); boxes.push({ id: it.n, ...px({ left: box.left - 3, top: box.top - 3, right: box.left + box.width + 3, bottom: box.top + box.height + 3 }), badge: px(b), ...(box.cut ? { cut: true } : {}) }) })
-    for (const it of its) report.push(`${it.n}: marked${its.length > 1 ? ` (shares its element with ${its.filter((o) => o !== it).map((o) => o.n).join(', ')})` : ''}${box.cut ? ' (partly scrolled out — dashed)' : ''}`)
+    its.forEach((it, k) => { const b = row.children[k].getBoundingClientRect(); boxes.push({ id: it.n, ...px({ left: box.left - 3, top: box.top - 3, right: box.left + box.width + 3, bottom: box.top + box.height + 3 }), badge: px(b), ...(box.cut ? { cut: true } : {}), ...(it.count > 1 ? { ambiguous: it.count } : {}) }) })
+    for (const it of its) report.push(`${it.n}: marked${its.length > 1 ? ` (shares its element with ${its.filter((o) => o !== it).map((o) => o.n).join(', ')})` : ''}${box.cut ? ' (partly scrolled out — dashed)' : ''}${it.many}`)
   }
   if (legend.length) {
     const l = document.createElement('div')
@@ -945,7 +990,7 @@ function auditPage() {
   const dups = Object.entries(ids).filter(([, n]) => n > 1).map(([id]) => id)
   if (dups.length) structure.push({ issue: `duplicate ids: ${dups.slice(0, 8).join(', ')}`, sc: 'best practice — breaks label for= and aria references' })
 
-  return { url: location.href, contrast, unknownBackground: unknownBg, names, alt, targets: targets.slice(0, 40), structure }
+  return { url: location.href, viewport: { w: innerWidth, h: innerHeight }, contrast, unknownBackground: unknownBg, names, alt, targets: targets.slice(0, 40), structure }
 }
 
 // Runs in the page after each Tab: what has focus, whether a focus indicator shows.

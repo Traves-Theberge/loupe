@@ -2,6 +2,22 @@
 
 From `git log --oneline`, newest first.
 
+## Unreleased
+
+Tool repairs from a real run against an Electron app with a hidden window at device pixel ratio 1.2. Each has a check in `bench/tools.mjs` (new fixture `tooling.html`, run in its own browser at scale 1.2 and minimised where the check needs a really hidden window).
+
+- `cdp click` and `health --click`: when the mouse can't reach the element (covered, a tiny or hidden window) or input isn't answered, the full press is dispatched on it — pointerdown, mousedown, focus, pointerup, mouseup, click with `pointerType: 'mouse'`, button 0 (`via: "dom-events"`) — so Radix / Headless UI tabs and menus switch. Was a bare `element.click()`, which they ignore.
+- Every tool prints one line when the page's window is hidden: captures may be blank or stale; bring it on screen.
+- `cdp a11y` pixel contrast: captures with the text shown and hidden and only measures text whose pixels change between them; a flat capture or one that isn't the viewport's shape is unmeasured. No more measured 1:1 for visible text (stale frames, gradient-clipped text).
+- `cdp a11y` under 200 CSS px either side (a collapsed window) warns and skips target sizes (`targetsSkipped`) instead of reporting every control as too small.
+- Crops land on their element: `shot --clip` and `components states` clip in document pixels (scroll offsets added — they were 60–80 px high after any scroll), scroll into view instantly, and work at any device pixel ratio.
+- `components states` puts back every scroll position it changed (page and inner panels).
+- `cdp viewport off` re-reads the size after the release settles and says when the window is hidden.
+- `cdp mark`: a selector that matches several elements marks the one on screen, says how many matched, and the sidecar carries `ambiguous: n`; the critique stage says to scope selectors.
+- Scroll carry-over only between commands at the same size; another size starts at the top, and the page's own scroll positions are put back after an emulated command.
+- `run.json` steps: the gallery reads `id` as well as `name`; `validate.mjs` warns about `id`, unknown stage names and statuses in a `run.json` beside the findings.
+- `cdp launch --scale <dpr>`; bench `toolsOnly` fixtures stay out of the model benchmark.
+
 ## 0.11.0 — 2026-12-14
 
 - The stage contract (`docs/pipeline.md`): each stage's outputs are exactly the next stage's inputs.

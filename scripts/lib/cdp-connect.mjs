@@ -5,6 +5,7 @@ import { spawn } from 'node:child_process'
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
+import { inflateSync } from 'node:zlib'
 
 export const wait = (ms) => new Promise((r) => setTimeout(r, ms))
 
@@ -130,7 +131,7 @@ export async function listPages(port) {
   return pages.filter((p) => p.type === 'page' && !p.url.startsWith('devtools://'))
 }
 
-export async function connect({ port, pageMatch = '' }) {
+export async function connect({ port, pageMatch = '', warnHidden = true }) {
   const ordinary = await listPages(port)
   const page = pageMatch ? ordinary.find((p) => p.title.includes(pageMatch) || p.url.includes(pageMatch)) : ordinary[0]
   if (!page) throw new LoupeError(`No page matching "${pageMatch}" on port ${port}. Pages:\n${ordinary.map((p) => `  ${p.title} — ${p.url}`).join('\n') || '  (none)'}`, 2)
@@ -173,7 +174,21 @@ export async function connect({ port, pageMatch = '' }) {
   }
   const listen = (fn) => { listeners.add(fn); return () => listeners.delete(fn) }
   const close = () => { try { ws.close() } catch {} }
-  return { port, page, ordinary, call, evaluate, truthy, listen, close }
+  const conn = { port, page, ordinary, call, evaluate, truthy, listen, close }
+  if (warnHidden) await warnIfHidden(conn)
+  return conn
+}
+
+// One clear line per command when the app's window is hidden, minimised or
+// fully covered: Chromium paints nothing there, so captures come back blank,
+// stale or not at all, and sizes read from it can be the window's leftovers.
+let warnedHidden = false
+export const isHidden = (conn) => conn.evaluate('document.visibilityState').then((v) => v === 'hidden', () => false)
+export async function warnIfHidden(conn) {
+  if (warnedHidden || !(await isHidden(conn))) return false
+  warnedHidden = true
+  console.error(`warning: the window is hidden (document.visibilityState 'hidden') — captures may be blank or stale; bring it on screen`)
+  return true
 }
 
 export async function loaded(conn, ms = 15000) {
@@ -213,12 +228,49 @@ export async function capture(conn, params = {}) {
   throw new Error(`capture failed: ${JSON.stringify(r.error ?? r)}`)
 }
 
+// Node side: decode the PNG DevTools returns (8-bit RGB / RGBA, not interlaced).
+export function decodePng(buf) {
+  let pos = 8, width = 0, height = 0, type = 6
+  const idat = []
+  while (pos < buf.length) {
+    const len = buf.readUInt32BE(pos), kind = buf.toString('ascii', pos + 4, pos + 8)
+    const data = buf.subarray(pos + 8, pos + 8 + len)
+    if (kind === 'IHDR') { width = data.readUInt32BE(0); height = data.readUInt32BE(4); type = data[9]; if (data[8] !== 8 || data[12] !== 0) return null }
+    else if (kind === 'IDAT') idat.push(data)
+    else if (kind === 'IEND') break
+    pos += 12 + len
+  }
+  const bpp = type === 6 ? 4 : type === 2 ? 3 : 0
+  if (!bpp) return null
+  const raw = inflateSync(Buffer.concat(idat))
+  const stride = width * bpp
+  const px = Buffer.alloc(height * stride)
+  for (let y = 0; y < height; y++) {
+    const f = raw[y * (stride + 1)]
+    const src = raw.subarray(y * (stride + 1) + 1, (y + 1) * (stride + 1))
+    const row = y * stride
+    for (let x = 0; x < stride; x++) {
+      const a = x >= bpp ? px[row + x - bpp] : 0
+      const b = y ? px[row - stride + x] : 0
+      const c = x >= bpp && y ? px[row - stride + x - bpp] : 0
+      let v = src[x]
+      if (f === 1) v += a
+      else if (f === 2) v += b
+      else if (f === 3) v += (a + b) >> 1
+      else if (f === 4) { const p = a + b - c, pa = Math.abs(p - a), pb = Math.abs(p - b), pc = Math.abs(p - c); v += pa <= pb && pa <= pc ? a : pb <= pc ? b : c }
+      px[row + x] = v & 255
+    }
+  }
+  return { width, height, bpp, px }
+}
+
 // ------------------------------------------------------------------ emulation
 // Emulate WxH for one command. When `cdp viewport` holds the page at that
 // size, nothing changes; a different size while held is refused, because a
 // second session's override would drop the hold. Scroll positions are carried
-// from one emulated command to the next at the same size, so a scroll set by
-// `--viewport 390x844 eval` survives into `shot … 390x844`.
+// from one emulated command to the next at the same size only, so a scroll set
+// by `--viewport 390x844 eval` survives into `shot … 390x844`; a different size
+// starts at the top. On release the page's own scroll positions are put back.
 export async function emulate(conn, size) {
   const wh = parseSize(size)
   if (!wh) throw new LoupeError(`viewport must be WxH, e.g. 390x844 (got "${size}")`, 2)
@@ -238,35 +290,51 @@ export async function emulate(conn, size) {
     throw new LoupeError(`the viewport is held at ${held.size} by cdp viewport (pid ${held.pid}) — run "cdp.mjs viewport ${size}" to change it, or "cdp.mjs viewport off" first`, 2)
   }
   const [width, height] = wh
+  // The page's own scroll positions, taken before the resize can clamp them; put back on release.
+  await conn.evaluate(`window.__loupeScrollOwn = (${scrolledNow.toString()})()`).catch(() => 0)
   await conn.call('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: width < 600 })
   // A mobile override can inherit a zoomed-in page scale from the real window (seen in Electron) — reset it.
   await conn.call('Emulation.setPageScaleFactor', { pageScaleFactor: 1 })
   await wait(300)
-  await conn.evaluate(`(${restoreScroll.toString()})(${JSON.stringify(size)})`).catch(() => 0)
+  // The last command at this same size left its scroll positions: carry them over.
+  // Any other size starts at the top (a command's own --scroll comes after this).
+  await conn.evaluate(`(${enterScroll.toString()})(${JSON.stringify(size)})`).catch(() => 0)
   return {
     held: false,
     release: async () => {
-      await conn.evaluate(`(${saveScroll.toString()})(${JSON.stringify(size)})`).catch(() => 0)
+      await conn.evaluate(`window.__loupeScroll = { size: ${JSON.stringify(size)}, list: (${scrolledNow.toString()})(), at: Date.now() }`).catch(() => 0)
       await conn.call('Emulation.clearDeviceMetricsOverride')
+      await wait(100)
+      // Everything this command scrolled goes back to where the page had it.
+      await conn.evaluate(`(${restoreScrolled.toString()})(window.__loupeScrollOwn || []); delete window.__loupeScrollOwn`).catch(() => 0)
     },
   }
 }
 // The size the page is at right now, if a holder keeps it.
 export const heldSize = (conn) => holderFor(conn.port, conn.page.id)?.size ?? ''
 
-function saveScroll(size) {
+// Runs in the page: every scrolled element (the document first) with its offsets.
+export function scrolledNow() {
   const list = []
   const doc = document.scrollingElement || document.documentElement
   for (const el of [doc, ...document.querySelectorAll('body *')]) if (el.scrollTop || el.scrollLeft) list.push([el, el.scrollTop, el.scrollLeft])
-  window.__loupeScroll = { size, list, at: Date.now() }
-  return list.length
+  return list
 }
-function restoreScroll(size) {
+function enterScroll(size) {
   const s = window.__loupeScroll
-  if (!s || s.size !== size || Date.now() - s.at > 30 * 60 * 1000) return 0
-  for (const [el, top, left] of s.list) if (el.isConnected) { el.scrollTop = top; el.scrollLeft = left }
+  const fresh = s && s.size === size && Date.now() - s.at < 30 * 60 * 1000
+  for (const [el] of window.__loupeScrollOwn || []) if (el.isConnected) { el.scrollTo({ top: 0, left: 0, behavior: 'instant' }) }
+  if (!fresh) return 0
+  for (const [el, top, left] of s.list) if (el.isConnected) { el.scrollTo({ top, left, behavior: 'instant' }) }
   delete window.__loupeScroll
   return s.list.length
+}
+// Runs in the page: put back a list from scrolledNow(), and return to the top
+// anything scrolled since that wasn't scrolled then.
+export function restoreScrolled(list) {
+  const doc = document.scrollingElement || document.documentElement
+  for (const el of [doc, ...document.querySelectorAll('body *')]) if ((el.scrollTop || el.scrollLeft) && !list.some(([o]) => o === el)) { el.scrollTo({ top: 0, left: 0, behavior: 'instant' }) }
+  for (const [el, top, left] of list) if (el.isConnected) { el.scrollTo({ top, left, behavior: 'instant' }) }
 }
 
 // Start a background process that holds the page at WxH until `viewport off`,
@@ -320,7 +388,7 @@ function clickTarget(target, never) {
   // Every <button> reports type 'submit' by default — it only submits when it belongs to a form.
   const submits = !!el.form && (el.type === 'submit' || (el.tagName === 'INPUT' && el.type === 'image'))
   if (risky.test(label) || submits) return { clicked: false, refused: true, label, reason: submits ? 'submits a form' : 'label sounds consequential — never clicked' }
-  el.scrollIntoView({ block: 'center', inline: 'nearest' })
+  el.scrollIntoView({ block: 'center', inline: 'nearest', behavior: 'instant' })
   const r = el.getBoundingClientRect()
   const x = r.left + r.width / 2, y = r.top + r.height / 2
   // Is the middle of the element really it (not an overlay on top)? Then a real mouse press is safe.
@@ -332,26 +400,63 @@ function clickTarget(target, never) {
 
 // A guarded click with real input: the mouse moves, presses and releases on
 // the element, so libraries that act on pointerdown / mousedown (Radix, Headless UI)
-// respond as they do to a person. Then waits for the page to settle and reports.
+// respond as they do to a person. When the mouse can't reach it (covered, outside
+// a tiny or hidden window) or input isn't answered, the same sequence is dispatched
+// on the element itself — pointerdown, mousedown, focus, pointerup, mouseup, click
+// (pointerType 'mouse', button 0) — never a bare element.click(), which such widgets
+// ignore. Then waits for the page to settle and reports.
 export async function guardedClick(conn, targetSel, never) {
   const t = await conn.evaluate(`(() => { ${PAGE_HELPERS} return (${clickTarget.toString()})(${JSON.stringify(targetSel)}, ${JSON.stringify(never)}) })()`)
   if (!t.found) return { ...t, clicked: false }
   const before = await conn.evaluate('location.href')
   let via = 'mouse'
+  let why = ''
   if (t.reachable) {
-    await conn.call('Input.dispatchMouseEvent', { type: 'mouseMoved', x: t.x, y: t.y })
-    await conn.call('Input.dispatchMouseEvent', { type: 'mousePressed', x: t.x, y: t.y, button: 'left', buttons: 1, clickCount: 1 })
-    await wait(30)
-    await conn.call('Input.dispatchMouseEvent', { type: 'mouseReleased', x: t.x, y: t.y, button: 'left', buttons: 0, clickCount: 1 })
-  } else {
-    // Something covers it: a DOM click still reaches the element itself.
-    via = 'dom'
-    await conn.evaluate('window.__loupeClick && window.__loupeClick.click()')
+    // A window that isn't painting may never answer input: bounded waits, then the DOM sequence.
+    for (const [type, extra] of [['mouseMoved', {}], ['mousePressed', { button: 'left', buttons: 1, clickCount: 1 }], ['mouseReleased', { button: 'left', buttons: 0, clickCount: 1 }]]) {
+      const r = await conn.call('Input.dispatchMouseEvent', { type, x: t.x, y: t.y, ...extra }, 8000)
+      if (r?.error) { why = `mouse input not answered (${r.error.message ?? 'error'})`; break }
+      if (type === 'mousePressed') await wait(30)
+    }
+  } else why = t.hitInstead ? `covered by ${t.hitInstead}` : 'not under the mouse (outside the viewport)'
+  if (why) {
+    via = 'dom-events'
+    await conn.evaluate(`(${domPress.toString()})()`)
   }
   await conn.evaluate('delete window.__loupeClick').catch(() => {})
   await settle(conn)
   const after = await conn.evaluate(`({ url: location.href, dialogs: [...document.querySelectorAll('[role=dialog],[role=alertdialog],dialog[open]')].filter(d => d.getBoundingClientRect().width).map(d => (d.getAttribute('aria-label') || d.querySelector('h1,h2,h3,[role=heading]')?.textContent || 'dialog').trim().slice(0,60)), selectedTabs: [...document.querySelectorAll('[role=tab][aria-selected=true]')].map(t => t.textContent.replace(/\\s+/g, ' ').trim().slice(0, 40)).slice(0, 6) })`)
-  return { clicked: true, via, label: t.label, ...(t.hitInstead ? { coveredBy: t.hitInstead } : {}), after: { ...after, urlChanged: after.url !== before } }
+  return { clicked: true, via, ...(why ? { why } : {}), label: t.label, ...(t.hitInstead ? { coveredBy: t.hitInstead } : {}), after: { ...after, urlChanged: after.url !== before } }
+}
+
+// Runs in the page: the press a person's mouse makes, dispatched on the element
+// clickTarget chose — in the order Chromium fires it, so handlers on pointerdown,
+// mousedown, focus or click all see what they expect.
+function domPress() {
+  const el = window.__loupeClick
+  if (!el || !el.isConnected) return false
+  const r = el.getBoundingClientRect()
+  const x = r.left + r.width / 2, y = r.top + r.height / 2
+  const mouse = { bubbles: true, cancelable: true, composed: true, view: window, clientX: x, clientY: y, screenX: x, screenY: y, button: 0, detail: 1 }
+  const pointer = { ...mouse, pointerId: 1, pointerType: 'mouse', isPrimary: true, width: 1, height: 1 }
+  const fire = (type, init, Kind) => el.dispatchEvent(new Kind(type, init))
+  fire('pointerover', { ...pointer, buttons: 0 }, PointerEvent)
+  fire('pointerenter', { ...pointer, buttons: 0, bubbles: false }, PointerEvent)
+  fire('mouseover', { ...mouse, buttons: 0 }, MouseEvent)
+  fire('mouseenter', { ...mouse, buttons: 0, bubbles: false }, MouseEvent)
+  fire('pointermove', { ...pointer, buttons: 0 }, PointerEvent)
+  fire('mousemove', { ...mouse, buttons: 0 }, MouseEvent)
+  // A cancelled pointerdown suppresses the compatibility mouse events, as in Chromium; click still follows.
+  const pointerOk = fire('pointerdown', { ...pointer, buttons: 1, pressure: 0.5 }, PointerEvent)
+  const mouseOk = pointerOk ? fire('mousedown', { ...mouse, buttons: 1 }, MouseEvent) : true
+  if (mouseOk) {
+    const focusable = el.closest('a[href],button,input,select,textarea,summary,[tabindex],[contenteditable=true]')
+    if (focusable && document.activeElement !== focusable) focusable.focus({ preventScroll: true })
+  }
+  fire('pointerup', { ...pointer, buttons: 0, pressure: 0 }, PointerEvent)
+  if (pointerOk) fire('mouseup', { ...mouse, buttons: 0 }, MouseEvent)
+  fire('click', { ...pointer, buttons: 0 }, PointerEvent)
+  return true
 }
 
 // Wait until the DOM has been quiet for `quiet` ms (or `max` passes) — after a click, a nav, a hash change.
@@ -402,8 +507,19 @@ export function findElement(sel) {
     return null
   }
 }
-// An expression that defines both helpers, for composing page-side code.
-export const PAGE_HELPERS = `const elementPath = ${elementPath.toString()}; const findElement = ${findElement.toString()};`
+// An element's box as a Page.captureScreenshot clip, padded by `pad`.
+// getBoundingClientRect is relative to the layout viewport; a clip is in CSS
+// pixels of the document (Chromium multiplies by the device pixel ratio itself,
+// and `scale` is a separate factor) — so the page's scroll offsets are added.
+// Without them a crop after any scroll lands that many pixels above the element.
+// Serialised into the page.
+export function clipOf(el, pad = 0) {
+  const r = el.getBoundingClientRect()
+  const x = Math.max(0, r.left + scrollX - pad), y = Math.max(0, r.top + scrollY - pad)
+  return { x, y, width: Math.max(1, r.right + scrollX + pad - x), height: Math.max(1, r.bottom + scrollY + pad - y) }
+}
+// An expression that defines the helpers, for composing page-side code.
+export const PAGE_HELPERS = `const elementPath = ${elementPath.toString()}; const findElement = ${findElement.toString()}; const clipOf = ${clipOf.toString()};`
 
 // Run a command body; LoupeError exits with its own code, anything else with 1.
 export async function main(fn) {

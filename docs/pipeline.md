@@ -64,7 +64,7 @@ Every stage reads exactly what the stage before it wrote, and writes exactly wha
   notes.md                                  first impressions and measurements per screen — review
   findings.json                             the findings (validated)                     — critique, elicit, fix
   marked/<screen-id>-<width>[-s<n>].png     findings drawn on the screen                 — critique (mark)
-  marked/<screen-id>-<width>[-s<n>].json    sidecar: [{ id, x, y, w, h, badge, cut? }] in image pixels — critique (mark)
+  marked/<screen-id>-<width>[-s<n>].json    sidecar: [{ id, x, y, w, h, badge, cut?, ambiguous? }] in image pixels — critique (mark)
   report.html                               the run, browsable                           — summary, fix
   feedback.json                             the user's own marks (U1…) and verdicts, from the gallery — user → elicit, fix
   decisions.json                            what the user approved, declined, chose      — elicit
@@ -110,7 +110,7 @@ Created by the front door (`loupe:look`, or a mode call through it) the moment t
 | `tips` | any stage that shows a tip | ids of tips already shown (see `summary-format.md` §0) |
 | `updated` | every write | ISO time of the last write |
 
-Step names are exactly the stage names: `onboard`, `discover`, `review`, `critique`, `summary`, `elicit`, `fix`, `handoff`. When several workers run in parallel, only the main session writes `run.json`.
+Step names are exactly the stage names: `onboard`, `discover`, `review`, `critique`, `summary`, `elicit`, `fix`, `handoff`. The field is `name` (the gallery also reads `id`, and `validate.mjs` warns about it). When several workers run in parallel, only the main session writes `run.json`.
 
 ## Modes and their steps
 

@@ -83,7 +83,7 @@ Field rules — `validate.mjs` enforces them:
 - `severity` — `"high"`, `"medium"` or `"low"`.
 - `evidence.rubric` — a check id that exists in `docs/rubric.md` (e.g. `L2`, `D8`, `A7`).
 - `evidence.source` — the URL, exactly as listed in `docs/references.md`, of the authority the finding rests on (every `A` finding has one, e.g. the WCAG Understanding page); `null` when there is none. Never a run file, a doc name or prose: tool output (`health-…json`, `a11y-…json`) and numbers go in `measured`, a token or documented rule in `rule`.
-- `selector` — a CSS selector or `text=<exact text>` that `cdp mark` can resolve; never `:contains`. Omit for whole-screen findings and for D8 findings with no element.
+- `selector` — a CSS selector or `text=<exact text>` that `cdp mark` can resolve; never `:contains`. Scope it to the screen so it matches one element (`main nav button[aria-current]`, not `button[aria-current]`, which also matches a header logo); `mark` says when a selector matched several (`selector matches N elements`, sidecar `ambiguous: N`) — scope it and re-mark. Omit for whole-screen findings and for D8 findings with no element.
 - `component` — `{ "name", "file" }` from `components-<screen-id>.json` when the element belongs to a known component; omit when unknown.
 - `shot` — only when the defect is seen in a scroll capture or a state shot rather than the first view: that file's path.
 - `status` — `"open"` here; Elicit sets `approved` / `declined`, Fix sets `fixed` / `wontfix`.
@@ -101,7 +101,7 @@ For each screen-id with findings, put the screen back in its state (Review's ste
 cdp mark <run>/findings.json <screen-id> <run>/marked/<screen-id>-1440.png 1440x900
 ```
 
-One call per screen-width does it all. Badges are numbered and coloured by severity; findings sharing an element share one outline; findings whose selector matches nothing go in a corner legend. A finding whose element is off screen or scrolled out of its panel is scrolled into view by `mark` itself and drawn on its own image, `marked/<screen-id>-<width>-s<n>.png` (scroll positions are put back) — no manual scrolling. `--scroll top|bottom|<px>|<sel>` scrolls the page first. Each image gets a sidecar written by `mark`, `marked/<image-without-.png>.json` (`[{ id, x, y, w, h, badge, cut? }]` in image pixels) — the gallery reads it; don't write it yourself. Read each marked PNG; fix any selector that missed, re-validate and re-mark.
+One call per screen-width does it all. Badges are numbered and coloured by severity; findings sharing an element share one outline; findings whose selector matches nothing go in a corner legend. A finding whose element is off screen or scrolled out of its panel is scrolled into view by `mark` itself and drawn on its own image, `marked/<screen-id>-<width>-s<n>.png` (scroll positions are put back) — no manual scrolling. `--scroll top|bottom|<px>|<sel>` scrolls the page first. Each image gets a sidecar written by `mark`, `marked/<image-without-.png>.json` (`[{ id, x, y, w, h, badge, cut?, ambiguous? }]` in image pixels) — the gallery reads it; don't write it yourself. Read each marked PNG; fix any selector that missed, re-validate and re-mark.
 
 ## Done
 

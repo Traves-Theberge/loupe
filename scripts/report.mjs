@@ -416,7 +416,8 @@ const stageId = (s) => {
  */
 export function progress(run = {}, data = null) {
   run = run ?? {}
-  const planned = (Array.isArray(run.steps) ? run.steps : []).map((s) => [stageId(s?.name), s ?? {}]).filter(([id]) => STAGES.some(([x]) => x === id))
+  // A step is named by `name`; `id` is accepted too (workers have written it — validate warns).
+  const planned = (Array.isArray(run.steps) ? run.steps : []).map((s) => [stageId(s?.name ?? s?.id), s ?? {}]).filter(([id]) => STAGES.some(([x]) => x === id))
   const steps = new Map(planned)
   const order = STAGES.filter(([id]) => !steps.size || steps.has(id))
   const ids = order.map(([id]) => id)
