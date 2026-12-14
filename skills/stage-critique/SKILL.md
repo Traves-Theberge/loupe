@@ -8,6 +8,8 @@ user-invocable: false
 
 Judge against this run's instructions (`run.json`), then the project's own design system and the chosen references — the brief's and any attached to this run — first, then general craft. Be harsh and specific; also name what works, briefly. **Cite the yardstick**: a finding about a value names the token or rule it breaks (`spacing scale has 12 and 16, not 14 — system.json`), a finding about style names the reference trait (`Linear ref: 44px rows`).
 
+**Use the evidence the tools already gathered** — `inventory-<screen>.json` → `suspicious` seeds D1/D2/X1 candidates (verify each by a safe `cdp click`); `a11y-<screen>.json` → A-findings; `cdp styles --tokens` → S1; `cdp measure` → L1–L3 with numbers. **Look up what you're unsure of** in `${CLAUDE_PLUGIN_ROOT}/docs/references.md` — the authoritative source for each check (WCAG Understanding pages, ARIA Authoring Practices, heuristics, platform guidelines) — and cite it in `evidence.source`. Never quote a threshold from memory when it matters.
+
 **Use the rubric.** Load `${CLAUDE_PLUGIN_ROOT}/docs/rubric.md` — numbered checks per axis (L layout, T type, C colour, R responsive, I intent, X complexity, D dead behaviour, S system & references, A accessibility), each with a threshold, a way to measure it and a default severity. Walk it for every screen; cite the rule id in `evidence.rubric`. In **a11y** mode run `cdp.mjs a11y <run>/a11y-<screen>.json` on each screen and turn its results into A-findings (contrast, names, alt, targets, focus order and visibility, structure); on primary screens run it in every audit.
 
 ## The eight axes
@@ -49,12 +51,14 @@ Write `<run>/findings.json`:
       "detail": "28px above Network, 16px above Shell.",
       "selector": "section:has(h3:contains('Network'))",
       "fix": "Use the 28px section gap for both.",
-      "evidence": { "rubric": "L2", "rule": "section gap 28px — system.json spacing", "reference": null, "measured": "28 vs 16" },
+      "evidence": { "rubric": "L2", "source": null, "rule": "section gap 28px — system.json spacing", "reference": null, "measured": "28 vs 16" },
       "status": "open" }
   ]
 }
 ```
 
 `selector` is a CSS selector the `mark` command can resolve (no `:contains` — use an id, a data attribute, a class chain, or `text=<exact text>` which `mark` resolves to the smallest element containing that text). Omit it for whole-screen findings. `status`: `open` → `approved` / `declined` (Elicit) → `fixed` / `wontfix` (Fix).
+
+**Validate before handing on**: `node "${CLAUDE_PLUGIN_ROOT}/scripts/validate.mjs" <run>/findings.json` — fix every error (missing fields, bad ids, no rubric citation, `:contains` selectors) before Summary.
 
 In **verify** mode, compare with the previous run's findings: mark each old finding `fixed` or still `open`, and add regressions as new findings flagged `"regression": true`.

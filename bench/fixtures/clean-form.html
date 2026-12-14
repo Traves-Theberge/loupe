@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bench · Clean form</title>
+<!-- Loupe benchmark fixture: a deliberately clean form. It has no planted defects; anything
+     high or medium reported here counts as a false positive. -->
+<style>
+  * { box-sizing:border-box }
+  body { margin:0; background:#ffffff; color:#1a1d24; font:16px/1.5 system-ui, sans-serif }
+  main { max-width:480px; margin:0 auto; padding:48px 24px }
+  h1 { font-size:24px; margin:0 0 8px }
+  p { color:#4a5060; margin:0 0 32px }
+  .field { display:grid; gap:8px; margin-bottom:24px }
+  label { font-weight:600 }
+  input { height:44px; border:1px solid #8a90a0; border-radius:8px; padding:0 12px; font:inherit }
+  input:focus-visible, button:focus-visible { outline:3px solid #1d4ed8; outline-offset:2px }
+  .actions { display:flex; gap:16px; justify-content:flex-end; margin-top:32px }
+  button { height:44px; padding:0 20px; border-radius:8px; font:inherit; cursor:pointer }
+  .secondary { background:#fff; border:1px solid #8a90a0; color:#1a1d24 }
+  .primary { background:#1d4ed8; border:1px solid #1d4ed8; color:#fff }
+</style>
+</head>
+<body>
+<main>
+  <h1>Create an account</h1>
+  <p>It takes a minute. You can change all of this later.</p>
+  <form onsubmit="return false">
+    <div class="field"><label for="name">Full name</label><input id="name" autocomplete="name"></div>
+    <div class="field"><label for="email">Email</label><input id="email" type="email" autocomplete="email"></div>
+    <div class="field"><label for="pw">Password</label><input id="pw" type="password" autocomplete="new-password"></div>
+    <div class="actions"><button type="button" class="secondary">Cancel</button><button class="primary">Create account</button></div>
+  </form>
+</main>
+</body>
+</html>

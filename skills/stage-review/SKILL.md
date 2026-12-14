@@ -11,10 +11,10 @@ user-invocable: false
 ## For each screen and state in `scope.md`
 
 1. **Navigate** — `cdp nav <url|#hash>`, then `cdp wait "<condition that the screen is ready>"` (an element exists, a spinner is gone). A shared window can be moved by someone else: navigate before *every* capture and check the URL each `shot` prints.
-2. **Set the state** — open the dialog, switch the tab, fill an *unsaved* create form with realistic placeholder text, trigger the empty state by filtering. Use `cdp eval` to click by text or selector. Never Save/Submit/Delete/Send, never toggle real settings (profile `safety`).
+2. **Map, then set the state** — `cdp inventory <run>/inventory-<screen>.json` lists every control, tab, dialog and form on screen (and flags dead links, unnamed and duplicated controls) — use it to choose states instead of guessing. Open dialogs and switch tabs with **`cdp click "text=<label>"`** — it refuses consequential labels (save, delete, send, reset…) and submit buttons, and reports what opened. Use `cdp eval` only for what `click` can't do (typing into an unsaved create form, scrolling a container). Never Save/Submit/Delete/Send, never toggle real settings (profile `safety`).
 3. **Capture** — desktop first: `cdp shot <run>/shots/<screen>-<state>-1440.png 1440x900`. Long views: scroll the *scrolling container* with `cdp eval` and take `-top`, `-mid`, `-bottom`, or use `--full` when the document itself scrolls. Then mobile: `… 390x844`.
 4. **Look** — read every PNG. Note first impressions before measuring: what draws the eye first, what feels wrong.
-5. **Measure** when something looks off — `cdp eval` for `getBoundingClientRect()`, computed padding/margins/gaps, font sizes, contrast colours; `cdp overflow` for stray horizontal scroll and clipping.
+5. **Measure** when something looks off — `cdp measure <sel> <sel>…` gives boxes, padding, margin, gap, type and colour, and the gaps and left-edge deltas between consecutive elements (evidence for L1/L2/L3); `cdp overflow` for stray horizontal scroll and clipping; `cdp shot <file> --clip <sel>` to look closely at one element without reading a whole screen again.
 6. **Health** — `cdp errors 3` once per screen: console errors are findings too.
 7. **Accessibility** — `cdp a11y <run>/a11y-<screen>.json` on primary screens (every screen in a11y mode): measured contrast, names, alt, target sizes, structure, and the keyboard focus order (it presses Tab only — nothing is activated).
 

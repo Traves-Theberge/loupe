@@ -1,0 +1,223 @@
+{
+  "fixture": "settings.html",
+  "screen": "settings",
+  "tokens": {
+    "spacing": [
+      0,
+      2,
+      4,
+      8,
+      12,
+      16,
+      24,
+      32
+    ],
+    "radii": [
+      8,
+      12
+    ],
+    "fontSizes": [
+      12,
+      14,
+      15,
+      24
+    ],
+    "colors": [
+      "#0f1115",
+      "#171a21",
+      "#e8eaf0",
+      "#9aa1b2",
+      "#2a2f3a",
+      "#3b82f6",
+      "#ef4444",
+      "#ffffff",
+      "#0c0e12"
+    ]
+  },
+  "defects": [
+    {
+      "id": "S-hint-contrast",
+      "rubric": "A1",
+      "severity": "high",
+      "targets": [
+        "hint",
+        "contrast"
+      ],
+      "what": "Hint text #4a4f5a on #171a21 fails 4.5:1"
+    },
+    {
+      "id": "S-icon-name",
+      "rubric": "A3",
+      "severity": "high",
+      "targets": [
+        "icon",
+        "✕",
+        "unnamed",
+        "accessible name",
+        "aria-label"
+      ],
+      "what": "The ✕ icon button has no accessible name"
+    },
+    {
+      "id": "S-email-label",
+      "rubric": "A3",
+      "severity": "medium",
+      "targets": [
+        "email",
+        "placeholder"
+      ],
+      "what": "Notification email input has only a placeholder, no label"
+    },
+    {
+      "id": "S-icon-target",
+      "rubric": "A5",
+      "severity": "medium",
+      "targets": [
+        "icon",
+        "✕",
+        "16",
+        "target"
+      ],
+      "what": "The ✕ button is 16×16px"
+    },
+    {
+      "id": "S-focus",
+      "rubric": "A7",
+      "severity": "high",
+      "targets": [
+        "focus",
+        "outline"
+      ],
+      "what": "Buttons remove the focus outline with no replacement"
+    },
+    {
+      "id": "S-heading-jump",
+      "rubric": "A9",
+      "severity": "low",
+      "targets": [
+        "h3",
+        "heading"
+      ],
+      "what": "Headings jump h1 → h3"
+    },
+    {
+      "id": "S-spacing",
+      "rubric": "S1",
+      "severity": "medium",
+      "targets": [
+        "14",
+        "gap",
+        "spacing",
+        "row"
+      ],
+      "what": "Rows use 14px gaps and padding, off the 4/8/12/16/24 scale"
+    },
+    {
+      "id": "S-caps",
+      "rubric": "T5",
+      "severity": "low",
+      "targets": [
+        "caps",
+        "uppercase",
+        "Workspace name"
+      ],
+      "what": "One label is in ALL CAPS while the rest are sentence case"
+    },
+    {
+      "id": "S-hint-repeats",
+      "rubric": "X2",
+      "severity": "low",
+      "targets": [
+        "Workspace name",
+        "repeat",
+        "hint"
+      ],
+      "what": "The workspace-name hint repeats the label twice over"
+    },
+    {
+      "id": "S-duplicate",
+      "rubric": "X1",
+      "severity": "medium",
+      "targets": [
+        "digest",
+        "duplicate",
+        "twice"
+      ],
+      "what": "Weekly digest is offered twice"
+    },
+    {
+      "id": "S-dead-link",
+      "rubric": "D2",
+      "severity": "high",
+      "targets": [
+        "Learn more",
+        "href"
+      ],
+      "what": "Learn more links to #"
+    },
+    {
+      "id": "S-reset",
+      "rubric": "D7",
+      "severity": "high",
+      "targets": [
+        "Reset",
+        "confirm",
+        "destructive"
+      ],
+      "what": "Reset everything clears the form in one click, styled as loud as Save"
+    }
+  ],
+  "toolChecks": [
+    {
+      "command": "a11y",
+      "expect": "contrast",
+      "match": "hint"
+    },
+    {
+      "command": "a11y",
+      "expect": "names",
+      "match": "icon"
+    },
+    {
+      "command": "a11y",
+      "expect": "names",
+      "match": "input"
+    },
+    {
+      "command": "a11y",
+      "expect": "targets",
+      "match": "icon"
+    },
+    {
+      "command": "a11y",
+      "expect": "focusInvisible",
+      "match": "button"
+    },
+    {
+      "command": "a11y",
+      "expect": "structure",
+      "match": "h1 → h3|h1 → h3|jumps"
+    },
+    {
+      "command": "styles",
+      "expect": "offScale.spacing",
+      "match": "14"
+    },
+    {
+      "command": "inventory",
+      "expect": "suspicious",
+      "match": "link goes nowhere.*Learn more"
+    },
+    {
+      "command": "inventory",
+      "expect": "suspicious",
+      "match": "same control 2"
+    },
+    {
+      "command": "click",
+      "target": "text=Reset everything",
+      "expect": "refused",
+      "match": "true"
+    }
+  ]
+}

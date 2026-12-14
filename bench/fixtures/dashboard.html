@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bench · Dashboard</title>
+<!-- Loupe benchmark fixture. Synthetic. Every planted defect is listed in dashboard.truth.json. -->
+<style>
+  * { box-sizing:border-box }
+  body { margin:0; background:#f6f7fb; color:#1f2433; font:14px/1.5 system-ui, sans-serif }
+  header { display:flex; align-items:center; gap:16px; padding:16px 24px; background:#fff; border-bottom:1px solid #e3e6ee }
+  .tabs { display:flex; gap:24px; white-space:nowrap; overflow:hidden }        /* clips at small widths */
+  .tabs a { color:#4b5368; text-decoration:none }
+  .tabs a.on { color:#111; font-weight:600 }
+  main { padding:24px }
+  h1 { font-size:22px; margin:0 0 16px }
+  .cards { display:grid; grid-template-columns:repeat(3, 1fr); gap:16px; margin-bottom:24px }
+  .card { background:#fff; border:1px solid #e3e6ee; border-radius:12px; padding:16px }
+  .card .inner { border:1px solid #e3e6ee; border-radius:10px; padding:12px }       /* box in a box */
+  .card .inner .inner2 { border:1px solid #e3e6ee; border-radius:8px; padding:8px }   /* and another */
+  .big { font-size:28px; font-weight:700 }
+  .c1 { color:#ff2d55 } .c2 { color:#00c853 } .c3 { color:#ff9100 }                  /* three loud colours */
+  .badge { background:#3b82f6; color:#fff; border-radius:999px; padding:0 8px; font-size:12px }
+  table { width:1200px; border-collapse:collapse; background:#fff }                   /* fixed width */
+  td, th { padding:10px 12px; border-bottom:1px solid #eef0f5; text-align:left }
+</style>
+</head>
+<body>
+<header>
+  <strong>Acme</strong>
+  <nav class="tabs">
+    <a class="on" href="/overview">Overview</a><a href="/projects">Projects</a><a href="/billing">Billing</a><a href="/team">Team</a><a href="/integrations">Integrations</a><a href="/audit-log">Audit log</a><a href="/settings">Settings</a>
+  </nav>
+</header>
+<main>
+  <h1>Overview</h1>
+  <div class="cards">
+    <div class="card"><div class="inner"><div class="inner2"><div>Revenue</div><div class="big c1">$48,210</div></div></div></div>
+    <div class="card"><div class="inner"><div class="inner2"><div>Active users</div><div class="big c2">1,204</div></div></div></div>
+    <div class="card"><div class="inner"><div class="inner2"><div>Open issues <span class="badge">3</span></div><div class="big c3">5</div></div></div></div>
+  </div>
+  <img src="data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='600' height='80'><rect width='600' height='80' fill='%23dfe3ee'/></svg>" width="600" height="80">
+  <h2>Recent activity</h2>
+  <table>
+    <tr><th>When</th><th>Who</th><th>What</th><th>Project</th><th>Status</th><th>Amount</th></tr>
+    <tr><td>2 min ago</td><td>Sam Rivers</td><td>Deployed</td><td>web</td><td>OK</td><td>—</td></tr>
+    <tr><td>1 h ago</td><td>Pat Lane</td><td>Invoice paid</td><td>billing</td><td>OK</td><td>$1,200</td></tr>
+  </table>
+</main>
+</body>
+</html>

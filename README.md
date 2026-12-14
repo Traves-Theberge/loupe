@@ -174,6 +174,8 @@ Everything you type is `/loupe:<name>`. Each call's description says what it doe
 | `/loupe:learn-system` | Builds or refreshes the design-system model and shows the drift | no |
 | `/loupe:add-reference <url\|image> [what to borrow]` | Captures, measures and stores a reference | no |
 | `/loupe:gallery` | Opens the live gallery again | no |
+| `/loupe:bench [tools\|agent\|all]` | Benchmarks Loupe itself on planted-defect pages (for working on Loupe) | no |
+| `/loupe:improve [focus]` | Improves Loupe's own skills, rubric and tools — keeps a change only if the benchmark improves | Loupe's own files, on a branch |
 
 ### Internal skills and the agent
 
@@ -200,7 +202,7 @@ Hidden from your slash menu (`user-invocable: false`) — the calls above load t
 
 ### `scripts/cdp.mjs` — the DevTools helper
 
-`node scripts/cdp.mjs [--port 9222] [--page TEXT] <command>` — no dependencies. `LOUPE_PORT`, `LOUPE_PAGE`, `LOUPE_BROWSER` set the defaults.
+`node scripts/cdp.mjs [--port 9222] [--page TEXT] [--viewport WxH] <command>` — no dependencies. `--viewport` runs any command at an emulated size. `LOUPE_PORT`, `LOUPE_PAGE`, `LOUPE_VIEWPORT`, `LOUPE_BROWSER`, `LOUPE_NEVER` set the defaults.
 
 | Command | Does | Used in |
 | --- | --- | --- |
@@ -209,20 +211,40 @@ Hidden from your slash menu (`user-invocable: false`) — the calls above load t
 | `nav <url \| #hash>` | Navigates | Review |
 | `reload` | Reloads and waits for the load | Fix |
 | `wait "<js>" [ms]` | Waits until a condition is true | Review |
-| `shot <file> [WxH] [--full]` | Screenshot at an emulated viewport; waits for load and fonts | Review, Fix |
-| `eval "<js>"` | Runs JavaScript in the page — click, scroll, measure | Review, Elicit |
+| `shot <file> [WxH] [--full] [--clip <sel>]` | Screenshot at an emulated viewport — or cropped to one element; waits for load and fonts | Review, Fix |
+| `eval "<js>"` | Runs JavaScript in the page — for what no command covers | Review |
+| `inventory [out.json]` | Map of the page: headings, landmarks, every control (role, name, size, state), forms, dialogs, tabs — flags dead links, unnamed and duplicated controls | Review, Critique (D, X) |
+| `measure <sel> [<sel> …]` | Box, padding, margin, gap, type, colours, radius per element, and gaps / edge deltas between them | Review, Critique (L) |
+| `click <sel \| text=…>` | Guarded click: refuses save / delete / send / reset… and submit buttons; reports what opened | Review, Critique (D) |
 | `errors [s] [--reload]` | Console errors, warnings, exceptions; exit 1 on errors | Review, Fix |
 | `overflow` | Elements past the viewport or clipped sideways | Review |
 | `styles [out.json] [--tokens system.json]` | Every colour (as hex), size, weight, radius, gap and shadow in view, counted; off-scale values flagged | System, Review |
 | `a11y [out.json] [tabs]` | Contrast against the real background, accessible names, alt text, target sizes, structure, and a Tab-only keyboard pass for focus order and visibility | Review (a11y) |
 | `mark <findings.json> <screen> <out.png> [WxH]` | Draws numbered, severity-coloured outlines on the live page and captures | Summary |
 
-### `scripts/report.mjs` and `scripts/gallery.mjs`
+### The other scripts
 
 | Script | Does |
 | --- | --- |
 | `node scripts/report.mjs <run>/findings.json [--open]` | One run as a self-contained `report.html` — summary, marked shots, findings with evidence and fixes |
 | `node scripts/gallery.mjs [.loupe] [--port 4477] [--no-open]` | The live gallery — newest run, all runs, references; reloads as files change; local only |
+| `node scripts/discover.mjs [repo] [--json out.json]` | Maps a repository's UI in one call — frameworks, scripts, routes, token sources, components, design docs |
+| `node scripts/validate.mjs <findings.json>` | Checks findings against the schema — fields, ids, severities, rubric citations, usable selectors |
+
+## Benchmark and self-improvement
+
+Loupe is measured, not just written. `bench/` holds synthetic pages with **planted defects** and answer keys — a settings page (contrast, unnamed and tiny controls, removed focus, off-scale spacing, a dead link, a duplicated toggle, an unguarded reset…), a dashboard (horizontal overflow, clipped tabs, a wrong count, nested boxes, missing alt…) and a deliberately **clean form** that must come back empty.
+
+| Level | Command | Measures | Cost |
+| --- | --- | --- | --- |
+| **Tools** | `node bench/tools.mjs` | every helper command catches what it must, and nothing on the clean page | free, seconds |
+| **Agent** | `node bench/run.mjs [--fixtures …]` | real `claude -p` audits scored by `bench/score.mjs`: recall, precision, F1, severity agreement, rubric citations, format, false positives on the clean page | model tokens |
+
+Scores accumulate in `bench/history.jsonl`. `/loupe:improve` closes the loop: baseline → find the weakest area (missed defects, false positives, format slips, cost, tool friction) → change one skill, rubric line or tool → re-benchmark → keep it only if the score rises with no regression → log it in `bench/IMPROVEMENTS.md`. It never weakens a safety rule, never special-cases a fixture, and never edits an answer key.
+
+## Reference documentation
+
+[`docs/references.md`](docs/references.md) maps every check and step to its authoritative source — WCAG 2.2 and its Understanding pages, the ARIA Authoring Practices, accessible-name computation, axe rule docs, Nielsen's heuristics, Laws of UX, GOV.UK form patterns, Material / Apple / Fluent guidance, typography and layout references, framework accessibility guides and the DevTools Protocol. Stages read the source when a threshold or behaviour is in doubt and cite it in `evidence.source`; nothing normative is quoted from memory.
 
 ## Files Loupe writes
 
@@ -286,11 +308,12 @@ Built to run against real apps with real data:
 
 ```
 .claude-plugin/       plugin + marketplace manifests
-skills/               calls: look · audit · polish · redesign · fix · verify · a11y · setup · learn-system · add-reference · gallery
+skills/               calls: look · audit · polish · redesign · fix · verify · a11y · setup · learn-system · add-reference · gallery · bench · improve
                       internal: stage-onboard · stage-discover · stage-review · stage-critique · stage-summary · stage-elicit · stage-fix · ground-system · ground-references
 agents/worker.md      loupe:worker
-scripts/              cdp.mjs · report.mjs · gallery.mjs
-docs/                 rubric.md · frameworks.md · summary-format.md
+scripts/              cdp.mjs · report.mjs · gallery.mjs · discover.mjs · validate.mjs
+docs/                 rubric.md · references.md · frameworks.md · summary-format.md
+bench/                fixtures/ · tools.mjs · run.mjs · score.mjs
 templates/loupe.json  project profile template
 assets/               pipeline.svg · example.svg
 ```

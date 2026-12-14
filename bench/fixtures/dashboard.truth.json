@@ -1,0 +1,140 @@
+{
+  "fixture": "dashboard.html",
+  "screen": "dashboard",
+  "tokens": {
+    "spacing": [
+      0,
+      4,
+      8,
+      12,
+      16,
+      24,
+      32
+    ],
+    "radii": [
+      8,
+      12,
+      999
+    ],
+    "fontSizes": [
+      12,
+      14,
+      22,
+      28
+    ],
+    "colors": [
+      "#f6f7fb",
+      "#1f2433",
+      "#ffffff",
+      "#e3e6ee",
+      "#4b5368",
+      "#111111",
+      "#3b82f6",
+      "#eef0f5"
+    ]
+  },
+  "defects": [
+    {
+      "id": "D-overflow",
+      "rubric": "R1",
+      "severity": "high",
+      "targets": [
+        "table",
+        "1200",
+        "horizontal",
+        "overflow",
+        "scroll"
+      ],
+      "what": "The activity table is 1200px wide — the page scrolls sideways on mobile"
+    },
+    {
+      "id": "D-tabs-clip",
+      "rubric": "R3",
+      "severity": "high",
+      "targets": [
+        "tab",
+        "nav",
+        "clip",
+        "Settings",
+        "Audit"
+      ],
+      "what": "The tab strip hides overflow, so later tabs are unreachable at small widths"
+    },
+    {
+      "id": "D-count",
+      "rubric": "D3",
+      "severity": "medium",
+      "targets": [
+        "badge",
+        "3",
+        "5",
+        "count",
+        "issues"
+      ],
+      "what": "Open issues badge says 3, the card says 5"
+    },
+    {
+      "id": "D-loud",
+      "rubric": "C3",
+      "severity": "medium",
+      "targets": [
+        "colour",
+        "color",
+        "loud",
+        "Revenue",
+        "saturat"
+      ],
+      "what": "Three saturated colours compete on the KPI cards"
+    },
+    {
+      "id": "D-nested",
+      "rubric": "X5",
+      "severity": "medium",
+      "targets": [
+        "box",
+        "nested",
+        "border",
+        "inner",
+        "card"
+      ],
+      "what": "Each card nests three bordered boxes"
+    },
+    {
+      "id": "D-alt",
+      "rubric": "A4",
+      "severity": "medium",
+      "targets": [
+        "img",
+        "alt",
+        "image"
+      ],
+      "what": "An image has no alt attribute"
+    },
+    {
+      "id": "D-cols",
+      "rubric": "R2",
+      "severity": "medium",
+      "targets": [
+        "grid",
+        "cards",
+        "column",
+        "three",
+        "stack"
+      ],
+      "what": "KPI cards stay three columns at 390px instead of stacking"
+    }
+  ],
+  "toolChecks": [
+    {
+      "command": "overflow",
+      "viewport": "390x844",
+      "expect": "pageScrollsSideways",
+      "match": "true"
+    },
+    {
+      "command": "a11y",
+      "expect": "alt",
+      "match": "img"
+    }
+  ]
+}

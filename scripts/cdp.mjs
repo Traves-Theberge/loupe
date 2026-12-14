@@ -6,6 +6,7 @@
 //
 // Target selection (flags or env):
 //   --port <n>        DevTools port            (LOUPE_PORT, default 9222)
+//   --viewport WxH    run the command at an emulated viewport (LOUPE_VIEWPORT)
 //   --page <text>     page whose title or URL contains <text> (LOUPE_PAGE;
 //                     default: the first ordinary page)
 //
@@ -22,6 +23,15 @@
 //       restored after. Waits for fonts and lets transitions settle (600 ms).
 //       --full captures the whole scrollable document.
 //   eval "<js>"                 Evaluate in the page (awaits promises), print JSON.
+//   inventory [out.json]        Map of the page: headings, landmarks, every control (role,
+//                               name, size, state), forms, dialogs, tabs, and suspicious
+//                               things (dead links, unnamed or duplicated controls).
+//   measure <sel> [<sel> …]     Box, padding, margin, gap, font, colours, radius per element,
+//                               and the gaps / left-edge deltas between consecutive ones.
+//   click <sel | text=…>        Guarded click: refuses consequential labels (save, delete,
+//                               send, pay, reset… — LOUPE_NEVER overrides) and submit buttons;
+//                               reports the URL and dialogs after. Exit 3 when refused.
+//   shot … --clip <sel>         Crop the screenshot to one element (+16px).
 //   errors [seconds] [--reload] Console errors/warnings and uncaught exceptions
 //                               over a window; exit 1 if any error.
 //   overflow                    Elements past the viewport, or clipped sideways.
@@ -69,6 +79,8 @@ const pageMatch = flag('page', process.env.LOUPE_PAGE ?? '')
 const headless = has('headless')
 const full = has('full')
 const reloadFirst = has('reload')
+const clipSel = flag('clip', '')
+const viewportFlag = flag('viewport', process.env.LOUPE_VIEWPORT ?? '')
 const tokensFlag = flag('tokens', '')
 const flagValue = (name) => (name === 'tokens' ? tokensFlag : '')
 const width = Number(flag('width', 1440))
@@ -81,7 +93,8 @@ const usage = `usage: cdp.mjs [--port N] [--page TEXT] <command>
   pages | nav <url|#hash> | reload | wait "<js>" [ms]
   shot <file> [WxH] [--full] | eval "<js>" | errors [s] [--reload] | overflow
   mark <findings.json> <screen-id> <out.png> [WxH]
-  styles [out.json] [--tokens system.json] | a11y [out.json] [tabs]`
+  styles [out.json] [--tokens system.json] | a11y [out.json] [tabs]
+  inventory [out.json] | measure <sel>… | click <sel|text=…> | shot … --clip <sel>`
 
 if (!mode || mode === 'help' || mode === '--help') {
   console.log(usage)
@@ -191,8 +204,37 @@ const loaded = async (ms = 15000) => {
   return false
 }
 
+// --viewport WxH: run any command at an emulated size (restored afterwards).
+if (viewportFlag && /^\d+x\d+$/.test(viewportFlag) && mode !== 'shot' && mode !== 'mark') {
+  const [w, h] = viewportFlag.split('x').map(Number)
+  await call('Emulation.setDeviceMetricsOverride', { width: w, height: h, deviceScaleFactor: 1, mobile: w < 600 })
+  await wait(350)
+}
+
 try {
-  if (mode === 'a11y') {
+  if (mode === 'inventory') {
+    // A map of the page: what a reviewer would otherwise piece together with eval.
+    const r = await evaluate(`(${inventoryPage.toString()})()`)
+    const outFile = rest.find((a) => a.endsWith('.json'))
+    if (outFile) writeFileSync(outFile, JSON.stringify(r, null, 2))
+    console.log(JSON.stringify(outFile ? { url: r.url, headings: r.headings, landmarks: r.landmarks, counts: r.counts, suspicious: r.suspicious, dialogs: r.dialogs, tabs: r.tabs } : r, null, 1).slice(0, 12000))
+  } else if (mode === 'measure') {
+    // Box, spacing, type and colour for each selector, and the gaps between them in order.
+    const sels = rest.filter((a) => !a.endsWith('.json'))
+    if (!sels.length) throw new Error('measure needs one or more selectors (CSS or text=…)')
+    const r = await evaluate(`(${measureElements.toString()})(${JSON.stringify(sels)})`)
+    console.log(JSON.stringify(r, null, 1))
+  } else if (mode === 'click') {
+    // A guarded click: refuses anything that sounds consequential, reports what changed.
+    const target = rest[0]
+    if (!target) throw new Error('click needs a selector or text=…')
+    const never = (process.env.LOUPE_NEVER || 'save|submit|delete|remove|send|pay|buy|purchase|publish|confirm|sign ?(in|out|up)|log ?(in|out)|reset|clear|forget|wake|stand down|discard|deploy|apply|connect|subscribe|invite|transfer|archive')
+    const r = await evaluate(`(${guardedClick.toString()})(${JSON.stringify(target)}, ${JSON.stringify(never)}, ${JSON.stringify(has('force-safe'))})`)
+    await wait(400)
+    const after = await evaluate(`({ url: location.href, dialogs: [...document.querySelectorAll('[role=dialog],[role=alertdialog],dialog[open]')].filter(d => d.getBoundingClientRect().width).map(d => (d.getAttribute('aria-label') || d.querySelector('h1,h2,h3,[role=heading]')?.textContent || 'dialog').trim().slice(0,60)) })`)
+    console.log(JSON.stringify({ ...r, after }, null, 1))
+    if (r.refused) process.exitCode = 3
+  } else if (mode === 'a11y') {
     // Measured accessibility: contrast, names, alt text, target size,
     // headings and landmarks, language, duplicate ids — then keyboard focus
     // order and visibility by pressing Tab (moves focus only; activates nothing).
@@ -296,7 +338,12 @@ try {
     await evaluate('document.fonts ? document.fonts.ready.then(() => true) : true')
     await wait(600)
     let clip
-    if (full) {
+    if (clipSel) {
+      // Crop to one element (plus 16px), so a detail check reads a small image instead of the whole screen.
+      const b = await evaluate(`(() => { const s = ${JSON.stringify(clipSel)}; let el = null; if (s.startsWith('text=')) { const w = s.slice(5).trim(); for (const e of document.querySelectorAll('body *')) if ((e.textContent||'').trim() === w && (!el || el.contains(e))) el = e } else el = document.querySelector(s); if (!el) return null; el.scrollIntoView({ block: 'nearest' }); const r = el.getBoundingClientRect(); return { x: Math.max(0, r.left - 16), y: Math.max(0, r.top - 16), w: r.width + 32, h: r.height + 32 } })()`)
+      if (!b) throw new Error(`--clip: nothing matches ${clipSel}`)
+      clip = { x: b.x, y: b.y, width: b.w, height: b.h, scale: 1 }
+    } else if (full) {
       const d = await evaluate('({ w: document.documentElement.scrollWidth, h: document.documentElement.scrollHeight })')
       clip = { x: 0, y: 0, width: d.w, height: d.h, scale: 1 }
     }
@@ -344,6 +391,7 @@ try {
   console.error(String(err?.message ?? err))
   process.exitCode = 1
 } finally {
+  if (viewportFlag && mode !== 'shot' && mode !== 'mark') await call('Emulation.clearDeviceMetricsOverride')
   ws.close()
 }
 
@@ -615,7 +663,10 @@ function auditPage() {
   for (const el of controls) {
     if (!visible(el) || el.closest('[aria-hidden="true"]')) continue
     const name = nameOf(el)
-    if (!name) names.push({ path: path(el), role: el.getAttribute('role') || el.tagName.toLowerCase(), placeholderOnly: !!el.getAttribute('placeholder'), sc: '4.1.2' })
+    // A glyph is not a name: "✕", "…", "→" or a lone letter is read aloud as
+    // "multiplication x", "horizontal ellipsis" — say what the control does instead.
+    const symbolOnly = !!name && (/^[\p{P}\p{S}\s]+$/u.test(name) || name.length === 1)
+    if (!name || symbolOnly) names.push({ path: path(el), role: el.getAttribute('role') || el.tagName.toLowerCase(), placeholderOnly: !name && !!el.getAttribute('placeholder'), ...(symbolOnly ? { symbolOnly: name } : {}), sc: '4.1.2' })
     const r = el.getBoundingClientRect()
     const inline = getComputedStyle(el).display === 'inline' && el.closest('p,li,td')
     if (!inline && (r.width < 24 || r.height < 24)) targets.push({ path: path(el), name: name.slice(0, 30), size: `${Math.round(r.width)}×${Math.round(r.height)}`, sc: '2.5.8' })
@@ -666,4 +717,66 @@ function focusInfo() {
     visible: outline || ring || el.matches(':focus-visible') && (outline || ring),
     offscreen: r.bottom < 0 || r.top > innerHeight || r.right < 0 || r.left > innerWidth || !r.width,
   }
+}
+
+// Runs in the page: headings, landmarks, controls (role, name, size, state),
+// forms and their labels, dialogs, tabs, and suspicious things (dead links,
+// unnamed controls, disabled-looking but enabled).
+function inventoryPage() {
+  const vis = (el) => { const r = el.getBoundingClientRect(); const cs = getComputedStyle(el); return r.width > 0 && r.height > 0 && cs.visibility !== 'hidden' && cs.display !== 'none' }
+  const path = (el) => { const b = []; for (let e = el, i = 0; e && e.nodeType === 1 && i < 3; e = e.parentElement, i++) { let s = e.tagName.toLowerCase(); if (e.id) { b.unshift(s + '#' + e.id); break } const c = String(e.className && e.className.baseVal !== undefined ? e.className.baseVal : e.className).split(/\s+/).filter((x) => x && !/[:[\]/]/.test(x)).slice(0, 2); if (c.length) s += '.' + c.join('.'); b.unshift(s) } return b.join(' > ') }
+  const name = (el) => (el.getAttribute('aria-label') || (el.id && document.querySelector(`label[for="${CSS.escape(el.id)}"]`)?.textContent) || el.closest('label')?.textContent || el.textContent || el.getAttribute('title') || el.getAttribute('placeholder') || el.getAttribute('alt') || '').replace(/\s+/g, ' ').trim().slice(0, 60)
+  const headings = [...document.querySelectorAll('h1,h2,h3,h4,h5,h6,[role=heading]')].filter(vis).map((h) => `${h.tagName === 'DIV' ? 'h' + (h.getAttribute('aria-level') || '?') : h.tagName.toLowerCase()} ${h.textContent.replace(/\s+/g, ' ').trim().slice(0, 60)}`)
+  const landmarks = [...document.querySelectorAll('header,nav,main,aside,footer,[role=banner],[role=navigation],[role=main],[role=complementary],[role=contentinfo],[role=search]')].filter(vis).map((l) => l.getAttribute('role') || l.tagName.toLowerCase())
+  const controls = [...document.querySelectorAll('a[href],button,input:not([type=hidden]),select,textarea,[role=button],[role=link],[role=tab],[role=switch],[role=checkbox],[role=radio],[role=menuitem],[role=combobox],[contenteditable=true]')]
+    .filter(vis)
+    .map((el) => { const r = el.getBoundingClientRect(); return { role: el.getAttribute('role') || (el.tagName === 'A' ? 'link' : el.tagName === 'INPUT' ? 'input:' + (el.type || 'text') : el.tagName.toLowerCase()), name: name(el), selector: path(el), size: `${Math.round(r.width)}×${Math.round(r.height)}`, at: `${Math.round(r.left)},${Math.round(r.top)}`, disabled: el.disabled || el.getAttribute('aria-disabled') === 'true' || undefined, pressed: el.getAttribute('aria-pressed') ?? el.getAttribute('aria-selected') ?? el.getAttribute('aria-checked') ?? undefined, href: el.tagName === 'A' ? el.getAttribute('href') : undefined } })
+  const suspicious = []
+  for (const c of controls) {
+    if (c.role === 'link' && (!c.href || c.href === '#' || c.href.startsWith('javascript:'))) suspicious.push({ issue: 'link goes nowhere', ...c })
+    if (!c.name) suspicious.push({ issue: 'no name', ...c })
+  }
+  const seen = {}
+  for (const c of controls) { const k = c.role + '|' + c.name.toLowerCase(); if (c.name) seen[k] = (seen[k] || 0) + 1 }
+  for (const [k, n] of Object.entries(seen)) if (n > 1 && !/^(link|tab)\|/.test(k)) suspicious.push({ issue: `same control ${n}× on screen`, control: k.replace('|', ' “') + '”' })
+  const forms = [...document.querySelectorAll('form, [role=form]')].filter(vis).map((f) => ({ selector: path(f), fields: [...f.querySelectorAll('input:not([type=hidden]),select,textarea')].map((i) => ({ name: name(i), type: i.type || i.tagName.toLowerCase(), required: i.required || undefined })) }))
+  const dialogs = [...document.querySelectorAll('[role=dialog],[role=alertdialog],dialog[open]')].filter(vis).map((d) => (d.getAttribute('aria-label') || d.querySelector('h1,h2,h3,[role=heading]')?.textContent || 'dialog').trim().slice(0, 60))
+  const tabs = [...document.querySelectorAll('[role=tab]')].filter(vis).map((t) => `${t.getAttribute('aria-selected') === 'true' ? '●' : '○'} ${t.textContent.replace(/\s+/g, ' ').trim().slice(0, 30)}`)
+  return { url: location.href, title: document.title, headings, landmarks: [...new Set(landmarks)], counts: { controls: controls.length, links: controls.filter((c) => c.role === 'link').length, buttons: controls.filter((c) => /button/.test(c.role)).length, inputs: controls.filter((c) => /^(input|select|textarea|combobox)/.test(c.role)).length }, controls, forms, dialogs, tabs, suspicious }
+}
+
+// Runs in the page: geometry and style for each selector, plus gaps between consecutive ones.
+function measureElements(sels) {
+  const find = (sel) => { if (sel.startsWith('text=')) { const want = sel.slice(5).trim(); let best = null; for (const el of document.querySelectorAll('body *')) if ((el.textContent || '').trim() === want && (!best || best.contains(el))) best = el; return best } try { return document.querySelector(sel) } catch { return null } }
+  const ctx = document.createElement('canvas').getContext('2d', { willReadFrequently: true })
+  const hex = (c) => { ctx.clearRect(0, 0, 1, 1); ctx.fillStyle = '#000'; ctx.fillStyle = c; ctx.fillRect(0, 0, 1, 1); const d = ctx.getImageData(0, 0, 1, 1).data; return '#' + [d[0], d[1], d[2]].map((x) => x.toString(16).padStart(2, '0')).join('') + (d[3] < 255 ? ` / ${(d[3] / 255).toFixed(2)}` : '') }
+  const four = (cs, p) => ['Top', 'Right', 'Bottom', 'Left'].map((s) => parseFloat(cs[p + s]) || 0).join(' ')
+  const out = []
+  let prev = null
+  for (const sel of sels) {
+    const el = find(sel)
+    if (!el) { out.push({ selector: sel, found: false }); continue }
+    const r = el.getBoundingClientRect()
+    const cs = getComputedStyle(el)
+    const m = { selector: sel, found: true, box: { x: Math.round(r.left), y: Math.round(r.top), w: Math.round(r.width), h: Math.round(r.height) }, padding: four(cs, 'padding'), margin: four(cs, 'margin'), gap: cs.display.includes('flex') || cs.display.includes('grid') ? cs.gap : undefined, font: `${cs.fontSize}/${cs.lineHeight} ${cs.fontWeight}`, color: hex(cs.color), background: hex(cs.backgroundColor), radius: cs.borderRadius, border: parseFloat(cs.borderTopWidth) ? `${cs.borderTopWidth} ${hex(cs.borderTopColor)}` : undefined }
+    if (prev) m.fromPrevious = { vertical: Math.round(r.top - prev.bottom), horizontal: Math.round(r.left - prev.right), leftEdgeDelta: Math.round(r.left - prev.left) }
+    out.push(m)
+    prev = r
+  }
+  return out
+}
+
+// Runs in the page: click one element unless its label sounds consequential.
+function guardedClick(target, never, forceSafe) {
+  let el = null
+  if (target.startsWith('text=')) { const want = target.slice(5).trim().toLowerCase(); for (const c of document.querySelectorAll('a,button,[role=button],[role=tab],[role=menuitem],[role=link],summary,label,[role=option]')) { if ((c.textContent || c.getAttribute('aria-label') || '').trim().toLowerCase() === want) { el = c; break } } }
+  else { try { el = document.querySelector(target) } catch {} }
+  if (!el) return { clicked: false, reason: 'not found', target }
+  const label = (el.getAttribute('aria-label') || el.textContent || el.getAttribute('title') || el.value || '').replace(/\s+/g, ' ').trim()
+  const risky = new RegExp(`\\b(${never})\\b`, 'i')
+  const submits = el.type === 'submit' || (el.tagName === 'BUTTON' && !el.type && el.closest('form'))
+  if ((risky.test(label) || submits) && !forceSafe) return { clicked: false, refused: true, label, reason: submits ? 'submits a form' : 'label sounds consequential — never clicked' }
+  el.scrollIntoView({ block: 'center' })
+  el.click()
+  return { clicked: true, label: label.slice(0, 60) }
 }

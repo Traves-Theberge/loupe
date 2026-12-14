@@ -2,7 +2,7 @@
 
 The checks behind the eight axes. Every finding cites one rule id here (`evidence.rubric`) **in addition to** any project rule or reference trait — the project's own design system always outranks this rubric where they disagree.
 
-Each check says what to look for, the threshold where one exists, and how to measure it (`cdp` = `scripts/cdp.mjs`). Severity guidance: **H** high · **M** medium · **L** low — a default, not a law; context (a primary screen, a destructive action) can raise it.
+Each check says what to look for, the threshold where one exists, and how to measure it (`cdp` = `scripts/cdp.mjs`). The authoritative source for each family of checks is in [`references.md`](references.md) — read it when a threshold or behaviour is in doubt, and cite it as `evidence.source`. Severity guidance: **H** high · **M** medium · **L** low — a default, not a law; context (a primary screen, a destructive action) can raise it.
 
 ---
 

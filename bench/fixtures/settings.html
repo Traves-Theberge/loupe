@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bench · Settings</title>
+<!-- Loupe benchmark fixture. Synthetic. Every planted defect is listed in settings.truth.json. -->
+<style>
+  :root { --bg:#0f1115; --panel:#171a21; --text:#e8eaf0; --muted:#9aa1b2; --line:#2a2f3a; --accent:#3b82f6; --danger:#ef4444; }
+  * { box-sizing:border-box }
+  body { margin:0; background:var(--bg); color:var(--text); font:14px/1.5 system-ui, sans-serif }
+  main { max-width:760px; margin:0 auto; padding:32px 24px }
+  h1 { font-size:24px; margin:0 0 4px }
+  .lede { color:var(--muted); margin:0 0 24px }
+  section { background:var(--panel); border:1px solid var(--line); border-radius:12px; padding:16px; margin-bottom:16px }
+  h3 { font-size:15px; margin:0 0 12px }
+  .row { display:flex; align-items:center; justify-content:space-between; gap:14px; padding:14px 0; border-top:1px solid var(--line) }   /* 14px: off the 4/8/12/16/24 scale */
+  .row:first-of-type { border-top:0 }
+  label { font-weight:600 }
+  .caps { text-transform:uppercase; letter-spacing:.08em; font-size:12px }
+  .hint { color:#4a4f5a; font-size:12px; margin-top:2px }                  /* low contrast on the panel */
+  input[type=text] { width:280px; height:36px; border-radius:8px; border:1px solid var(--line); background:#0c0e12; color:var(--text); padding:0 10px }
+  button { height:36px; border-radius:8px; border:1px solid var(--line); background:transparent; color:var(--text); padding:0 14px; cursor:pointer; outline:none }  /* focus ring removed */
+  button.primary { background:var(--accent); border-color:var(--accent) }
+  button.danger { background:var(--danger); border-color:var(--danger); color:#fff }
+  button.icon { width:16px; height:16px; padding:0; border:0; font-size:12px }   /* tiny, unnamed */
+  .actions { display:flex; gap:8px; justify-content:flex-end; margin-top:8px }
+  a { color:var(--accent) }
+</style>
+</head>
+<body>
+<main>
+  <h1>Workspace settings</h1>
+  <p class="lede">Manage how your workspace behaves.</p>
+
+  <section>
+    <h3>General</h3>
+    <div class="row">
+      <div>
+        <label class="caps" for="ws-name">Workspace name</label>
+        <div class="hint">The workspace name. This is the name of your workspace.</div>
+      </div>
+      <input type="text" id="ws-name" value="Acme Studio">
+    </div>
+    <div class="row">
+      <div><span>Notification email</span></div>
+      <input type="text" placeholder="you@example.com">
+    </div>
+    <div class="row">
+      <div><label>Weekly digest</label><div class="hint">Get a summary every Monday.</div></div>
+      <button class="toggle" aria-pressed="true">On</button>
+    </div>
+    <div class="row">
+      <div><label>Send weekly digest</label><div class="hint">Email me a weekly summary.</div></div>
+      <button class="toggle" aria-pressed="true">On</button>
+    </div>
+  </section>
+
+  <section>
+    <h3>Members</h3>
+    <div class="row">
+      <div><label>Invite link</label><div class="hint">Anyone with the link can join.</div></div>
+      <div style="display:flex;gap:8px;align-items:center">
+        <button>Copy</button>
+        <button class="icon" title="">✕</button>
+      </div>
+    </div>
+    <div class="row">
+      <div><label>Help</label></div>
+      <a href="#">Learn more</a>
+    </div>
+  </section>
+
+  <div class="actions">
+    <button class="danger" onclick="document.querySelectorAll('input').forEach(i=>i.value='')">Reset everything</button>
+    <button class="primary">Save changes</button>
+  </div>
+</main>
+</body>
+</html>

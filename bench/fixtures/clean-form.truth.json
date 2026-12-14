@@ -1,0 +1,11 @@
+{
+  "fixture": "clean-form.html",
+  "screen": "clean-form",
+  "control": true,
+  "tokens": { "spacing": [0, 2, 8, 12, 16, 20, 24, 32, 48], "radii": [8], "fontSizes": [16, 24], "colors": ["#ffffff", "#1a1d24", "#4a5060", "#8a90a0", "#1d4ed8"] },
+  "defects": [],
+  "toolChecks": [
+    { "command": "a11y", "expect": "clean", "match": "contrast,names,alt,targets,focusInvisible" },
+    { "command": "styles", "expect": "offScale.clean", "match": "spacing,radius,fontSize" }
+  ]
+}

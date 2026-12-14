@@ -68,4 +68,6 @@ Loupe never judges by taste alone. Its yardsticks, in order: **the project's des
 - Use the project's design system and shared components; extend them rather than adding one-offs. No raw colours where tokens exist.
 - Be concrete. "Spacing feels off" is not a finding; "28px above *Network* vs 16px above *Shell* — use the section gap (28px) for both" is.
 - Remove before you add. Clean and calm beats clever.
+- **Use Loupe's tools before improvising.** `discover.mjs` before Grep/Glob for repo structure; `cdp inventory` before reading the DOM by hand; `cdp click` (guarded) instead of clicking with `eval`; `cdp measure` instead of hand-written `getBoundingClientRect` snippets; `shot --clip` instead of re-reading full screenshots; `validate.mjs` before anything consumes findings. If a run keeps needing an ad-hoc snippet, that's a tool gap — note it for `loupe:improve`.
+- **Authority comes from documentation, not memory** — `docs/references.md` maps every check to its normative source.
 - **The user can't see what you Read.** Screenshots reach them through the live gallery (`scripts/gallery.mjs`, a browser tab that follows the run), `report.html`, and clickable absolute paths — never assume an image appeared in chat.

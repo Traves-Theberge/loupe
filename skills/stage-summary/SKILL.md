@@ -10,7 +10,7 @@ user-invocable: false
 
 ## 1. Mark the screenshots
 
-For each screen with findings, put the screen back in the same state (Review's steps) and run:
+First `node "${CLAUDE_PLUGIN_ROOT}/scripts/validate.mjs" <run>/findings.json` — don't mark or report an invalid file. Then, for each screen with findings, put the screen back in the same state (Review's steps) and run:
 
 ```
 cdp mark <run>/findings.json <screen-id> <run>/marked/<screen-id>-1440.png 1440x900

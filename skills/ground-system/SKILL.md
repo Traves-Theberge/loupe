@@ -10,7 +10,7 @@ The critique is only as good as its yardstick. This stage writes the yardstick d
 
 ## 1. Read the declared system (code and docs)
 
-Look, in this order, and record where each fact came from:
+Start from `scripts/discover.mjs` (token sources ranked by custom-property count, Tailwind `@theme` files, theme configs, component folders, design docs). Then look, in this order, and record where each fact came from (for the token file *format*, see designtokens.org in `docs/references.md`):
 
 - **Design docs** — the profile's `designDoc`, `DESIGN.md`, `docs/design*`, `STYLEGUIDE*`, Storybook docs (`*.mdx`). Extract every *rule* ("one primary button per group", "labels in sentence case", "never colour as the only signal") verbatim with its source line.
 - **Tokens** — CSS custom properties (`:root`, `@theme`, `[data-theme]`), `tailwind.config.*` (`theme.extend`), `theme.ts`/`tokens.json`/Style Dictionary output, CSS-in-JS theme objects. Capture: colour *roles* (background, surface, text, muted, border, accent, danger, success, warning) with values per theme; the spacing scale; radii; type scale (size / line-height / weight); shadows; motion durations and easings; breakpoints.
