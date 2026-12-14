@@ -26,6 +26,13 @@
 //                               over a window; exit 1 if any error.
 //   overflow                    Elements past the viewport, or clipped sideways.
 //   reload                      Reload and wait for the load to complete.
+//   a11y [out.json] [tabs=40]
+//       Measured accessibility: text contrast against the composited
+//       background (WCAG 1.4.3), controls without accessible names (4.1.2),
+//       images without alt (1.1.1), targets under 24px (2.5.8), headings,
+//       landmarks, lang, duplicate ids — then Tab through the page recording
+//       focus order and stops with no visible focus indicator (2.4.7).
+//       Tab only moves focus; nothing is activated. Exit 1 if anything fails.
 //   styles [out.json] [--tokens system.json]
 //       Sample the computed styles in use on screen — colours, type sizes,
 //       weights, line heights, radii, spacing, shadows — with counts and an
@@ -74,7 +81,7 @@ const usage = `usage: cdp.mjs [--port N] [--page TEXT] <command>
   pages | nav <url|#hash> | reload | wait "<js>" [ms]
   shot <file> [WxH] [--full] | eval "<js>" | errors [s] [--reload] | overflow
   mark <findings.json> <screen-id> <out.png> [WxH]
-  styles [out.json] [--tokens system.json]`
+  styles [out.json] [--tokens system.json] | a11y [out.json] [tabs]`
 
 if (!mode || mode === 'help' || mode === '--help') {
   console.log(usage)
@@ -185,7 +192,43 @@ const loaded = async (ms = 15000) => {
 }
 
 try {
-  if (mode === 'styles') {
+  if (mode === 'a11y') {
+    // Measured accessibility: contrast, names, alt text, target size,
+    // headings and landmarks, language, duplicate ids — then keyboard focus
+    // order and visibility by pressing Tab (moves focus only; activates nothing).
+    const tabs = Number(rest.find((a) => /^\d+$/.test(a)) ?? 40)
+    const report = await evaluate(`(${auditPage.toString()})()`)
+    await evaluate('document.activeElement && document.activeElement.blur && document.activeElement.blur()')
+    const focus = []
+    for (let i = 0; i < tabs; i++) {
+      await call('Input.dispatchKeyEvent', { type: 'keyDown', key: 'Tab', code: 'Tab', windowsVirtualKeyCode: 9 })
+      await call('Input.dispatchKeyEvent', { type: 'keyUp', key: 'Tab', code: 'Tab', windowsVirtualKeyCode: 9 })
+      await wait(60)
+      const f = await evaluate(`(${focusInfo.toString()})()`)
+      if (!f) break
+      if (focus.length && f.path === focus[0].path) { focus.push({ ...f, wrapped: true }); break }
+      focus.push(f)
+    }
+    await evaluate('document.activeElement && document.activeElement.blur && document.activeElement.blur()')
+    report.focus = {
+      stops: focus.length,
+      order: focus.map((f) => `${f.name || '(no name)'} — ${f.path}${f.visible ? '' : '  [NO VISIBLE FOCUS]'}${f.offscreen ? '  [OFF-SCREEN]' : ''}`),
+      invisible: focus.filter((f) => !f.visible && !f.wrapped).map((f) => f.path),
+      offscreen: focus.filter((f) => f.offscreen).map((f) => f.path),
+    }
+    report.summary = {
+      contrastFailures: report.contrast.length,
+      unnamedControls: report.names.length,
+      imagesWithoutAlt: report.alt.length,
+      smallTargets: report.targets.length,
+      focusWithoutIndicator: report.focus.invisible.length,
+      structure: report.structure.length,
+    }
+    const outFile = rest.find((a) => a.endsWith('.json'))
+    if (outFile) writeFileSync(outFile, JSON.stringify(report, null, 2))
+    console.log(JSON.stringify(outFile ? { summary: report.summary, contrast: report.contrast.slice(0, 8), names: report.names.slice(0, 8), focusInvisible: report.focus.invisible.slice(0, 8), structure: report.structure } : report, null, 1).slice(0, 12000))
+    if (Object.values(report.summary).some((n) => n > 0)) process.exitCode = 1
+  } else if (mode === 'styles') {
     // Sample the computed styles actually in use on screen; with --tokens,
     // flag the values that are not on the design system's scales.
     const tokensFile = flagValue('tokens')
@@ -471,4 +514,156 @@ function summariseStyles(r) {
   const s = { url: r.url, fontSize: head(r.fontSize), spacing: head(r.spacing, 12), radius: head(r.radius), color: head(r.color), background: head(r.background) }
   if (r.offScale) s.offScale = Object.fromEntries(Object.entries(r.offScale).map(([k, v]) => [k, v.slice(0, 10).map((x) => `${x.value} x${x.n} (${x.example})`)]))
   return s
+}
+
+// Runs in the page: contrast (against the composited background), accessible
+// names, alt text, target size, headings, landmarks, lang, duplicate ids.
+function auditPage() {
+  const ctx = document.createElement('canvas').getContext('2d', { willReadFrequently: true })
+  const rgba = (c) => {
+    ctx.clearRect(0, 0, 1, 1)
+    ctx.fillStyle = '#000'
+    ctx.fillStyle = c
+    ctx.fillRect(0, 0, 1, 1)
+    const d = ctx.getImageData(0, 0, 1, 1).data
+    return [d[0], d[1], d[2], d[3] / 255]
+  }
+  const over = (top, under) => {
+    const a = top[3] + under[3] * (1 - top[3])
+    if (!a) return [0, 0, 0, 0]
+    return [0, 1, 2].map((i) => (top[i] * top[3] + under[i] * under[3] * (1 - top[3])) / a).concat(a)
+  }
+  const lum = ([r, g, b]) => {
+    const f = (v) => ((v /= 255) <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4)
+    return 0.2126 * f(r) + 0.7152 * f(g) + 0.0722 * f(b)
+  }
+  const ratio = (a, b) => {
+    const [x, y] = [lum(a), lum(b)].sort((p, q) => q - p)
+    return (x + 0.05) / (y + 0.05)
+  }
+  const path = (el) => {
+    const bits = []
+    for (let e = el, i = 0; e && e.nodeType === 1 && i < 3; e = e.parentElement, i++) {
+      let s = e.tagName.toLowerCase()
+      if (e.id) { bits.unshift(s + '#' + e.id); break }
+      const cls = String(e.className && e.className.baseVal !== undefined ? e.className.baseVal : e.className).split(/\s+/).filter((c) => c && !/[:[\]/]/.test(c)).slice(0, 2)
+      if (cls.length) s += '.' + cls.join('.')
+      bits.unshift(s)
+    }
+    return bits.join(' > ')
+  }
+  const visible = (el) => {
+    const r = el.getBoundingClientRect()
+    if (!r.width || !r.height || r.bottom < 0 || r.top > innerHeight || r.right < 0 || r.left > innerWidth) return false
+    const cs = getComputedStyle(el)
+    return cs.visibility !== 'hidden' && cs.display !== 'none' && parseFloat(cs.opacity) > 0.05
+  }
+  const text = (s) => (s || '').replace(/\s+/g, ' ').trim()
+  // Background behind an element: composite ancestors' colours; images/gradients make it unknown.
+  const background = (el) => {
+    const layers = []
+    for (let e = el; e && e.nodeType === 1; e = e.parentElement) {
+      const cs = getComputedStyle(e)
+      if (cs.backgroundImage && cs.backgroundImage !== 'none') return { unknown: true, why: cs.backgroundImage.startsWith('url') ? 'image' : 'gradient', on: path(e) }
+      const c = rgba(cs.backgroundColor)
+      if (c[3] > 0) layers.push(c)
+      if (c[3] >= 0.999) break
+    }
+    let bg = [255, 255, 255, 1]
+    const page = rgba(getComputedStyle(document.documentElement).backgroundColor)
+    if (page[3] > 0) bg = over(page, bg)
+    for (let i = layers.length - 1; i >= 0; i--) bg = over(layers[i], bg)
+    return { color: bg }
+  }
+
+  const contrast = []
+  const unknownBg = []
+  for (const el of document.querySelectorAll('body *')) {
+    if (el.closest('#loupe-overlay')) continue
+    const own = [...el.childNodes].filter((n) => n.nodeType === 3 && n.textContent.trim()).map((n) => n.textContent).join(' ')
+    if (!own.trim() || !visible(el)) continue
+    const cs = getComputedStyle(el)
+    let fg = rgba(cs.color)
+    let opacity = 1
+    for (let e = el; e && e.nodeType === 1; e = e.parentElement) opacity *= parseFloat(getComputedStyle(e).opacity)
+    fg = [fg[0], fg[1], fg[2], fg[3] * opacity]
+    const bg = background(el)
+    if (bg.unknown) { if (unknownBg.length < 15) unknownBg.push({ path: path(el), text: text(own).slice(0, 40), why: bg.why }); continue }
+    const shown = over(fg, bg.color)
+    const r = ratio(shown, bg.color)
+    const size = parseFloat(cs.fontSize)
+    const bold = parseInt(cs.fontWeight, 10) >= 700
+    const large = size >= 24 || (bold && size >= 18.66)
+    const need = large ? 3 : 4.5
+    const disabled = el.closest('[disabled],[aria-disabled="true"]')
+    if (r < need && !disabled) contrast.push({ path: path(el), text: text(own).slice(0, 50), ratio: Math.round(r * 100) / 100, need, size, sc: '1.4.3' })
+  }
+
+  const nameOf = (el) => {
+    const by = el.getAttribute('aria-labelledby')
+    if (by) return text(by.split(/\s+/).map((id) => document.getElementById(id)?.textContent ?? '').join(' '))
+    if (el.getAttribute('aria-label')) return text(el.getAttribute('aria-label'))
+    if (el.id) { const l = document.querySelector(`label[for="${CSS.escape(el.id)}"]`); if (l) return text(l.textContent) }
+    const wrap = el.closest('label'); if (wrap) return text(wrap.textContent)
+    if (/^(input|textarea|select)$/i.test(el.tagName)) return text(el.getAttribute('title') || '')
+    const img = el.querySelector('img[alt]'); if (img && img.alt) return text(img.alt)
+    return text(el.textContent || el.getAttribute('title') || '')
+  }
+  const names = []
+  const targets = []
+  const controls = document.querySelectorAll('a[href],button,input:not([type=hidden]),select,textarea,[role=button],[role=link],[role=checkbox],[role=switch],[role=tab],[role=menuitem],[role=radio],[tabindex]:not([tabindex="-1"])')
+  for (const el of controls) {
+    if (!visible(el) || el.closest('[aria-hidden="true"]')) continue
+    const name = nameOf(el)
+    if (!name) names.push({ path: path(el), role: el.getAttribute('role') || el.tagName.toLowerCase(), placeholderOnly: !!el.getAttribute('placeholder'), sc: '4.1.2' })
+    const r = el.getBoundingClientRect()
+    const inline = getComputedStyle(el).display === 'inline' && el.closest('p,li,td')
+    if (!inline && (r.width < 24 || r.height < 24)) targets.push({ path: path(el), name: name.slice(0, 30), size: `${Math.round(r.width)}×${Math.round(r.height)}`, sc: '2.5.8' })
+  }
+  const alt = [...document.querySelectorAll('img')].filter((i) => visible(i) && !i.hasAttribute('alt') && i.getAttribute('role') !== 'presentation').map((i) => ({ path: path(i), src: (i.currentSrc || i.src).slice(-60), sc: '1.1.1' }))
+
+  const structure = []
+  if (!document.documentElement.lang) structure.push({ issue: 'no lang on <html>', sc: '3.1.1' })
+  if (!document.querySelector('main,[role=main]')) structure.push({ issue: 'no <main> landmark', sc: '1.3.1' })
+  const hs = [...document.querySelectorAll('h1,h2,h3,h4,h5,h6,[role=heading]')].filter(visible)
+  if (!hs.some((h) => h.tagName === 'H1' || h.getAttribute('aria-level') === '1')) structure.push({ issue: 'no h1 on the page', sc: '1.3.1' })
+  let last = 0
+  for (const h of hs) {
+    const lvl = Number(h.getAttribute('aria-level') || h.tagName.slice(1)) || 2
+    if (last && lvl > last + 1) structure.push({ issue: `heading jumps h${last} → h${lvl}`, path: path(h), sc: '1.3.1' })
+    last = lvl
+  }
+  const ids = {}
+  for (const el of document.querySelectorAll('[id]')) ids[el.id] = (ids[el.id] || 0) + 1
+  const dups = Object.entries(ids).filter(([, n]) => n > 1).map(([id]) => id)
+  if (dups.length) structure.push({ issue: `duplicate ids: ${dups.slice(0, 8).join(', ')}`, sc: '4.1.1' })
+
+  return { url: location.href, contrast, unknownBackground: unknownBg, names, alt, targets: targets.slice(0, 40), structure }
+}
+
+// Runs in the page after each Tab: what has focus, whether a focus indicator shows.
+function focusInfo() {
+  const el = document.activeElement
+  if (!el || el === document.body || el === document.documentElement) return null
+  const path = (e) => {
+    const bits = []
+    for (let x = e, i = 0; x && x.nodeType === 1 && i < 3; x = x.parentElement, i++) {
+      let s = x.tagName.toLowerCase()
+      if (x.id) { bits.unshift(s + '#' + x.id); break }
+      const cls = String(x.className && x.className.baseVal !== undefined ? x.className.baseVal : x.className).split(/\s+/).filter((c) => c && !/[:[\]/]/.test(c)).slice(0, 2)
+      if (cls.length) s += '.' + cls.join('.')
+      bits.unshift(s)
+    }
+    return bits.join(' > ')
+  }
+  const cs = getComputedStyle(el)
+  const outline = cs.outlineStyle !== 'none' && parseFloat(cs.outlineWidth) > 0
+  const ring = cs.boxShadow && cs.boxShadow !== 'none'
+  const r = el.getBoundingClientRect()
+  return {
+    path: path(el),
+    name: (el.getAttribute('aria-label') || el.textContent || el.getAttribute('placeholder') || '').replace(/\s+/g, ' ').trim().slice(0, 40),
+    visible: outline || ring || el.matches(':focus-visible') && (outline || ring),
+    offscreen: r.bottom < 0 || r.top > innerHeight || r.right < 0 || r.left > innerWidth || !r.width,
+  }
 }

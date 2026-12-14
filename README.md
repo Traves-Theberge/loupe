@@ -80,7 +80,7 @@ Every request starts with **intent classification** — Loupe works out what you
 | 🎨 **redesign** | "redesign the editor" | … → Elicit **directions** → **Fix ⟲** |
 | 🔧 **fix** | "the save button overflows on mobile" | Review → Fix → Review → Summary |
 | ✅ **verify** | "did my change break anything?" | Review → Critique (diff vs last run) → Summary |
-| ♿ **a11y** | "check accessibility" | audit, with contrast, focus and semantics weighted first |
+| ♿ **a11y** | "check accessibility" | audit with **measured** WCAG 2.2 AA checks on every screen: contrast, names, alt text, target size, keyboard focus order and visibility, structure |
 | 📐 **ground** | "use our design system", "learn from Linear" | build the system model and/or add references |
 
 Say *"just do it"* and Loupe runs autonomously: no questions, every high and medium finding fixed within the cycle cap, a full report at the end.
@@ -97,7 +97,9 @@ Say *"just do it"* and Loupe runs autonomously: no questions, every high and med
 | **5** | **Elicit** | Asks you, with options tied to the marks: fix which findings? which direction? the judgement calls? |
 | **6** | **Fix** | Applies what you approved, rebuilds, re-captures, re-critiques — and loops until clean. Then runs your typecheck, tests and build. |
 
-### The eight axes
+### The eight axes — and the rubric behind them
+
+Each axis is backed by numbered checks in [`docs/rubric.md`](docs/rubric.md) — thresholds, how to measure, default severity — and every finding cites one (`L2`, `A3`…), so two runs judge the same way.
 
 1. **Layout & alignment** — grids, edges, spacing rhythm, stray horizontal scroll, dead space
 2. **Typography & hierarchy** — scale, casing, truncation; does the primary action win?
@@ -191,6 +193,7 @@ scripts/cdp.mjs       DevTools helper — launch, nav, shot, mark, eval, errors,
 scripts/report.mjs    findings.json → report.html (--open shows it)
 scripts/gallery.mjs   the live gallery: a local page that follows the run
 docs/frameworks.md    how to find, reach and reload each framework
+docs/rubric.md        the numbered checks behind every finding (incl. WCAG 2.2 AA)
 templates/loupe.json  project profile template
 ```
 
@@ -208,6 +211,7 @@ node scripts/cdp.mjs [--port 9222] [--page TEXT] <command>
   errors [seconds] [--reload]                  console errors and exceptions
   overflow                                     elements past the viewport or clipped
   styles [out.json] [--tokens system.json]     design values in use; off-scale ones flagged
+  a11y [out.json] [tabs]                       WCAG checks: contrast, names, alt, targets, focus order
 ```
 
 `LOUPE_PORT`, `LOUPE_PAGE` and `LOUPE_BROWSER` set the defaults.

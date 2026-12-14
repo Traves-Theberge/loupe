@@ -7,6 +7,8 @@ description: Loupe stage 3. Judge each captured screen on eight axes (layout, ty
 
 Judge against the project's own design system and the chosen references (from Discovery) first, then general craft. Be harsh and specific; also name what works, briefly. **Cite the yardstick**: a finding about a value names the token or rule it breaks (`spacing scale has 12 and 16, not 14 — system.json`), a finding about style names the reference trait (`Linear ref: 44px rows`).
 
+**Use the rubric.** Load `${CLAUDE_PLUGIN_ROOT}/docs/rubric.md` — numbered checks per axis (L layout, T type, C colour, R responsive, I intent, X complexity, D dead behaviour, S system & references, A accessibility), each with a threshold, a way to measure it and a default severity. Walk it for every screen; cite the rule id in `evidence.rubric`. In **a11y** mode run `cdp.mjs a11y <run>/a11y-<screen>.json` on each screen and turn its results into A-findings (contrast, names, alt, targets, focus order and visibility, structure); on primary screens run it in every audit.
+
 ## The eight axes
 
 1. **Layout & alignment** — broken grids, overlaps, stray horizontal scroll, edges that don't line up, inconsistent padding/margins/gaps, poor balance, dead space.
@@ -46,7 +48,7 @@ Write `<run>/findings.json`:
       "detail": "28px above Network, 16px above Shell.",
       "selector": "section:has(h3:contains('Network'))",
       "fix": "Use the 28px section gap for both.",
-      "evidence": { "rule": "section gap 28px — system.json spacing", "reference": null, "measured": "28 vs 16" },
+      "evidence": { "rubric": "L2", "rule": "section gap 28px — system.json spacing", "reference": null, "measured": "28 vs 16" },
       "status": "open" }
   ]
 }

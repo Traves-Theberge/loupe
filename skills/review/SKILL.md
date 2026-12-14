@@ -15,6 +15,7 @@ description: Loupe stage 2. Capture every in-scope screen of the live app throug
 4. **Look** — read every PNG. Note first impressions before measuring: what draws the eye first, what feels wrong.
 5. **Measure** when something looks off — `cdp eval` for `getBoundingClientRect()`, computed padding/margins/gaps, font sizes, contrast colours; `cdp overflow` for stray horizontal scroll and clipping.
 6. **Health** — `cdp errors 3` once per screen: console errors are findings too.
+7. **Accessibility** — `cdp a11y <run>/a11y-<screen>.json` on primary screens (every screen in a11y mode): measured contrast, names, alt, target sizes, structure, and the keyboard focus order (it presses Tab only — nothing is activated).
 
 ## Let the user watch
 

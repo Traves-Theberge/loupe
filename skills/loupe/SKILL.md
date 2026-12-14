@@ -23,7 +23,7 @@ Read the request (and recent conversation) and pick one **mode**. If two fit, ta
 | **redesign** | "redesign", "rethink", "make a new layout for" | Discovery → Review → Critique → Summary → **Elicit directions** → Fix ⟲ |
 | **fix** | a specific defect: "the button is misaligned", "this overflows on mobile" | Review (that screen) → Fix → Review → Summary |
 | **verify** | "did that break anything", "check after my change", "compare with before" | Review → Critique (diff against the last run) → Summary |
-| **a11y** | "accessibility", "contrast", "keyboard", "screen reader" | as audit, with the accessibility axes weighted first |
+| **a11y** | "accessibility", "contrast", "keyboard", "screen reader" | as audit, with `cdp.mjs a11y` on every screen and the rubric's A-checks (WCAG 2.2 AA) first |
 | **ground** | "use our design system", "learn from Linear", "here's a reference" | `loupe:system` and/or `loupe:references` → Summary |
 
 **Autonomy.** If the user says "just do it", "autonomously", "don't ask", or the request came from a non-interactive run, skip Elicit: fix every high and medium finding within the profile's cycle cap, and report at the end. Otherwise Elicit is a real stop — wait for the answer.
