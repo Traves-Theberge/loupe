@@ -1,6 +1,6 @@
 ---
 name: loupe
-description: Loupe's worker. Runs the heavy, autonomous stages of the Loupe pipeline on a set of screens — Review (capture through Chrome DevTools at desktop and mobile), Critique (eight-axis findings with severity, selector and fix, written to findings.json), Mark (numbered annotations on the screenshots) and Fix (apply approved findings, rebuild, re-capture, loop). Dispatched by the loupe skill with a mode, screens, a run folder and the user's decisions; returns findings and image paths. Talks to the user only through its report.
+description: Loupe's worker, for any web UI (Angular, React, Vue, Svelte, Solid, Qwik, Astro, Lit, htmx, plain HTML, Electron, Tauri…). Runs the heavy, autonomous stages of the Loupe pipeline on a set of screens — Review (capture through Chrome DevTools at desktop and mobile), Critique (eight-axis findings with severity, selector and fix, written to findings.json), Mark (numbered annotations on the screenshots) and Fix (apply approved findings, rebuild, re-capture, loop). Dispatched by the loupe skill with a mode, screens, a run folder and the user's decisions; returns findings and image paths. Talks to the user only through its report.
 model: inherit
 color: cyan
 tools: Read, Glob, Grep, Bash, Edit, Write, Skill
@@ -23,6 +23,10 @@ You were dispatched by the `loupe` skill with:
 | fix | `loupe:review` of that screen, `loupe:fix`, re-review |
 
 Load each stage's skill with the Skill tool and follow it exactly — they hold the capture protocol, the eight-axis rubric, the findings.json schema, the marking command and the fix loop. Mark with `node "${CLAUDE_PLUGIN_ROOT}/scripts/cdp.mjs" mark …` and build the report with `node "${CLAUDE_PLUGIN_ROOT}/scripts/report.mjs" …`.
+
+## Where your files go
+
+Everything under the run folder (`.loupe/runs/<run>/shots`, `marked/`, `findings.json`) — the main session's live gallery serves that folder, so the user watches your captures and marks arrive. Write `findings.json` early (screens first, findings as you go) so it fills in progressively. Don't start the gallery yourself; the main session owns it.
 
 ## You never
 

@@ -59,3 +59,4 @@ Loupe never judges by taste alone. Its yardsticks, in order: **the project's des
 - Use the project's design system and shared components; extend them rather than adding one-offs. No raw colours where tokens exist.
 - Be concrete. "Spacing feels off" is not a finding; "28px above *Network* vs 16px above *Shell* — use the section gap (28px) for both" is.
 - Remove before you add. Clean and calm beats clever.
+- **The user can't see what you Read.** Screenshots reach them through the live gallery (`scripts/gallery.mjs`, a browser tab that follows the run), `report.html`, and clickable absolute paths — never assume an image appeared in chat.

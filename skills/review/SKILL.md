@@ -16,6 +16,10 @@ description: Loupe stage 2. Capture every in-scope screen of the live app throug
 5. **Measure** when something looks off — `cdp eval` for `getBoundingClientRect()`, computed padding/margins/gaps, font sizes, contrast colours; `cdp overflow` for stray horizontal scroll and clipping.
 6. **Health** — `cdp errors 3` once per screen: console errors are findings too.
 
+## Let the user watch
+
+If the gallery is running (Summary §3), shots appear in it as you save them under the run folder — tell the user once, at the start of Review: "Capturing now — watch it fill in at http://127.0.0.1:4477/". For a long review, start the gallery here rather than waiting for Summary.
+
 ## Output
 
 Screenshots under `<run>/shots/`, named `<screen>-<state>[-part]-<width>.png`, and notes per screen (first impressions + measurements) for the critique. Delete any capture that shows a secret (QR codes, keys, tokens) and say so.

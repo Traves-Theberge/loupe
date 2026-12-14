@@ -6,7 +6,7 @@
 
 **Loupe is a design partner for Claude Code.** It opens your running app, takes real screenshots at desktop and phone sizes, marks every problem on them, tells you what it found — then asks what you want before it touches your UI.
 
-<sub>Screens, forms, editors, settings pages, dashboards — any web UI: React · Vue · Svelte · plain HTML · Electron</sub>
+<sub>Screens, forms, editors, settings, dashboards — any interface that renders in Chromium:<br>Angular · React · Next · Remix · Vue · Nuxt · Svelte · SvelteKit · Solid · Qwik · Astro · Preact · Lit · Ember · htmx · plain HTML · Electron · Tauri · Ionic · Flutter web · Storybook</sub>
 
 </div>
 
@@ -52,6 +52,21 @@ Each reference is captured and measured, and you confirm what to **borrow** and 
 | **Craft** | WCAG contrast, alignment, hierarchy, the eight axes | Everything else — always named |
 
 A difference from a reference you didn't ask to borrow is never a finding.
+
+## You see what Loupe sees
+
+Claude Code is a terminal — it can't draw images, and the screenshots Loupe reads are visible to Loupe, not to you. So Loupe never says "see the screenshot above". It shows its work where images render:
+
+- 🖥️ **A live gallery in your browser.** On the first run Loupe starts a tiny local server (`127.0.0.1:4477`, `.loupe/` only) and opens it. The tab **follows the run**: screenshots appear as they're captured, then the numbered marks, then the findings beside them. Leave it open; every later run shows up there.
+- 📄 **`report.html`** in each run folder — the same page as a file, to keep or share.
+- 🔗 **Clickable paths** in chat for every marked image, and findings referred to by number (F3) so chat and marks line up.
+- ❓ **Questions that point at the picture.** Before asking anything, Loupe makes sure the gallery is open, and each question says where to look: *"In the Loupe tab (Settings · Safety), F1–F4 are spacing…"*.
+
+On a remote or headless machine where no browser can open, Loupe says so and falls back to the report file and paths.
+
+## Works with any framework
+
+Loupe judges the rendered page, so the framework only changes how it starts the app, finds routes and tokens, and sees a change land. [`docs/frameworks.md`](docs/frameworks.md) covers Angular (Material themes), Solid / SolidStart, React / Next / Remix, Vue / Nuxt, Svelte / SvelteKit, Qwik, Astro, Preact, Lit and web components (shadow DOM), Ember, server-rendered apps with htmx (Rails, Django, Laravel, Phoenix), plain HTML, Electron, Tauri, Capacitor / Ionic, Flutter web (canvas rendering) and Storybook — the best way to review a design system one state at a time.
 
 ## How it works
 
@@ -102,7 +117,7 @@ Say *"just do it"* and Loupe runs autonomously: no questions, every high and med
 
 > The repository is private — your GitHub credentials need read access.
 
-**Needs:** Node 22+ (no npm dependencies) and a Chromium-based target with a DevTools port — your dev server plus Loupe's own `launch`, Electron started with `--remote-debugging-port=9222`, or a Chrome started the same way.
+**Needs:** Node 22+ (no npm dependencies), Chrome / Chromium / Edge, and your app running — any dev server (Loupe opens a browser on it with `launch`), Electron started with `--remote-debugging-port=9222`, or a Chrome started the same way.
 
 ## Use
 
@@ -173,7 +188,9 @@ skills/fix/           6 · apply, re-capture, loop, verify
 agents/loupe.md       the worker for heavy review / critique / fix runs
 commands/             /loupe:review, /loupe:init, /loupe:system, /loupe:reference
 scripts/cdp.mjs       DevTools helper — launch, nav, shot, mark, eval, errors, overflow
-scripts/report.mjs    findings.json → report.html
+scripts/report.mjs    findings.json → report.html (--open shows it)
+scripts/gallery.mjs   the live gallery: a local page that follows the run
+docs/frameworks.md    how to find, reach and reload each framework
 templates/loupe.json  project profile template
 ```
 
@@ -194,6 +211,11 @@ node scripts/cdp.mjs [--port 9222] [--page TEXT] <command>
 ```
 
 `LOUPE_PORT`, `LOUPE_PAGE` and `LOUPE_BROWSER` set the defaults.
+
+```text
+node scripts/gallery.mjs [.loupe] [--port 4477] [--no-open]   live gallery of runs and references
+node scripts/report.mjs <run>/findings.json [--open]          one run as a self-contained page
+```
 
 ## License
 

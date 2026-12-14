@@ -23,7 +23,7 @@ Use AskUserQuestion when available; each question must stand on its own.
 3. **The feel** — the direction they're after, multi-select: *calm & minimal* · *dense & powerful* · *friendly & warm* · *bold & expressive* · *native-app polish* — and anything that bugs them today (free text via "Other").
 4. **References** — products whose UI they'd like this to learn from. Offer 3–4 well-known, public exemplars *suited to the screens they picked* (see the list below) plus "I'll paste a link or image" and "No references". Recommend the one closest to their stated feel.
 
-Then, for each reference chosen: capture and measure it with **`loupe:references`** (separate headless browser, public pages only), show the screenshot, and confirm **what to borrow / avoid** in one short follow-up — offer the traits you observed as options.
+Then, for each reference chosen: capture and measure it with **`loupe:references`** (separate headless browser, public pages only), and **show it to the user** — start the gallery (Summary §3; references appear under `/refs/<slug>/`) or open the image with `report.mjs`-style `--open` — then confirm **what to borrow / avoid** in one short follow-up, offering the traits you observed as options.
 
 Optionally a last check, only if unclear from the code: **constraints** — "anything that must not change?" (brand colours, a layout the team loves, a component library), and whether Loupe may start the app itself.
 

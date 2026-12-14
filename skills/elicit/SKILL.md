@@ -7,6 +7,8 @@ description: Loupe stage 5. Get the user's direction before changing their UI �
 
 The user decides; you make deciding easy. Ask few, sharp questions, each standing on its own (the user may only see the question dialog).
 
+**Make sure they can see what they're deciding on.** Before asking, the gallery must be open (Summary §3) — a question about "F3" is meaningless if the marked screenshot isn't in front of them. Start each question with where to look: *"In the Loupe tab (Settings · Safety), F1–F4 are spacing…"*. For direction choices, put each variant's screenshot in the run folder first so it shows in the gallery, and name it in the option.
+
 ## What to ask
 
 1. **What to fix** — group findings into 2–4 themes ("Spacing & alignment: F1, F4, F7", "Dead buttons: F2, F9"), multi-select, with a recommended default (all highs and mediums). Name the screen and the mark numbers in each option so the user can match them to the marked images.
