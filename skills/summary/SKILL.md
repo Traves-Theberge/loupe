@@ -37,17 +37,8 @@ The user **cannot see images in a terminal**: Claude Code shows text, and the sc
 
 If the client *does* render images inline (e.g. a desktop or IDE surface that displays Markdown images), you may also embed `![F3 · Settings](file:///…/marked/settings-1440.png)`, but always alongside the gallery and paths — never instead of them.
 
-## 4. Tell the user, in chat
+## 4. Tell the user, in chat — in the standard format
 
-Keep it short and visual:
-
-- **One line**: mode, screens covered, counts by severity.
-- **What works** — one or two lines.
-- **Top findings** — the highs, then the most visible mediums: `F3 · high · Settings › Keys — Clear deletes the key with no confirm`. At most ~8; the rest are in the report.
-- **Where to look** — "Open in your browser: http://127.0.0.1:4477/ (live)" plus the report link; then each screen that matters with its marked-image path. Refer to findings by their number (F3) so the user can match chat to marks.
-- **Over-complexity & dead behaviour** — called out separately; these are often the biggest wins.
-- **System drift** — how far the screen strays from the design system (off-scale values, one-off components), as a count and the worst examples.
-- **Against your references** — when references were in play, put the reference image beside the marked shot and list the *borrow* traits that are missing.
-- After a Fix cycle: **before → after** per screen, what changed, what's left.
+Use the templates in `${CLAUDE_PLUGIN_ROOT}/docs/summary-format.md` exactly: **§2 Findings summary** after a critique, **§3 After a fix cycle** after Fix, **§4 Verify result** in verify mode. Same headings, same order, the standard finding line (`F3 · high · A3 · Settings › Keys — …`), the "Open:" block first, absolute image paths last. Optional sections appear only when they have content. No preamble, no closing recap.
 
 Then go to Elicit (unless the mode skips it).

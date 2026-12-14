@@ -45,15 +45,19 @@ Each stage has its own skill. Load it when you reach the stage; follow it; hand 
 
 Review, Critique and Fix are heavy (many screenshots, many edits). For more than a couple of screens, hand them to the **`loupe` agent** (`loupe:loupe`) with: the mode, the screens, the run folder, the user's words, and decisions so far. It returns `findings.json` and screenshot paths. Discovery, Summary and Elicit stay with you in the main conversation — they talk to the user. Several screens can be reviewed by parallel agents if they touch different files; never let two agents edit the same file.
 
-## 4. Runs and memory
+## 4. One reporting format
+
+Everything said to the user — staging plan, findings summary, after-fix result, verify result, onboarding recap, questions — follows `${CLAUDE_PLUGIN_ROOT}/docs/summary-format.md`. Same headings, same order, the same finding line (`F3 · high · A3 · Settings › Keys — …`), the "Open:" block first. Consistency is the point: a user who has read one Loupe summary can read them all.
+
+## 5. Runs and memory
 
 Every run lives in `.loupe/runs/<YYYYMMDD-HHMM>-<slug>/` (shots folder from the profile otherwise): `shots/`, `marked/`, `findings.json`, `decisions.json`, `report.html`. `.loupe/decisions.json` at the root keeps standing preferences the user has stated ("no red when off", "keep the delete checkbox") — read it in Discovery and never re-propose what was declined.
 
-## 5. Grounding
+## 6. Grounding
 
 Loupe never judges by taste alone. Its yardsticks, in order: **the project's design system** (`.loupe/system.json`, built by `loupe:system` from tokens, components and design docs, checked against what the live app renders), **the user's references** (`.loupe/references/`, each with what to borrow and what to avoid), then **general craft** (contrast, alignment, hierarchy). Every finding cites which one it rests on. A difference from a reference the user didn't ask to borrow is not a finding.
 
-## 6. Ground rules
+## 7. Ground rules
 
 - Obey the project profile's `safety` over everything: no Save/Submit/Delete/Send/Pay, no toggling real settings, no typing into live message boxes, no starting or restarting an app you weren't allowed to, no commits or pushes.
 - Use the project's design system and shared components; extend them rather than adding one-offs. No raw colours where tokens exist.

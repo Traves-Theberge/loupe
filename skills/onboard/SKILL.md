@@ -64,4 +64,4 @@ Pick by the user's feel too: *calm & minimal* → Linear, Vercel; *dense & power
 
 ## Finish
 
-A short recap — task, screens, feel, references (with their images), constraints — and the next step, which is usually to start the run they asked for right away ("Starting the polish of Settings now"). Later runs read the brief in Discovery: the *feel* and *references* steer the critique, the *constraints* are never proposed against.
+The **onboarding recap** in the standard format (`${CLAUDE_PLUGIN_ROOT}/docs/summary-format.md` §5) — task, screens, feel, references with what to borrow and avoid, constraints, the design-system digest — and the next step, which is usually to start the run they asked for right away ("Starting the polish of Settings now"). Later runs read the brief in Discovery: the *feel* and *references* steer the critique, the *constraints* are never proposed against.

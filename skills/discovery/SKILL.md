@@ -1,6 +1,6 @@
 ---
 name: discovery
-description: Loupe stage 1. Learn the project and reach the live app before judging anything — read the loupe profile and standing decisions, the design system and shared components, the routes, connect to the DevTools page, and list the screens and states in scope.
+description: Loupe stage 1 — staging a run. Take this run's instructions and any references the user attaches, load the brief, design system and standing decisions, identify the framework and routes, reach the live app, and confirm the screens and states in scope before anything is captured.
 ---
 
 # Discovery
@@ -9,6 +9,11 @@ Goal: know what "good" means *in this project* and be able to put any in-scope s
 
 ## Steps
 
+0. **Stage this run.** Every run starts from what the user gives *now*, on top of the brief:
+   - **Instructions** — their words for this run ("only the editors", "focus on density", "ignore the chat"), written verbatim to `<run>/run.json` as `instructions`. They override the brief for this run.
+   - **Attached references** — any URL or image they paste or name ("like this: …", a screenshot, a Figma export). Capture each with **`loupe:references`** and list it in `run.json` → `references`; ask whether it should also be kept for future runs (added to the brief) or used for this run only.
+   - **Scope** — the screens and states, from their words or the brief.
+   If the request is vague ("make it better"), ask one question that offers the brief's screens, the feel, and "attach a reference". Then show the **staging plan** (`docs/summary-format.md` §1 — five lines) and start.
 1. **Profile and brief.** Read `.claude/loupe.json` and `.loupe/brief.json` (task, screens, feel, references, constraints — from onboarding). No brief → run `loupe:onboard` first. Read `.loupe/decisions.json` (standing preferences) if present. The brief's *feel* and *references* steer the critique; its *constraints* are never proposed against.
 2. **Ground it.**
    - *Design system* — load `.loupe/system.json` / `system.md`. Missing, or older than the token files and design doc → run the **`loupe:system`** skill first. This is the yardstick: scales, colour roles, components, rules with sources.
@@ -21,4 +26,4 @@ Goal: know what "good" means *in this project* and be able to put any in-scope s
 
 ## Output
 
-The run folder created, `scope.md`, and a short note of the rules you extracted (they go into the critique). In **discover** mode, go straight to Summary with the screen map.
+The run folder created with `run.json` (mode, request, instructions, references for this run) and `scope.md`, and a short note of the rules you extracted (they go into the critique). In **discover** mode, go straight to Summary with the screen map.

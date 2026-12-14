@@ -5,7 +5,7 @@ description: Loupe stage 3. Judge each captured screen on eight axes (layout, ty
 
 # Critique
 
-Judge against the project's own design system and the chosen references (from Discovery) first, then general craft. Be harsh and specific; also name what works, briefly. **Cite the yardstick**: a finding about a value names the token or rule it breaks (`spacing scale has 12 and 16, not 14 — system.json`), a finding about style names the reference trait (`Linear ref: 44px rows`).
+Judge against this run's instructions (`run.json`), then the project's own design system and the chosen references — the brief's and any attached to this run — first, then general craft. Be harsh and specific; also name what works, briefly. **Cite the yardstick**: a finding about a value names the token or rule it breaks (`spacing scale has 12 and 16, not 14 — system.json`), a finding about style names the reference trait (`Linear ref: 44px rows`).
 
 **Use the rubric.** Load `${CLAUDE_PLUGIN_ROOT}/docs/rubric.md` — numbered checks per axis (L layout, T type, C colour, R responsive, I intent, X complexity, D dead behaviour, S system & references, A accessibility), each with a threshold, a way to measure it and a default severity. Walk it for every screen; cite the rule id in `evidence.rubric`. In **a11y** mode run `cdp.mjs a11y <run>/a11y-<screen>.json` on each screen and turn its results into A-findings (contrast, names, alt, targets, focus order and visibility, structure); on primary screens run it in every audit.
 

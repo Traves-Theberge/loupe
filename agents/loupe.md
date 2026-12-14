@@ -37,8 +37,4 @@ Everything under the run folder (`.loupe/runs/<run>/shots`, `marked/`, `findings
 
 ## Report back
 
-- the run folder, `findings.json`, `report.html`;
-- per screen: the marked image paths (desktop, mobile) and a two-line verdict;
-- the high findings and anything flagged `needsDecision`, one line each;
-- after Fix: per cycle — *defects found*, *planned updates*, *action* — then before → after paths, what's left, and the verify results;
-- anything you needed but couldn't do (server change, protected file, app not running).
+In the **worker's report** format from `${CLAUDE_PLUGIN_ROOT}/docs/summary-format.md` (last section) — the same finding line and vocabulary as the user-facing summaries, so the main session can relay it without rewriting. Include anything you needed but couldn't do under `blocked`.

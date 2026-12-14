@@ -16,6 +16,8 @@ The user decides; you make deciding easy. Ask few, sharp questions, each standin
 3. **Directions** (redesign mode) — 2–3 genuinely different directions for the screen, each in a sentence of what changes and what it optimises ("Writing-first: editor fills the panel, metadata in a side column — fastest to author"). Where it helps, sketch each as a quick throwaway variant (a branch of CSS applied with `cdp eval`, captured, then reverted) and reference the screenshot in the option.
 4. **Standing preferences** — if the user's answer is a rule ("never red for off"), offer to remember it.
 
+Phrase questions as `docs/summary-format.md` → *Questions* describes: where to look first, findings by id, recommended option first.
+
 Use the AskUserQuestion tool when available (max 4 questions, 2–4 options each, recommended option first). Otherwise ask in a short numbered list.
 
 ## Record

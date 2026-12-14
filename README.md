@@ -4,113 +4,38 @@
 
 ### Look closely. Critique honestly. Fix what you agree on.
 
-**Loupe is a design partner for Claude Code.** It opens your running app, takes real screenshots at desktop and phone sizes, marks every problem on them, tells you what it found — then asks what you want before it touches your UI.
+**Loupe is a design partner for Claude Code.** It opens your running app, takes real screenshots at desktop and phone sizes, marks every problem on them, shows you the result in your browser — and asks what you want before it touches your UI.
 
-<sub>Screens, forms, editors, settings, dashboards — any interface that renders in Chromium:<br>Angular · React · Next · Remix · Vue · Nuxt · Svelte · SvelteKit · Solid · Qwik · Astro · Preact · Lit · Ember · htmx · plain HTML · Electron · Tauri · Ionic · Flutter web · Storybook</sub>
+<sub>Any interface that renders in Chromium — Angular · React · Next · Remix · Vue · Nuxt · Svelte · SvelteKit · Solid · Qwik · Astro · Preact · Lit · Ember · htmx · plain HTML · Electron · Tauri · Ionic · Flutter web · Storybook</sub>
 
 </div>
 
 <br>
 
 <p align="center">
-  <img src="assets/pipeline.svg" alt="Loupe's pipeline: your request is classified into a mode, then Discovery, Review, Critique, Summary and Elicit run, you decide what to fix, and Fix loops back to Review until the screens are clean" width="100%">
+  <img src="assets/pipeline.svg" alt="Loupe's pipeline: your request is classified into a mode; grounded in your design system and references, it runs Discovery, Review, Critique, Summary and Elicit; you decide what to fix; Fix loops back to Review until the screens are clean" width="100%">
 </p>
+
+## Contents
+
+[Why](#why) · [Quick start](#quick-start) · [The pipeline](#the-pipeline) · [Modes](#modes--intent-routing) · [Grounding](#grounding--design-system-and-references) · [Seeing the work](#seeing-the-work) · [The rubric](#the-rubric) · [Tools](#tools) · [Files](#files-loupe-writes) · [Project profile](#project-profile--claudeloupejson) · [Frameworks](#frameworks) · [Safety](#safety) · [Repository](#repository)
 
 ## Why
 
-Code review can't see a UI. A component can pass every test and still have a button that does nothing, a field that's 4px off the grid, a label in shouting caps, and three lines of helper text saying the same thing twice. You find these by **looking** — so Loupe looks:
+Code review can't see a UI. A component can pass every test and still have a button that does nothing, a field 4px off the grid, a label in shouting caps, three lines of helper text saying the same thing twice, and grey-on-grey text nobody can read. You find these by **looking** — so Loupe looks.
 
-- 📸 **It works from the real thing.** Live screenshots through Chrome DevTools, at `1440 × 900` and `390 × 844`, every state and the full scroll.
-- 🎯 **It shows, not tells.** Each finding is a numbered mark on the screenshot, with a severity and a fix you could ship today.
-- 🧭 **You stay in charge.** It summarises, then asks — which findings, which direction — and remembers what you said no to.
-- 📐 **It's grounded, not opinionated.** Every finding cites your design system — tokens, components, written rules, checked against what the app actually renders — or a reference you chose, or a named craft rule.
-- 🔁 **It checks its own work.** After fixing, it re-captures and re-critiques, and loops until the screen is clean.
-
-<br>
+- 📸 **Real screenshots** of the running app through Chrome DevTools — every screen in scope, every meaningful state, desktop and mobile.
+- 🎯 **Shows, not tells** — every finding is a numbered mark on the screenshot, with a severity, the evidence and a fix you could ship today.
+- 📐 **Grounded** — each finding cites your design system, a reference you chose, or a numbered rubric check. Not taste.
+- ♿ **Measured accessibility** — contrast, names, focus order and target sizes computed on the live page, mapped to WCAG 2.2 AA.
+- 🧭 **You decide** — it summarises in your browser, asks which findings and which direction, and remembers what you said no to.
+- 🔁 **It checks its own work** — after fixing it re-captures and re-critiques, looping until clean.
 
 <p align="center">
   <img src="assets/example.svg" alt="Example Loupe summary: a profile settings screen with four numbered marks, beside the four findings with severity and fixes" width="100%">
 </p>
 
-## First run: a two-minute brief
-
-The first time you use Loupe in a project it doesn't start judging — it asks what it should be aiming at. After a quick look at your code and your main screen, one short round of questions:
-
-1. **The task** — find what's wrong · make it clean and polished · rethink a screen · fix something specific · check accessibility
-2. **Where** — the screens that matter, from your routes
-3. **The feel** — calm & minimal · dense & powerful · friendly & warm · bold · native-app polish — and what bugs you today
-4. **References** — products to learn from, with exemplars suggested for *your* kind of screen (settings → Linear, Vercel, GitHub; forms → Stripe Checkout, Notion; dashboards → Vercel, Stripe, Grafana…), or your own link or image
-
-Each reference is captured and measured, and you confirm what to **borrow** and what to **avoid**. Loupe builds a model of your design system, then writes `.loupe/brief.json` — every later run starts from it. Say *"just do it"* and it infers the brief silently instead.
-
-## Grounded in your design system and your references
-
-| Yardstick | Where it comes from | How it's used |
-| --- | --- | --- |
-| **Design system** — `.loupe/system.json` | Your tokens (CSS variables, Tailwind theme, theme files), shared components and their variants, and the rules in your design docs — **reconciled with what the live app renders** (`cdp.mjs styles` samples every colour, size, radius and gap on screen) | Off-scale values become findings with counts and example elements: *"14px gap ×16 — your scale has 12 and 16"* |
-| **References** — `.loupe/references/` | Pages or images you point at (`/loupe:reference <url\|image>`), captured at your viewports, measured, with **borrow / avoid** lists | Gaps against the *borrow* list become findings; redesign directions are anchored in them; the report shows them side by side |
-| **Craft** | WCAG contrast, alignment, hierarchy, the eight axes | Everything else — always named |
-
-A difference from a reference you didn't ask to borrow is never a finding.
-
-## You see what Loupe sees
-
-Claude Code is a terminal — it can't draw images, and the screenshots Loupe reads are visible to Loupe, not to you. So Loupe never says "see the screenshot above". It shows its work where images render:
-
-- 🖥️ **A live gallery in your browser.** On the first run Loupe starts a tiny local server (`127.0.0.1:4477`, `.loupe/` only) and opens it. The tab **follows the run**: screenshots appear as they're captured, then the numbered marks, then the findings beside them. Leave it open; every later run shows up there.
-- 📄 **`report.html`** in each run folder — the same page as a file, to keep or share.
-- 🔗 **Clickable paths** in chat for every marked image, and findings referred to by number (F3) so chat and marks line up.
-- ❓ **Questions that point at the picture.** Before asking anything, Loupe makes sure the gallery is open, and each question says where to look: *"In the Loupe tab (Settings · Safety), F1–F4 are spacing…"*.
-
-On a remote or headless machine where no browser can open, Loupe says so and falls back to the report file and paths.
-
-## Works with any framework
-
-Loupe judges the rendered page, so the framework only changes how it starts the app, finds routes and tokens, and sees a change land. [`docs/frameworks.md`](docs/frameworks.md) covers Angular (Material themes), Solid / SolidStart, React / Next / Remix, Vue / Nuxt, Svelte / SvelteKit, Qwik, Astro, Preact, Lit and web components (shadow DOM), Ember, server-rendered apps with htmx (Rails, Django, Laravel, Phoenix), plain HTML, Electron, Tauri, Capacitor / Ionic, Flutter web (canvas rendering) and Storybook — the best way to review a design system one state at a time.
-
-## How it works
-
-Every request starts with **intent classification** — Loupe works out what you're actually asking for and runs only the stages that need to happen.
-
-| Mode | When you say… | What runs |
-| --- | --- | --- |
-| 🗺️ **discover** | "what screens are there?", "set up loupe" | Discovery → Summary |
-| 🔎 **audit** | "review the settings page", "what's wrong with this?" | Discovery → Review → Critique → Summary → Elicit |
-| ✨ **polish** | "make it clean and polished" | … → Elicit → **Fix ⟲** |
-| 🎨 **redesign** | "redesign the editor" | … → Elicit **directions** → **Fix ⟲** |
-| 🔧 **fix** | "the save button overflows on mobile" | Review → Fix → Review → Summary |
-| ✅ **verify** | "did my change break anything?" | Review → Critique (diff vs last run) → Summary |
-| ♿ **a11y** | "check accessibility" | audit with **measured** WCAG 2.2 AA checks on every screen: contrast, names, alt text, target size, keyboard focus order and visibility, structure |
-| 📐 **ground** | "use our design system", "learn from Linear" | build the system model and/or add references |
-
-Say *"just do it"* and Loupe runs autonomously: no questions, every high and medium finding fixed within the cycle cap, a full report at the end.
-
-### The stages
-
-| | Stage | What happens |
-| --- | --- | --- |
-| **0** | **Onboard** | First run only: the brief — task, screens, feel, references, constraints. |
-| **1** | **Discovery** | Loads the brief, the design-system model and the matching references, your routes — and connects to the live app. |
-| **2** | **Review** | Screenshots every screen in scope, in every meaningful state, desktop and mobile. Measures what looks off. Checks the console. |
-| **3** | **Critique** | Judges each shot on eight axes, cites the rule or reference behind each finding, and writes `findings.json` — severity, the element, the evidence, and a concrete fix. |
-| **4** | **Summary** | Draws numbered marks on the screenshots, builds `report.html`, and leads with what matters most. |
-| **5** | **Elicit** | Asks you, with options tied to the marks: fix which findings? which direction? the judgement calls? |
-| **6** | **Fix** | Applies what you approved, rebuilds, re-captures, re-critiques — and loops until clean. Then runs your typecheck, tests and build. |
-
-### The eight axes — and the rubric behind them
-
-Each axis is backed by numbered checks in [`docs/rubric.md`](docs/rubric.md) — thresholds, how to measure, default severity — and every finding cites one (`L2`, `A3`…), so two runs judge the same way.
-
-1. **Layout & alignment** — grids, edges, spacing rhythm, stray horizontal scroll, dead space
-2. **Typography & hierarchy** — scale, casing, truncation; does the primary action win?
-3. **Colour, contrast & polish** — WCAG AA, tokens, radii, shadows, one loud thing at a time
-4. **Responsiveness & clipping** — what breaks at 390px
-5. **Intent & completeness** — your request, your feedback, your standing decisions
-6. **Over-complexity** — more controls, boxes, lines or helper text than the job needs
-7. **Dead behaviour** — buttons that do nothing, links to nowhere, wrong counts, impossible states
-8. **System & reference fit** — off-scale values, one-off components, broken rules, missing *borrow* traits
-
-## Install
+## Quick start
 
 ```text
 /plugin marketplace add Traves-Theberge/loupe
@@ -119,33 +44,198 @@ Each axis is backed by numbered checks in [`docs/rubric.md`](docs/rubric.md) —
 
 > The repository is private — your GitHub credentials need read access.
 
-**Needs:** Node 22+ (no npm dependencies), Chrome / Chromium / Edge, and your app running — any dev server (Loupe opens a browser on it with `launch`), Electron started with `--remote-debugging-port=9222`, or a Chrome started the same way.
-
-## Use
+Then, in any project with a running app:
 
 ```text
-/loupe:init                                   # the first-run brief: task, screens, feel, references
-/loupe:system                                 # build / refresh the design-system model
-/loupe:reference https://linear.app/settings  "the calm rows and quiet section titles"
+/loupe:init                                         # the first-run brief (or just start — Loupe runs it for you)
 /loupe:review audit the settings page
-/loupe:review polish every editor dialog — clean and consistent
-/loupe:review redesign the onboarding flow
-/loupe:review did the last change break the dashboard on mobile?
+/loupe:review polish the editors — make them feel like https://linear.app/settings, ignore the chat
+/loupe:review check accessibility on checkout
 ```
 
-Or just ask in conversation — *"have Loupe look at the checkout form"*. Every run lands in `.loupe/runs/<when>-<what>/`:
+Every run can carry its own **instructions** and **attached references** (links or images) on top of the brief — Discovery stages them before anything is captured.
+
+**Needs:** Node 22+ (no npm dependencies), Chrome / Chromium / Edge, and your app running.
+
+## The pipeline
+
+A request goes to the **front door** (the `loupe` skill), which classifies it into a mode and runs only the stages that mode needs. Stages that talk to you run in your conversation; heavy stages (many screenshots, many edits) are handed to the **`loupe` agent**.
+
+| # | Step | What happens | Runs in | Tools | Reads | Writes |
+| --- | --- | --- | --- | --- | --- | --- |
+| **0** | **Onboard** — first run only | Looks at your code and main screen, then one round of questions: task, screens, feel, references (exemplars suggested for your kind of screen), constraints | conversation | Read, Grep, AskUserQuestion · `cdp launch` `shot` `styles` · gallery | `package.json`, design doc, routes | `.loupe/brief.json`, `.claude/loupe.json`, `.loupe/references/` |
+| **1** | **Discovery** — staging the run | Takes **this run's instructions and any references you attach** (captured and measured; kept for this run or added to the brief), loads the brief, design-system model and standing decisions, identifies the framework and routes, connects to the live app, and confirms the scope with a one-line plan | conversation | Read, Glob, Grep, AskUserQuestion · `cdp pages` `launch` · `docs/frameworks.md` | your request, profile, brief, system, references, decisions | `<run>/run.json`, `<run>/scope.md` |
+| ↳ | *System* (as needed) | Builds the design-system model from tokens, components and docs, reconciled with what the app renders | conversation or agent | Read, Grep · `cdp styles` | tokens, theme, components, design docs | `.loupe/system.json`, `system.md` |
+| **2** | **Review** | Captures every screen in scope, in every meaningful state, at 1440 × 900 and 390 × 844, with the scroll covered; measures what looks off; checks the console and accessibility | agent | Read (each PNG) · `cdp nav` `wait` `eval` `shot` `overflow` `errors` `styles` `a11y` | `scope.md` | `<run>/shots/`, `a11y-*.json` |
+| **3** | **Critique** | Walks the rubric for every screen across eight axes plus accessibility, against this run's instructions and references; rates each finding; ties it to an element and a fix; cites the rule, reference or rubric id | agent | Read · `docs/rubric.md` | shots, `run.json`, system, references, a11y results | `<run>/findings.json` |
+| **4** | **Summary** | Draws numbered marks on the screenshots, builds the report, opens the live gallery, and leads the chat with what matters most | conversation | Bash · `cdp mark` · `report.mjs` · `gallery.mjs` | `findings.json` | `<run>/marked/`, `report.html` |
+| **5** | **Elicit** | Asks you — pointing at the marks in the gallery — which findings to fix, which direction to take, and the judgement calls; offers to remember rules | conversation | AskUserQuestion | `findings.json` | `<run>/decisions.json`, `.loupe/decisions.json` |
+| **6** | **Fix** ⟲ | Applies what you approved, rebuilds, re-captures, re-critiques; loops 3–5× until clean; marks findings fixed only once seen on a screenshot; runs your typecheck, tests and build | agent | Edit, Write, Bash · `cdp reload` `shot` `errors` | approved findings, chosen direction | your source, `-c<N>` shots, `findings.json` statuses |
+
+Then **Summary** runs again with before → after.
+
+## Modes — intent routing
+
+| Mode | When you say… | Steps |
+| --- | --- | --- |
+| 🗺️ **discover** | "what screens are there?", "map the UI" | 1 → 4 |
+| 🔎 **audit** | "review the settings page", "what's wrong with this?" | 1 → 2 → 3 → 4 → 5 |
+| ✨ **polish** | "make it clean and polished" | 1 → 5, then 6 ⟲ |
+| 🎨 **redesign** | "redesign the editor" | 1 → 5 with **directions**, then 6 ⟲ |
+| 🔧 **fix** | "the save button overflows on mobile" | 2 → 6 → 2 → 4 |
+| ✅ **verify** | "did my change break anything?" | 2 → 3 (diffed against the last run) → 4 |
+| ♿ **a11y** | "check accessibility" | as audit, with `cdp a11y` on every screen and the A-checks first |
+| 📐 **ground** | "use our design system", "learn from Linear" | System and/or References → 4 |
+
+Step 0 runs first whenever there's no brief yet. Say **"just do it"** and Loupe runs autonomously: the brief is inferred, Elicit is skipped, every high and medium finding is fixed within the cycle cap, and you get a full report at the end.
+
+## Grounding — design system and references
+
+Loupe never judges by taste alone. Its yardsticks, in order:
+
+| Yardstick | Built from | Used as |
+| --- | --- | --- |
+| **This run's instructions** · `run.json` | What you asked for this time, and references you attached to it | Overrides the brief for this run |
+| **Your design system** · `.loupe/system.json` | Tokens (CSS variables, Tailwind theme, theme files), shared components and variants, rules in your design docs — **reconciled with what the live app renders** (`cdp styles` samples every colour, size, radius and gap on screen) | Off-scale values become findings with counts and example elements: *"14px gap ×16 — your scale has 12 and 16"* |
+| **Your references** · `.loupe/references/` | Pages or images you point at (`/loupe:reference <url\|image>`, onboarding, or attached to a run), captured at your viewports in a separate browser, measured, with **borrow** and **avoid** lists | Gaps against *borrow* become findings; redesign directions are anchored in them; shown side by side in the report |
+| **The rubric** · `docs/rubric.md` | Numbered checks with thresholds | Everything else — always cited |
+
+A difference from a reference you didn't ask to borrow is never a finding.
+
+## Seeing the work
+
+Claude Code is a terminal — it can't draw images, and the screenshots Loupe reads are visible to Loupe, not to you. So Loupe shows its work where images render:
+
+- 🖥️ **A live gallery** (`127.0.0.1:4477`, `.loupe/` only) opens in your browser and **follows the run** — screenshots as they're captured, then the numbered marks, then the findings beside them; references during onboarding; every past run.
+- 📄 **`report.html`** in each run folder — the same page as a file.
+- 🔗 **Clickable paths** in chat for every marked image, with findings referred to by number (F3).
+- ❓ **Questions that point at the picture** — *"In the Loupe tab (Settings · Safety), F1–F4 are spacing…"*.
+
+Where no browser can open (remote, CI), Loupe says so and falls back to the report and paths.
+
+### One format, every time
+
+Every message Loupe sends you follows [`docs/summary-format.md`](docs/summary-format.md) — the staging plan, the findings summary, the after-fix result, a verify result, the onboarding recap, and its questions. Same headings, same order, the same finding line:
 
 ```
-shots/          raw screenshots, desktop and mobile
-marked/         the same, with numbered findings drawn on
-findings.json   every finding: axis, severity, element, fix, status
-decisions.json  what you approved, declined and chose
-report.html     the whole run, browsable — open it in any browser
+**Loupe · audit · Settings** — 2 high · 5 medium · 3 low
+
+Open: http://127.0.0.1:4477/  (live)
+Report: file:///…/.loupe/runs/20261214-0130-settings/report.html
+
+**Works**
+- Clear section rail; rows read in one line
+
+**Fix first**
+F3 · high · D7 · Settings › Keys — Clear deletes the key in one click with no confirm
+F1 · high · A3 · Settings › Safety — the rule input has no accessible name
+F4 · medium · L2 · Settings › Safety — 28px above Network, 16px above Shell
+…
+
+**Screens**
+Settings · Safety (1440) — `…/marked/settings-safety-1440.png`
+
+Next: which of these should I fix?
 ```
 
-## Teach it your project — `.claude/loupe.json`
+## The rubric
 
-Optional, but it makes Loupe faster and safer. `/loupe:init` writes it for you; the full template is [`templates/loupe.json`](templates/loupe.json).
+Every finding cites a numbered check from [`docs/rubric.md`](docs/rubric.md), so two runs judge the same way. Your design system outranks the rubric where they disagree.
+
+| Prefix | Axis | Examples |
+| --- | --- | --- |
+| **L** | Layout & alignment | L1 shared grid · L2 spacing rhythm · L4 no horizontal scroll · L8 concentric radii |
+| **T** | Typography & hierarchy | T1 visible hierarchy · T3 the primary action wins · T5 consistent casing |
+| **C** | Colour, contrast & polish | C2 colour means one thing · C3 one loud thing · C6 borders earn their place |
+| **R** | Responsiveness | R1 works at 390px · R3 tabs don't clip · R5 touch-friendly targets |
+| **I** | Intent & completeness | I1 does what was asked · I2 honours decisions · I3 every state designed |
+| **X** | Over-complexity | X1 no duplicated control · X3 progressive disclosure · X6 one way to do a thing |
+| **D** | Dead behaviour | D1 controls do something · D2 links go somewhere · D7 destructive actions guarded |
+| **S** | System & reference fit | S1 values on scale · S2 shared components used · S4 reference traits present |
+| **A** | Accessibility — WCAG 2.2 AA | A1 contrast · A3 names · A5 target size · A6 focus order · A7 visible focus |
+
+## Tools
+
+### Commands
+
+| Command | Does |
+| --- | --- |
+| `/loupe:review <request>` | Runs the pipeline — instructions and attached references go in the request |
+| `/loupe:init` | The first-run brief: task, screens, feel, references, constraints |
+| `/loupe:system` | Builds or refreshes the design-system model and shows the drift |
+| `/loupe:reference <url\|image> [what to borrow]` | Captures, measures and stores a reference for future runs |
+
+### Skills and agent
+
+| Name | Role |
+| --- | --- |
+| `loupe` skill | Front door: identity, intent classification, routing, grounding order, ground rules |
+| `onboard` · `discovery` · `review` · `critique` · `summary` · `elicit` · `fix` | One skill per pipeline step — each holds that step's protocol |
+| `system` · `references` | Grounding: the design-system model; capturing and using references |
+| `loupe` agent | The worker for Review, Critique, Mark and Fix on many screens; never talks to you except through its report |
+
+### Claude Code tools it uses
+
+| Tool | For |
+| --- | --- |
+| **Read** | Looking at every screenshot; reading code, tokens and design docs |
+| **Bash** | Running the scripts below, your build, and your checks |
+| **Edit / Write** | Fixing code (Fix only, approved findings only); writing `.loupe/` files |
+| **Glob / Grep** | Finding routes, tokens, components, design docs |
+| **Skill** | Loading each step's protocol |
+| **Agent** | Handing heavy steps to the `loupe` agent |
+| **AskUserQuestion** | Onboarding, staging a vague run, and Elicit |
+
+### `scripts/cdp.mjs` — the DevTools helper
+
+`node scripts/cdp.mjs [--port 9222] [--page TEXT] <command>` — no dependencies. `LOUPE_PORT`, `LOUPE_PAGE`, `LOUPE_BROWSER` set the defaults.
+
+| Command | Does | Used in |
+| --- | --- | --- |
+| `launch <url> [--headless]` | Opens Chrome / Edge with a temporary profile and DevTools on `--port` | Discovery, References |
+| `pages` | Lists debuggable pages | Discovery |
+| `nav <url \| #hash>` | Navigates | Review |
+| `reload` | Reloads and waits for the load | Fix |
+| `wait "<js>" [ms]` | Waits until a condition is true | Review |
+| `shot <file> [WxH] [--full]` | Screenshot at an emulated viewport; waits for load and fonts | Review, Fix |
+| `eval "<js>"` | Runs JavaScript in the page — click, scroll, measure | Review, Elicit |
+| `errors [s] [--reload]` | Console errors, warnings, exceptions; exit 1 on errors | Review, Fix |
+| `overflow` | Elements past the viewport or clipped sideways | Review |
+| `styles [out.json] [--tokens system.json]` | Every colour (as hex), size, weight, radius, gap and shadow in view, counted; off-scale values flagged | System, Review |
+| `a11y [out.json] [tabs]` | Contrast against the real background, accessible names, alt text, target sizes, structure, and a Tab-only keyboard pass for focus order and visibility | Review (a11y) |
+| `mark <findings.json> <screen> <out.png> [WxH]` | Draws numbered, severity-coloured outlines on the live page and captures | Summary |
+
+### `scripts/report.mjs` and `scripts/gallery.mjs`
+
+| Script | Does |
+| --- | --- |
+| `node scripts/report.mjs <run>/findings.json [--open]` | One run as a self-contained `report.html` — summary, marked shots, findings with evidence and fixes |
+| `node scripts/gallery.mjs [.loupe] [--port 4477] [--no-open]` | The live gallery — newest run, all runs, references; reloads as files change; local only |
+
+## Files Loupe writes
+
+```
+.claude/loupe.json            project profile (you can commit it)
+.loupe/brief.json             task, screens, feel, references, constraints — from onboarding
+.loupe/system.json · .md      the design-system model
+.loupe/references/<slug>/     reference images, measurements, borrow / avoid
+.loupe/decisions.json         standing preferences ("never red for off")
+.loupe/runs/<when>-<what>/    one run:
+    run.json                    mode, request, this run's instructions and references
+    scope.md                    screens and states in scope
+    shots/                      raw screenshots, desktop and mobile
+    marked/                     the same with numbered findings drawn on
+    a11y-<screen>.json          measured accessibility results
+    findings.json               every finding: axis, severity, element, evidence, fix, status
+    decisions.json              what you approved, declined and chose
+    report.html                 the run, browsable
+```
+
+Commit `.claude/loupe.json`, `brief.json`, `system.*`, `references/` and `decisions.json` so your team shares one yardstick; `/loupe:init` adds `.loupe/runs/` to `.gitignore`.
+
+## Project profile — `.claude/loupe.json`
+
+Optional — onboarding writes it. Full template: [`templates/loupe.json`](templates/loupe.json).
 
 ```jsonc
 {
@@ -156,69 +246,41 @@ Optional, but it makes Loupe faster and safer. `/loupe:init` writes it for you; 
   "verify": ["npx tsc --noEmit", "npm test", "npm run build"],
   "designDoc": "DESIGN.md",
   "components": "src/components/ui",
+  "system": ".loupe/system.json",
+  "references": [{ "name": "Linear — settings", "path": ".loupe/references/linear-settings", "for": ["settings"] }],
   "routes": [{ "name": "Settings", "path": "#/settings" }],
-  "safety": { "never": ["Save", "Delete", "Send", "Pay"], "protectedPaths": [".env", "server/"] }
+  "viewports": { "desktop": "1440x900", "mobile": "390x844" },
+  "safety": { "never": ["Save", "Delete", "Send", "Pay"], "protectedPaths": [".env", "server/"] },
+  "cycles": { "min": 3, "max": 5 }
 }
 ```
 
-Alongside it, Loupe keeps `.loupe/brief.json` (your task, feel, references and constraints), `.loupe/system.json` + `system.md` (the design-system model) and `.loupe/references/` — commit them so your team shares one yardstick. Standing preferences — *"never use red for off"*, *"keep the delete confirmation"* — are kept in `.loupe/decisions.json`, and Loupe won't propose them again.
+## Frameworks
 
-## Safe on live apps
+Loupe judges the rendered page, so the framework only changes how it starts the app, finds routes and tokens, and sees a change land. [`docs/frameworks.md`](docs/frameworks.md) covers Angular (Material themes), Solid / SolidStart, React / Next / Remix, Vue / Nuxt, Svelte / SvelteKit, Qwik, Astro, Preact, Lit and web components, Ember, htmx and server-rendered apps (Rails, Django, Laravel, Phoenix), plain HTML, Electron, Tauri, Capacitor / Ionic, Flutter web and Storybook — with the caveats for shadow DOM, canvas rendering and hydration.
 
-Loupe is built to run against real apps with real data:
+## Safety
+
+Built to run against real apps with real data:
 
 - 🚫 never presses **Save / Submit / Delete / Send / Pay**, never toggles a real setting, never types into a live message box
-- 🧪 fills forms only in **unsaved** create dialogs, then cancels
+- 🧪 fills forms only in **unsaved** create dialogs, then cancels; the a11y keyboard pass presses Tab only
 - 🔌 never starts or restarts your app unless the profile says it may
+- 🌐 references open in a **separate** headless browser — public pages only, no sign-ins, no forms
 - 🔒 never commits, pushes or deploys; never edits protected paths
 - 🙈 never copies on-screen data into code or reports; deletes screenshots that show secrets
 
-## What's inside
+## Repository
 
 ```
 .claude-plugin/       plugin + marketplace manifests
-skills/loupe/         the front door: identity, intent classification, routing
-skills/onboard/       0 · the first-run brief
-skills/system/        the design-system model (code + docs + live values)
-skills/references/    capture, measure and use references
-skills/discovery/     1 · learn the project, reach the app
-skills/review/        2 · capture protocol
-skills/critique/      3 · the seven-axis rubric and findings.json
-skills/summary/       4 · marks, report, the chat summary
-skills/elicit/        5 · asking for direction
-skills/fix/           6 · apply, re-capture, loop, verify
-agents/loupe.md       the worker for heavy review / critique / fix runs
-commands/             /loupe:review, /loupe:init, /loupe:system, /loupe:reference
-scripts/cdp.mjs       DevTools helper — launch, nav, shot, mark, eval, errors, overflow
-scripts/report.mjs    findings.json → report.html (--open shows it)
-scripts/gallery.mjs   the live gallery: a local page that follows the run
-docs/frameworks.md    how to find, reach and reload each framework
-docs/rubric.md        the numbered checks behind every finding (incl. WCAG 2.2 AA)
+skills/               loupe (front door) · onboard · discovery · review · critique · summary · elicit · fix · system · references
+agents/loupe.md       the worker
+commands/             review · init · system · reference
+scripts/              cdp.mjs · report.mjs · gallery.mjs
+docs/                 rubric.md · frameworks.md · summary-format.md
 templates/loupe.json  project profile template
-```
-
-### The DevTools helper, on its own
-
-```text
-node scripts/cdp.mjs [--port 9222] [--page TEXT] <command>
-
-  launch <url> [--headless]                    open a browser with DevTools on --port
-  pages                                        list debuggable pages
-  nav <url | #hash>   ·   reload   ·   wait "<js>" [ms]
-  shot <file.png> [WxH] [--full]               screenshot at an emulated viewport
-  mark <findings.json> <screen> <out.png> [WxH] draw numbered findings, then capture
-  eval "<js>"                                  run JavaScript in the page
-  errors [seconds] [--reload]                  console errors and exceptions
-  overflow                                     elements past the viewport or clipped
-  styles [out.json] [--tokens system.json]     design values in use; off-scale ones flagged
-  a11y [out.json] [tabs]                       WCAG checks: contrast, names, alt, targets, focus order
-```
-
-`LOUPE_PORT`, `LOUPE_PAGE` and `LOUPE_BROWSER` set the defaults.
-
-```text
-node scripts/gallery.mjs [.loupe] [--port 4477] [--no-open]   live gallery of runs and references
-node scripts/report.mjs <run>/findings.json [--open]          one run as a self-contained page
+assets/               pipeline.svg · example.svg
 ```
 
 ## License
