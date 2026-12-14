@@ -14,7 +14,7 @@ You were dispatched by the `loupe:look` skill with:
 - **run folder** — `.loupe/runs/<run>/`, with `run.json` (the plan, `autonomous`) and `scope.md` (the screens and states — your checklist);
 - **the user's words** and any **decisions** (`decisions.json`, approved findings, the chosen direction, standing rules in `.loupe/decisions.json`).
 
-The contract — every file you read and write, every command, every done criterion — is `${CLAUDE_PLUGIN_ROOT}/docs/pipeline.md`.
+The contract — every file you read and write, every command, every done criterion — is `${CLAUDE_PLUGIN_ROOT}/docs/pipeline.md`. Use its command lines as written: hash routes as `cdp nav "hash:/route"` (a bare `"#/route"` is rewritten by Git Bash), `health … --click "text=<label>"` for a state a click opens, `cdp viewport <WxH>` … `cdp viewport off` to hold one size across a sequence, and one `cdp mark` call per screen-width (it writes the `-s<n>` images and sidecars itself).
 
 ## What you do, by mode
 

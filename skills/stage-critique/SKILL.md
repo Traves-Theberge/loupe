@@ -14,11 +14,11 @@ Contract: `${CLAUDE_PLUGIN_ROOT}/docs/pipeline.md` §3. `cdp` = `node "${CLAUDE_
 
 - **Yardsticks, in order:** this run's `instructions` and `references` (`run.json`), the brief's feel and constraints, `.loupe/system.json`, the references' `borrow` / `avoid`, `.loupe/decisions.json`, then `${CLAUDE_PLUGIN_ROOT}/docs/rubric.md`.
 - **Evidence, per screen-id in `scope.md`:**
-  - `shots/<screen-id>-<width>.png` **and every** `shots/<screen-id>-scroll-<width>-*.png` — a defect below the fold or inside a scrolled panel counts as much as one in the first view;
+  - `shots/<screen-id>-<width>.png` **and every** `shots/<screen-id>-scroll-<width>-<area>-NN.png` — a defect below the fold or inside a scrolled panel counts as much as one in the first view;
   - `notes.md` (first impressions, measurements);
   - `inventory-<screen-id>.json` → `suspicious` seeds D1, D2, X1 (confirm each with a safe `cdp click`);
   - `styles-<screen-id>.json` → S1, T2, C1, L2;
-  - `a11y-<screen-id>.json` → A-findings;
+  - `a11y-<screen-id>.json` → A-findings: `contrast` holds the failures (A1); `contrastFromPixels` holds text on gradients or images that passed when measured from the pixels (not findings); `summary.contrastUnmeasured` counts text it could not measure — check those by eye on the shot;
   - `states/<screen-id>-<component>.json` → `noVisibleChange` with `hover` or `active` → **C7**; with `focus-visible` → **A7**. Look at the state shots before writing either;
   - `components.json` → `notSeen` and the prop-driven state shots → I3;
   - `health-<screen-id>.json` → `failed`, `sockets`, `exceptions` → **D8**; `consoleErrors` → D6. Name the request or error and what the user was doing; one finding per distinct cause, with a count;
@@ -100,7 +100,7 @@ For each screen-id with findings, put the screen back in its state (Review's ste
 cdp mark <run>/findings.json <screen-id> <run>/marked/<screen-id>-1440.png 1440x900
 ```
 
-Badges are numbered and coloured by severity; findings without a selector go in a corner legend. For findings seen only at a scroll position (`shot` is a scroll capture), scroll that area to the element first (`cdp eval "document.querySelector('<sel>').scrollIntoView({block:'center'})"`) and mark to `marked/<screen-id>-<width>-s<n>.png`, `n` being the scroll step in the `shot` name. Read each marked PNG; fix any selector that missed, re-validate and re-mark.
+One call per screen-width does it all. Badges are numbered and coloured by severity; findings sharing an element share one outline; findings whose selector matches nothing go in a corner legend. A finding whose element is off screen or scrolled out of its panel is scrolled into view by `mark` itself and drawn on its own image, `marked/<screen-id>-<width>-s<n>.png` (scroll positions are put back) — no manual scrolling. `--scroll top|bottom|<px>|<sel>` scrolls the page first. Each image gets a sidecar written by `mark`, `marked/<image-without-.png>.json` (`[{ id, x, y, w, h, badge, cut? }]` in image pixels) — the gallery reads it; don't write it yourself. Read each marked PNG; fix any selector that missed, re-validate and re-mark.
 
 ## Done
 

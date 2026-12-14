@@ -118,8 +118,8 @@ Against <reference>: missing <borrow trait>, …
 <n> failed requests · <n> socket drops · <n> exceptions across <n> screens
 
 **Accessibility**                             (optional — only if a11y ran)
-<n> contrast · <n> unnamed controls · <n> small targets · <n> focus issues — <one-line worst>
-Checked by eye only: <what automation can't check>
+<n> contrast (<n> unmeasured) · <n> unnamed controls · <n> small targets · <n> focus issues — <one-line worst>
+Checked by eye only: <what automation can't check, including text `cdp a11y` couldn't measure (`summary.contrastUnmeasured`)>
 
 **Components**                                (optional — only if components.json lists any)
 <n> types on screen · <n> with no hover change · <n> with no visible focus · <n> states not seen — /loupe:explain <name or F-id> for any

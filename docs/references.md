@@ -61,7 +61,7 @@ Loupe's skills and rubric cite these sources so a process is done the documented
 
 | Topic | Source | Used by |
 | --- | --- | --- |
-| Chrome DevTools Protocol (Emulation, Input, Runtime, Page) | https://chromedevtools.github.io/devtools-protocol/ | `scripts/cdp.mjs`, `loupe:improve` when extending tools |
+| Chrome DevTools Protocol (Emulation for `viewport` / `--viewport`, Input for the real mouse clicks of `click` and `health --click`, Runtime, Page) | https://chromedevtools.github.io/devtools-protocol/ | `scripts/cdp.mjs`, `scripts/health.mjs`, `loupe:improve` when extending tools |
 | DevTools Protocol — Network, Log and Runtime events (failed and blocked requests, WebSocket frames, exceptions) | https://chromedevtools.github.io/devtools-protocol/tot/Network/ · https://chromedevtools.github.io/devtools-protocol/tot/Runtime/ | `scripts/health.mjs`, D6, D8 |
 | DevTools Protocol — CSS.forcePseudoState (hover, focus, focus-visible, active without input) | https://chromedevtools.github.io/devtools-protocol/tot/CSS/#method-forcePseudoState | `scripts/components.mjs states`, C7, A7 |
 | Storybook stories (args per state) | https://storybook.js.org/docs/writing-stories | prop-driven states in Review, `loupe:explain` |

@@ -15,6 +15,9 @@ Every stage reads exactly what the stage before it wrote, and writes exactly wha
 | `validate` | `node "${CLAUDE_PLUGIN_ROOT}/scripts/validate.mjs"` |
 | `report` | `node "${CLAUDE_PLUGIN_ROOT}/scripts/report.mjs"` |
 | `gallery` | `node "${CLAUDE_PLUGIN_ROOT}/scripts/gallery.mjs"` |
+| `clean` | `node "${CLAUDE_PLUGIN_ROOT}/scripts/clean.mjs"` |
+
+**Shell.** Hash routes go to `cdp nav` as `"hash:/settings"` or `--hash settings` — never a bare `"#/settings"`, which Git Bash rewrites into a Windows path (`cdp` repairs and notes it; `MSYS_NO_PATHCONV=1` also avoids it). While `cdp viewport <WxH>` holds a size, a command at another size is refused — run `cdp viewport off` (or `cdp viewport <other>`) first. Every tool that writes a file writes it itself (`--json <file>`, or the out path it takes) — no `> file` redirects.
 
 **Names.**
 
@@ -46,7 +49,7 @@ Every stage reads exactly what the stage before it wrote, and writes exactly wha
   scope.md                                  the screens and states to capture (checklist) — discover → review
   discover.json · conventions.json · owners.json   repo map, house style, prime developers — discover
   shots/<screen-id>-<width>.png             first view at each width                     — review
-  shots/<screen-id>-scroll-<width>-<area>-<n>.png  every scroll position of every area    — review
+  shots/<screen-id>-scroll-<width>-<area>-<NN>.png every scroll position of every area (NN = 01, 02 …; area `page` = the document) — review
   shots/<screen-id>-c<N>-<width>.png        re-capture after fix cycle N                 — fix
   health-<screen-id>-c<N>.json              health after fix cycle N                     — fix
   scroll-<screen-id>-<width>.json           scrollable areas and what they hide          — review
@@ -61,6 +64,7 @@ Every stage reads exactly what the stage before it wrote, and writes exactly wha
   notes.md                                  first impressions and measurements per screen — review
   findings.json                             the findings (validated)                     — critique, elicit, fix
   marked/<screen-id>-<width>[-s<n>].png     findings drawn on the screen                 — critique (mark)
+  marked/<screen-id>-<width>[-s<n>].json    sidecar: [{ id, x, y, w, h, badge, cut? }] in image pixels — critique (mark)
   report.html                               the run, browsable                           — summary, fix
   feedback.json                             the user's own marks (U1…) and verdicts, from the gallery — user → elicit, fix
   decisions.json                            what the user approved, declined, chose      — elicit
@@ -160,7 +164,7 @@ The front door writes this list as `steps`, all `pending`. `onboard` is prepende
 - **Outputs.**
   - `run.json` → `instructions`, `references`, `url`, `viewports`, `previous` (verify).
   - `scope.md` — one checklist line per screen-id, the only list Review works from:
-    `- [ ] <screen-id> · <Screen › part> · <route> · <how to reach: cdp click "text=…"> · primary` (`primary` marks screens that get `a11y` in an audit).
+    `- [ ] <screen-id> · <Screen › part> · <route: /path or hash:/route> · <how to reach: cdp click "text=…"> · primary` (`primary` marks screens that get `a11y` in an audit).
   - `discover.json`, `conventions.json`, `owners.json`.
 - **Tools.**
   `node "${CLAUDE_PLUGIN_ROOT}/scripts/discover.mjs" . --json <run>/discover.json` ·
@@ -176,9 +180,9 @@ The front door writes this list as `steps`, all `pending`. `onboard` is prepende
 - **Inputs.** `scope.md`; `run.json` → `viewports`; `.loupe/system.json`; the profile's `safety`.
 - **Outputs (per screen-id in scope).**
   - `shots/<screen-id>-<width>.png` at both widths.
-  - `scroll-<screen-id>-<width>.json` and, when any area hides content, `shots/<screen-id>-scroll-<width>-<area>-<n>.png`.
+  - `scroll-<screen-id>-<width>.json` and, when any area hides content, `shots/<screen-id>-scroll-<width>-<area>-<NN>.png`.
   - `inventory-<screen-id>.json`, `styles-<screen-id>.json`, `components-<screen-id>.json`.
-  - `states/<screen-id>-<component>-<state>.png` and `states/<screen-id>-<component>.json` — one representative instance per interactive component type.
+  - `states/<screen-id>-<component>-<state>.png` and `states/<screen-id>-<component>.json` (both written by `components states`) — one representative instance per interactive component type.
   - `health-<screen-id>.json`.
   - `a11y-<screen-id>.json` — `primary` screens in audit; every screen in a11y mode.
   - `notes.md` — `## <screen-id>`: first impression, what was measured (`cdp measure` / `cdp overflow` output in one line each), states that could not be reached and why.
@@ -192,16 +196,17 @@ The front door writes this list as `steps`, all `pending`. `onboard` is prepende
     ```
   - `scope.md` lines ticked `- [x]`.
 - **Tools.**
-  `cdp nav <url|#hash>` · `cdp wait "<js>"` · `cdp click "text=<label>"` ·
-  `cdp shot <run>/shots/<screen-id>-1440.png 1440x900` · `cdp shot <run>/shots/<screen-id>-390.png 390x844` ·
-  `scroll --viewport 1440x900 list > <run>/scroll-<screen-id>-1440.json` (and `390x844`) ·
-  `scroll --viewport <WxH> capture <run>/shots/<screen-id>-scroll-<width>` ·
+  `cdp nav <url>` · `cdp nav /path` · `cdp nav "hash:/settings"` (or `cdp nav --hash settings`) · `cdp wait "<js>"` · `cdp click "text=<label>"` (real mouse input; reports the URL, dialogs, selected tabs and whether the URL changed; refuses consequential labels and submit buttons, exit 3) ·
+  `cdp shot <run>/shots/<screen-id>-1440.png 1440x900` · `cdp shot <run>/shots/<screen-id>-390.png 390x844` (add `--scroll top|bottom|<px>|<sel>` to scroll first) ·
+  one size for a whole sequence: `cdp viewport 390x844` … `cdp viewport off` ·
+  `scroll --viewport 1440x900 list --json <run>/scroll-<screen-id>-1440.json` (and `390x844`) ·
+  `scroll --viewport <WxH> capture <run>/shots/<screen-id>-scroll-<width>` (writes `…-scroll-<width>-<area>-NN.png`) ·
   `cdp inventory <run>/inventory-<screen-id>.json` ·
   `components map <run>/components-<screen-id>.json --repo .` ·
-  `components states "<selector>" <run>/states/<screen-id>-<component> > <run>/states/<screen-id>-<component>.json` ·
-  `health <run>/health-<screen-id>.json --reload --seconds 6` (a screen reached by navigation) — or, for a state reached by a click, `health <run>/health-<screen-id>.json --seconds 6` started in the background, then the `cdp click` that opens it ·
+  `components states "<selector>" <run>/states/<screen-id>-<component>` (writes `<…-component>.json` and the `-<state>.png` shots itself) ·
+  `health <run>/health-<screen-id>.json --reload --seconds 6` (a screen reached by navigation) — or, for a state reached by a click, `health <run>/health-<screen-id>.json --seconds 6 --click "text=<label>"` (`--click` repeatable, same guard as `cdp click`) ·
   `cdp styles <run>/styles-<screen-id>.json --tokens .loupe/system.json` ·
-  `cdp a11y <run>/a11y-<screen-id>.json` · `cdp measure <sel> …` · `cdp --viewport 390x844 overflow` · `cdp shot <file> --clip <sel>`.
+  `cdp a11y <run>/a11y-<screen-id>.json` (`contrast` = failures, `contrastFromPixels` = passes measured from pixels, `summary.contrastUnmeasured` = not measurable) · `cdp measure <sel> …` · `cdp --viewport 390x844 overflow` · `cdp shot <file> --clip <sel>`.
 - **Done when.** Every scope line is ticked or has a reason in `notes.md`; every screen-id has both widths, a `scroll-*` file per width (and scroll shots wherever anything was hidden), `inventory`, `components`, `styles` and `health` files; every interactive component type on screen has a `states/*.json`; every PNG has been read.
 - **Shown to the user.** The progress line (`Loupe · 2/5 Review — capturing 4 screens`) and, the first time, where to watch. Nothing else until Summary.
 
@@ -211,8 +216,8 @@ The front door writes this list as `steps`, all `pending`. `onboard` is prepende
 - **Inputs.** `run.json` (instructions, references); `.loupe/brief.json`; `.loupe/system.json`; `.loupe/decisions.json`; `scope.md`; `notes.md`; every `shots/` file including the scroll sets; `inventory-*`, `styles-*`, `a11y-*`, `health-*`, `components-*`, `states/*.json`, `components.json`; `docs/rubric.md`; `docs/references.md`; the previous run's `findings.json` (verify).
 - **Outputs.**
   - `findings.json` — schema in `loupe:stage-critique`: `run`, `mode`, `request`, `screens[]` (`id`, `name`, `route`, `state`, `shots` `{ "<width>": path }`, `scroll[]`, `works[]`), `findings[]` (`id` F1…, `screen`, `viewport`, `axis` — one of the nine, `severity` high · medium · low, `title`, `detail`, `selector`, `component` `{ name, file }`, `shot`, `fix`, `evidence` `{ rubric, source, rule, reference, measured }`, `status` `open`, optional `needsDecision`, `regression`).
-  - `marked/<screen-id>-<width>.png` for every screen-width with findings; `marked/<screen-id>-<width>-s<n>.png` for findings only visible at scroll step `n`.
-- **Tools.** Read; `docs/rubric.md`; `docs/references.md`; `cdp click` (to confirm D-findings); `validate <run>/findings.json`; `cdp mark <run>/findings.json <screen-id> <run>/marked/<screen-id>-<width>.png <W>x<H>`.
+  - `marked/<screen-id>-<width>.png` for every screen-width with findings; `marked/<screen-id>-<width>-s<n>.png` when findings were off screen or scrolled out of their panel (`mark` scrolls them into view, pass `n`); a sidecar `.json` beside each image. All written by one `cdp mark` call.
+- **Tools.** Read; `docs/rubric.md`; `docs/references.md`; `cdp click` (to confirm D-findings); `validate <run>/findings.json`; `cdp mark <run>/findings.json <screen-id> <run>/marked/<screen-id>-<width>.png <W>x<H> [--scroll top|bottom|<px>|<sel>]`.
 - **Done when.** `validate` prints `valid`; every screen-id in scope appears in `screens`; every scroll shot was read; every `noVisibleChange` in a `states/*.json` and every failure in a `health-*.json` has been judged; every screen with findings has a marked image whose marks were checked by reading it.
 - **Shown to the user.** The progress line only (Critique usually runs inside the worker; the gallery shows marks as they land).
 
@@ -263,7 +268,7 @@ Box coordinates are image pixels of `image`. A verdict or mark is the user's own
   - `findings.json` → `fixed` (seen fixed on a screenshot) or `wontfix` (with the reason in `fix`); new findings from re-critique added as `open`.
   - `changes.json` — `{ "files": [{ "path", "why", "findings": ["F1"] }], "cycles": [{ "n": 1, "fixed": ["F1"], "new": [] }], "checks": { "typecheck": "pass", "tests": "12 passed", "build": "pass", "console": "clean", "health": "clean" } }`.
   - `report.html` rebuilt.
-- **Tools.** Edit, Write; `node "${CLAUDE_PLUGIN_ROOT}/scripts/patterns.mjs" examples "<what>" .`; `cdp reload`; `cdp wait "document.readyState==='complete'"`; `cdp shot <run>/shots/<screen-id>-c<N>-<width>.png <W>x<H>`; `health <run>/health-<screen-id>-c<N>.json --reload --seconds 6`; `validate <run>/findings.json`; `report <run>/findings.json`; the profile's `verify` commands.
+- **Tools.** Edit, Write; `node "${CLAUDE_PLUGIN_ROOT}/scripts/patterns.mjs" examples "<what>" .`; `cdp reload`; `cdp wait "document.readyState==='complete'"`; `cdp shot <run>/shots/<screen-id>-c<N>-<width>.png <W>x<H> [--scroll …]`; `health <run>/health-<screen-id>-c<N>.json --reload --seconds 6` (or `--seconds 6 --click "text=<label>"` for a state a click opens); `validate <run>/findings.json`; `report <run>/findings.json`; the profile's `verify` commands.
 - **Cycles.** At least `cycles.min` (default 1), at most `cycles.max` (default 5). One clean cycle is enough: Fix stops as soon as a fresh capture shows no medium or high finding, and loops again only while some remain, up to the max.
 - **Done when.** A fresh capture shows no approved finding still `open` and no new high or medium, and health shows no new failures — or `cycles.max` is reached; the verify commands ran (a red check is reported as red).
 - **Shown to the user.** The progress line per cycle (`Loupe · 6/7 Fix — cycle 2 of 5`), then the after-fix summary (`summary-format.md` §3).
@@ -309,6 +314,6 @@ Box coordinates are image pixels of `image`. A verdict or mark is the user's own
 - **Purpose.** Leave nothing behind but the evidence that matters.
 - **Inputs.** `.loupe/` (runs, launched-browser records, the gallery's pid).
 - **Outputs.** Closed browsers Loupe launched and their profiles; the gallery stopped; temp folders and runs beyond `--keep` removed. Never the brief, system model, references, decisions or profile.
-- **Tools.** `node "${CLAUDE_PLUGIN_ROOT}/scripts/clean.mjs" .loupe [--keep 5] [--all] [--dry-run]`. At the end of a flow, while the user may still be looking: `… clean.mjs .loupe --keep-gallery`.
+- **Tools.** `clean .loupe [--keep 5] [--all] [--dry-run]`. At the end of a flow, while the user may still be looking: `clean .loupe --keep-gallery`.
 - **Done when.** The script exits 0 and its list of what went has been shown.
 - **Shown to the user.** One short list of what was removed (after a `--dry-run` when the user didn't ask for it).

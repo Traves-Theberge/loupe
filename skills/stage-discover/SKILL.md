@@ -27,10 +27,10 @@ Contract: `${CLAUDE_PLUGIN_ROOT}/docs/pipeline.md` §1. Inputs: `run.json` (mode
 5. **Write `scope.md`** — the only list Review works from, one line per screen-id (screen plus state):
    ```
    # Scope — <run>
-   - [ ] settings-safety · Settings › Safety · #/settings · cdp click "text=Safety" · primary
-   - [ ] editor-create-empty · Editor › Create (empty) · #/agents · cdp click "text=New agent"
+   - [ ] settings-safety · Settings › Safety · hash:/settings · cdp click "text=Safety" · primary
+   - [ ] editor-create-empty · Editor › Create (empty) · hash:/agents · cdp click "text=New agent"
    ```
-   Include the states worth seeing: empty / filled / error / loading, create vs edit dialogs, tabs, long content. `primary` marks the screens that get `cdp a11y` in an audit (every screen in a11y mode).
+   Write hash routes as `hash:/route` (what `cdp nav` takes; a bare `#/route` on the command line is rewritten by Git Bash), paths as `/path`. Include the states worth seeing: empty / filled / error / loading, create vs edit dialogs, tabs, long content. `primary` marks the screens that get `cdp a11y` in an audit (every screen in a11y mode).
 
 ## Done
 

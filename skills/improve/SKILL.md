@@ -9,7 +9,7 @@ Loupe improving Loupe. Work in the plugin's own repository (`${CLAUDE_PLUGIN_ROO
 ## The loop (default 3 rounds)
 
 1. **Baseline.** Run `loupe:bench` (tools always; agent level on the fixtures that matter for the focus — confirm the cost once). Save the scorecard as the baseline.
-2. **Diagnose.** From the scorecard and the run folders, find the single biggest, most fixable weakness. Read the evidence before guessing:
+2. **Diagnose.** From the scorecard and the run folders (`<temp>/loupe-bench/<stamp>/<fixture>/`, or the `--out` you gave), find the single biggest, most fixable weakness. Read the evidence before guessing:
    - *Missed defects* — did the tool not detect it (fix `scripts/`), did the critique not look for it (sharpen `docs/rubric.md` or the stage skill), or did it find it but cite the wrong axis (clarify the rubric)?
    - *Unmatched / false positives* — taste presented as defects, findings against the clean page: tighten the rubric's thresholds or the critique's "cite the yardstick" rule.
    - *Format slips* — missing fields, wrong id shape: make `docs/summary-format.md` and the critique schema stricter or add validation.

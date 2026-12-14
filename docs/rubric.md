@@ -2,7 +2,7 @@
 
 The checks behind the nine axes. Every finding cites one rule id here (`evidence.rubric`) **in addition to** any project rule or reference trait — the project's own design system always outranks this rubric where they disagree.
 
-Each check says what to look for, the threshold where one exists, and how to measure it (`cdp` = `scripts/cdp.mjs`; `components`, `health` and `scroll` are the scripts of those names; the files they write are listed in [`pipeline.md`](pipeline.md)). Judge the whole screen: the first view, every scroll capture (`shots/<screen-id>-scroll-*`) and every component state (`states/`). The authoritative source for each family of checks is in [`references.md`](references.md) — read it when a threshold or behaviour is in doubt, and cite it as `evidence.source`.
+Each check says what to look for, the threshold where one exists, and how to measure it (`cdp` = `scripts/cdp.mjs`; `components`, `health` and `scroll` are the scripts of those names; the files they write are listed in [`pipeline.md`](pipeline.md)). Judge the whole screen: the first view, every scroll capture (`shots/<screen-id>-scroll-<width>-<area>-NN.png`) and every component state (`states/`). The authoritative source for each family of checks is in [`references.md`](references.md) — read it when a threshold or behaviour is in doubt, and cite it as `evidence.source`.
 
 **The nine axes.** A finding's `axis` is the one its rubric id belongs to — exactly these nine strings, nothing else (`accessibility`, `color`, `type` are rejected by `scripts/validate.mjs`):
 
@@ -121,7 +121,7 @@ Measured with `cdp a11y` — run it on every screen in **a11y** mode and on prim
 
 | Id | Check | WCAG | How | Sev |
 | --- | --- | --- | --- | --- |
-| A1 | Text contrast ≥ 4.5:1 (≥ 3:1 for 24px+ or 18.66px+ bold) | 1.4.3 | `a11y.contrast` — measured against the composited background | H |
+| A1 | Text contrast ≥ 4.5:1 (≥ 3:1 for 24px+ or 18.66px+ bold) | 1.4.3 | `a11y.contrast` — the failures, measured against the composited background (text on gradients, images or glass measured from the rendered pixels). `a11y.contrastFromPixels` lists such text that passed — not a finding; `a11y.summary.contrastUnmeasured` counts text that couldn't be measured — judge it on the shot | H |
 | A2 | UI component and focus-ring contrast ≥ 3:1 | 1.4.11 | inspect borders of inputs, switches, focus rings (`cdp eval`) | M |
 | A3 | Every control has an accessible name | 4.1.2 | `a11y.names` — placeholder alone is not a name | H |
 | A4 | Images have alt text (empty `alt=""` if decorative) | 1.1.1 | `a11y.alt` | M |
@@ -132,7 +132,7 @@ Measured with `cdp a11y` — run it on every screen in **a11y** mode and on prim
 | A9 | Structure: one h1, no skipped levels, a `main` landmark | 1.3.1 | `a11y.structure` | L |
 | A10 | Page language set; ids unique | 3.1.1 (unique ids: best practice — they break `label for` and ARIA references; 4.1.1 Parsing was removed in 2.2) | `a11y.structure` | L |
 | A11 | Information not by colour alone | 1.4.1 | by eye (C2) | M |
-| A12 | Reflow at 320px without loss | 1.4.10 | shot at `320x720` + `cdp overflow` | M |
+| A12 | Reflow at 320px without loss | 1.4.10 | `cdp shot <file> 320x720` + `cdp --viewport 320x720 overflow` | M |
 | A13 | Motion respects reduced-motion | 2.3.3 | emulate `prefers-reduced-motion` (`cdp eval` on media queries) and look | L |
 
 Automated checks find perhaps a third of real accessibility problems. Say so in an a11y summary, and list what was checked only by eye.

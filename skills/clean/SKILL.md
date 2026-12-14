@@ -1,7 +1,7 @@
 ---
 name: clean
 description: Clean up after Loupe — close the browsers it launched and delete their temporary profiles, stop the gallery, remove stray temp folders, and prune old runs (keeping the newest few, with their marked screenshots and reports). Never touches the brief, design-system model, references or decisions. Use when the user asks to tidy up Loupe's files or processes, or at the end of a session. Triggers — "clean up Loupe", "close Loupe's browsers", "stop the gallery", "prune old runs".
-argument-hint: "[--keep 5] [--all] [--dry-run]"
+argument-hint: "[--keep 5] [--all] [--keep-gallery] [--dry-run]"
 ---
 
 Contract: `${CLAUDE_PLUGIN_ROOT}/docs/pipeline.md` → *Clean*. Show `Loupe · Clean — tidying up` (`docs/summary-format.md` §0).
