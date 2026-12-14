@@ -137,6 +137,30 @@ Next: <starting the first run now / what to run>
 
 ---
 
+## 6. Handoff note (to the prime developers) — `<run>/handoff.md`
+
+```
+Hi <name(s) or @handles>,
+
+Loupe <audited | polished | redesigned> <screens> <today / on date> <at <user>'s request>. <one line on why>.
+
+**Changed** (following <the patterns it copied — e.g. EditorShell, cn, kebab-case files>)
+- `<file>` — <what and why, one line>
+…
+
+**Found and left** — <n> findings; the ones you may want to see:
+<finding line>
+…
+
+**See it** — report: `<path>` · before / after: `<paths>`
+
+**Questions for you**
+1. <screen> — <the situation with evidence>. <(a) …  (b) …>. Loupe's suggestion: <a/b, why>.
+2. …
+
+Reply inline (1a, 2b…) or in the PR — Loupe reads the answers into `.loupe/decisions.json` next run.
+```
+
 ## Questions (Elicit)
 
 Every question starts with where to look and names findings by id: *"In the Loupe tab (Settings · Safety): F1–F4 are spacing, F7 is a dead button. Which should I fix?"* Options name the ids they cover. Recommended option first, marked "(Recommended)".

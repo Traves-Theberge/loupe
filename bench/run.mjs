@@ -13,7 +13,8 @@
 // The session is allowed only what an audit needs (Read, Glob, Grep, Write,
 // Skill, Bash for node/cdp) and works on the synthetic fixtures alone.
 import { execFile, spawn } from 'node:child_process'
-import { existsSync, mkdirSync, readFileSync } from 'node:fs'
+import { createHash } from 'node:crypto'
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { createServer } from 'node:http'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -56,18 +57,28 @@ try {
     const dir = join(outRoot, fixture)
     mkdirSync(dir, { recursive: true })
     await exec('node', [cdp, '--port', String(port), 'nav', `http://127.0.0.1:${serve}/${fixture}.html`])
+    const fixtureBefore = createHash('sha256').update(readFileSync(join(here, 'fixtures', `${fixture}.html`))).digest('hex')
     const started = Date.now()
-    const claudeArgs = ['-p', prompt(fixture, dir), '--plugin-dir', plugin, '--output-format', 'json', '--allowedTools', 'Read Glob Grep Write Skill Bash(node:*)']
+    const claudeArgs = ['-p', prompt(fixture, dir), '--plugin-dir', plugin, '--output-format', 'stream-json', '--verbose', '--allowedTools', 'Read Glob Grep Write Skill Bash(node:*)']
     if (model) claudeArgs.push('--model', model)
     console.log(`→ ${fixture}: running Loupe…`)
     const r = await new Promise((done) => {
-      const child = spawn('claude', claudeArgs, { cwd: dir, shell: process.platform === 'win32' })
+      const child = spawn('claude', claudeArgs, { cwd: dir })
       let out = ''
       child.stdout.on('data', (d) => (out += d))
       child.on('close', (code) => done({ code, out }))
     })
+    // stream-json: one event per line — keep the final result and a log of every tool call
     let meta = {}
-    try { meta = JSON.parse(r.out) } catch {}
+    const toolLog = []
+    for (const line of r.out.split(/\r?\n/)) {
+      let ev
+      try { ev = JSON.parse(line) } catch { continue }
+      if (ev.type === 'result') meta = ev
+      for (const c of ev.message?.content ?? []) if (c.type === 'tool_use') toolLog.push(`${c.name} ${JSON.stringify(c.input).slice(0, 300)}`)
+    }
+    writeFileSync(join(dir, 'session.json'), JSON.stringify({ fixtureBefore, result: meta.result ?? '', cost: meta.total_cost_usd ?? null, turns: meta.num_turns ?? null, toolLog: toolLog.join('\n') }, null, 2))
+    writeFileSync(join(dir, 'tools.log'), toolLog.join('\n'))
     results.push({ fixture, ms: Date.now() - started, cost: meta.total_cost_usd ?? meta.cost_usd ?? null, turns: meta.num_turns ?? null, ok: existsSync(join(dir, 'findings.json')) })
     console.log(`  ${results.at(-1).ok ? 'findings written' : 'NO findings.json'} · ${Math.round(results.at(-1).ms / 1000)}s${results.at(-1).cost != null ? ` · $${results.at(-1).cost.toFixed(2)}` : ''}`)
   }
@@ -80,6 +91,9 @@ const found = results.filter((r) => r.ok).map((r) => join(outRoot, r.fixture, 'f
 if (found.length) {
   const { stdout: card } = await exec('node', [join(here, 'score.mjs'), ...found, '--json', join(outRoot, 'scorecard.json')])
   console.log('\n' + card)
+  const dirs = results.filter((r) => r.ok).map((r) => join(outRoot, r.fixture))
+  const { stdout: adh } = await exec('node', [join(here, 'adherence.mjs'), ...dirs, '--json', join(outRoot, 'adherence.json')]).catch((e) => ({ stdout: String(e.stdout ?? '') }))
+  console.log(adh)
 }
 const cost = results.reduce((a, r) => a + (r.cost ?? 0), 0)
 console.log(`run: ${outRoot}\nsessions: ${results.length} · ${Math.round(results.reduce((a, r) => a + r.ms, 0) / 1000)}s · $${cost.toFixed(2)}`)

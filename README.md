@@ -90,6 +90,10 @@ Then **Summary** runs again with before → after.
 
 Each mode has its own call (`/loupe:audit`, `/loupe:polish`, …); `/loupe:look` picks the mode for you. Step 0 runs first whenever there's no brief yet. Say **"just do it"** and Loupe runs autonomously: the brief is inferred, Elicit is skipped, every high and medium finding is fixed within the cycle cap, and you get a full report at the end.
 
+## Keeps your codebase's patterns
+
+Loupe adapts to the repo, not the other way round. Discovery learns the house style (`patterns.mjs conventions`) and who owns the code (`owners.mjs`); before every fix it finds the existing files to copy (`patterns.mjs examples`) and reuses their components, imports, naming and voice — a second way of doing something the repo already does once is treated as a regression (rubric S6). Anything it can't settle from the code goes to the **prime developers** in a handoff note with pointed, multiple-choice questions (`/loupe:handoff`), which Loupe never sends on its own.
+
 ## Grounding — design system and references
 
 Loupe never judges by taste alone. Its yardsticks, in order:
@@ -174,6 +178,7 @@ Everything you type is `/loupe:<name>`. Each call's description says what it doe
 | `/loupe:learn-system` | Builds or refreshes the design-system model and shows the drift | no |
 | `/loupe:add-reference <url\|image> [what to borrow]` | Captures, measures and stores a reference | no |
 | `/loupe:gallery` | Opens the live gallery again | no |
+| `/loupe:handoff [run]` | Writes a note to the code's prime developers (CODEOWNERS + git history): what changed, where to see it, pointed questions — never sent without you | no |
 | `/loupe:bench [tools\|agent\|all]` | Benchmarks Loupe itself on planted-defect pages (for working on Loupe) | no |
 | `/loupe:improve [focus]` | Improves Loupe's own skills, rubric and tools — keeps a change only if the benchmark improves | Loupe's own files, on a branch |
 
@@ -229,6 +234,9 @@ Hidden from your slash menu (`user-invocable: false`) — the calls above load t
 | `node scripts/report.mjs <run>/findings.json [--open]` | One run as a self-contained `report.html` — summary, marked shots, findings with evidence and fixes |
 | `node scripts/gallery.mjs [.loupe] [--port 4477] [--no-open]` | The live gallery — newest run, all runs, references; reloads as files change; local only |
 | `node scripts/discover.mjs [repo] [--json out.json]` | Maps a repository's UI in one call — frameworks, scripts, routes, token sources, components, design docs |
+| `node scripts/patterns.mjs conventions [repo]` | How this repo writes UI — styling, class helper, variants, naming, exports, tests, primitives, icons — with counts |
+| `node scripts/patterns.mjs examples "<query>" [repo]` | The existing files most like what's being built, ranked by match and reuse — the pattern to copy |
+| `node scripts/owners.mjs <paths> [--since …]` | The prime developers for those paths — CODEOWNERS, then git history; names and handles, never emails |
 | `node scripts/validate.mjs <findings.json>` | Checks findings against the schema — fields, ids, severities, rubric citations, usable selectors |
 
 ## Benchmark and self-improvement
@@ -308,10 +316,10 @@ Built to run against real apps with real data:
 
 ```
 .claude-plugin/       plugin + marketplace manifests
-skills/               calls: look · audit · polish · redesign · fix · verify · a11y · setup · learn-system · add-reference · gallery · bench · improve
-                      internal: stage-onboard · stage-discover · stage-review · stage-critique · stage-summary · stage-elicit · stage-fix · ground-system · ground-references
+skills/               calls: look · audit · polish · redesign · fix · verify · a11y · setup · learn-system · add-reference · gallery · handoff · bench · improve
+                      internal: stage-onboard · stage-discover · stage-review · stage-critique · stage-summary · stage-elicit · stage-fix · stage-handoff · ground-system · ground-references
 agents/worker.md      loupe:worker
-scripts/              cdp.mjs · report.mjs · gallery.mjs · discover.mjs · validate.mjs
+scripts/              cdp.mjs · report.mjs · gallery.mjs · discover.mjs · patterns.mjs · owners.mjs · validate.mjs
 docs/                 rubric.md · references.md · frameworks.md · summary-format.md
 bench/                fixtures/ · tools.mjs · run.mjs · score.mjs
 templates/loupe.json  project profile template

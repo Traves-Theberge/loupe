@@ -29,6 +29,7 @@ Read the request (and recent conversation) and pick one **mode**. If two fit, ta
 | **fix** | a specific defect: "the button is misaligned", "this overflows on mobile" | Review (that screen) → Fix → Review → Summary |
 | **verify** | "did that break anything", "check after my change", "compare with before" | Review → Critique (diff against the last run) → Summary |
 | **a11y** | "accessibility", "contrast", "keyboard", "screen reader" | as audit, with `cdp.mjs a11y` on every screen and the rubric's A-checks (WCAG 2.2 AA) first |
+| **handoff** | "tell the team", "write it up for the owners", "PR description" | `loupe:stage-handoff` on the last run |
 | **ground** | "use our design system", "learn from Linear", "here's a reference" | `loupe:ground-system` and/or `loupe:ground-references` → Summary |
 
 **Autonomy.** If the user says "just do it", "autonomously", "don't ask", or the request came from a non-interactive run, skip Elicit: fix every high and medium finding within the profile's cycle cap, and report at the end. Otherwise Elicit is a real stop — wait for the answer.
@@ -68,6 +69,7 @@ Loupe never judges by taste alone. Its yardsticks, in order: **the project's des
 - Use the project's design system and shared components; extend them rather than adding one-offs. No raw colours where tokens exist.
 - Be concrete. "Spacing feels off" is not a finding; "28px above *Network* vs 16px above *Shell* — use the section gap (28px) for both" is.
 - Remove before you add. Clean and calm beats clever.
+- **Keep the repo's patterns.** Loupe adapts to the codebase, never the other way round: `patterns.mjs conventions` for how UI is written here, `patterns.mjs examples` for the file to copy, `owners.mjs` for whose call it is. When a pattern is unclear or two conflict, ask the prime developer in the Handoff rather than picking silently.
 - **Use Loupe's tools before improvising.** `discover.mjs` before Grep/Glob for repo structure; `cdp inventory` before reading the DOM by hand; `cdp click` (guarded) instead of clicking with `eval`; `cdp measure` instead of hand-written `getBoundingClientRect` snippets; `shot --clip` instead of re-reading full screenshots; `validate.mjs` before anything consumes findings. If a run keeps needing an ad-hoc snippet, that's a tool gap — note it for `loupe:improve`.
 - **Authority comes from documentation, not memory** — `docs/references.md` maps every check to its normative source.
 - **The user can't see what you Read.** Screenshots reach them through the live gallery (`scripts/gallery.mjs`, a browser tab that follows the run), `report.html`, and clickable absolute paths — never assume an image appeared in chat.

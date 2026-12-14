@@ -1,0 +1,109 @@
+#!/usr/bin/env node
+// loupe — learn how this repository writes UI, and find the examples to copy.
+//
+//   node scripts/patterns.mjs conventions [repo]            how UI code is written here
+//   node scripts/patterns.mjs examples "<query>" [repo] [--n 5]
+//                                                           the existing files most like <query>
+//
+// conventions — styling (Tailwind / CSS modules / styled-components / Sass /
+//   vanilla-extract / plain CSS), class helper (cn / clsx / classnames),
+//   variant library (cva / tailwind-variants), component file naming and
+//   export style, where tests and stories live, form and state libraries,
+//   icon set — each with counts, so "how we do it here" is evidence.
+// examples — ranks component files by how well their name, path and content
+//   match the query (e.g. "dialog editor form", "settings row toggle"), boosted
+//   by how often they're imported (shared building blocks first). Prints the
+//   path, why it matched, its imports and its exported signature — enough to
+//   copy the house pattern instead of inventing one. Read-only.
+import { readFileSync, readdirSync } from 'node:fs'
+import { join, relative, resolve, basename } from 'node:path'
+
+const args = process.argv.slice(2)
+const cmd = args[0]
+const opt = (n, d) => (args.includes(`--${n}`) ? args[args.indexOf(`--${n}`) + 1] : d)
+const positional = args.slice(1).filter((a, i, all) => !a.startsWith('--') && !(all[i - 1] ?? '').startsWith('--'))
+const query = cmd === 'examples' ? positional[0] ?? '' : ''
+const root = resolve((cmd === 'examples' ? positional[1] : positional[0]) ?? '.')
+const n = Number(opt('n', 5))
+const SKIP = new Set(['node_modules', '.git', 'dist', 'build', '.next', '.nuxt', '.svelte-kit', '.output', 'out', 'coverage', '.turbo', '.cache', 'vendor', '.loupe'])
+const UI = /\.(tsx|jsx|vue|svelte|astro|component\.ts|component\.html|ts|js|html|css|scss)$/
+
+const files = []
+const walk = (d, depth) => {
+  if (depth > 8 || files.length > 15000) return
+  let es
+  try { es = readdirSync(d, { withFileTypes: true }) } catch { return }
+  for (const e of es) {
+    if (e.name.startsWith('.') && e.name !== '.storybook') continue
+    const p = join(d, e.name)
+    if (e.isDirectory()) { if (!SKIP.has(e.name)) walk(p, depth + 1) }
+    else if (UI.test(e.name)) files.push(p)
+  }
+}
+walk(root, 0)
+const rel = (p) => relative(root, p).replaceAll('\\', '/')
+const cache = new Map()
+const read = (p) => { if (!cache.has(p)) { try { cache.set(p, readFileSync(p, 'utf8')) } catch { cache.set(p, '') } } return cache.get(p) }
+const components = files.filter((f) => /\.(tsx|jsx|vue|svelte|astro)$|\.component\.ts$/.test(f) && !/\.(test|spec|stories)\./.test(f))
+const count = (re, list = components) => list.filter((f) => re.test(read(f))).length
+
+if (cmd === 'conventions') {
+  const tsx = components.filter((f) => /\.(tsx|jsx)$/.test(f))
+  const names = components.map((f) => basename(f).replace(/\.(tsx|jsx|vue|svelte|astro|component\.ts)$/, ''))
+  const kebab = names.filter((x) => /^[a-z0-9]+(-[a-z0-9]+)+$/.test(x)).length
+  const pascal = names.filter((x) => /^[A-Z][A-Za-z0-9]+$/.test(x)).length
+  const result = {
+    root: root.replaceAll('\\', '/'),
+    components: components.length,
+    styling: {
+      tailwind: count(/className=["'{`][^"'`]*\b(flex|grid|px-|py-|text-|bg-|rounded)/),
+      cssModules: count(/from ['"][^'"]+\.module\.(css|scss)['"]/),
+      styledComponents: count(/from ['"](styled-components|@emotion\/styled)['"]/),
+      sass: files.filter((f) => /\.scss$/.test(f)).length,
+      vanillaExtract: count(/\.css\.ts['"]/),
+      inlineStyle: count(/style=\{\{/),
+    },
+    classHelper: { cn: count(/\bcn\(/), clsx: count(/\bclsx\(/), classnames: count(/classnames/) },
+    variants: { cva: count(/\bcva\(/), tailwindVariants: count(/\btv\(/) },
+    fileNaming: kebab >= pascal ? `kebab-case (${kebab} of ${names.length})` : `PascalCase (${pascal} of ${names.length})`,
+    exports: { named: count(/^export (function|const) [A-Z]/m, tsx), default: count(/^export default/m, tsx) },
+    tests: { colocated: files.filter((f) => /\.(test|spec)\.[tj]sx?$/.test(f) && !/__tests__|\/tests?\//.test(f)).length, separateFolder: files.filter((f) => /(__tests__|\/tests?\/).*\.(test|spec)\./.test(f)).length },
+    stories: files.filter((f) => /\.stories\./.test(f)).length,
+    forms: { reactHookForm: count(/react-hook-form/), formik: count(/formik/), angularReactive: count(/FormGroup|FormControl/), handRolled: count(/useState\([^)]*\)[\s\S]{0,200}onChange/) },
+    icons: { lucide: count(/lucide-react|lucide-vue|lucide-svelte|lucide-angular/), heroicons: count(/heroicons/), tabler: count(/tabler/), materialSymbols: count(/material-symbols|mat-icon/), radixIcons: count(/@radix-ui\/react-icons/) },
+    primitives: { radix: count(/@radix-ui\//), headless: count(/@headlessui\//), ark: count(/@ark-ui\//), kobalte: count(/@kobalte\//), angularMaterial: count(/@angular\/material/), mui: count(/@mui\//) },
+    comments: { docBlocks: count(/^\s*\/\*\*/m), share: `${Math.round((count(/^\s*\/\*\*/m) / Math.max(1, components.length)) * 100)}% of components open with a doc comment` },
+  }
+  console.log(JSON.stringify(result, null, 2))
+} else if (cmd === 'examples') {
+  if (!query) { console.error('usage: patterns.mjs examples "<query>" [repo] [--n 5]'); process.exit(2) }
+  const terms = query.toLowerCase().split(/[^a-z0-9]+/).filter((t) => t.length > 2)
+  const importCount = new Map()
+  for (const f of files) for (const m of read(f).matchAll(/from ['"]([^'"]+)['"]/g)) { const k = basename(m[1]); importCount.set(k, (importCount.get(k) ?? 0) + 1) }
+  const scored = components.map((f) => {
+    const name = rel(f).toLowerCase()
+    const body = read(f).toLowerCase()
+    let score = 0
+    const why = []
+    for (const t of terms) {
+      if (basename(name).includes(t)) { score += 6; why.push(`name:${t}`) }
+      else if (name.includes(t)) { score += 3; why.push(`path:${t}`) }
+      const hits = body.split(t).length - 1
+      if (hits) { score += Math.min(4, Math.log2(hits + 1)); if (!why.includes(`name:${t}`)) why.push(`${t}×${hits}`) }
+    }
+    const used = importCount.get(basename(f).replace(/\.[^.]+$/, '')) ?? 0
+    score += Math.min(4, Math.log2(used + 1))
+    return { f, score, why, used }
+  }).filter((x) => x.score > 3).sort((a, b) => b.score - a.score).slice(0, n)
+  for (const x of scored) {
+    const src = read(x.f)
+    const imports = [...src.matchAll(/^import .* from ['"]([^'"]+)['"]/gm)].map((m) => m[1]).slice(0, 8)
+    const sig = [...src.matchAll(/^export (?:default )?(?:function|const|class) [^\n{=]+/gm)].map((m) => m[0].trim()).slice(0, 4)
+    console.log(`\n${rel(x.f)}  — score ${x.score.toFixed(1)} · imported by ${x.used} · ${x.why.join(', ')}`)
+    if (imports.length) console.log(`  imports: ${imports.join(', ')}`)
+    for (const s of sig) console.log(`  ${s}`)
+  }
+  if (!scored.length) console.log(`no component matches "${query}" — try broader words`)
+} else {
+  console.log('usage: patterns.mjs conventions [repo] | examples "<query>" [repo] [--n 5]')
+}

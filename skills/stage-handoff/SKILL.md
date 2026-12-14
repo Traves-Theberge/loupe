@@ -1,0 +1,32 @@
+---
+name: stage-handoff
+description: Loupe's handoff step. Write a message to the prime developers of the code a run touched — who they are from CODEOWNERS and git history, what Loupe found and changed, where to see it, and pointed questions about the decisions only they can make (design intent, convention conflicts, trade-offs, anything flagged needsDecision). Writes handoff.md; never sends it.
+user-invocable: false
+---
+
+# Handoff
+
+Loupe is a visitor in someone's codebase. When a run changes UI code — or finds things it shouldn't decide alone — the people who own that code get a short, specific note.
+
+## 1. Who
+
+`node "${CLAUDE_PLUGIN_ROOT}/scripts/owners.mjs" <files touched or reviewed> --repo .` → CODEOWNERS for those paths, then the **prime developers** by recent commits and lines changed. Address the CODEOWNERS first, else the top one or two prime developers. Use names and GitHub handles only — never put an email address in the message.
+
+## 2. What to ask — pointed, answerable, few
+
+Ask only what Loupe could not settle from the code, the design system, the references or the docs. Good questions name the evidence and offer choices:
+
+- **Intent** — "Settings › Safety shows Restart only on Audio and Safety because keys apply at the next wake (`src/config/credentials.ts`). Was Restart on Keys meant to stay? (a) no, as built (b) yes, keep it for discoverability"
+- **Convention conflicts** — "`stream-editor.tsx` uses a hand-rolled dialog while 9 other editors use `EditorShell` (`patterns.mjs examples`). Move it onto the kit? (a) yes (b) it's intentionally different because …"
+- **needsDecision findings** — every finding flagged `needsDecision`, with Loupe's recommendation first.
+- **Trade-offs Loupe made** — anything it chose between two documented options, so the owner can overrule.
+
+At most 5 questions. Each stands alone: the screen, the evidence (file, finding id, marked image), the options, Loupe's recommendation. No questions Loupe could answer itself by reading.
+
+## 3. The message
+
+Write `<run>/handoff.md` in the format in `${CLAUDE_PLUGIN_ROOT}/docs/summary-format.md` §6: greeting by name, one-line purpose, what changed (files, with the patterns followed), what was found and left, where to look (report path, marked images), the numbered questions, how to reply. Plain, friendly, specific — a colleague's note, not a report dump.
+
+## 4. Deliver — only as the user says
+
+Show the user the message and the recipients. Then ask how it should go: leave it as a file, paste it into a pull request / issue (`gh` — only with the user's explicit yes, since that publishes it), or copy into chat for them to send. Never post, email or message anyone on your own.

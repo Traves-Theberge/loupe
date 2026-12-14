@@ -95,6 +95,7 @@ Each check says what to look for, the threshold where one exists, and how to mea
 | S2 | Shared components used | no one-off button, field, dialog or table where the kit has one | M |
 | S3 | Documented rules followed | each rule in `system.json` → `rules` | M |
 | S4 | Reference traits present | each *borrow* trait of the chosen references, measured where possible | M |
+| S6 | Repo conventions kept | new or changed code follows `patterns.mjs conventions` (styling, class helper, variants, naming, exports) and reuses the component `patterns.mjs examples` points to | M |
 | S5 | No reference traits it was told to avoid | each *avoid* trait | L |
 
 ## A · Accessibility (WCAG 2.2 AA)
