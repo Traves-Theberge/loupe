@@ -1,7 +1,10 @@
 #!/usr/bin/env node
 // Loupe bench — level 2: how good was a run's critique?
 //
-//   node bench/score.mjs <findings.json> [<findings.json> …] [--json out.json] [--no-history]
+//   node bench/score.mjs <findings.json | run-dir> [… ] [--json out.json] [--no-history]
+//
+// A folder is searched for findings.json files (a bench run folder from
+// run.mjs, usually <temp>/loupe-bench/<stamp>, or one fixture's folder).
 //
 // Scores Loupe's findings for the benchmark fixtures against their answer keys
 // (bench/fixtures/*.truth.json, matched by `screen`):
@@ -17,7 +20,7 @@
 //   control     high/medium findings on the clean page (should be 0)
 // Prints a scorecard per fixture and overall, and appends it to
 // bench/history.jsonl unless --no-history (for re-scoring old runs).
-import { appendFileSync, readFileSync, readdirSync, writeFileSync } from 'node:fs'
+import { appendFileSync, existsSync, readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
@@ -25,9 +28,13 @@ const here = dirname(fileURLToPath(import.meta.url))
 const args = process.argv.slice(2)
 const jsonOut = args.includes('--json') ? args[args.indexOf('--json') + 1] : null
 const history = !args.includes('--no-history')
-const files = args.filter((a, i) => a.endsWith('.json') && args[i - 1] !== '--json')
+const files = args.filter((a, i) => !a.startsWith('--') && args[i - 1] !== '--json').flatMap((a) => (existsSync(a) && statSync(a).isDirectory() ? readdirSync(a, { recursive: true }).map(String).filter((f) => /(^|[\\/])findings\.json$/.test(f) && !/node_modules/.test(f)).map((f) => join(a, f)) : [a]))
+if (!files.length && args.some((a) => !a.startsWith('--'))) {
+  console.error('no findings.json found in: ' + args.filter((a) => !a.startsWith('--')).join(' '))
+  process.exit(1)
+}
 if (!files.length) {
-  console.error('usage: score.mjs <findings.json> [...] [--json out.json] [--no-history]')
+  console.error('usage: score.mjs <findings.json | run-dir> [...] [--json out.json] [--no-history]')
   process.exit(2)
 }
 

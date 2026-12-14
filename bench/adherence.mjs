@@ -1,7 +1,11 @@
 #!/usr/bin/env node
 // Loupe bench — did the run follow its instructions, its process and its sources?
 //
-//   node bench/adherence.mjs <fixture-run-dir> [<dir> …] [--json out.json]
+//   node bench/adherence.mjs <fixture-run-dir | bench-run-dir> [<dir> …] [--json out.json]
+//
+// A bench run folder (bench/run.mjs writes <temp>/loupe-bench/<stamp>/) is
+// expanded to its fixture folders. Files are found anywhere below a fixture
+// folder, so a run written under .loupe/runs/<run>/ inside it counts.
 //
 // score.mjs asks "did it find the planted defects?". This asks "did it get
 // there the documented way?" — checked against the plugin's own docs, so the
@@ -11,9 +15,13 @@
 //   wrote findings.json where told · used the fixture's screen id · left the
 //   fixture untouched (hash) · started no gallery · ended with the worker's
 //   report in docs/summary-format.md's shape
-// PROCESS (evidence each pipeline step happened — stage-review / stage-critique)
-//   desktop shot (1440) · mobile shot (390) · a11y results · styles results ·
-//   page inventory · findings pass scripts/validate.mjs
+// PROCESS (the files docs/pipeline.md says each stage writes)
+//   shots/<id>-1440.png · shots/<id>-390.png · scroll-<id>-<w>.json ·
+//   inventory-<id>.json · styles-<id>.json · a11y-<id>.json ·
+//   components-<id>.json · components.json · health-<id>.json (Review checks
+//   what's behind the UI with health, not `cdp errors`) · findings pass
+//   scripts/validate.mjs · marked/<id>-<w>.png · changes.json when the run
+//   fixed anything. feedback.json (the gallery's) is optional and not checked.
 // GROUNDING (findings tied to the sources)
 //   rubric ids exist in docs/rubric.md · the finding's axis is the one its
 //   rubric id belongs to (L layout · T typography · C colour · R responsive ·
@@ -30,7 +38,13 @@ const here = dirname(fileURLToPath(import.meta.url))
 const root = join(here, '..')
 const args = process.argv.slice(2)
 const jsonOut = args.includes('--json') ? args[args.indexOf('--json') + 1] : null
-const dirs = args.filter((a, i) => !a.startsWith('--') && args[i - 1] !== '--json')
+const given = args.filter((a, i) => !a.startsWith('--') && args[i - 1] !== '--json')
+// A bench run root holds one folder per fixture (each with findings.json or session.json).
+const dirs = given.flatMap((d) => {
+  if (existsSync(join(d, 'findings.json')) || existsSync(join(d, 'session.json'))) return [d]
+  const subs = existsSync(d) ? readdirSync(d, { withFileTypes: true }).filter((e) => e.isDirectory() && (existsSync(join(d, e.name, 'findings.json')) || existsSync(join(d, e.name, 'session.json')))).map((e) => join(d, e.name)) : []
+  return subs.length ? subs : [d]
+})
 if (!dirs.length) {
   console.error('usage: adherence.mjs <fixture-run-dir> [<dir> …] [--json out.json]')
   process.exit(2)
@@ -63,12 +77,19 @@ for (const dir of dirs) {
   add('instructions', "ended with the worker's report", /run:\s*\S+/.test(text) && /counts:\s*\d+\s*high/.test(text), text ? '' : 'no session text captured')
 
   // PROCESS
-  const shots = files(dir, /\.png$/i)
-  add('process', 'desktop shot (1440)', shots.some((f) => /1440/.test(f)))
-  add('process', 'mobile shot (390)', shots.some((f) => /390/.test(f)))
-  add('process', 'a11y results saved', files(dir, /a11y.*\.json$/i).length > 0)
-  add('process', 'styles results saved', files(dir, /styles.*\.json$/i).length > 0, 'styles --tokens output kept as evidence')
-  add('process', 'page inventory saved', files(dir, /inventory.*\.json$/i).length > 0)
+  const id = fixture.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+  const has = (re) => files(dir, re).length > 0
+  add('process', 'desktop shot shots/<id>-1440.png', has(new RegExp(`(^|[\\/])shots[\\/]${id}-1440\\.png$`)))
+  add('process', 'mobile shot shots/<id>-390.png', has(new RegExp(`(^|[\\/])shots[\\/]${id}-390\\.png$`)))
+  add('process', 'scroll areas listed (scroll-<id>-<w>.json)', has(new RegExp(`scroll-${id}-\\d+\\.json$`)))
+  add('process', 'inventory-<id>.json', has(new RegExp(`inventory-${id}\\.json$`)))
+  add('process', 'styles-<id>.json', has(new RegExp(`styles-${id}\\.json$`)), 'styles --tokens output kept as evidence')
+  add('process', 'a11y-<id>.json', has(new RegExp(`a11y-${id}\\.json$`)))
+  add('process', 'components-<id>.json', has(new RegExp(`components-${id}\\.json$`)))
+  add('process', 'components.json (run index)', has(/(^|[\\/])components\.json$/))
+  add('process', 'health-<id>.json (not cdp errors)', has(new RegExp(`health-${id}(-c\\d+)?\\.json$`)), /cdp\.mjs[^\n]*\berrors\b/.test(session.toolLog ?? '') ? 'used cdp errors' : '')
+  if (findings.length) add('process', 'marked/<id>-<w>.png', has(new RegExp(`(^|[\\/])marked[\\/]${id}-\\d+(-s\\d+)?\\.png$`)))
+  if (findings.some((f) => f.status === 'fixed')) add('process', 'changes.json (fix stage)', has(/(^|[\\/])changes\.json$/))
   if (data) {
     let valid = false, note = ''
     try { execFileSync('node', [join(root, 'scripts', 'validate.mjs'), findingsPath], { encoding: 'utf8' }); valid = true } catch (e) { note = String(e.stdout ?? '').split('\n').filter((l) => l.startsWith('error')).slice(0, 2).join(' · ') }
@@ -91,7 +112,7 @@ for (const dir of dirs) {
   const unmeasured = needsNumbers.filter((f) => !/\d/.test(String(f.evidence?.measured ?? '') + ' ' + String(f.detail ?? '')))
   add('grounding', 'value findings carry measurements', unmeasured.length === 0, unmeasured.map((f) => f.id).join(' '))
   // Cross-check A-claims against the tool's own output
-  const a11yFile = files(dir, /a11y.*\.json$/i)[0]
+  const a11yFile = files(dir, new RegExp(`a11y-${id}\\.json$`))[0] ?? files(dir, /a11y.*\.json$/i)[0]
   if (a11yFile && aFindings.length) {
     const tool = JSON.parse(readFileSync(join(dir, a11yFile), 'utf8'))
     const claims = { A1: tool.contrast?.length ?? 0, A3: tool.names?.length ?? 0, A4: tool.alt?.length ?? 0, A5: tool.targets?.length ?? 0, A7: tool.focus?.invisible?.length ?? 0 }

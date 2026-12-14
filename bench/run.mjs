@@ -1,47 +1,54 @@
 #!/usr/bin/env node
 // Loupe bench — level 2 runner: let Loupe audit the fixtures, then score it.
 //
-//   node bench/run.mjs [--fixtures settings,dashboard,clean-form] [--model <id>] [--plugin <dir>]
+//   node bench/run.mjs [--fixtures settings,dashboard,…] [--out <dir>] [--model <id>] [--plugin <dir>]
 //
-// For each fixture: serves it, opens a headless browser on a private port, and
-// runs a real, non-interactive Claude Code session (`claude -p`) with this
-// plugin loaded, asking for an autonomous audit of that one page into
-// bench/results/<stamp>/<fixture>/. Then scores every findings.json with
-// score.mjs. Costs model tokens — a few dollars per full run; use
+// For each fixture (default: every bench/fixtures/*.truth.json): serves it,
+// opens a headless browser on a private port, and runs a real,
+// non-interactive Claude Code session (`claude -p`) with this plugin loaded,
+// asking for an autonomous audit of that one page with <out>/<fixture>/ as
+// its run folder. Then scores every findings.json with score.mjs and checks
+// adherence. Costs model tokens — a few dollars per full run; use
 // --fixtures to run one page while iterating.
+//
+// Results go OUTSIDE the plugin: <temp>/loupe-bench/<stamp>/ by default, or
+// --out <dir>. Claude Code refuses writes inside a loaded plugin's folder as
+// "sensitive", so a run folder there would fail every Write.
 //
 // The session is allowed only what an audit needs (Read, Glob, Grep, Write,
 // Skill, Bash for node/cdp) and works on the synthetic fixtures alone.
 import { execFile, spawn } from 'node:child_process'
 import { createHash } from 'node:crypto'
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
-import { createServer } from 'node:http'
-import { delimiter, dirname, join, resolve } from 'node:path'
+import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { delimiter, dirname, join, relative, resolve, isAbsolute } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { promisify } from 'node:util'
+import { serveFixtures } from './serve.mjs'
 
 const here = dirname(fileURLToPath(import.meta.url))
 const root = resolve(here, '..')
 const exec = promisify(execFile)
 const args = process.argv.slice(2)
 const opt = (n, d) => (args.includes(`--${n}`) ? args[args.indexOf(`--${n}`) + 1] : d)
-const fixtures = opt('fixtures', 'settings,dashboard,clean-form').split(',')
+const all = readdirSync(join(here, 'fixtures')).filter((f) => f.endsWith('.truth.json')).map((f) => JSON.parse(readFileSync(join(here, 'fixtures', f), 'utf8')).fixture.replace(/\.html$/, ''))
+const fixtures = opt('fixtures', all.join(',')).split(',').map((f) => f.trim()).filter(Boolean)
+const unknown = fixtures.filter((f) => !all.includes(f))
+if (unknown.length) { console.error(`unknown fixture(s): ${unknown.join(', ')} — have ${all.join(', ')}`); process.exit(2) }
 const model = opt('model', '')
 const plugin = resolve(opt('plugin', root))
 const serve = 4591
 const port = 9445
 const stamp = new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19)
-const outRoot = join(here, 'results', stamp)
+const outRoot = resolve(opt('out', join(tmpdir(), 'loupe-bench', stamp)))
+const inside = (dir, parent) => { const r = relative(parent, dir); return r === '' || (!r.startsWith('..') && !isAbsolute(r)) }
+if (inside(outRoot, root) || inside(outRoot, plugin)) {
+  console.error(`--out ${outRoot} is inside the plugin folder — Claude Code refuses writes there. Pick a folder outside it.`)
+  process.exit(2)
+}
 mkdirSync(outRoot, { recursive: true })
 
-const server = createServer((req, res) => {
-  const name = decodeURIComponent(new URL(req.url, 'http://x').pathname.slice(1)).replace(/[\\/]/g, '')
-  const file = join(here, 'fixtures', name)
-  if (!name || !existsSync(file)) return res.writeHead(404).end()
-  res.writeHead(200, { 'content-type': 'text/html; charset=utf-8' })
-  res.end(readFileSync(file))
-}).listen(serve, '127.0.0.1')
-await new Promise((r) => server.on('listening', r))
+const server = await serveFixtures(serve)
 
 // The claude executable: spawned directly when there is one on PATH (claude.exe on Windows);
 // otherwise, on Windows only, through the shell so a claude.cmd shim still runs.
@@ -62,7 +69,7 @@ const pid = Number(stdout.match(/pid (\d+)/)?.[1])
 
 const prompt = (fixture, dir) => `/loupe:audit the page at http://127.0.0.1:${serve}/${fixture}.html — benchmark run, autonomous: do not ask questions, do not start a gallery, do not open a browser, change no code.
 The page is already open in a headless browser on DevTools port ${port}; pass --port ${port} to every cdp.mjs call. There is no project profile or brief: skip onboarding.
-Use screen id "${fixture}" for this page. Capture desktop 1440x900 and mobile 390x844, run styles and a11y, walk the rubric, and write findings.json (standard schema, evidence.rubric on every finding) to ${dir.replace(/\\/g, '/')}/findings.json. End with the worker's report.`
+Use ${dir.replace(/\\/g, '/')} as the run folder (<run> in docs/pipeline.md) and write every run file there, named as the pipeline contract says. Use screen id "${fixture}" for this page. Capture desktop 1440x900 and mobile 390x844, follow the Review stage's evidence list (scroll, inventory, components, states, styles, a11y, health), walk the rubric, write findings.json (standard schema, evidence.rubric on every finding) to ${dir.replace(/\\/g, '/')}/findings.json and mark it. End with the worker's report.`
 
 const results = []
 try {

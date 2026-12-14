@@ -1,0 +1,229 @@
+{
+  "fixture": "scroll-panel.html",
+  "screen": "scroll-panel",
+  "tokens": {
+    "spacing": [
+      0,
+      4,
+      8,
+      12,
+      16,
+      24,
+      32
+    ],
+    "radii": [
+      8,
+      12
+    ],
+    "fontSizes": [
+      12,
+      14,
+      16,
+      24
+    ],
+    "colors": [
+      "#0f1115",
+      "#171a21",
+      "#e8eaf0",
+      "#9aa1b2",
+      "#2a2f3a",
+      "#3b82f6"
+    ]
+  },
+  "defects": [
+    {
+      "id": "P-footnote-contrast",
+      "rubric": "A1",
+      "severity": "high",
+      "targets": [
+        "footnote",
+        "30 days",
+        "contrast",
+        "deleted automatically"
+      ],
+      "what": "The retention footnote (#3a3f4a on #171a21) fails 4.5:1 — and sits only at the bottom of the Activity log panel"
+    },
+    {
+      "id": "P-clipped-row",
+      "rubric": "L5",
+      "severity": "medium",
+      "targets": [
+        "exported",
+        "CSV",
+        "clipped",
+        "truncat",
+        "cut off"
+      ],
+      "what": "The last log entry is cut off with no ellipsis and no way to read the rest — only below the panel's fold"
+    }
+  ],
+  "toolChecks": [
+    {
+      "command": "scroll",
+      "args": [
+        "list"
+      ],
+      "expect": "areas",
+      "match": "activity-log"
+    },
+    {
+      "command": "scroll",
+      "args": [
+        "capture"
+      ],
+      "expect": "shots",
+      "min": 2,
+      "match": "activity-log-0[2-9]"
+    },
+    {
+      "command": "wait",
+      "args": [
+        "document.querySelector('.log')",
+        "3000"
+      ],
+      "expect": "stdout",
+      "match": "^ready"
+    },
+    {
+      "command": "nav",
+      "args": [
+        "#C:/Program Files/Git/activity"
+      ],
+      "expect": "stdout",
+      "match": "html#/activity\\s*$"
+    },
+    {
+      "command": "nav",
+      "args": [
+        "--hash",
+        "recent"
+      ],
+      "expect": "stdout",
+      "match": "html#/recent\\s*$"
+    },
+    {
+      "command": "mark",
+      "findings": [
+        {
+          "id": "F1",
+          "screen": "scroll-panel",
+          "severity": "high",
+          "title": "Footnote fails contrast",
+          "selector": ".footnote"
+        },
+        {
+          "id": "F2",
+          "screen": "scroll-panel",
+          "severity": "medium",
+          "title": "Title too large",
+          "selector": "h1"
+        },
+        {
+          "id": "F3",
+          "screen": "scroll-panel",
+          "severity": "low",
+          "title": "Title casing",
+          "selector": "h1"
+        },
+        {
+          "id": "F4",
+          "screen": "scroll-panel",
+          "severity": "low",
+          "title": "Nothing matches",
+          "selector": ".nope"
+        }
+      ],
+      "expect": "stdout",
+      "match": "F2: marked \\(shares its element with F3\\)"
+    },
+    {
+      "command": "mark",
+      "findings": [
+        {
+          "id": "F1",
+          "screen": "scroll-panel",
+          "severity": "high",
+          "title": "Footnote fails contrast",
+          "selector": ".footnote"
+        },
+        {
+          "id": "F2",
+          "screen": "scroll-panel",
+          "severity": "medium",
+          "title": "Title too large",
+          "selector": "h1"
+        },
+        {
+          "id": "F3",
+          "screen": "scroll-panel",
+          "severity": "low",
+          "title": "Title casing",
+          "selector": "h1"
+        },
+        {
+          "id": "F4",
+          "screen": "scroll-panel",
+          "severity": "low",
+          "title": "Nothing matches",
+          "selector": ".nope"
+        }
+      ],
+      "expect": "stdout",
+      "match": "F1: marked[^,]*\\[s1\\][\\s\\S]*-s1\\.png|-s1\\.png[\\s\\S]*F1: marked[^,]*\\[s1\\]"
+    },
+    {
+      "command": "sequence",
+      "steps": [
+        [
+          "--viewport",
+          "390x844",
+          "eval",
+          "(document.querySelector('.log').scrollTop = 99999, true)"
+        ],
+        [
+          "--viewport",
+          "390x844",
+          "eval",
+          "(() => { const l = document.querySelector('.log'); return l.scrollTop >= l.scrollHeight - l.clientHeight - 2 })()"
+        ]
+      ],
+      "expect": "stdout",
+      "match": "^true"
+    },
+    {
+      "command": "mark",
+      "findings": [
+        {
+          "id": "F1",
+          "screen": "scroll-panel",
+          "severity": "high",
+          "title": "Footnote fails contrast",
+          "selector": ".footnote"
+        },
+        {
+          "id": "F2",
+          "screen": "scroll-panel",
+          "severity": "medium",
+          "title": "Title too large",
+          "selector": "h1"
+        },
+        {
+          "id": "F3",
+          "screen": "scroll-panel",
+          "severity": "low",
+          "title": "Title casing",
+          "selector": "h1"
+        },
+        {
+          "id": "F4",
+          "screen": "scroll-panel",
+          "severity": "low",
+          "title": "Nothing matches",
+          "selector": ".nope"
+        }
+      ],
+      "expect": "sidecar",
+      "match": "\"id\":\"F3\".*\"badge\":\\{\"x\":\\d+"
+    }
+  ]
+}

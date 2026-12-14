@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Loupe — clean up what Loupe left behind.
 //
-//   node scripts/clean.mjs [.loupe] [--keep 5] [--all] [--dry-run]
+//   node scripts/clean.mjs [.loupe] [--keep 5] [--all] [--keep-gallery] [--dry-run]
 //
 // Removes, in order:
 //   1. browsers Loupe launched (cdp.mjs launch records them) — closed, and
@@ -11,20 +11,31 @@
 //   4. old runs in <.loupe>/runs beyond the newest --keep (default 5) — and in
 //      the runs it keeps, the raw shots/ once a marked/ copy and report.html
 //      exist (the evidence that matters survives);
-//   5. bench/results beyond the newest --keep, when run from the plugin repo.
+//   5. benchmark runs beyond the newest --keep: <temp>/loupe-bench/<stamp>
+//      (where bench/run.mjs writes) and, from the plugin repo, bench/results.
+// Viewport holders (`cdp viewport`) are stopped with the browsers.
+// --keep-gallery leaves the live gallery running — for the end of a flow,
+// while the user may still be looking.
 // Never touches the brief, system model, references, decisions or profile.
 // --all also removes every run. --dry-run lists without deleting.
 import { execFileSync } from 'node:child_process'
 import { existsSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
+import { launchedFile, readHolders, writeHolders } from './lib/cdp-connect.mjs'
 
 const args = process.argv.slice(2)
+if (args.includes('--help')) {
+  console.log('usage: clean.mjs [.loupe] [--keep 5] [--all] [--keep-gallery] [--dry-run]')
+  process.exit(0)
+}
 const opt = (n, d) => (args.includes(`--${n}`) ? args[args.indexOf(`--${n}`) + 1] : d)
 const dry = args.includes('--dry-run')
 const all = args.includes('--all')
 const keep = all ? 0 : Number(opt('keep', 5))
-const base = resolve(args.find((a, i) => !a.startsWith('--') && !(args[i - 1] ?? '').startsWith('--keep')) ?? '.loupe')
+const keepGallery = args.includes('--keep-gallery')
+if (!Number.isInteger(keep) || keep < 0) { console.error('--keep needs a whole number'); process.exit(2) }
+const base = resolve(args.find((a, i) => !a.startsWith('--') && args[i - 1] !== '--keep') ?? '.loupe')
 const done = []
 const remove = (p, what) => {
   if (!existsSync(p)) return
@@ -44,8 +55,10 @@ const stop = (pid, what) => {
   if (!dry) { try { process.kill(pid) } catch {} }
 }
 
-// 1. launched browsers
-const registry = join(tmpdir(), 'loupe', 'launched.json')
+// 1. launched browsers, and any viewport holder
+for (const h of readHolders()) stop(h.pid, `viewport holder ${h.size} on port ${h.port}`)
+if (!dry) { try { writeHolders([]) } catch {} }
+const registry = launchedFile
 let launched = []
 try { launched = JSON.parse(readFileSync(registry, 'utf8')) } catch {}
 for (const b of launched) {
@@ -59,14 +72,15 @@ if (!dry && launched.length) writeFileSync(registry, '[]')
 
 // 2. gallery
 const galleryPid = join(tmpdir(), 'loupe', 'gallery.pid')
-if (existsSync(galleryPid)) {
+if (keepGallery) done.push('gallery left running (--keep-gallery)')
+else if (existsSync(galleryPid)) {
   stop(Number(readFileSync(galleryPid, 'utf8')), 'gallery')
   if (!dry) rmSync(galleryPid, { force: true })
 }
 
 // 3. stray temp folders
 for (const e of readdirSync(tmpdir(), { withFileTypes: true })) {
-  if (e.isDirectory() && /^(loupe-|ui-qa-)/.test(e.name)) {
+  if (e.isDirectory() && /^(loupe-|ui-qa-)/.test(e.name) && e.name !== 'loupe-bench') {
     const p = join(tmpdir(), e.name)
     if (Date.now() - statSync(p).mtimeMs > 10 * 60 * 1000) remove(p, 'temp folder') // leave anything in use right now
   }
@@ -83,6 +97,7 @@ const prune = (dir, label, slim) => {
   }
 }
 prune(join(base, 'runs'), 'old run', true)
+prune(join(tmpdir(), 'loupe-bench'), 'old bench run', false)
 const benchResults = resolve(new URL('../bench/results', import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, '$1'))
 if (resolve(process.cwd()).startsWith(resolve(new URL('..', import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, '$1')))) prune(benchResults, 'old bench result', false)
 

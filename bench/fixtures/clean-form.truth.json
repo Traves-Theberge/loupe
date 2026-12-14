@@ -2,10 +2,104 @@
   "fixture": "clean-form.html",
   "screen": "clean-form",
   "control": true,
-  "tokens": { "spacing": [0, 2, 8, 12, 16, 20, 24, 32, 48], "radii": [8], "fontSizes": [16, 24], "colors": ["#ffffff", "#1a1d24", "#4a5060", "#8a90a0", "#1d4ed8"] },
+  "tokens": {
+    "spacing": [
+      0,
+      2,
+      8,
+      12,
+      16,
+      20,
+      24,
+      32,
+      48
+    ],
+    "radii": [
+      8
+    ],
+    "fontSizes": [
+      16,
+      24
+    ],
+    "colors": [
+      "#ffffff",
+      "#1a1d24",
+      "#4a5060",
+      "#8a90a0",
+      "#1d4ed8"
+    ]
+  },
   "defects": [],
   "toolChecks": [
-    { "command": "a11y", "expect": "clean", "match": "contrast,names,alt,targets,focusInvisible" },
-    { "command": "styles", "expect": "offScale.clean", "match": "spacing,radius,fontSize" }
+    {
+      "command": "a11y",
+      "expect": "clean",
+      "match": "contrast,names,alt,targets,focusInvisible"
+    },
+    {
+      "command": "styles",
+      "expect": "offScale.clean",
+      "match": "spacing,radius,fontSize"
+    },
+    {
+      "command": "validate",
+      "findings": [
+        {
+          "id": "F1",
+          "screen": "clean-form",
+          "axis": "dead",
+          "severity": "high",
+          "title": "Report request fails",
+          "fix": "Handle the 500",
+          "selector": "text=Load report",
+          "component": {
+            "name": "ReportCard",
+            "file": "src/report.tsx"
+          },
+          "evidence": {
+            "rubric": "D8"
+          },
+          "status": "open"
+        },
+        {
+          "id": "F2",
+          "screen": "clean-form",
+          "axis": "intent",
+          "severity": "medium",
+          "title": "Too much space here",
+          "fix": "Tighten",
+          "source": "user",
+          "userMark": "U1",
+          "evidence": {
+            "rubric": "I1"
+          },
+          "status": "approved"
+        }
+      ],
+      "expect": "stdout",
+      "match": "^valid"
+    },
+    {
+      "command": "validate",
+      "findings": [
+        {
+          "id": "F1",
+          "screen": "clean-form",
+          "axis": "dead",
+          "severity": "high",
+          "title": "x",
+          "fix": "y",
+          "component": "ReportCard",
+          "shot": "shots/missing.png",
+          "source": "robot",
+          "userMark": "mark-1",
+          "evidence": {
+            "rubric": "D8"
+          }
+        }
+      ],
+      "expect": "stdout",
+      "match": "component must be[\\s\\S]*shot[\\s\\S]*source must be[\\s\\S]*userMark must"
+    }
   ]
 }

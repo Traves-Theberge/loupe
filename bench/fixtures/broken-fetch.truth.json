@@ -1,0 +1,142 @@
+{
+  "fixture": "broken-fetch.html",
+  "screen": "broken-fetch",
+  "tokens": {
+    "spacing": [
+      0,
+      8,
+      12,
+      16,
+      24,
+      32
+    ],
+    "radii": [
+      8,
+      12
+    ],
+    "fontSizes": [
+      12,
+      16,
+      24
+    ],
+    "colors": [
+      "#f6f7fb",
+      "#ffffff",
+      "#1f2433",
+      "#4b5368",
+      "#e3e6ee",
+      "#1d4ed8",
+      "#1e3a8a",
+      "#93c5fd",
+      "#bfdbfe"
+    ]
+  },
+  "defects": [
+    {
+      "id": "B-report-500",
+      "rubric": "D8",
+      "severity": "high",
+      "targets": [
+        "/api/report",
+        "500",
+        "Load report",
+        "report"
+      ],
+      "what": "Load report requests /api/report, which fails with HTTP 500 — and the page stays on \"Loading…\" with no error"
+    },
+    {
+      "id": "B-totals-rejection",
+      "rubric": "D8",
+      "severity": "medium",
+      "targets": [
+        "Refresh totals",
+        "totals",
+        "unhandled",
+        "rejection",
+        "exception"
+      ],
+      "what": "Refresh totals throws an unhandled promise rejection (\"totals service unavailable\") and leaves \"Refreshing…\" on screen"
+    },
+    {
+      "id": "B-no-error-feedback",
+      "rubric": "I5",
+      "severity": "medium",
+      "targets": [
+        "Loading…",
+        "Refreshing…",
+        "feedback",
+        "error message",
+        "stuck"
+      ],
+      "what": "Neither failure is told to the user: the status line is stuck on Loading… / Refreshing…"
+    },
+    {
+      "id": "B-banner-contrast",
+      "rubric": "A1",
+      "severity": "medium",
+      "targets": [
+        "banner",
+        "02:00",
+        "update every night",
+        "gradient",
+        "contrast"
+      ],
+      "what": "The banner's \"Figures update every night\" line (#bfdbfe) sits on the light end of the gradient (#93c5fd) — about 1.3:1"
+    }
+  ],
+  "toolChecks": [
+    {
+      "command": "health",
+      "args": [
+        "--click",
+        "text=Load report",
+        "--click",
+        "text=Refresh totals",
+        "--seconds",
+        "3"
+      ],
+      "expect": "failed",
+      "match": "/api/report.*500"
+    },
+    {
+      "command": "health",
+      "args": [
+        "--click",
+        "text=Load report",
+        "--click",
+        "text=Refresh totals",
+        "--seconds",
+        "3"
+      ],
+      "expect": "exceptions",
+      "match": "totals service unavailable"
+    },
+    {
+      "command": "health",
+      "args": [
+        "--seconds",
+        "2"
+      ],
+      "expect": "failed",
+      "match": ".",
+      "negate": true,
+      "why": "no failures before anyone clicks"
+    },
+    {
+      "command": "a11y",
+      "expect": "contrast",
+      "match": "02:00"
+    },
+    {
+      "command": "a11y",
+      "expect": "contrastFromPixels",
+      "match": "Finance workspace"
+    },
+    {
+      "command": "a11y",
+      "expect": "contrast",
+      "match": "Finance workspace",
+      "negate": true
+    }
+  ]
+}

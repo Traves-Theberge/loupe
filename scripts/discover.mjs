@@ -9,8 +9,8 @@
 // sources (CSS custom properties with counts, Tailwind / theme configs), shared
 // component folders, design docs, and Loupe's own files if present. Read-only;
 // skips node_modules, build output and VCS folders.
-import { existsSync, readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs'
-import { join, relative, resolve } from 'node:path'
+import { existsSync, mkdirSync, readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs'
+import { dirname, join, relative, resolve } from 'node:path'
 
 const args = process.argv.slice(2)
 if (args.includes('--help')) {
@@ -19,6 +19,10 @@ if (args.includes('--help')) {
 }
 const out = args.includes('--json') ? args[args.indexOf('--json') + 1] : null
 const root = resolve(args.find((a, i) => !a.startsWith('--') && args[i - 1] !== '--json') ?? '.')
+if (!existsSync(root) || !statSync(root).isDirectory()) {
+  console.error(`not a folder: ${root}\nusage: discover.mjs [repo-dir] [--json out.json]`)
+  process.exit(2)
+}
 const SKIP = new Set(['node_modules', '.git', 'dist', 'build', '.next', '.nuxt', '.svelte-kit', '.output', 'out', 'coverage', '.turbo', '.cache', 'vendor', 'target', '.loupe'])
 const rel = (p) => relative(root, p).replaceAll('\\', '/')
 
@@ -79,10 +83,36 @@ const declared = []
 for (const f of files.filter((f) => /\.(tsx?|jsx?|vue)$/.test(f) && /rout/i.test(f) && !/node_modules/.test(f)).slice(0, 60)) {
   for (const m of read(f).matchAll(/\bpath\s*:\s*['"`]([^'"`]+)['"`]/g)) declared.push(m[1])
 }
+// Hash routes: literal '#/a/b' strings, plus routes built from a list —
+// `const VIEWS = ['console', 'settings']` with `location.hash = '/' + view`
+// or `hash.split('/')[0]` checked against it. Lists in other files read
+// through a helper of the hash file with a known route (`deepLink('agent')`
+// next to `const TABS = [...]`) become sub-routes: `#/agent/<tab>`.
 const hashRoutes = []
-for (const f of files.filter((f) => /\.(tsx?|jsx?)$/.test(f)).slice(0, 3000)) {
+const hashFiles = []
+const stringArrays = (t) => [...t.matchAll(/\b(?:const|let|var)\s+([A-Za-z_$][\w$]*)\s*(?::[^=]+)?=\s*\[\s*((?:['"`][a-z][\w-]*['"`]\s*,?\s*){2,})\]/g)].map((m) => ({ name: m[1], items: [...m[2].matchAll(/['"`]([a-z][\w-]*)['"`]/g)].map((x) => x[1]) }))
+const routeish = /view|route|page|tab|section|screen|panel|step/i
+for (const f of files.filter((f) => /\.(tsx?|jsx?|vue|svelte)$/.test(f)).slice(0, 4000)) {
   const t = read(f)
-  if (t.includes('location.hash') || t.includes('hashchange')) for (const m of t.matchAll(/['"`]#\/([a-z][\w-]*)['"`]/g)) hashRoutes.push('#/' + m[1])
+  if (!/location\.hash|hashchange|createWebHashHistory|createHashRouter|HashRouter|useHash/.test(t)) continue
+  hashFiles.push(f)
+  for (const m of t.matchAll(/['"`]#\/([a-z][\w\-/]*)['"`]/g)) hashRoutes.push('#/' + m[1].replace(/\/+$/, ''))
+  // The hash is computed from a variable, or parsed and compared with a list: the list names the routes.
+  const built = /location\.hash\s*=\s*(?!['"]#?\/?[\w-]*['"])/.test(t) || /hash[\s\S]{0,80}?\.split\(\s*['"]\/['"]\s*\)/.test(t) || /\.hash\.(?:slice|replace|substring)\(/.test(t)
+  if (!built) continue
+  for (const arr of stringArrays(t)) if (routeish.test(arr.name) || new RegExp(`\\b${arr.name}\\b[^\\n]{0,40}\\.includes\\(`).test(t)) for (const x of arr.items) hashRoutes.push('#/' + x)
+}
+// Sub-routes through a helper of a hash file: helper('agent') in a file that also has a route-ish list.
+const helpers = new Set(hashFiles.flatMap((f) => [...read(f).matchAll(/export\s+(?:function|const)\s+([a-zA-Z_$][\w$]*)/g)].map((m) => m[1])))
+const top = new Set(hashRoutes.map((r) => r.split('/')[1]))
+for (const f of files.filter((f) => /\.(tsx?|jsx?|vue|svelte)$/.test(f)).slice(0, 4000)) {
+  const t = read(f)
+  for (const h of helpers) {
+    for (const m of t.matchAll(new RegExp(`\\b${h}\\(\\s*['"]([a-z][\\w-]*)['"]`, 'g'))) {
+      if (!top.has(m[1])) continue
+      for (const arr of stringArrays(t)) if (routeish.test(arr.name)) for (const x of arr.items) hashRoutes.push(`#/${m[1]}/${x}`)
+    }
+  }
 }
 
 // Tokens
@@ -106,7 +136,7 @@ const result = {
   root: root.replaceAll('\\', '/'),
   frameworks,
   scripts: { dev: pick(/^(dev|start|serve|develop)$/), build: pick(/^build/), test: pick(/^test/), typecheck: pick(/type.?check|^tsc|^check$/), storybook: pick(/storybook/) },
-  routes: { files: fileRoutes, declared: [...new Set(declared)].slice(0, 80), hash: [...new Set(hashRoutes)].slice(0, 40) },
+  routes: { files: fileRoutes, declared: [...new Set(declared)].slice(0, 80), hash: [...new Set(hashRoutes)].sort().slice(0, 80) },
   tokens: { cssVariables: tokenFiles, configs: themeConfigs, tailwindTheme: tailwindV4 },
   components: componentDirs,
   designDocs,
@@ -114,5 +144,5 @@ const result = {
   scanned: files.length,
 }
 const json = JSON.stringify(result, null, 2)
-if (out) writeFileSync(out, json)
+if (out) { mkdirSync(dirname(resolve(out)), { recursive: true }); writeFileSync(out, json + '\n', 'utf8') }
 console.log(json)

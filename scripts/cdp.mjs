@@ -11,6 +11,9 @@
 //                     profile cdp.page; default: the first ordinary page)
 // The profile is .claude/loupe.json in the working folder, when it exists;
 // its safety.never labels are added to the click guard.
+// Commands that print JSON also write it to a file: `--json <file>` (or a
+// positional argument ending in .json). --help prints this usage; a usage
+// error prints it on stderr and exits 2.
 //
 // Commands:
 //   launch <url> [--headless] [--width W --height H]
@@ -18,135 +21,329 @@
 //       open <url>. Prints the browser's PID. Refuses (exit 2) if something
 //       already answers on --port. Skip if your app already exposes a port
 //       (e.g. Electron started with --remote-debugging-port).
-//   close                       Close the whole browser on --port (Browser.close).
+//   close                       Close the browser on --port — only one Loupe launched
+//                               (exit 3 otherwise). Releases any viewport it held.
 //   pages                       List debuggable pages.
-//   nav <url | #hash>           Navigate (a "#..." value only changes the hash).
-//   wait "<js condition>" [ms]  Poll until the expression is truthy (default 10 s).
-//   shot <file.png> [WxH] [--full] [--clip <sel>]
-//       Screenshot; with WxH the viewport is emulated for the capture and
-//       restored after. Waits for fonts and lets transitions settle (600 ms).
-//       --full captures the whole scrollable document; --clip crops to one
-//       element (+16px).
-//   eval "<js>"                 Evaluate in the page (awaits promises), print JSON.
+//   nav <url | #hash | /path | hash:route> [--hash route]
+//       Navigate. A "#…" value, `hash:route` or `--hash route` only changes the
+//       hash; "/path" is resolved against the page's origin. Values Git Bash
+//       rewrote (`#C:/Program Files/Git/x`) are repaired. Waits for the page to settle.
+//   viewport [WxH | off] [--for <minutes>]
+//       Hold the page at WxH for every following command (a background holder,
+//       30 min by default) until `viewport off`; no argument shows what is held.
+//       Use it for a sequence at one size — scroll, click, shot — so nothing
+//       is resized between commands.
+//   wait "<js condition>" [ms]  Poll until the expression is truthy — a DOM node counts (default 10 s).
+//   shot <file.png> [WxH] [--full] [--clip <sel>] [--scroll top|bottom|<px>|<sel>]
+//       Screenshot; with WxH the viewport is emulated for the capture (scroll
+//       positions from the previous command at that size are kept). Waits for
+//       fonts and lets transitions settle (600 ms). --full captures the whole
+//       scrollable document; --clip crops to one element (+16px); --scroll
+//       scrolls the document (or brings <sel> into view) first.
+//   eval "<js>"                 Evaluate in the page (awaits promises), print JSON
+//                               (a DOM node prints as its description).
 //                               A thrown exception is printed and exits 1.
-//   inventory [out.json]        Map of the page: headings, landmarks, every control (role,
+//   inventory [--json out]      Map of the page: headings, landmarks, every control (role,
 //                               name, size, state), forms, dialogs, tabs, and suspicious
 //                               things (dead links, unnamed or duplicated controls).
 //   measure <sel> [<sel> …]     Box, padding, margin, gap, font, colours, radius per element,
 //                               and the gaps / left-edge deltas between consecutive ones.
-//   click <sel | text=…>        Guarded click: refuses consequential labels (save, delete,
-//                               send, pay, reset… — LOUPE_NEVER replaces the default list,
-//                               the profile's safety.never adds to it) and submit buttons;
-//                               reports the URL and dialogs after. Exit 3 when refused.
+//   click <sel | text=…>        Guarded click with real mouse input: refuses consequential
+//                               labels (save, delete, send, pay, reset… — LOUPE_NEVER replaces
+//                               the default list, the profile's safety.never adds to it) and
+//                               submit buttons; waits for the page to settle and reports the
+//                               URL, dialogs and selected tabs after. Exit 3 when refused.
 //   errors [seconds] [--reload] Console errors/warnings and uncaught exceptions
 //                               over a window; exit 1 if any error.
 //   overflow                    Elements past the viewport, or clipped sideways.
 //   reload                      Reload and wait for the load to complete.
-//   a11y [out.json] [tabs=40]
+//   a11y [--json out] [tabs=40]
 //       Measured accessibility: text contrast against the composited
-//       background (WCAG 1.4.3), controls without accessible names (4.1.2),
-//       images without alt (1.1.1), targets under 24px (2.5.8), headings,
-//       landmarks, lang, duplicate ids — then Tab through the page recording
-//       focus order and stops with no visible focus indicator (2.4.7): a stop
-//       counts as visible only when its outline or box-shadow differs from
-//       the unfocused element. Tab only moves focus; nothing is activated.
+//       background (WCAG 1.4.3) — measured from the rendered pixels, text
+//       hidden, where the background is a gradient, image or glass —
+//       controls without accessible names (4.1.2), images without alt
+//       (1.1.1), targets under 24px (2.5.8), headings, landmarks, lang,
+//       duplicate ids — then Tab through the page recording focus order and
+//       stops with no visible focus indicator (2.4.7): a stop counts as
+//       visible only when its outline or box-shadow differs from the
+//       unfocused element. Tab only moves focus; nothing is activated.
 //       Exit 1 if anything fails.
-//   styles [out.json] [--tokens system.json]
+//   styles [--json out] [--tokens system.json]
 //       Sample the computed styles in use on screen — colours, type sizes,
 //       weights, line heights, radii, spacing, shadows — with counts and an
 //       example selector each. With --tokens, list values off the design
-//       system's scales (spacing, radii, fontSizes in px; colors as hex).
-//   mark <findings.json> <screen-id> <out.png> [WxH]
+//       system's scales (spacing, radii, fontSizes in px, ±0.2px; colors as
+//       hex — a token at reduced alpha counts as on the palette).
+//   mark <findings.json> <screen-id> <out.png> [WxH] [--scroll …]
 //       Draw each finding of that screen on the live page — an outline round
-//       its `selector` element and a numbered badge, coloured by severity —
-//       capture, then remove the overlay. Findings without a selector (or
-//       whose selector matches nothing) go in a legend in the corner.
+//       the visible part of its `selector` element and a numbered badge,
+//       coloured by severity — capture, then remove the overlay. Findings
+//       sharing an element share one outline with their badges side by side;
+//       badges never cover each other. A finding whose element is off screen
+//       (or scrolled out of its panel) is scrolled into view afterwards and
+//       marked on its own image, <out>-s<n>.png; scroll positions are put back.
+//       Findings whose selector matches nothing go in a legend. Each image gets
+//       a sidecar, <out>.json (…-s<n>.json): [{ id, x, y, w, h, badge: { x, y, w, h } }]
+//       in image pixels, for the gallery.
 //       `selector` may be CSS or `text=<exact text>` (smallest element with it).
 import { spawn } from 'node:child_process'
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync as writeRaw } from 'node:fs'
+import { existsSync, mkdtempSync, readFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { dirname, join } from 'node:path'
+import { join } from 'node:path'
+import { fileURLToPath } from 'node:url'
+import { inflateSync } from 'node:zlib'
+import {
+  LoupeError, PAGE_HELPERS, args, connect, emulate, fontsReady, guardedClick, heldSize, helpOrUsage, holdViewport, jsonOut, launchedOn,
+  loadProfile, loaded, main, neverPattern, parseSize, readHolders, releaseHolders, rememberLaunched, forgetLaunched, requireNode22, settle,
+  target, unmangleMsys, usageError, wait, writeFile, writeJson,
+} from './lib/cdp-connect.mjs'
 
-if (Number(process.versions.node.split('.')[0]) < 22) {
-  console.error(`Loupe needs Node 22+ (this is ${process.version}).`)
-  process.exit(2)
-}
+requireNode22()
+const self = fileURLToPath(import.meta.url)
 
-// Every file this tool writes gets its folder created first (shots/, marked/…).
-const writeFileSync = (file, data) => {
-  mkdirSync(dirname(file), { recursive: true })
-  writeRaw(file, data)
-}
-// Launched browsers are recorded so `scripts/clean.mjs` can close them and remove their profiles.
-const registry = join(tmpdir(), 'loupe', 'launched.json')
-const remember = (entry) => {
-  let list = []
-  try { list = JSON.parse(readFileSync(registry, 'utf8')) } catch {}
-  list.push(entry)
-  writeFileSync(registry, JSON.stringify(list, null, 2))
-}
+const usage = `usage: cdp.mjs [--port N] [--page TEXT] [--viewport WxH] <command>   (--help for details)
+  launch <url> [--headless] [--width W --height H] | close | pages
+  nav <url|#hash|/path|hash:route> [--hash route] | reload | wait "<js>" [ms]
+  viewport [WxH|off] [--for <minutes>]
+  shot <file.png> [WxH] [--full] [--clip <sel>] [--scroll top|bottom|<px>|<sel>]
+  eval "<js>" | errors [s] [--reload] | overflow [--json out]
+  mark <findings.json> <screen-id> <out.png> [WxH] [--scroll …]
+  styles [--json out] [--tokens system.json] | a11y [--json out] [tabs]
+  inventory [--json out] | measure <sel>… [--json out] | click <sel|text=…>`
 
-// The project profile, when the working folder has one: default port and page, and never-click labels.
-let profile = {}
-const profileFile = join(process.cwd(), '.claude', 'loupe.json')
-if (existsSync(profileFile)) {
-  try { profile = JSON.parse(readFileSync(profileFile, 'utf8')) } catch (e) { console.error(`ignoring ${profileFile}: ${e.message}`) }
-}
-
-const argv = process.argv.slice(2)
-const flag = (name, fallback) => {
-  const i = argv.indexOf(`--${name}`)
-  if (i < 0) return fallback
-  const v = argv[i + 1]
-  argv.splice(i, 2)
-  return v
-}
-const has = (name) => {
-  const i = argv.indexOf(`--${name}`)
-  if (i < 0) return false
-  argv.splice(i, 1)
-  return true
+// The holder process behind `viewport`: keeps one session open with the override.
+if (process.argv[2] === '__hold') {
+  const [, , , wsUrl, size, minutes] = process.argv
+  const [width, height] = parseSize(size)
+  const ws = new WebSocket(wsUrl)
+  ws.addEventListener('open', () => ws.send(JSON.stringify({ id: 1, method: 'Emulation.setDeviceMetricsOverride', params: { width, height, deviceScaleFactor: 1, mobile: width < 600 } })))
+  ws.addEventListener('close', () => process.exit(0))
+  ws.addEventListener('error', () => process.exit(1))
+  setTimeout(() => process.exit(0), Number(minutes) * 60000)
+} else {
+  await main(run)
 }
 
-const port = Number(flag('port', process.env.LOUPE_PORT ?? profile.cdp?.port ?? 9222))
-const pageMatch = flag('page', process.env.LOUPE_PAGE ?? profile.cdp?.page ?? '')
-const headless = has('headless')
-const full = has('full')
-const reloadFirst = has('reload')
-const clipSel = flag('clip', '')
-const viewportFlag = flag('viewport', process.env.LOUPE_VIEWPORT ?? '')
-const tokensFile = flag('tokens', '')
-const width = Number(flag('width', 1440))
-const height = Number(flag('height', 900))
-const [mode, ...rest] = argv
-const wait = (ms) => new Promise((r) => setTimeout(r, ms))
+async function run() {
+  const a = args()
+  helpOrUsage(a, usage)
+  const profile = loadProfile()
+  const { port, pageMatch } = target(a, profile)
+  const headless = a.has('headless')
+  const full = a.has('full')
+  const reloadFirst = a.has('reload')
+  const clipSel = a.flag('clip', '')
+  const scrollTo = a.flag('scroll', '')
+  const hashFlag = a.flag('hash', '')
+  const holdFor = Number(a.flag('for', 30))
+  const viewportFlag = a.flag('viewport', process.env.LOUPE_VIEWPORT ?? '')
+  const tokensFile = a.flag('tokens', '')
+  const width = Number(a.flag('width', 1440))
+  const height = Number(a.flag('height', 900))
+  const COMMANDS = ['launch', 'close', 'pages', 'nav', 'viewport', 'reload', 'wait', 'shot', 'eval', 'errors', 'overflow', 'mark', 'styles', 'a11y', 'inventory', 'measure', 'click']
+  const mode = a.argv[0]
+  if (!mode || !COMMANDS.includes(mode)) usageError(usage, mode ? `unknown command "${mode}"` : '')
+  // mark's findings file is an input, not an output — read --json only for the others.
+  const outFile = mode === 'mark' ? '' : jsonOut(a)
+  const rest = a.argv.slice(1)
+  // Commands that need an argument say so before anything connects.
+  const needs = { nav: 'nav needs a URL, a #hash, /path or hash:route', eval: 'eval needs a JavaScript expression', wait: 'wait needs a JavaScript condition, e.g. wait "document.querySelector(\'main\')"', shot: 'shot needs a file name', click: 'click needs a selector or text=…', measure: 'measure needs one or more selectors (CSS or text=…)', mark: 'mark needs <findings.json> <screen-id> <out.png>' }
+  if (needs[mode] && !rest[0] && !(mode === 'nav' && hashFlag)) usageError(usage, needs[mode])
+  if (mode === 'mark' && (!rest[1] || !rest[2])) usageError(usage, needs.mark)
+  if (viewportFlag && !parseSize(viewportFlag)) usageError(usage, `--viewport must be WxH, e.g. 390x844`)
+  const print = (value, brief) => {
+    if (outFile) writeJson(outFile, value)
+    console.log(JSON.stringify(outFile && brief ? brief : value, null, 1).slice(0, 12000))
+  }
 
-const usage = `usage: cdp.mjs [--port N] [--page TEXT] [--viewport WxH] <command>
-  launch <url> [--headless] [--width W --height H]
-  close | pages | nav <url|#hash> | reload | wait "<js>" [ms]
-  shot <file> [WxH] [--full] [--clip <sel>] | eval "<js>" | errors [s] [--reload] | overflow
-  mark <findings.json> <screen-id> <out.png> [WxH]
-  styles [out.json] [--tokens system.json] | a11y [out.json] [tabs]
-  inventory [out.json] | measure <sel>… | click <sel|text=…>`
+  if (mode === 'launch') return launch(rest[0] ?? 'about:blank', { port, headless, width, height })
+  if (mode === 'close') return close(port)
 
-const COMMANDS = ['launch', 'close', 'pages', 'nav', 'reload', 'wait', 'shot', 'eval', 'errors', 'overflow', 'mark', 'styles', 'a11y', 'inventory', 'measure', 'click']
-if (mode === 'help' || mode === '--help') {
-  console.log(usage)
-  process.exit(0)
-}
-if (!mode || !COMMANDS.includes(mode)) {
-  console.error(`${mode ? `unknown command "${mode}"\n` : ''}${usage}`)
-  process.exit(2)
-}
-// Commands that need an argument say so before anything connects.
-const needs = { nav: 'nav needs a URL or a #hash', eval: 'eval needs a JavaScript expression', wait: 'wait needs a JavaScript condition, e.g. wait "document.querySelector(\'main\')"', shot: 'shot needs a file name', click: 'click needs a selector or text=…', measure: 'measure needs one or more selectors (CSS or text=…)', mark: 'mark needs <findings.json> <screen-id> <out.png>' }
-if (needs[mode] && !rest[0]) {
-  console.error(needs[mode])
-  process.exit(2)
+  const conn = await connect({ port, pageMatch })
+  if (mode === 'pages') {
+    for (const p of conn.ordinary) console.log(`${p.title || '(untitled)'}  —  ${p.url}`)
+    return conn.close()
+  }
+  // --viewport WxH: run the command at an emulated size (restored afterwards).
+  // shot and mark take their own WxH; --viewport is their default.
+  const own = mode === 'shot' || mode === 'mark' ? rest.find((x) => parseSize(x)) ?? viewportFlag : viewportFlag
+  let emu = null
+  try {
+    if (own && mode !== 'viewport') emu = await emulate(conn, own)
+
+    if (mode === 'viewport') {
+      const want = rest[0]
+      if (!want) {
+        const h = readHolders().filter((x) => Number(x.port) === port)
+        console.log(h.length ? h.map((x) => `held at ${x.size} on ${x.url} (pid ${x.pid}, until ${x.until})`).join('\n') : `nothing held on port ${port}`)
+      } else if (want === 'off') {
+        const gone = releaseHolders(port, conn.page.id)
+        await wait(300)
+        console.log(gone.length ? `released ${gone.map((x) => x.size).join(', ')} — now ${await conn.evaluate('innerWidth + "x" + innerHeight')}` : 'nothing was held')
+      } else {
+        if (!parseSize(want)) usageError(usage, 'viewport needs WxH or off')
+        releaseHolders(port, conn.page.id)
+        await wait(200)
+        const h = await holdViewport(conn, want, holdFor, self)
+        let now = ''
+        for (let i = 0; i < 25; i++) { await wait(200); now = await conn.evaluate('innerWidth + "x" + innerHeight'); if (now.startsWith(want.split('x')[0] + 'x') || (parseSize(want)[0] < 600 && now !== '')) break }
+        console.log(`holding ${want} (pid ${h.pid}, until ${h.until}) — page reports ${now}. Release with: cdp.mjs viewport off`)
+      }
+    } else if (mode === 'inventory') {
+      // A map of the page: what a reviewer would otherwise piece together with eval.
+      const r = await conn.evaluate(`(() => { ${PAGE_HELPERS} return (${inventoryPage.toString()})() })()`)
+      print(r, { url: r.url, headings: r.headings, landmarks: r.landmarks, counts: r.counts, suspicious: r.suspicious, dialogs: r.dialogs, tabs: r.tabs })
+    } else if (mode === 'measure') {
+      // Box, spacing, type and colour for each selector, and the gaps between them in order.
+      print(await conn.evaluate(`(() => { ${PAGE_HELPERS} return (${measureElements.toString()})(${JSON.stringify(rest)}) })()`))
+    } else if (mode === 'click') {
+      const r = await guardedClick(conn, rest[0], neverPattern(profile))
+      print(r)
+      if (r.refused) process.exitCode = 3
+      else if (!r.clicked) process.exitCode = 1
+    } else if (mode === 'a11y') {
+      await a11y(conn, Number(rest.find((x) => /^\d+$/.test(x)) ?? 40), outFile)
+    } else if (mode === 'styles') {
+      // Sample the computed styles actually in use on screen; with --tokens,
+      // flag the values that are not on the design system's scales.
+      const sample = await conn.evaluate(`(() => { ${PAGE_HELPERS} return (${sampleStyles.toString()})() })()`)
+      const result = { url: await conn.evaluate('location.href'), ...sample }
+      if (tokensFile) result.offScale = offScale(sample, JSON.parse(readFileSync(tokensFile, 'utf8')))
+      print(result, summariseStyles(result))
+    } else if (mode === 'mark') {
+      const [file, screen, out] = rest
+      const data = JSON.parse(readFileSync(file, 'utf8'))
+      const size = own || heldSize(conn)
+      const vw = size ? size.split('x')[0] : null
+      const items = (data.findings ?? [])
+        .filter((f) => f.screen === screen && (!vw || !f.viewport || String(f.viewport) === vw || String(f.viewport).startsWith(vw + 'x')))
+        .map((f) => ({ id: f.id, severity: f.severity, title: f.title, selector: f.selector ?? '' }))
+      await loaded(conn)
+      await fontsReady(conn)
+      if (scrollTo) await scrollPage(conn, scrollTo)
+      // Pass 0 marks what is on screen now. Each later pass scrolls the next
+      // off-screen finding's element into view (inner panels too), marks what
+      // is visible then, and saves <out>-s<n>.png. Scroll positions are put back.
+      const saved = await conn.evaluate(`(() => { const l = []; const d = document.scrollingElement || document.documentElement; for (const el of [d, ...document.querySelectorAll('body *')]) if (el.scrollHeight > el.clientHeight || el.scrollWidth > el.clientWidth) l.push([el, el.scrollTop, el.scrollLeft]); window.__loupeMarkScroll = l; return l.length })()`)
+      let remaining = items
+      const lines = []
+      const files = []
+      try {
+        for (let pass = 0; pass < 10 && remaining.length; pass++) {
+          if (pass > 0) {
+            const next = remaining[0]
+            await conn.evaluate(`(() => { ${PAGE_HELPERS} const el = findElement(${JSON.stringify(next.selector)}); if (el) el.scrollIntoView({ block: 'center', inline: 'nearest' }) })()`)
+            await wait(300)
+          }
+          const last = pass === 9
+          const res = await conn.evaluate(`(() => { ${PAGE_HELPERS} return (${overlay.toString()})(${JSON.stringify(remaining)}, ${JSON.stringify({ defer: !last, legend: pass === 0 || last })}) })()`)
+          if (pass > 0 && !res.marked.length) {
+            // Scrolling didn't reveal it — say so in a legend on the first image's terms: listed, not drawn.
+            await conn.evaluate("document.getElementById('loupe-overlay')?.remove()")
+            lines.push(`${remaining[0].id}: off screen and could not be scrolled into view`)
+            remaining = remaining.slice(1)
+            continue
+          }
+          await wait(150)
+          const r = await conn.call('Page.captureScreenshot', { format: 'png' })
+          await conn.evaluate("document.getElementById('loupe-overlay')?.remove()")
+          if (!r.data) throw new Error(`capture failed: ${JSON.stringify(r.error ?? r)}`)
+          const file = pass === 0 ? out : out.replace(/(\.png)?$/i, `-s${pass}.png`)
+          writeFile(file, Buffer.from(r.data, 'base64'))
+          // Sidecar for the gallery: marked/<image>.json — each finding's outline and badge in image pixels.
+          writeJson(file.replace(/\.png$/i, '') + '.json', res.boxes)
+          files.push(file)
+          lines.push(...res.report.map((x) => (pass ? `${x} [s${pass}]` : x)))
+          remaining = remaining.filter((it) => res.deferred.includes(it.id))
+          if (pass === 0 && !remaining.length) break
+        }
+      } finally {
+        await conn.evaluate('(() => { for (const [el, t, l] of window.__loupeMarkScroll || []) if (el.isConnected) { el.scrollTop = t; el.scrollLeft = l } delete window.__loupeMarkScroll })()').catch(() => {})
+      }
+      console.log('saved', files.join(', '), size ?? '', '—', lines.join(', ') || 'no findings for this screen')
+    } else if (mode === 'eval') {
+      const r = await conn.call('Runtime.evaluate', { expression: rest[0], awaitPromise: true, returnByValue: false, objectGroup: 'loupe-eval' })
+      if (r.exceptionDetails) {
+        console.error(`page exception: ${r.exceptionDetails.exception?.description ?? r.exceptionDetails.text}`)
+        process.exitCode = 1
+      } else if (r.error) {
+        throw new Error(`DevTools: ${r.error.message}`)
+      } else {
+        const v = r.result ?? {}
+        let value
+        if (v.type === 'object' && v.subtype === 'node') value = `<${v.description}>`
+        else if (v.type === 'object' && v.objectId) value = (await conn.call('Runtime.callFunctionOn', { objectId: v.objectId, functionDeclaration: 'function () { return this }', returnByValue: true })).result?.value ?? v.description
+        else value = v.unserializableValue ?? v.value ?? null
+        await conn.call('Runtime.releaseObjectGroup', { objectGroup: 'loupe-eval' })
+        print(value ?? null)
+      }
+    } else if (mode === 'nav') {
+      await nav(conn, hashFlag ? `hash:${hashFlag}` : rest[0])
+    } else if (mode === 'reload') {
+      await conn.call('Page.reload')
+      await wait(300)
+      console.log((await loaded(conn)) ? 'reloaded' : 'reload did not finish in 15 s')
+    } else if (mode === 'wait') {
+      const ms = Number(rest[1] ?? 10000)
+      const until = Date.now() + ms
+      let ok = false
+      let lastError = ''
+      // A condition that throws (the element isn't there yet) counts as not ready.
+      const check = async () => { try { return await conn.truthy(rest[0]) } catch (e) { lastError = e.message; return false } }
+      while (Date.now() < until && !(ok = await check())) await wait(250)
+      console.log(ok ? 'ready' : `timed out after ${ms} ms${lastError ? ` — last error: ${lastError}` : ''}`)
+      if (!ok) process.exitCode = 1
+    } else if (mode === 'shot') {
+      const file = rest[0]
+      await loaded(conn)
+      await fontsReady(conn)
+      if (scrollTo) await scrollPage(conn, scrollTo)
+      await wait(600)
+      let clip
+      if (clipSel) {
+        // Crop to one element (plus 16px), so a detail check reads a small image instead of the whole screen.
+        const b = await conn.evaluate(`(() => { ${PAGE_HELPERS} const el = findElement(${JSON.stringify(clipSel)}); if (!el) return null; el.scrollIntoView({ block: 'nearest' }); const r = el.getBoundingClientRect(); return { x: Math.max(0, r.left - 16), y: Math.max(0, r.top - 16), w: r.width + 32, h: r.height + 32 } })()`)
+        if (!b) throw new Error(`--clip: nothing matches ${clipSel}`)
+        clip = { x: b.x, y: b.y, width: b.w, height: b.h, scale: 1 }
+      } else if (full) {
+        const d = await conn.evaluate('({ w: document.documentElement.scrollWidth, h: document.documentElement.scrollHeight })')
+        clip = { x: 0, y: 0, width: d.w, height: d.h, scale: 1 }
+      }
+      const r = await conn.call('Page.captureScreenshot', { format: 'png', ...(clip ? { clip, captureBeyondViewport: true } : {}) })
+      if (!r.data) throw new Error(`capture failed: ${JSON.stringify(r.error ?? r)}`)
+      writeFile(file, Buffer.from(r.data, 'base64'))
+      const at = await conn.evaluate('({ href: location.href, size: innerWidth + "x" + innerHeight, scrollY: Math.round(scrollY) })')
+      console.log('saved', file, at.size, at.scrollY ? `scrollY ${at.scrollY}` : '', '—', at.href)
+    } else if (mode === 'errors') {
+      const seconds = Number(rest.find((x) => /^\d+$/.test(x)) ?? 4)
+      const found = []
+      conn.listen((m) => {
+        if (m.method === 'Runtime.consoleAPICalled' && ['error', 'warning', 'assert'].includes(m.params.type)) {
+          found.push(`${m.params.type}: ${m.params.args.map((x) => x.value ?? x.description ?? '').join(' ').slice(0, 300)}`)
+        }
+        if (m.method === 'Runtime.exceptionThrown') {
+          const d = m.params.exceptionDetails
+          found.push(`exception: ${(d.exception?.description ?? d.text).slice(0, 300)}`)
+        }
+        if (m.method === 'Log.entryAdded' && m.params.entry.level === 'error') found.push(`log: ${m.params.entry.text.slice(0, 300)}`)
+      })
+      await conn.call('Runtime.enable')
+      await conn.call('Log.enable')
+      if (reloadFirst) await conn.call('Page.reload')
+      await wait(seconds * 1000)
+      console.log(found.length ? found.join('\n') : 'no console errors or warnings')
+      if (found.some((f) => !f.startsWith('warning'))) process.exitCode = 1
+    } else if (mode === 'overflow') {
+      print(await conn.evaluate(`(() => { ${PAGE_HELPERS} return (${overflowPage.toString()})() })()`))
+    }
+  } finally {
+    if (emu) await emu.release().catch(() => {})
+    conn.close()
+  }
 }
 
-if (mode === 'launch') {
-  const url = rest[0] ?? 'about:blank'
+// ------------------------------------------------------------------ launch / close
+async function launch(url, { port, headless, width, height }) {
   const candidates =
     process.platform === 'win32'
       ? [
@@ -164,58 +361,35 @@ if (mode === 'launch') {
           ]
         : ['/usr/bin/google-chrome', '/usr/bin/google-chrome-stable', '/usr/bin/chromium', '/usr/bin/chromium-browser', '/usr/bin/microsoft-edge']
   const bin = process.env.LOUPE_BROWSER ?? candidates.find((c) => c && existsSync(c))
-  if (!bin) {
-    console.error('No Chrome/Chromium/Edge found. Set LOUPE_BROWSER to the browser executable.')
-    process.exit(2)
-  }
+  if (!bin) throw new LoupeError('No Chrome/Chromium/Edge found. Set LOUPE_BROWSER to the browser executable.', 2)
   // Something already on the port would answer the readiness probe below and look like success.
   const taken = await fetch(`http://127.0.0.1:${port}/json/version`).then(() => true, () => false)
-  if (taken) {
-    console.error(`port ${port} already has a browser — use it or pick --port`)
-    process.exit(2)
-  }
+  if (taken) throw new LoupeError(`port ${port} already has a browser — use it or pick --port`, 2)
   const userDir = mkdtempSync(join(tmpdir(), 'loupe-'))
-  const child = spawn(
-    bin,
-    [
-      `--remote-debugging-port=${port}`,
-      `--user-data-dir=${userDir}`,
-      `--window-size=${width},${height}`,
-      '--no-first-run',
-      '--no-default-browser-check',
-      ...(headless ? ['--headless=new'] : []),
-      url,
-    ],
-    { detached: true, stdio: 'ignore' },
-  )
+  const child = spawn(bin, [`--remote-debugging-port=${port}`, `--user-data-dir=${userDir}`, `--window-size=${width},${height}`, '--no-first-run', '--no-default-browser-check', ...(headless ? ['--headless=new'] : []), url], { detached: true, stdio: 'ignore' })
   child.unref()
   for (let i = 0; i < 50; i++) {
     try {
       await fetch(`http://127.0.0.1:${port}/json/version`)
-      remember({ pid: child.pid, port, profile: userDir, url, at: new Date().toISOString() })
+      rememberLaunched({ pid: child.pid, port, profile: userDir, url, at: new Date().toISOString() })
       console.log(`launched ${bin} (pid ${child.pid}) on port ${port} → ${url}`)
-      process.exit(0)
+      return
     } catch {
       await wait(200)
     }
   }
-  console.error(`launched pid ${child.pid} but port ${port} never answered`)
-  process.exit(2)
+  throw new LoupeError(`launched pid ${child.pid} but port ${port} never answered`, 2)
 }
 
-// close: shut down the whole browser on --port through DevTools (Browser.close).
-// Killing the launch pid isn't enough — on Windows Chrome hands off to a new process.
-if (mode === 'close') {
+// Shut down the whole browser on --port through DevTools (Browser.close) —
+// killing the launch pid isn't enough: on Windows Chrome hands off to a new process.
+async function close(port) {
   // Only ever close a browser Loupe launched itself. A port is just a number:
   // the browser on it may be the user's app (an Electron window, their own
   // Chrome) — closing that is never Loupe's call. Proven the hard way: a
   // defaulted port once closed a live app.
-  let mine = []
-  try { mine = JSON.parse(readFileSync(registry, 'utf8')) } catch {}
-  if (!mine.some((b) => Number(b.port) === port)) {
-    console.error(`refused: the browser on port ${port} was not launched by Loupe (cdp.mjs launch) — not closing it`)
-    process.exit(3)
-  }
+  if (!launchedOn(port)) throw new LoupeError(`refused: the browser on port ${port} was not launched by Loupe (cdp.mjs launch) — not closing it`, 3)
+  releaseHolders(port)
   try {
     const v = await (await fetch(`http://127.0.0.1:${port}/json/version`)).json()
     const bws = new WebSocket(v.webSocketDebuggerUrl)
@@ -223,311 +397,266 @@ if (mode === 'close') {
     bws.send(JSON.stringify({ id: 1, method: 'Browser.close' }))
     await wait(500)
     console.log(`closed the browser on port ${port}`)
-    try { writeFileSync(registry, JSON.stringify(mine.filter((b) => Number(b.port) !== port), null, 2)) } catch {}
   } catch {
     console.log(`nothing on port ${port}`)
   }
-  process.exit(0)
+  try { forgetLaunched(port) } catch {}
 }
 
-let pages
-try {
-  pages = await (await fetch(`http://127.0.0.1:${port}/json`)).json()
-} catch {
-  console.error(`Nothing on DevTools port ${port}. Start your app/browser with --remote-debugging-port=${port}, or run: cdp.mjs launch <url>`)
-  process.exit(2)
-}
-const ordinary = pages.filter((p) => p.type === 'page' && !p.url.startsWith('devtools://'))
-if (mode === 'pages') {
-  for (const p of ordinary) console.log(`${p.title || '(untitled)'}  —  ${p.url}`)
-  process.exit(0)
-}
-const page = pageMatch ? ordinary.find((p) => p.title.includes(pageMatch) || p.url.includes(pageMatch)) : ordinary[0]
-if (!page) {
-  console.error(`No page matching "${pageMatch}". Pages:\n${ordinary.map((p) => `  ${p.title} — ${p.url}`).join('\n')}`)
-  process.exit(2)
-}
-
-const ws = new WebSocket(page.webSocketDebuggerUrl)
-await new Promise((r, j) => {
-  ws.addEventListener('open', r)
-  ws.addEventListener('error', j)
-})
-let id = 0
-const listeners = new Set()
-ws.addEventListener('message', (ev) => {
-  const m = JSON.parse(ev.data)
-  for (const l of listeners) l(m)
-})
-const call = (method, params = {}) =>
-  new Promise((resolve) => {
-    const me = ++id
-    const on = (m) => {
-      if (m.id === me) {
-        listeners.delete(on)
-        resolve(m.result ?? { error: m.error })
-      }
-    }
-    listeners.add(on)
-    ws.send(JSON.stringify({ id: me, method, params }))
-  })
-// Evaluate in the page; a thrown exception becomes an error carrying the page's own message.
-const evaluate = async (expression) => {
-  const r = await call('Runtime.evaluate', { expression, awaitPromise: true, returnByValue: true })
-  if (r.exceptionDetails) throw new Error(`page exception: ${r.exceptionDetails.exception?.description ?? r.exceptionDetails.text}`)
-  if (r.error) throw new Error(`DevTools: ${r.error.message ?? JSON.stringify(r.error)}`)
-  return r.result?.value
-}
-const loaded = async (ms = 15000) => {
-  const until = Date.now() + ms
-  while (Date.now() < until) {
-    if ((await evaluate('document.readyState')) === 'complete') return true
-    await wait(200)
-  }
-  return false
-}
-
-// --viewport WxH: run any command at an emulated size (restored afterwards).
-if (viewportFlag && /^\d+x\d+$/.test(viewportFlag) && mode !== 'shot' && mode !== 'mark') {
-  const [w, h] = viewportFlag.split('x').map(Number)
-  await call('Emulation.setDeviceMetricsOverride', { width: w, height: h, deviceScaleFactor: 1, mobile: w < 600 })
-  await wait(350)
-}
-
-try {
-  if (mode === 'inventory') {
-    // A map of the page: what a reviewer would otherwise piece together with eval.
-    const r = await evaluate(`(${inventoryPage.toString()})()`)
-    const outFile = rest.find((a) => a.endsWith('.json'))
-    if (outFile) writeFileSync(outFile, JSON.stringify(r, null, 2))
-    console.log(JSON.stringify(outFile ? { url: r.url, headings: r.headings, landmarks: r.landmarks, counts: r.counts, suspicious: r.suspicious, dialogs: r.dialogs, tabs: r.tabs } : r, null, 1).slice(0, 12000))
-  } else if (mode === 'measure') {
-    // Box, spacing, type and colour for each selector, and the gaps between them in order.
-    const sels = rest.filter((a) => !a.endsWith('.json'))
-    const r = await evaluate(`(${measureElements.toString()})(${JSON.stringify(sels)})`)
-    console.log(JSON.stringify(r, null, 1))
-  } else if (mode === 'click') {
-    // A guarded click: refuses anything that sounds consequential, reports what changed.
-    const target = rest[0]
-    // LOUPE_NEVER replaces the default list; the profile's safety.never labels are always added.
-    const base = process.env.LOUPE_NEVER || 'save|submit|delete|remove|send|pay|buy|purchase|publish|confirm|sign ?(in|out|up)|log ?(in|out)|reset|clear|forget|discard|deploy|apply|connect|subscribe|invite|transfer|archive'
-    const extra = (Array.isArray(profile.safety?.never) ? profile.safety.never : []).map((l) => String(l).trim().replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).filter(Boolean)
-    const never = [base, ...extra].join('|')
-    const r = await evaluate(`(${guardedClick.toString()})(${JSON.stringify(target)}, ${JSON.stringify(never)})`)
-    await wait(400)
-    const after = await evaluate(`({ url: location.href, dialogs: [...document.querySelectorAll('[role=dialog],[role=alertdialog],dialog[open]')].filter(d => d.getBoundingClientRect().width).map(d => (d.getAttribute('aria-label') || d.querySelector('h1,h2,h3,[role=heading]')?.textContent || 'dialog').trim().slice(0,60)) })`)
-    console.log(JSON.stringify({ ...r, after }, null, 1))
-    if (r.refused) process.exitCode = 3
-  } else if (mode === 'a11y') {
-    // Measured accessibility: contrast, names, alt text, target size,
-    // headings and landmarks, language, duplicate ids — then keyboard focus
-    // order and visibility by pressing Tab (moves focus only; activates nothing).
-    const tabs = Number(rest.find((a) => /^\d+$/.test(a)) ?? 40)
-    const report = await evaluate(`(${auditPage.toString()})()`)
-    await evaluate('document.activeElement && document.activeElement.blur && document.activeElement.blur()')
-    const focus = []
-    for (let i = 0; i < tabs; i++) {
-      await call('Input.dispatchKeyEvent', { type: 'keyDown', key: 'Tab', code: 'Tab', windowsVirtualKeyCode: 9 })
-      await call('Input.dispatchKeyEvent', { type: 'keyUp', key: 'Tab', code: 'Tab', windowsVirtualKeyCode: 9 })
-      await wait(60)
-      const f = await evaluate(`(${focusInfo.toString()})()`)
-      if (!f) break
-      if (focus.length && f.path === focus[0].path) { focus.push({ ...f, wrapped: true }); break }
-      focus.push(f)
-    }
-    await evaluate('document.activeElement && document.activeElement.blur && document.activeElement.blur()')
-    report.focus = {
-      stops: focus.length,
-      order: focus.map((f) => `${f.name || '(no name)'} — ${f.path}${f.visible ? '' : '  [NO VISIBLE FOCUS]'}${f.offscreen ? '  [OFF-SCREEN]' : ''}`),
-      invisible: focus.filter((f) => !f.visible && !f.wrapped).map((f) => f.path),
-      offscreen: focus.filter((f) => f.offscreen).map((f) => f.path),
-    }
-    report.summary = {
-      contrastFailures: report.contrast.length,
-      unnamedControls: report.names.length,
-      imagesWithoutAlt: report.alt.length,
-      smallTargets: report.targets.length,
-      focusWithoutIndicator: report.focus.invisible.length,
-      structure: report.structure.length,
-    }
-    const outFile = rest.find((a) => a.endsWith('.json'))
-    if (outFile) writeFileSync(outFile, JSON.stringify(report, null, 2))
-    console.log(JSON.stringify(outFile ? { summary: report.summary, contrast: report.contrast.slice(0, 8), names: report.names.slice(0, 8), focusInvisible: report.focus.invisible.slice(0, 8), structure: report.structure } : report, null, 1).slice(0, 12000))
-    if (Object.values(report.summary).some((n) => n > 0)) process.exitCode = 1
-  } else if (mode === 'styles') {
-    // Sample the computed styles actually in use on screen; with --tokens,
-    // flag the values that are not on the design system's scales.
-    const sample = await evaluate(`(${sampleStyles.toString()})()`)
-    const result = { url: await evaluate('location.href'), ...sample }
-    if (tokensFile) result.offScale = offScale(sample, JSON.parse(readFileSync(tokensFile, 'utf8')))
-    const outFile = rest.find((a) => a.endsWith('.json'))
-    if (outFile) writeFileSync(outFile, JSON.stringify(result, null, 2))
-    console.log(JSON.stringify(outFile ? summariseStyles(result) : result, null, 1).slice(0, 12000))
-  } else if (mode === 'mark') {
-    const [file, screen, out] = rest
-    if (!screen || !out) throw new Error('mark needs <findings.json> <screen-id> <out.png>')
-    const data = JSON.parse(readFileSync(file, 'utf8'))
-    const size = rest.find((a) => /^\d+x\d+$/.test(a))
-    const vw = size ? size.split('x')[0] : null
-    const items = (data.findings ?? [])
-      .filter((f) => f.screen === screen && (!vw || !f.viewport || String(f.viewport) === vw))
-      .map((f) => ({ id: f.id, severity: f.severity, title: f.title, selector: f.selector ?? '' }))
-    if (size) {
-      const [w, h] = size.split('x').map(Number)
-      await call('Emulation.setDeviceMetricsOverride', { width: w, height: h, deviceScaleFactor: 1, mobile: w < 600 })
-      await wait(400)
-    }
-    await loaded()
-    await evaluate('document.fonts ? document.fonts.ready.then(() => true) : true')
-    const placed = await evaluate(`(${overlay.toString()})(${JSON.stringify(items)})`)
-    await wait(150)
-    const r = await call('Page.captureScreenshot', { format: 'png' })
-    await evaluate("document.getElementById('loupe-overlay')?.remove()")
-    if (size) await call('Emulation.clearDeviceMetricsOverride')
-    writeFileSync(out, Buffer.from(r.data, 'base64'))
-    console.log('saved', out, '—', (placed ?? []).join(', ') || 'no findings for this screen')
-  } else if (mode === 'eval') {
-    const r = await call('Runtime.evaluate', { expression: rest[0], awaitPromise: true, returnByValue: true })
-    if (r.exceptionDetails) {
-      console.error(`page exception: ${r.exceptionDetails.exception?.description ?? r.exceptionDetails.text}`)
-      process.exitCode = 1
-    } else console.log(JSON.stringify(r.result?.value ?? null, null, 1).slice(0, 8000))
-  } else if (mode === 'nav') {
-    const to = rest[0]
-    if (to.startsWith('#')) await evaluate(`location.hash = ${JSON.stringify(to)}`)
-    else {
-      await call('Page.navigate', { url: to })
-      await wait(300)
-      await loaded()
-    }
-    console.log('at', await evaluate('location.href'))
-  } else if (mode === 'reload') {
-    await call('Page.reload')
+// ------------------------------------------------------------------ nav and scrolling
+async function nav(conn, raw) {
+  const fixed = unmangleMsys(raw)
+  let to = fixed.value
+  if (fixed.mangled) console.error(`note: Git Bash rewrote "${raw}" — using "${to}" (MSYS_NO_PATHCONV=1, hash:route or --hash avoid it)`)
+  if (to.startsWith('hash:')) to = '#' + (to.slice(5).startsWith('/') ? '' : '/') + to.slice(5).replace(/^#/, '')
+  const before = await conn.evaluate('location.href')
+  if (to.startsWith('#')) {
+    await conn.evaluate(`location.hash = ${JSON.stringify(to)}`)
+  } else {
+    if (to.startsWith('/')) to = new URL(to, before).href
+    await conn.call('Page.navigate', { url: to })
     await wait(300)
-    console.log((await loaded()) ? 'reloaded' : 'reload did not finish in 15 s')
-  } else if (mode === 'wait') {
-    const ms = Number(rest[1] ?? 10000)
-    const until = Date.now() + ms
-    let ok = false
-    let lastError = ''
-    // A condition that throws (the element isn't there yet) counts as not ready.
-    const check = async () => { try { return Boolean(await evaluate(rest[0])) } catch (e) { lastError = e.message; return false } }
-    while (Date.now() < until && !(ok = await check())) await wait(250)
-    console.log(ok ? 'ready' : `timed out after ${ms} ms${lastError ? ` — last error: ${lastError}` : ''}`)
-    if (!ok) process.exitCode = 1
-  } else if (mode === 'shot') {
-    const file = rest[0]
-    const size = rest.find((a) => /^\d+x\d+$/.test(a))
-    if (size) {
-      const [w, h] = size.split('x').map(Number)
-      await call('Emulation.setDeviceMetricsOverride', { width: w, height: h, deviceScaleFactor: 1, mobile: w < 600 })
-    }
-    await loaded()
-    await evaluate('document.fonts ? document.fonts.ready.then(() => true) : true')
-    await wait(600)
-    let clip
-    if (clipSel) {
-      // Crop to one element (plus 16px), so a detail check reads a small image instead of the whole screen.
-      const b = await evaluate(`(() => { const s = ${JSON.stringify(clipSel)}; let el = null; if (s.startsWith('text=')) { const w = s.slice(5).trim(); for (const e of document.querySelectorAll('body *')) if ((e.textContent||'').trim() === w && (!el || el.contains(e))) el = e } else el = document.querySelector(s); if (!el) return null; el.scrollIntoView({ block: 'nearest' }); const r = el.getBoundingClientRect(); return { x: Math.max(0, r.left - 16), y: Math.max(0, r.top - 16), w: r.width + 32, h: r.height + 32 } })()`)
-      if (!b) throw new Error(`--clip: nothing matches ${clipSel}`)
-      clip = { x: b.x, y: b.y, width: b.w, height: b.h, scale: 1 }
-    } else if (full) {
-      const d = await evaluate('({ w: document.documentElement.scrollWidth, h: document.documentElement.scrollHeight })')
-      clip = { x: 0, y: 0, width: d.w, height: d.h, scale: 1 }
-    }
-    const r = await call('Page.captureScreenshot', { format: 'png', ...(clip ? { clip, captureBeyondViewport: true } : {}) })
-    if (size) await call('Emulation.clearDeviceMetricsOverride')
-    if (!r.data) throw new Error(`capture failed: ${JSON.stringify(r.error ?? r)}`)
-    writeFileSync(file, Buffer.from(r.data, 'base64'))
-    console.log('saved', file, size ?? '', '—', await evaluate('location.href'))
-  } else if (mode === 'errors') {
-    const seconds = Number(rest.find((a) => /^\d+$/.test(a)) ?? 4)
-    const found = []
-    listeners.add((m) => {
-      if (m.method === 'Runtime.consoleAPICalled' && ['error', 'warning', 'assert'].includes(m.params.type)) {
-        found.push(`${m.params.type}: ${m.params.args.map((a) => a.value ?? a.description ?? '').join(' ').slice(0, 300)}`)
-      }
-      if (m.method === 'Runtime.exceptionThrown') {
-        const d = m.params.exceptionDetails
-        found.push(`exception: ${(d.exception?.description ?? d.text).slice(0, 300)}`)
-      }
-      if (m.method === 'Log.entryAdded' && m.params.entry.level === 'error') found.push(`log: ${m.params.entry.text.slice(0, 300)}`)
-    })
-    await call('Runtime.enable')
-    await call('Log.enable')
-    if (reloadFirst) await call('Page.reload')
-    await wait(seconds * 1000)
-    console.log(found.length ? found.join('\n') : 'no console errors or warnings')
-    if (found.some((f) => !f.startsWith('warning'))) process.exitCode = 1
-  } else if (mode === 'overflow') {
-    const r = await evaluate(`(() => {
-      const vw = document.documentElement.clientWidth, out = []
-      for (const el of document.querySelectorAll('body *')) {
-        const b = el.getBoundingClientRect()
-        const cs = getComputedStyle(el)
-        if (!b.width || cs.position === 'fixed') continue
-        const clipped = el.scrollWidth > el.clientWidth + 1 && ['hidden', 'clip'].includes(cs.overflowX) && el.clientWidth > 40 && cs.textOverflow !== 'ellipsis'
-        if (b.right > vw + 1 || clipped) out.push((b.right > vw + 1 ? 'past viewport ' : 'clipped ') + el.tagName.toLowerCase() + '.' + String(el.className?.baseVal ?? el.className).split(' ').slice(0, 4).join('.') + ' ' + Math.round(b.width) + 'px')
-      }
-      return { viewport: vw, pageScrollsSideways: document.documentElement.scrollWidth > vw, offenders: out.slice(0, 30) }
-    })()`)
-    console.log(JSON.stringify(r, null, 1))
+    await loaded(conn)
   }
-} catch (err) {
-  console.error(String(err?.message ?? err))
-  process.exitCode = 1
-} finally {
-  if (viewportFlag && mode !== 'shot' && mode !== 'mark') await call('Emulation.clearDeviceMetricsOverride')
-  ws.close()
+  await settle(conn)
+  const at = await conn.evaluate('location.href')
+  console.log('at', at)
+  if (to.startsWith('#') && !at.endsWith(to)) console.error(`note: asked for ${to}, the app now shows ${at.replace(/^[^#]*/, '') || '(no hash)'} — it may redirect or ignore unknown routes`)
+  if (at === before && !to.startsWith('#')) console.error('note: the URL did not change')
 }
 
-// Runs in the page: outline each finding's element with a numbered badge;
-// findings with no visible element go into a legend. Returns what it placed.
-function overlay(items) {
-  const colour = { high: '#ef4444', medium: '#f59e0b', low: '#3b82f6' }
-  const find = (sel) => {
-    if (!sel) return null
-    try {
-      if (sel.startsWith('text=')) {
-        const want = sel.slice(5).trim()
-        let best = null
-        for (const el of document.querySelectorAll('body *')) {
-          if (el.closest('#loupe-overlay')) continue
-          if ((el.textContent || '').trim() === want && (!best || best.contains(el))) best = el
-        }
-        return best
-      }
-      return document.querySelector(sel)
-    } catch {
-      return null
+async function scrollPage(conn, where) {
+  const r = await conn.evaluate(`(() => { ${PAGE_HELPERS}
+    const w = ${JSON.stringify(where)}, doc = document.scrollingElement || document.documentElement
+    if (w === 'top') doc.scrollTop = 0
+    else if (w === 'bottom') doc.scrollTop = doc.scrollHeight
+    else if (/^\\d+$/.test(w)) doc.scrollTop = Number(w)
+    else { const el = findElement(w); if (!el) return null; el.scrollIntoView({ block: 'center', inline: 'nearest' }) }
+    return Math.round(doc.scrollTop)
+  })()`)
+  if (r === null) throw new Error(`--scroll: nothing matches ${where}`)
+  await wait(250)
+}
+
+// ------------------------------------------------------------------ a11y
+async function a11y(conn, tabs, outFile) {
+  // Measured accessibility: contrast, names, alt text, target size,
+  // headings and landmarks, language, duplicate ids — then keyboard focus
+  // order and visibility by pressing Tab (moves focus only; activates nothing).
+  const report = await conn.evaluate(`(() => { ${PAGE_HELPERS} return (${auditPage.toString()})() })()`)
+  // Text on a gradient, image or glass: hide all text, capture, and measure
+  // against the pixels actually behind each line (the 10th-percentile worst).
+  if (report.unknownBackground.length) {
+    await conn.evaluate(`(() => { const s = document.createElement('style'); s.id = 'loupe-hide-text'; s.textContent = '*, *::before, *::after, ::placeholder { color: transparent !important; -webkit-text-fill-color: transparent !important; text-shadow: none !important; caret-color: transparent !important; text-decoration-color: transparent !important; transition: none !important }'; document.head.append(s) })()`)
+    await conn.evaluate('new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)))')
+    const shot = await conn.call('Page.captureScreenshot', { format: 'png' })
+    await conn.evaluate("document.getElementById('loupe-hide-text')?.remove()")
+    const img = shot.data ? decodePng(Buffer.from(shot.data, 'base64')) : null
+    const vw = await conn.evaluate('innerWidth')
+    const still = []
+    for (const u of report.unknownBackground) {
+      const m = img ? pixelContrast(img, img.width / vw, u) : null
+      if (!m) { still.push(u); continue }
+      const entry = { path: u.path, text: u.text, ratio: m.ratio, need: u.need, size: u.size, sc: '1.4.3', measuredFrom: `pixels (${u.why})`, background: m.background }
+      if (m.ratio < u.need) report.contrast.push(entry)
+      else (report.contrastFromPixels ??= []).push(entry)
     }
+    report.unknownBackground = still.map(({ rects, fg, ...rest }) => rest)
+  }
+  await conn.evaluate('document.activeElement && document.activeElement.blur && document.activeElement.blur()')
+  const focus = []
+  for (let i = 0; i < tabs; i++) {
+    await conn.call('Input.dispatchKeyEvent', { type: 'keyDown', key: 'Tab', code: 'Tab', windowsVirtualKeyCode: 9 })
+    await conn.call('Input.dispatchKeyEvent', { type: 'keyUp', key: 'Tab', code: 'Tab', windowsVirtualKeyCode: 9 })
+    await wait(60)
+    const f = await conn.evaluate(`(() => { ${PAGE_HELPERS} return (${focusInfo.toString()})() })()`)
+    if (!f) break
+    if (focus.length && f.path === focus[0].path) { focus.push({ ...f, wrapped: true }); break }
+    focus.push(f)
+  }
+  await conn.evaluate('document.activeElement && document.activeElement.blur && document.activeElement.blur()')
+  report.focus = {
+    stops: focus.length,
+    order: focus.map((f) => `${f.name || '(no name)'} — ${f.path}${f.visible ? '' : '  [NO VISIBLE FOCUS]'}${f.offscreen ? '  [OFF-SCREEN]' : ''}`),
+    invisible: focus.filter((f) => !f.visible && !f.wrapped).map((f) => f.path),
+    offscreen: focus.filter((f) => f.offscreen).map((f) => f.path),
+  }
+  report.summary = {
+    contrastFailures: report.contrast.length,
+    contrastUnmeasured: report.unknownBackground.length,
+    unnamedControls: report.names.length,
+    imagesWithoutAlt: report.alt.length,
+    smallTargets: report.targets.length,
+    focusWithoutIndicator: report.focus.invisible.length,
+    structure: report.structure.length,
+  }
+  if (outFile) writeJson(outFile, report)
+  console.log(JSON.stringify(outFile ? { summary: report.summary, contrast: report.contrast.slice(0, 8), names: report.names.slice(0, 8), focusInvisible: report.focus.invisible.slice(0, 8), structure: report.structure } : report, null, 1).slice(0, 12000))
+  const { contrastUnmeasured, ...failures } = report.summary
+  if (Object.values(failures).some((n) => n > 0)) process.exitCode = 1
+}
+
+// Node side: decode the PNG DevTools returns (8-bit RGB / RGBA, not interlaced).
+function decodePng(buf) {
+  let pos = 8, width = 0, height = 0, type = 6
+  const idat = []
+  while (pos < buf.length) {
+    const len = buf.readUInt32BE(pos), kind = buf.toString('ascii', pos + 4, pos + 8)
+    const data = buf.subarray(pos + 8, pos + 8 + len)
+    if (kind === 'IHDR') { width = data.readUInt32BE(0); height = data.readUInt32BE(4); type = data[9]; if (data[8] !== 8 || data[12] !== 0) return null }
+    else if (kind === 'IDAT') idat.push(data)
+    else if (kind === 'IEND') break
+    pos += 12 + len
+  }
+  const bpp = type === 6 ? 4 : type === 2 ? 3 : 0
+  if (!bpp) return null
+  const raw = inflateSync(Buffer.concat(idat))
+  const stride = width * bpp
+  const px = Buffer.alloc(height * stride)
+  for (let y = 0; y < height; y++) {
+    const f = raw[y * (stride + 1)]
+    const src = raw.subarray(y * (stride + 1) + 1, (y + 1) * (stride + 1))
+    const row = y * stride
+    for (let x = 0; x < stride; x++) {
+      const a = x >= bpp ? px[row + x - bpp] : 0
+      const b = y ? px[row - stride + x] : 0
+      const c = x >= bpp && y ? px[row - stride + x - bpp] : 0
+      let v = src[x]
+      if (f === 1) v += a
+      else if (f === 2) v += b
+      else if (f === 3) v += (a + b) >> 1
+      else if (f === 4) { const p = a + b - c, pa = Math.abs(p - a), pb = Math.abs(p - b), pc = Math.abs(p - c); v += pa <= pb && pa <= pc ? a : pb <= pc ? b : c }
+      px[row + x] = v & 255
+    }
+  }
+  return { width, height, bpp, px }
+}
+
+// Node side: the contrast of one text run against the pixels behind it.
+function pixelContrast(img, scale, u) {
+  const lum = (r, g, b) => { const f = (v) => ((v /= 255) <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4); return 0.2126 * f(r) + 0.7152 * f(g) + 0.0722 * f(b) }
+  const [fr, fg, fb, fa] = u.fg
+  const ratios = []
+  let light = null, dark = null
+  for (const r of u.rects) {
+    const x0 = Math.max(0, Math.floor(r.x * scale)), y0 = Math.max(0, Math.floor(r.y * scale))
+    const x1 = Math.min(img.width, Math.ceil((r.x + r.w) * scale)), y1 = Math.min(img.height, Math.ceil((r.y + r.h) * scale))
+    const step = Math.max(1, Math.floor(Math.sqrt(((x1 - x0) * (y1 - y0)) / 4000)))
+    for (let y = y0; y < y1; y += step) for (let x = x0; x < x1; x += step) {
+      const i = (y * img.width + x) * img.bpp
+      const br = img.px[i], bg = img.px[i + 1], bb = img.px[i + 2]
+      // The text colour as painted over this pixel.
+      const tr = fr * fa + br * (1 - fa), tg = fg * fa + bg * (1 - fa), tb = fb * fa + bb * (1 - fa)
+      const L1 = lum(tr, tg, tb), L2 = lum(br, bg, bb)
+      ratios.push((Math.max(L1, L2) + 0.05) / (Math.min(L1, L2) + 0.05))
+      const l = L2
+      if (!light || l > light.l) light = { l, c: [br, bg, bb] }
+      if (!dark || l < dark.l) dark = { l, c: [br, bg, bb] }
+    }
+  }
+  if (!ratios.length) return null
+  ratios.sort((p, q) => p - q)
+  const hex = (c) => '#' + c.map((v) => Math.round(v).toString(16).padStart(2, '0')).join('')
+  return { ratio: Math.round(ratios[Math.floor(ratios.length * 0.1)] * 100) / 100, background: light.l - dark.l > 0.02 ? `${hex(dark.c)} … ${hex(light.c)}` : hex(light.c) }
+}
+
+// Runs in the page (with PAGE_HELPERS): outline each finding's element with a
+// numbered badge. Only the part of the element really on screen is outlined —
+// clipped by every scrolling or overflow-hidden ancestor and by the viewport —
+// so an element scrolled out of its panel goes to the legend instead. Findings
+// on the same element share one outline and sit side by side; a badge that
+// would cover another moves until it doesn't. Returns what it placed.
+function overlay(items, opts = {}) {
+  const colour = { high: '#ef4444', medium: '#f59e0b', low: '#3b82f6' }
+  const rank = { high: 3, medium: 2, low: 1 }
+  const onScreen = (el) => {
+    const r = el.getBoundingClientRect()
+    if (!r.width || !r.height) return null
+    const cs0 = getComputedStyle(el)
+    if (cs0.visibility === 'hidden' || cs0.display === 'none') return null
+    let L = r.left, T = r.top, R = r.right, B = r.bottom
+    let fixed = cs0.position === 'fixed'
+    for (let a = el.parentElement; a && a !== document.body && a !== document.documentElement && !fixed; a = a.parentElement) {
+      const cs = getComputedStyle(a)
+      if (cs.overflowX !== 'visible' || cs.overflowY !== 'visible') {
+        const ar = a.getBoundingClientRect()
+        if (cs.overflowX !== 'visible') { L = Math.max(L, ar.left); R = Math.min(R, ar.right) }
+        if (cs.overflowY !== 'visible') { T = Math.max(T, ar.top); B = Math.min(B, ar.bottom) }
+      }
+      if (cs.position === 'fixed') fixed = true
+    }
+    L = Math.max(L, 0); T = Math.max(T, 0); R = Math.min(R, innerWidth); B = Math.min(B, innerHeight)
+    if (R - L < 4 || B - T < 4) return null
+    return { left: L, top: T, width: R - L, height: B - T, cut: L > r.left + 1 || T > r.top + 1 || R < r.right - 1 || B < r.bottom - 1 }
   }
   document.getElementById('loupe-overlay')?.remove()
   const layer = document.createElement('div')
   layer.id = 'loupe-overlay'
   layer.style.cssText = 'position:fixed;inset:0;pointer-events:none;z-index:2147483647;font:600 12px/1 system-ui,sans-serif'
+  document.body.append(layer)
   const legend = []
   const report = []
+  const deferred = []
+  const marked = []
+  const boxes = []
+  const dpr = devicePixelRatio || 1
+  const px = (r) => ({ x: Math.round(r.left * dpr), y: Math.round(r.top * dpr), w: Math.round((r.right - r.left) * dpr), h: Math.round((r.bottom - r.top) * dpr) })
+  // Group by element: several findings on one element share an outline.
+  const groups = new Map()
   items.forEach((it, i) => {
-    const c = colour[it.severity] || '#a855f7'
     const n = it.id || String(i + 1)
-    const el = find(it.selector)
-    const r = el && el.getBoundingClientRect()
-    if (!r || !r.width || !r.height || r.bottom < 0 || r.top > innerHeight || r.right < 0 || r.left > innerWidth) {
-      legend.push({ n, c, t: it.title })
-      report.push(`${n}: legend`)
-      return
-    }
-    const box = document.createElement('div')
-    box.style.cssText = `position:fixed;left:${r.left - 3}px;top:${r.top - 3}px;width:${r.width + 6}px;height:${r.height + 6}px;border:2px solid ${c};border-radius:6px;box-shadow:0 0 0 2px rgba(0,0,0,.35)`
-    const tag = document.createElement('div')
-    tag.textContent = n
-    // The badge sits outside the box, above-left, so it never covers the element; near an edge it tucks inside.
-    const shiftX = r.left > 32 ? '-100%' : '0', shiftY = r.top > 30 ? '-100%' : '0'
-    tag.style.cssText = `position:fixed;left:${Math.max(2, r.left - 3)}px;top:${Math.max(2, r.top - 3)}px;transform:translate(${shiftX},${shiftY});min-width:22px;height:22px;padding:0 6px;border-radius:11px;background:${c};color:#fff;display:flex;align-items:center;justify-content:center;box-shadow:0 1px 4px rgba(0,0,0,.5)`
-    layer.append(box, tag)
-    report.push(`${n}: marked`)
+    const el = findElement(it.selector)
+    const box = el && onScreen(el)
+    if (!box && el && opts.defer) { deferred.push(n); return }
+    if (!box) { if (opts.legend !== false) { legend.push({ n, c: colour[it.severity] || '#a855f7', t: it.title }); report.push(`${n}: legend${el ? ' (off screen)' : it.selector ? ' (no match)' : ''}`) } return }
+    if (!groups.has(el)) groups.set(el, { box, items: [] })
+    groups.get(el).items.push({ ...it, n })
   })
+  const placed = []
+  const hits = (a) => placed.some((b) => a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top)
+  for (const { box, items: its } of groups.values()) {
+    its.sort((a, b) => (rank[b.severity] || 0) - (rank[a.severity] || 0))
+    const c = colour[its[0].severity] || '#a855f7'
+    const frame = document.createElement('div')
+    frame.style.cssText = `position:fixed;left:${box.left - 3}px;top:${box.top - 3}px;width:${box.width + 6}px;height:${box.height + 6}px;border:2px ${box.cut ? 'dashed' : 'solid'} ${c};border-radius:6px;box-shadow:0 0 0 2px rgba(0,0,0,.35)`
+    layer.append(frame)
+    const row = document.createElement('div')
+    row.style.cssText = 'position:fixed;display:flex;gap:3px;left:0;top:0'
+    for (const it of its) {
+      const tag = document.createElement('div')
+      tag.textContent = it.n
+      tag.style.cssText = `min-width:22px;height:22px;padding:0 6px;border-radius:11px;background:${colour[it.severity] || '#a855f7'};color:#fff;display:flex;align-items:center;justify-content:center;box-shadow:0 1px 4px rgba(0,0,0,.5)`
+      row.append(tag)
+    }
+    layer.append(row)
+    const w = row.getBoundingClientRect().width, h = 22
+    // Above-left of the outline first (never over the element), then the other corners, then inside.
+    const L = box.left - 3, T = box.top - 3, R = box.left + box.width + 3, B = box.top + box.height + 3
+    const spots = [[L, T - h - 2], [R - w, T - h - 2], [L, B + 2], [R - w, B + 2], [L - w - 2, T], [R + 2, T], [L + 2, T + 2]]
+    let at = null
+    for (const [x, y] of spots) {
+      const cand = { left: x, top: y, right: x + w, bottom: y + h }
+      if (x >= 2 && y >= 2 && x + w <= innerWidth - 2 && y + h <= innerHeight - 2 && !hits(cand)) { at = cand; break }
+    }
+    // Everything taken: walk right from the first spot, then down, until clear.
+    if (!at) {
+      let x = Math.max(2, Math.min(L, innerWidth - w - 2)), y = Math.max(2, T - h - 2)
+      for (let k = 0; k < 60; k++) {
+        const cand = { left: x, top: y, right: x + w, bottom: y + h }
+        if (!hits(cand)) { at = cand; break }
+        x += 26
+        if (x + w > innerWidth - 2) { x = 2; y += h + 3 }
+      }
+      at ??= { left: x, top: y, right: x + w, bottom: y + h }
+    }
+    row.style.left = at.left + 'px'
+    row.style.top = at.top + 'px'
+    placed.push(at)
+    for (const it of its) marked.push(it.n)
+    // Image pixels for the gallery: the outline, and this finding's own badge.
+    its.forEach((it, k) => { const b = row.children[k].getBoundingClientRect(); boxes.push({ id: it.n, ...px({ left: box.left - 3, top: box.top - 3, right: box.left + box.width + 3, bottom: box.top + box.height + 3 }), badge: px(b), ...(box.cut ? { cut: true } : {}) }) })
+    for (const it of its) report.push(`${it.n}: marked${its.length > 1 ? ` (shares its element with ${its.filter((o) => o !== it).map((o) => o.n).join(', ')})` : ''}${box.cut ? ' (partly scrolled out — dashed)' : ''}`)
+  }
   if (legend.length) {
     const l = document.createElement('div')
     l.style.cssText = 'position:fixed;right:12px;bottom:12px;max-width:340px;background:rgba(10,10,12,.92);color:#fff;border-radius:10px;padding:10px 12px;display:grid;gap:6px;font-weight:500'
@@ -544,25 +673,28 @@ function overlay(items) {
     }
     layer.append(l)
   }
-  document.body.append(layer)
-  return report
+  return { report, marked, deferred, boxes }
+}
+
+// Runs in the page (with PAGE_HELPERS): elements past the viewport, or clipped sideways.
+function overflowPage() {
+  const vw = document.documentElement.clientWidth, out = []
+  for (const el of document.querySelectorAll('body *')) {
+    if (el.closest('#loupe-overlay')) continue
+    const b = el.getBoundingClientRect()
+    const cs = getComputedStyle(el)
+    if (!b.width || cs.position === 'fixed') continue
+    const clipped = el.scrollWidth > el.clientWidth + 1 && ['hidden', 'clip'].includes(cs.overflowX) && el.clientWidth > 40 && cs.textOverflow !== 'ellipsis'
+    if (b.right > vw + 1 || clipped) out.push(`${b.right > vw + 1 ? 'past viewport' : 'clipped'} ${elementPath(el)} ${Math.round(b.width)}px`)
+  }
+  return { viewport: vw, pageScrollsSideways: document.documentElement.scrollWidth > vw, offenders: out.slice(0, 30) }
 }
 
 // Runs in the page: every visible element's colours, type, radii, spacing and
 // shadows, counted, each value with an example selector.
 function sampleStyles() {
   const seen = { color: {}, background: {}, border: {}, fontSize: {}, fontWeight: {}, lineHeight: {}, fontFamily: {}, radius: {}, spacing: {}, shadow: {} }
-  const path = (el) => {
-    const bits = []
-    for (let e = el, i = 0; e && e.nodeType === 1 && i < 3; e = e.parentElement, i++) {
-      let s = e.tagName.toLowerCase()
-      if (e.id) { bits.unshift(s + '#' + e.id); break }
-      const cls = String(e.className && e.className.baseVal !== undefined ? e.className.baseVal : e.className).split(/\s+/).filter((c) => c && !c.includes(':') && !c.includes('[')).slice(0, 2)
-      if (cls.length) s += '.' + cls.join('.')
-      bits.unshift(s)
-    }
-    return bits.join(' > ')
-  }
+  const path = elementPath
   const add = (bucket, value, el) => {
     if (value === undefined || value === null || value === '' || value === 'none' || value === 'normal') return
     const b = seen[bucket]
@@ -574,16 +706,28 @@ function sampleStyles() {
   // one pixel and reading it back — the only conversion every browser agrees on.
   const ctx = document.createElement('canvas').getContext('2d', { willReadFrequently: true })
   const memo = {}
+  // rgb()/rgba()/color(srgb …) are read exactly; the canvas (premultiplied, so
+  // lossy at low alpha) only for everything else.
+  const exact = (c) => {
+    let m = /^rgba?\(([^)]+)\)$/.exec(c)
+    if (m) { const p = m[1].split(/[\s,/]+/).filter(Boolean).map(parseFloat); return [p[0], p[1], p[2], p[3] ?? 1] }
+    m = /^color\(srgb ([^)]+)\)$/.exec(c)
+    if (m) { const p = m[1].split(/[\s/]+/).filter(Boolean).map(parseFloat); return [p[0] * 255, p[1] * 255, p[2] * 255, p[3] ?? 1] }
+    return null
+  }
   const hex = (c) => {
     if (memo[c]) return memo[c]
-    ctx.clearRect(0, 0, 1, 1)
-    ctx.fillStyle = '#000'
-    ctx.fillStyle = c
-    ctx.fillRect(0, 0, 1, 1)
-    const [r, g, b, a] = ctx.getImageData(0, 0, 1, 1).data
-    const h = '#' + [r, g, b].map((x) => x.toString(16).padStart(2, '0')).join('')
-    const alpha = a / 255
-    return (memo[c] = alpha >= 0.995 ? h : h + ' / ' + alpha.toFixed(2))
+    let v = exact(c)
+    if (!v) {
+      ctx.clearRect(0, 0, 1, 1)
+      ctx.fillStyle = '#000'
+      ctx.fillStyle = c
+      ctx.fillRect(0, 0, 1, 1)
+      const d = ctx.getImageData(0, 0, 1, 1).data
+      v = [d[0], d[1], d[2], d[3] / 255]
+    }
+    const h = '#' + v.slice(0, 3).map((x) => Math.max(0, Math.min(255, Math.round(x))).toString(16).padStart(2, '0')).join('')
+    return (memo[c] = v[3] >= 0.995 ? h : h + ' / ' + v[3].toFixed(2))
   }
   const vw = innerWidth, vh = innerHeight
   for (const el of document.querySelectorAll('body *')) {
@@ -618,22 +762,30 @@ function sampleStyles() {
   return out
 }
 
-// Node side: compare a sample with a tokens file. Scales are numbers (px);
-// colours are hex or rgb strings; a colour within ~2% of a token counts as on it.
+// Node side: compare a sample with a tokens file. Scales are numbers (px,
+// ±0.2 — sub-pixel noise only, so 13.5 is not 13); colours are hex or rgb
+// strings, a colour within ~2% of a token counts as on it, and so does a
+// token at reduced alpha (Tailwind's /50, color-mix with transparent).
 function offScale(sample, tokens) {
+  // [r, g, b, alpha] from #rgb, #rrggbb, #rrggbbaa, rgb()/rgba(), or a sample's "#rrggbb / 0.40".
   const rgb = (c) => {
     c = String(c).trim()
+    const slash = /^(#[0-9a-f]{3,8})\s*\/\s*([\d.]+)$/i.exec(c)
+    if (slash) return [...rgb(slash[1]).slice(0, 3), Number(slash[2])]
     if (c.startsWith('#')) {
-      const h = c.length === 4 ? c.slice(1).split('').map((x) => x + x).join('') : c.slice(1, 7)
-      return [0, 2, 4].map((i) => parseInt(h.slice(i, i + 2), 16))
+      const h = c.length <= 5 ? c.slice(1).split('').map((x) => x + x).join('') : c.slice(1)
+      return [0, 2, 4].map((i) => parseInt(h.slice(i, i + 2), 16)).concat(h.length >= 8 ? parseInt(h.slice(6, 8), 16) / 255 : 1)
     }
-    const m = c.match(/[\d.]+/g)
-    return m ? m.slice(0, 3).map(Number) : null
+    const m = c.match(/[\d.]+%?/g)
+    if (!m || m.length < 3) return null
+    const al = m[3] ? (m[3].endsWith('%') ? parseFloat(m[3]) / 100 : Number(m[3])) : 1
+    return m.slice(0, 3).map(Number).concat(al)
   }
   const near = (a, b) => a && b && Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]) < 9
   const palette = (tokens.colors ?? []).map(rgb).filter(Boolean)
-  const onScale = (list, scale, tol = 0.5) => list.filter((x) => x.value !== 'pill' && !scale.some((s) => Math.abs(Number(x.value) - s) <= tol))
-  const colourMiss = (list) => (palette.length ? list.filter((x) => !palette.some((p) => near(rgb(x.value), p))) : [])
+  const onScale = (list, scale, tol = 0.2) => (list ?? []).filter((x) => x.value !== 'pill' && !scale.some((s) => Math.abs(Number(x.value) - s) <= tol))
+  const onPalette = (v) => palette.some((p) => near(v, p) && (Math.abs((v[3] ?? 1) - (p[3] ?? 1)) < 0.04 || (v[3] ?? 1) < 1))
+  const colourMiss = (list) => (palette.length ? (list ?? []).filter((x) => !onPalette(rgb(x.value))) : [])
   return {
     spacing: tokens.spacing ? onScale(sample.spacing, tokens.spacing) : [],
     radius: tokens.radii ? onScale(sample.radius, tokens.radii) : [],
@@ -677,17 +829,7 @@ function auditPage() {
     const [x, y] = [lum(a), lum(b)].sort((p, q) => q - p)
     return (x + 0.05) / (y + 0.05)
   }
-  const path = (el) => {
-    const bits = []
-    for (let e = el, i = 0; e && e.nodeType === 1 && i < 3; e = e.parentElement, i++) {
-      let s = e.tagName.toLowerCase()
-      if (e.id) { bits.unshift(s + '#' + e.id); break }
-      const cls = String(e.className && e.className.baseVal !== undefined ? e.className.baseVal : e.className).split(/\s+/).filter((c) => c && !/[:[\]/]/.test(c)).slice(0, 2)
-      if (cls.length) s += '.' + cls.join('.')
-      bits.unshift(s)
-    }
-    return bits.join(' > ')
-  }
+  const path = elementPath
   const visible = (el) => {
     const r = el.getBoundingClientRect()
     if (!r.width || !r.height || r.bottom < 0 || r.top > innerHeight || r.right < 0 || r.left > innerWidth) return false
@@ -702,6 +844,8 @@ function auditPage() {
       const cs = getComputedStyle(e)
       if (cs.backgroundImage && cs.backgroundImage !== 'none') return { unknown: true, why: cs.backgroundImage.startsWith('url') ? 'image' : 'gradient', on: path(e) }
       const c = rgba(cs.backgroundColor)
+      // Glass: a translucent layer blurring whatever is behind it — only the pixels know.
+      if (c[3] < 0.999 && cs.backdropFilter && cs.backdropFilter !== 'none') return { unknown: true, why: 'glass', on: path(e) }
       if (c[3] > 0) layers.push(c)
       if (c[3] >= 0.999) break
     }
@@ -724,14 +868,26 @@ function auditPage() {
     for (let e = el; e && e.nodeType === 1; e = e.parentElement) opacity *= parseFloat(getComputedStyle(e).opacity)
     fg = [fg[0], fg[1], fg[2], fg[3] * opacity]
     const bg = background(el)
-    if (bg.unknown) { if (unknownBg.length < 15) unknownBg.push({ path: path(el), text: text(own).slice(0, 40), why: bg.why }); continue }
-    const shown = over(fg, bg.color)
-    const r = ratio(shown, bg.color)
     const size = parseFloat(cs.fontSize)
     const bold = parseInt(cs.fontWeight, 10) >= 700
     const large = size >= 24 || (bold && size >= 18.66)
     const need = large ? 3 : 4.5
     const disabled = el.closest('[disabled],[aria-disabled="true"]')
+    if (bg.unknown) {
+      // Measured later from the pixels behind the text's own line boxes.
+      if (disabled || unknownBg.length >= 60) continue
+      const rects = []
+      for (const n of el.childNodes) {
+        if (n.nodeType !== 3 || !n.textContent.trim()) continue
+        const range = document.createRange()
+        range.selectNodeContents(n)
+        for (const q of range.getClientRects()) if (q.width > 1 && q.height > 1 && q.bottom > 0 && q.top < innerHeight) rects.push({ x: q.left, y: q.top, w: q.width, h: q.height })
+      }
+      if (rects.length) unknownBg.push({ path: path(el), text: text(own).slice(0, 40), why: bg.why, on: bg.on, size, need, fg, rects: rects.slice(0, 12) })
+      continue
+    }
+    const shown = over(fg, bg.color)
+    const r = ratio(shown, bg.color)
     if (r < need && !disabled) contrast.push({ path: path(el), text: text(own).slice(0, 50), ratio: Math.round(r * 100) / 100, need, size, sc: '1.4.3' })
   }
 
@@ -784,17 +940,7 @@ function auditPage() {
 function focusInfo() {
   const el = document.activeElement
   if (!el || el === document.body || el === document.documentElement) return null
-  const path = (e) => {
-    const bits = []
-    for (let x = e, i = 0; x && x.nodeType === 1 && i < 3; x = x.parentElement, i++) {
-      let s = x.tagName.toLowerCase()
-      if (x.id) { bits.unshift(s + '#' + x.id); break }
-      const cls = String(x.className && x.className.baseVal !== undefined ? x.className.baseVal : x.className).split(/\s+/).filter((c) => c && !/[:[\]/]/.test(c)).slice(0, 2)
-      if (cls.length) s += '.' + cls.join('.')
-      bits.unshift(s)
-    }
-    return bits.join(' > ')
-  }
+  const path = elementPath
   // A persistent ring is not a focus indicator: compare the element focused
   // (as Tab left it) with the same element blurred, then give focus back.
   // Transitions are paused for the reads so each one sees its end state.
@@ -820,7 +966,7 @@ function focusInfo() {
 // unnamed controls, the same control twice on screen).
 function inventoryPage() {
   const vis = (el) => { const r = el.getBoundingClientRect(); const cs = getComputedStyle(el); return r.width > 0 && r.height > 0 && cs.visibility !== 'hidden' && cs.display !== 'none' }
-  const path = (el) => { const b = []; for (let e = el, i = 0; e && e.nodeType === 1 && i < 3; e = e.parentElement, i++) { let s = e.tagName.toLowerCase(); if (e.id) { b.unshift(s + '#' + e.id); break } const c = String(e.className && e.className.baseVal !== undefined ? e.className.baseVal : e.className).split(/\s+/).filter((x) => x && !/[:[\]/]/.test(x)).slice(0, 2); if (c.length) s += '.' + c.join('.'); b.unshift(s) } return b.join(' > ') }
+  const path = elementPath
   const name = (el) => (el.getAttribute('aria-label') || (el.id && document.querySelector(`label[for="${CSS.escape(el.id)}"]`)?.textContent) || el.closest('label')?.textContent || el.textContent || el.getAttribute('title') || el.getAttribute('placeholder') || el.getAttribute('alt') || '').replace(/\s+/g, ' ').trim().slice(0, 60)
   const headings = [...document.querySelectorAll('h1,h2,h3,h4,h5,h6,[role=heading]')].filter(vis).map((h) => `${h.tagName === 'DIV' ? 'h' + (h.getAttribute('aria-level') || '?') : h.tagName.toLowerCase()} ${h.textContent.replace(/\s+/g, ' ').trim().slice(0, 60)}`)
   const landmarks = [...document.querySelectorAll('header,nav,main,aside,footer,[role=banner],[role=navigation],[role=main],[role=complementary],[role=contentinfo],[role=search]')].filter(vis).map((l) => l.getAttribute('role') || l.tagName.toLowerCase())
@@ -843,7 +989,7 @@ function inventoryPage() {
 
 // Runs in the page: geometry and style for each selector, plus gaps between consecutive ones.
 function measureElements(sels) {
-  const find = (sel) => { if (sel.startsWith('text=')) { const want = sel.slice(5).trim(); let best = null; for (const el of document.querySelectorAll('body *')) if ((el.textContent || '').trim() === want && (!best || best.contains(el))) best = el; return best } try { return document.querySelector(sel) } catch { return null } }
+  const find = findElement
   const ctx = document.createElement('canvas').getContext('2d', { willReadFrequently: true })
   const hex = (c) => { ctx.clearRect(0, 0, 1, 1); ctx.fillStyle = '#000'; ctx.fillStyle = c; ctx.fillRect(0, 0, 1, 1); const d = ctx.getImageData(0, 0, 1, 1).data; return '#' + [d[0], d[1], d[2]].map((x) => x.toString(16).padStart(2, '0')).join('') + (d[3] < 255 ? ` / ${(d[3] / 255).toFixed(2)}` : '') }
   const four = (cs, p) => ['Top', 'Right', 'Bottom', 'Left'].map((s) => parseFloat(cs[p + s]) || 0).join(' ')
@@ -860,20 +1006,4 @@ function measureElements(sels) {
     prev = r
   }
   return out
-}
-
-// Runs in the page: click one element unless its label sounds consequential.
-function guardedClick(target, never) {
-  let el = null
-  if (target.startsWith('text=')) { const want = target.slice(5).trim().toLowerCase(); for (const c of document.querySelectorAll('a,button,[role=button],[role=tab],[role=menuitem],[role=link],summary,label,[role=option]')) { if ((c.textContent || c.getAttribute('aria-label') || '').trim().toLowerCase() === want) { el = c; break } } }
-  else { try { el = document.querySelector(target) } catch {} }
-  if (!el) return { clicked: false, reason: 'not found', target }
-  const label = (el.getAttribute('aria-label') || el.textContent || el.getAttribute('title') || el.value || '').replace(/\s+/g, ' ').trim()
-  const risky = new RegExp(`\\b(${never})\\b`, 'i')
-  // Every <button> reports type 'submit' by default — it only submits when it belongs to a form.
-  const submits = !!el.form && (el.type === 'submit' || (el.tagName === 'INPUT' && el.type === 'image'))
-  if (risky.test(label) || submits) return { clicked: false, refused: true, label, reason: submits ? 'submits a form' : 'label sounds consequential — never clicked' }
-  el.scrollIntoView({ block: 'center' })
-  el.click()
-  return { clicked: true, label: label.slice(0, 60) }
 }

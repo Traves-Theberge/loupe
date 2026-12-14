@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bench · Projects</title>
+<!-- Loupe benchmark fixture. Synthetic. Every planted defect is listed in states.truth.json.
+     The cards below carry a hand-built React fiber tree (no React loaded): a committed tree,
+     its alternates, and a stale fiber one DOM node still points at — the shape that made
+     components map count one card twice. -->
+<style>
+  :root { --bg:#ffffff; --text:#1a1d24; --muted:#4a5060; --line:#d8dce6; --accent:#1d4ed8; --accent-dark:#1e40af; }
+  * { box-sizing:border-box }
+  body { margin:0; background:var(--bg); color:var(--text); font:16px/1.5 system-ui, sans-serif }
+  main { max-width:720px; margin:0 auto; padding:32px 24px }
+  h1 { font-size:24px; margin:0 0 16px }
+  .toolbar { display:flex; gap:12px; align-items:center; margin-bottom:24px }
+  button { height:40px; padding:0 16px; border-radius:8px; font:inherit; cursor:pointer; transition:background-color .15s }
+  .btn-new { background:var(--accent); color:#fff; border:1px solid var(--accent) }
+  .btn-new:hover { background:var(--accent-dark) }
+  .btn-new:focus-visible { outline:2px solid var(--accent); outline-offset:2px }
+  .btn-export { background:#fff; color:var(--text); border:1px solid var(--line) }
+  .btn-export:hover { background:#f1f3f8 }
+  .btn-export:focus, .btn-export:focus-visible { outline:none }                 /* planted: no visible focus at all */
+  .cards { display:grid; gap:16px }
+  article { border:1px solid var(--line); border-radius:8px; padding:16px }
+  article h2 { font-size:16px; margin:0 }
+  article p { margin:0; color:var(--muted) }
+  footer.card-foot { font-size:14px; color:var(--muted); padding:0 16px 8px }
+</style>
+</head>
+<body>
+<main>
+  <h1>Projects</h1>
+  <div class="toolbar">
+    <button class="btn-new" type="button">New project</button>
+    <button class="btn-export" type="button">Export</button>
+    <status-pill tone="ok">All systems normal</status-pill>
+  </div>
+  <div id="react-root"><div class="cards">
+    <article class="card"><h2>Atlas</h2><p>Design system</p></article>
+    <footer class="card-foot">Updated today</footer>
+    <article class="card"><h2>Beacon</h2><p>Marketing site</p></article>
+    <footer class="card-foot">Updated yesterday</footer>
+    <span class="badge">2 active</span>
+  </div></div>
+</main>
+<script>
+  // A real custom element with its own shadow DOM.
+  customElements.define('status-pill', class StatusPill extends HTMLElement {
+    connectedCallback() {
+      const root = this.attachShadow({ mode: 'open' })
+      root.innerHTML = '<style>:host{display:inline-flex;align-items:center;height:28px;padding:0 12px;border-radius:999px;background:#e7f6ec;color:#14532d;font-size:14px}</style><slot></slot>'
+    }
+  })
+
+  // The fake React island. Tags: 3 HostRoot, 0 FunctionComponent, 5 HostComponent.
+  const K = '$bench'
+  const fiber = (tag, type, props, node) => ({ tag, type, memoizedProps: props ?? {}, stateNode: node ?? null, child: null, sibling: null, return: null, alternate: null })
+  const link = (parent, kids) => { kids.forEach((k, i) => { k.return = parent; k.sibling = kids[i + 1] ?? null }); parent.child = kids[0] ?? null; return parent }
+  function App() {}
+  function a() {}          // a minified component name, as a production build ships it
+  function Badge() {}
+  const cardsEl = document.querySelector('.cards')
+  const [art1, foot1, art2, foot2] = cardsEl.querySelectorAll('article, footer')
+  const badgeEl = cardsEl.querySelector('.badge')
+  const open = () => {}
+  const build = () => {
+    const h = {
+      cards: fiber(5, 'div', {}, cardsEl), art1: fiber(5, 'article', {}, art1), foot1: fiber(5, 'footer', {}, foot1),
+      art2: fiber(5, 'article', {}, art2), foot2: fiber(5, 'footer', {}, foot2), badge: fiber(5, 'span', {}, badgeEl),
+    }
+    const card1 = link(fiber(0, a, { title: 'Atlas', subtitle: 'Design system', onOpen: open }), [h.art1, h.foot1])
+    const card2 = link(fiber(0, a, { title: 'Beacon', subtitle: 'Marketing site', onOpen: open }), [h.art2, h.foot2])
+    const badge = link(fiber(0, Badge, { tone: 'info', label: '2 active' }), [h.badge])
+    link(h.cards, [card1, card2, badge])
+    const app = link(fiber(0, App, {}), [h.cards])
+    const root = link(fiber(3, null, {}), [app])
+    return { root, app, card1, card2, badge, ...h }
+  }
+  const cur = build(), alt = build()
+  for (const k of Object.keys(cur)) { cur[k].alternate = alt[k]; alt[k].alternate = cur[k] }
+  const fiberRoot = { current: cur.root }
+  cur.root.stateNode = fiberRoot; alt.root.stateNode = fiberRoot
+  document.getElementById('react-root')['__reactContainer' + K] = alt.root
+  // DOM nodes point at either copy, as after real updates…
+  art1['__reactFiber' + K] = cur.art1
+  art2['__reactFiber' + K] = alt.art2
+  foot2['__reactFiber' + K] = cur.foot2
+  badgeEl['__reactFiber' + K] = alt.badge
+  cardsEl['__reactFiber' + K] = cur.cards
+  // …and one at a stale copy whose owner lost its alternate link.
+  const staleCard = link(fiber(0, a, { title: 'Atlas', subtitle: 'Design system', onOpen: open }), [fiber(5, 'footer', {}, foot1)])
+  foot1['__reactFiber' + K] = staleCard.child
+</script>
+</body>
+</html>

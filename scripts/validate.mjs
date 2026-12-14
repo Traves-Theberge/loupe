@@ -8,8 +8,14 @@
 // complexity, dead, system, a11y), a severity that isn't high/medium/low, ids
 // that aren't F<n> or repeat, findings for a screen that isn't listed, a
 // rubric id that isn't in docs/rubric.md, `needsDecision` / `regression` that
-// aren't true/false, `:contains` selectors (`mark` can't resolve them), and
-// shots that don't exist. Exit 1 on errors; warnings don't fail.
+// aren't true/false, `:contains` selectors (`mark` can't resolve them), a
+// `component` that isn't { name, file }, a finding's `shot` that doesn't exist
+// (relative to the run folder), `source` other than loupe / user, a
+// `userMark` that isn't U<n>, and `screens[].shots` / `screens[].scroll`
+// files that don't exist (warnings). A `feedback.json` beside the findings
+// (written by the gallery) is optional; when present it must parse, and
+// verdicts for unknown findings are warned about. Exit 1 on errors; warnings
+// don't fail.
 import { existsSync, readFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -48,6 +54,14 @@ const screens = new Set((data.screens ?? []).map((s) => s.id))
 for (const s of data.screens ?? []) {
   if (!s.id) errors.push('a screen has no id')
   for (const [w, p] of Object.entries(s.shots ?? {})) if (!existsSync(join(dir, p))) warnings.push(`screen ${s.id}: shot ${w} not found at ${p}`)
+  if (s.scroll != null) {
+    if (!Array.isArray(s.scroll)) errors.push(`screen ${s.id}: scroll must be an array of shot paths`)
+    else for (const p of s.scroll) {
+      const path = typeof p === 'string' ? p : p?.file ?? p?.shot
+      if (typeof path !== 'string') errors.push(`screen ${s.id}: each scroll entry is a shot path (or { file })`)
+      else if (!existsSync(join(dir, path))) warnings.push(`screen ${s.id}: scroll shot not found at ${path}`)
+    }
+  }
 }
 const ids = new Set()
 for (const [i, f] of (data.findings ?? []).entries()) {
@@ -66,7 +80,23 @@ for (const [i, f] of (data.findings ?? []).entries()) {
   for (const k of ['needsDecision', 'regression']) if (k in f && typeof f[k] !== 'boolean') errors.push(`${at}: ${k} must be true or false`)
   if (f.selector != null && typeof f.selector !== 'string') errors.push(`${at}: selector must be a string`)
   if (typeof f.selector === 'string' && /:contains\(/.test(f.selector)) errors.push(`${at}: selector uses :contains — use text=<exact text> instead`)
+  if (f.component != null && (typeof f.component !== 'object' || Array.isArray(f.component) || typeof f.component.name !== 'string' || typeof f.component.file !== 'string')) errors.push(`${at}: component must be { "name": "...", "file": "..." } (both strings)`)
+  if (f.shot != null && (typeof f.shot !== 'string' || !existsSync(join(dir, f.shot)))) errors.push(`${at}: shot ${JSON.stringify(f.shot)} does not exist in the run folder`)
+  if (f.source != null && !['loupe', 'user'].includes(f.source)) errors.push(`${at}: source must be "loupe" or "user"`)
+  if (f.userMark != null && !(typeof f.userMark === 'string' && /^U\d+$/.test(f.userMark))) errors.push(`${at}: userMark must look like U1, U2…`)
+  if (f.userMark != null && f.source !== 'user') warnings.push(`${at}: has userMark ${f.userMark} but source is not "user"`)
   if (f.status && !['open', 'approved', 'declined', 'fixed', 'wontfix'].includes(f.status)) errors.push(`${at}: unknown status "${f.status}"`)
+}
+// feedback.json — optional; the gallery writes it.
+const feedbackFile = join(dir, 'feedback.json')
+if (existsSync(feedbackFile)) {
+  try {
+    const fb = JSON.parse(readFileSync(feedbackFile, 'utf8'))
+    for (const id of Object.keys(fb.verdicts ?? {})) if (!ids.has(id)) warnings.push(`feedback.json: verdict for ${id}, which is not a finding`)
+    for (const m of fb.marks ?? []) if (!/^U\d+$/.test(m.id ?? '')) warnings.push(`feedback.json: mark id ${JSON.stringify(m.id)} should look like U1`)
+  } catch (e) {
+    errors.push(`feedback.json is not valid JSON: ${e.message}`)
+  }
 }
 for (const w of warnings) console.log(`warning  ${w}`)
 for (const e of errors) console.log(`error    ${e}`)

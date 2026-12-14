@@ -1,0 +1,123 @@
+{
+  "fixture": "states.html",
+  "screen": "states",
+  "tokens": {
+    "spacing": [
+      0,
+      8,
+      12,
+      16,
+      24,
+      32
+    ],
+    "radii": [
+      8,
+      999
+    ],
+    "fontSizes": [
+      14,
+      16,
+      24
+    ],
+    "colors": [
+      "#ffffff",
+      "#1a1d24",
+      "#4a5060",
+      "#d8dce6",
+      "#1d4ed8",
+      "#1e40af",
+      "#f1f3f8",
+      "#e7f6ec",
+      "#14532d"
+    ]
+  },
+  "defects": [
+    {
+      "id": "ST-export-focus",
+      "rubric": "A7",
+      "severity": "high",
+      "targets": [
+        "Export",
+        "focus",
+        "outline",
+        "focus-visible"
+      ],
+      "what": "The Export button removes its outline on :focus and :focus-visible with nothing in its place — keyboard users can't see it focused"
+    }
+  ],
+  "toolChecks": [
+    {
+      "command": "components",
+      "args": [
+        "map"
+      ],
+      "expect": "summary",
+      "match": "status-pill"
+    },
+    {
+      "command": "components",
+      "args": [
+        "map",
+        "--repo",
+        "fixtures/states-repo"
+      ],
+      "expect": "summary",
+      "match": "^\"Card \\(probably[^×]*×2\\b"
+    },
+    {
+      "command": "components",
+      "args": [
+        "map"
+      ],
+      "expect": "summary",
+      "match": "×3",
+      "negate": true
+    },
+    {
+      "command": "components",
+      "args": [
+        "states",
+        ".btn-export",
+        "{tmp}/states-btn-export"
+      ],
+      "expect": "noVisibleChange",
+      "match": "^\"focus-visible\"$"
+    },
+    {
+      "command": "components",
+      "args": [
+        "states",
+        ".btn-export",
+        "{tmp}/states-btn-export"
+      ],
+      "expect": "changes.hover",
+      "match": "background"
+    },
+    {
+      "command": "components",
+      "args": [
+        "states",
+        ".btn-new",
+        "{tmp}/states-btn-new"
+      ],
+      "expect": "noVisibleChange",
+      "match": "focus-visible",
+      "negate": true
+    },
+    {
+      "command": "components",
+      "args": [
+        "states",
+        ".btn-new",
+        "{tmp}/states-btn-new"
+      ],
+      "expect": "changes.focus-visible",
+      "match": "outline"
+    },
+    {
+      "command": "a11y",
+      "expect": "focusInvisible",
+      "match": "btn-export"
+    }
+  ]
+}

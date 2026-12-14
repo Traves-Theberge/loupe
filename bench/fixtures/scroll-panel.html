@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bench · Activity</title>
+<!-- Loupe benchmark fixture. Synthetic. Every planted defect is listed in scroll-panel.truth.json.
+     The page itself never scrolls: everything below the fold lives inside the Activity log panel. -->
+<style>
+  :root { --bg:#0f1115; --panel:#171a21; --text:#e8eaf0; --muted:#9aa1b2; --line:#2a2f3a; --accent:#3b82f6; }
+  * { box-sizing:border-box }
+  html, body { height:100% }
+  body { margin:0; background:var(--bg); color:var(--text); font:14px/1.5 system-ui, sans-serif; overflow:hidden }
+  .app { display:grid; grid-template-rows:auto 1fr; height:100vh }
+  header { padding:16px 24px; border-bottom:1px solid var(--line) }
+  h1 { font-size:24px; margin:0 }
+  main { min-height:0; padding:16px 24px; display:grid; grid-template-rows:auto 1fr; gap:12px }
+  h2 { font-size:16px; margin:0 }
+  .log { min-height:0; overflow-y:auto; background:var(--panel); border:1px solid var(--line); border-radius:12px }
+  .item { display:flex; justify-content:space-between; gap:16px; padding:12px 16px; border-top:1px solid var(--line) }
+  .item:first-child { border-top:0 }
+  .when { color:var(--muted); font-size:12px; white-space:nowrap }
+  .footnote { padding:12px 16px; color:#3a3f4a; font-size:12px }                       /* planted: low contrast, only below the fold */
+  .item.long .what { white-space:nowrap; overflow:hidden; max-width:220px }           /* planted: clipped with no ellipsis, only below the fold */
+</style>
+</head>
+<body>
+<div class="app">
+  <header><h1>Workspace activity</h1></header>
+  <main>
+    <h2 id="log-title">Recent changes</h2>
+    <section class="log" aria-label="Activity log" aria-labelledby="log-title" tabindex="0"></section>
+  </main>
+</div>
+<script>
+  const log = document.querySelector('.log')
+  const who = ['Ana', 'Ben', 'Chen', 'Dara', 'Eli']
+  const did = ['renamed the project', 'invited a teammate', 'changed the billing plan', 'archived a board', 'updated the logo']
+  for (let i = 0; i < 36; i++) {
+    const row = document.createElement('div')
+    row.className = 'item'
+    row.innerHTML = `<span class="what">${who[i % 5]} ${did[(i * 3) % 5]}</span><span class="when">${i + 1} h ago</span>`
+    log.append(row)
+  }
+  const long = document.createElement('div')
+  long.className = 'item long'
+  long.innerHTML = '<span class="what">Dara exported every board, card and comment in the workspace to a CSV file</span><span class="when">2 d ago</span>'
+  log.append(long)
+  const note = document.createElement('p')
+  note.className = 'footnote'
+  note.textContent = 'Activity older than 30 days is deleted automatically and cannot be restored.'
+  log.append(note)
+</script>
+</body>
+</html>
