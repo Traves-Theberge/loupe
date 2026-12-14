@@ -8,9 +8,17 @@ user-invocable: false
 
 Contract: `${CLAUDE_PLUGIN_ROOT}/docs/pipeline.md` §5. Inputs: `findings.json`, the gallery open on the marked images, `run.json` → `mode`.
 
-**Start.** Set `run.json` → `stage: "elicit"`, this step `running`. Show the progress line (`Loupe · 5/7 Elicit — your call on 10 findings`). In autonomous runs set this step `skipped` (note: `autonomous`), approve every high and medium, and go to Fix.
+**Start.** Set `run.json` → `stage: "elicit"`, this step `running`. Show the progress line (`Loupe · 5/7 Elicit — your call on 10 findings`).
 
-**Read the user's own feedback first.** If `<run>/feedback.json` exists (the gallery saves it when the user draws marks or presses *approve* / *deny* on findings), apply it before asking anything — contract §User feedback and §5: verdicts become `approved` / `declined`; each mark U<n> becomes a finding with `source: "user"` and `userMark`, already `approved` (`keep` marks become standing rules instead). Never re-ask what the user answered there, and say so in one line: *"Using your 2 marks and 3 verdicts from the gallery."* If the user mentions they marked things up, re-read the file.
+**Read the user's own feedback first — always, autonomous or not.** If `<run>/feedback.json` exists (the gallery saves it when the user draws marks or presses *approve* / *deny* on findings), apply it before anything else — contract §User feedback and §5:
+
+- each verdict sets its finding `approved` (approve) or `declined` (deny); the note goes to `decisions.json` → `answers` as `{ "question": "<F-id> (gallery)", "answer": "<approve|deny>: <note>" }`;
+- each mark U<n> of kind `issue` or `idea` becomes a new finding: next free `F` id, `source: "user"`, `userMark: "U<n>"`, `title` = the note, `screen` / `viewport` from the mark, `shot` = the mark's `image`, `axis` and `evidence.rubric` chosen from the note and the marked area (`intent` / `I1` when unclear), `severity` `medium` (issue) or `low` (idea), `fix` = what the note asks for, `status: "approved"`;
+- each `keep` mark becomes a standing rule in `.loupe/decisions.json` ("don't change <area>: <note>") instead of a finding.
+
+Never re-ask what the user answered there, and say so in one line: *"Using your 2 marks and 3 verdicts from the gallery."* If the user mentions they marked things up, re-read the file.
+
+**Autonomous runs** (`run.json` → `autonomous`, or the user said so now): after the feedback, approve every high and medium that is still `open` — never one the user denied — write `decisions.json` — but add nothing to `.loupe/decisions.json` beyond `keep` marks: a deny is a verdict on this finding, not a standing rule, until the user says to remember it — set this step `skipped` (note: `autonomous` — or `autonomous · gallery feedback applied` when there was some), and go to Fix (or end, when the mode's steps stop here). Ask nothing.
 
 The user decides; you make deciding easy. Ask few, sharp questions, each standing on its own (the user may only see the question dialog).
 

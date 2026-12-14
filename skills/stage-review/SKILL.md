@@ -37,6 +37,8 @@ Contract: `${CLAUDE_PLUGIN_ROOT}/docs/pipeline.md` §2. Inputs: `scope.md`, `run
 
 Delete any capture that shows a secret (QR codes, keys, tokens) and say so in `notes.md`.
 
+**When a tool fails, say so — don't paper over it.** A shot that fails with "the page's window is hidden or minimised" means the app's window isn't on screen: never copy another capture in its place, never restore or raise the user's window yourself. In an interactive run, ask the user once to bring the window on screen; in an autonomous run, record what could not be captured in `notes.md` and the worker's report, and carry on with what can be measured without pixels (`inventory`, `styles`, `a11y`, `health`). Any other tool error or ad-hoc workaround (a patched page function, a selector found by `eval`) goes in the worker's report as a Loupe gap.
+
 ## Done
 
 Every scope line is ticked or explained in `notes.md`; each screen-id has both widths, `scroll-*` per width (plus scroll shots wherever content was hidden), `inventory-*`, `components-*`, `styles-*`, `health-*`; each interactive component type has `states/*.json`; every PNG has been read. Set this step `done` with a note like `4 screens · 18 scroll shots · 9 component states · 2 health failures`.

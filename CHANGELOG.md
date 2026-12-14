@@ -2,7 +2,7 @@
 
 From `git log --oneline`, newest first.
 
-## Unreleased
+## 0.11.0 — 2026-12-14
 
 - The stage contract (`docs/pipeline.md`): each stage's outputs are exactly the next stage's inputs.
 - A quiet guided experience: one progress line per stage, `run.json` → `stage` and `steps` for the gallery's stepper, at most one tip per stage.
@@ -10,6 +10,13 @@ From `git log --oneline`, newest first.
 - Broken underneath: rubric D8 from `health.mjs`, and its own section in the summary.
 - Full scroll coverage: Review captures every scroll position of the page and its panels.
 - Fix runs at least one cycle (was three) and stops as soon as a capture is clean.
+- `bench/feedback.mjs`: the gallery's feedback loop end to end with real DevTools input (mark, note, approve / deny / bulk, contract, reload, 403 / 404 / 413); `--agent` proves a real session acts on it.
+- Elicit applies `feedback.json` before the autonomous rule, so a user's deny is never overridden; a deny is not turned into a standing rule. `look` can continue an existing run.
+- `cdp a11y` measures everything rendered, not only what is in the viewport (text below the fold or in a scrolled panel was skipped), and always removes its hide-text style, even when a capture fails.
+- Screenshots fail in seconds with the reason when the app's window is hidden or minimised (was a 60 s hang per call); frame waits no longer hang in hidden windows.
+- `cdp click "text=…"` finds a control whose label is split across children, as `measure` and `mark` do.
+- Critique: `evidence.source` is a references.md URL (validate warns otherwise); a failure the UI never reports is its own I5 finding beside the D8; the rubric no longer books mobile sideways scroll under both L4 and R1.
+- Bench: adherence finds shots and marked images on Windows paths; the scorer matches exact rubric ids before same-axis ones; the clean-form control now has hover / active states (it broke the rubric's own C7).
 
 ## 0.10.0
 

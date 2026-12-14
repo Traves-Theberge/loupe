@@ -15,7 +15,7 @@
 //       Horizontal scrollers are captured left → right. --max caps steps per area.
 //       Pipeline name: <run>/shots/<screen-id>-scroll-<width> as the prefix.
 // Read-only apart from scrolling. --help prints this; usage errors exit 2.
-import { args, connect, emulate, heldSize, helpOrUsage, jsonOut, main, requireNode22, target, usageError, wait, writeFile, writeJson } from './lib/cdp-connect.mjs'
+import { args, capture, connect, emulate, heldSize, helpOrUsage, jsonOut, main, requireNode22, target, usageError, wait, writeFile, writeJson } from './lib/cdp-connect.mjs'
 
 requireNode22()
 const usage = 'usage: scroll.mjs list [--json out.json] | capture <out-prefix> [--max 12] [--json out.json]   [--port N] [--page TEXT] [--viewport WxH]'
@@ -51,10 +51,9 @@ await main(async () => {
             const pos = await conn.evaluate(`(${scrollStep.toString()})(${JSON.stringify(ar.key)}, ${i}, ${vertical})`)
             await wait(350) // lazy content, sticky headers, transitions
             const clip = ar.key === 'document' ? undefined : { x: ar.box.x, y: ar.box.y, width: ar.box.w, height: ar.box.h, scale: 1 }
-            const r = await conn.call('Page.captureScreenshot', { format: 'png', ...(clip ? { clip } : {}) })
-            if (!r.data) throw new Error(`capture failed: ${JSON.stringify(r.error ?? r)}`)
+            const png = await capture(conn, clip ? { clip } : {})
             const file = `${prefix}-${ar.name}-${String(i + 1).padStart(2, '0')}.png`
-            writeFile(file, Buffer.from(r.data, 'base64'))
+            writeFile(file, png)
             shots.push({ area: ar.name, step: i + 1, of: steps, at: pos, file })
             if (pos.end) break
           }

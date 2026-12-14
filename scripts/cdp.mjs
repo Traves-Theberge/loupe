@@ -58,7 +58,8 @@
 //   overflow                    Elements past the viewport, or clipped sideways.
 //   reload                      Reload and wait for the load to complete.
 //   a11y [--json out] [tabs=40]
-//       Measured accessibility: text contrast against the composited
+//       Measured accessibility, for everything rendered (below the fold and
+//       inside scrolled panels too): text contrast against the composited
 //       background (WCAG 1.4.3) — measured from the rendered pixels, text
 //       hidden, where the background is a gradient, image or glass —
 //       controls without accessible names (4.1.2), images without alt
@@ -93,7 +94,7 @@ import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { inflateSync } from 'node:zlib'
 import {
-  LoupeError, PAGE_HELPERS, args, connect, emulate, fontsReady, guardedClick, heldSize, helpOrUsage, holdViewport, jsonOut, launchedOn,
+  LoupeError, NEXT_FRAME, PAGE_HELPERS, args, capture, connect, emulate, fontsReady, guardedClick, heldSize, helpOrUsage, holdViewport, jsonOut, launchedOn,
   loadProfile, loaded, main, neverPattern, parseSize, readHolders, releaseHolders, rememberLaunched, forgetLaunched, requireNode22, settle,
   target, unmangleMsys, usageError, wait, writeFile, writeJson,
 } from './lib/cdp-connect.mjs'
@@ -116,7 +117,8 @@ if (process.argv[2] === '__hold') {
   const [, , , wsUrl, size, minutes] = process.argv
   const [width, height] = parseSize(size)
   const ws = new WebSocket(wsUrl)
-  ws.addEventListener('open', () => ws.send(JSON.stringify({ id: 1, method: 'Emulation.setDeviceMetricsOverride', params: { width, height, deviceScaleFactor: 1, mobile: width < 600 } })))
+  // Then page scale 1: a mobile override can otherwise inherit a zoomed-in page scale from the real window (seen in Electron).
+  ws.addEventListener('open', () => { ws.send(JSON.stringify({ id: 1, method: 'Emulation.setDeviceMetricsOverride', params: { width, height, deviceScaleFactor: 1, mobile: width < 600 } })); ws.send(JSON.stringify({ id: 2, method: 'Emulation.setPageScaleFactor', params: { pageScaleFactor: 1 } })) })
   ws.addEventListener('close', () => process.exit(0))
   ws.addEventListener('error', () => process.exit(1))
   setTimeout(() => process.exit(0), Number(minutes) * 60000)
@@ -245,11 +247,10 @@ async function run() {
             continue
           }
           await wait(150)
-          const r = await conn.call('Page.captureScreenshot', { format: 'png' })
-          await conn.evaluate("document.getElementById('loupe-overlay')?.remove()")
-          if (!r.data) throw new Error(`capture failed: ${JSON.stringify(r.error ?? r)}`)
+          let png
+          try { png = await capture(conn) } finally { await conn.evaluate("document.getElementById('loupe-overlay')?.remove()").catch(() => {}) }
           const file = pass === 0 ? out : out.replace(/(\.png)?$/i, `-s${pass}.png`)
-          writeFile(file, Buffer.from(r.data, 'base64'))
+          writeFile(file, png)
           // Sidecar for the gallery: marked/<image>.json — each finding's outline and badge in image pixels.
           writeJson(file.replace(/\.png$/i, '') + '.json', res.boxes)
           files.push(file)
@@ -309,9 +310,7 @@ async function run() {
         const d = await conn.evaluate('({ w: document.documentElement.scrollWidth, h: document.documentElement.scrollHeight })')
         clip = { x: 0, y: 0, width: d.w, height: d.h, scale: 1 }
       }
-      const r = await conn.call('Page.captureScreenshot', { format: 'png', ...(clip ? { clip, captureBeyondViewport: true } : {}) })
-      if (!r.data) throw new Error(`capture failed: ${JSON.stringify(r.error ?? r)}`)
-      writeFile(file, Buffer.from(r.data, 'base64'))
+      writeFile(file, await capture(conn, clip ? { clip, captureBeyondViewport: true } : {}))
       const at = await conn.evaluate('({ href: location.href, size: innerWidth + "x" + innerHeight, scrollY: Math.round(scrollY) })')
       console.log('saved', file, at.size, at.scrollY ? `scrollY ${at.scrollY}` : '', '—', at.href)
     } else if (mode === 'errors') {
@@ -447,16 +446,25 @@ async function a11y(conn, tabs, outFile) {
   // Text on a gradient, image or glass: hide all text, capture, and measure
   // against the pixels actually behind each line (the 10th-percentile worst).
   if (report.unknownBackground.length) {
-    await conn.evaluate(`(() => { const s = document.createElement('style'); s.id = 'loupe-hide-text'; s.textContent = '*, *::before, *::after, ::placeholder { color: transparent !important; -webkit-text-fill-color: transparent !important; text-shadow: none !important; caret-color: transparent !important; text-decoration-color: transparent !important; transition: none !important }'; document.head.append(s) })()`)
-    await conn.evaluate('new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)))')
-    const shot = await conn.call('Page.captureScreenshot', { format: 'png' })
-    await conn.evaluate("document.getElementById('loupe-hide-text')?.remove()")
-    const img = shot.data ? decodePng(Buffer.from(shot.data, 'base64')) : null
+    // The page's text is hidden only for this one capture, and always put back —
+    // even if the capture fails (a hidden window), it's someone's live app.
+    let png = null
+    try {
+      await conn.evaluate(`(() => { document.getElementById('loupe-hide-text')?.remove(); const s = document.createElement('style'); s.id = 'loupe-hide-text'; s.textContent = '*, *::before, *::after, ::placeholder { color: transparent !important; -webkit-text-fill-color: transparent !important; text-shadow: none !important; caret-color: transparent !important; text-decoration-color: transparent !important; transition: none !important }'; document.head.append(s) })()`)
+      await conn.evaluate(NEXT_FRAME)
+      png = await capture(conn).catch(() => null)
+    } finally {
+      await conn.evaluate("document.querySelectorAll('#loupe-hide-text').forEach((s) => s.remove())").catch(() => {})
+    }
+    const img = png ? decodePng(png) : null
     const vw = await conn.evaluate('innerWidth')
     const still = []
-    for (const u of report.unknownBackground) {
-      const m = img ? pixelContrast(img, img.width / vw, u) : null
-      if (!m) { still.push(u); continue }
+    const measured = img ? report.unknownBackground.map((u) => [u, pixelContrast(img, img.width / vw, u)]) : []
+    // Every run at ~1:1 means the frame still shows the text itself (a stale
+    // frame from a window that didn't repaint) — that is no measurement at all.
+    const stale = measured.filter(([, m]) => m).length > 1 && measured.every(([, m]) => !m || m.ratio < 1.05)
+    for (const [u, m] of measured.length ? measured : report.unknownBackground.map((u) => [u, null])) {
+      if (!m || stale) { still.push(stale ? { ...u, why: `${u.why} — the capture showed the text itself (stale frame)` } : u); continue }
       const entry = { path: u.path, text: u.text, ratio: m.ratio, need: u.need, size: u.size, sc: '1.4.3', measuredFrom: `pixels (${u.why})`, background: m.background }
       if (m.ratio < u.need) report.contrast.push(entry)
       else (report.contrastFromPixels ??= []).push(entry)
@@ -830,9 +838,12 @@ function auditPage() {
     return (x + 0.05) / (y + 0.05)
   }
   const path = elementPath
+  // Rendered anywhere on the page — below the fold or scrolled out of a panel
+  // still counts. Not: zero/1px boxes (sr-only) or boxes pushed off the
+  // document's top/left edge (skip links at -9999px).
   const visible = (el) => {
     const r = el.getBoundingClientRect()
-    if (!r.width || !r.height || r.bottom < 0 || r.top > innerHeight || r.right < 0 || r.left > innerWidth) return false
+    if (r.width <= 1 || r.height <= 1 || r.right + scrollX <= 0 || r.bottom + scrollY <= 0) return false
     const cs = getComputedStyle(el)
     return cs.visibility !== 'hidden' && cs.display !== 'none' && parseFloat(cs.opacity) > 0.05
   }
@@ -883,7 +894,8 @@ function auditPage() {
         range.selectNodeContents(n)
         for (const q of range.getClientRects()) if (q.width > 1 && q.height > 1 && q.bottom > 0 && q.top < innerHeight) rects.push({ x: q.left, y: q.top, w: q.width, h: q.height })
       }
-      if (rects.length) unknownBg.push({ path: path(el), text: text(own).slice(0, 40), why: bg.why, on: bg.on, size, need, fg, rects: rects.slice(0, 12) })
+      // Off screen now: no pixels to read — reported as unmeasured, not dropped.
+      unknownBg.push({ path: path(el), text: text(own).slice(0, 40), why: bg.why, on: bg.on, size, need, fg, rects: rects.slice(0, 12), ...(rects.length ? {} : { offscreen: true }) })
       continue
     }
     const shown = over(fg, bg.color)

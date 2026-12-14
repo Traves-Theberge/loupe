@@ -1,16 +1,17 @@
 #!/usr/bin/env node
 // Loupe — clean up what Loupe left behind.
 //
-//   node scripts/clean.mjs [.loupe] [--keep 5] [--all] [--keep-gallery] [--dry-run]
+//   node scripts/clean.mjs [.loupe] [--keep 5] [--all] [--keep-gallery] [--slim] [--dry-run]
 //
 // Removes, in order:
 //   1. browsers Loupe launched (cdp.mjs launch records them) — closed, and
 //      their temporary profiles deleted;
 //   2. the live gallery, if Loupe started one (gallery.mjs records its pid);
 //   3. leftover temporary folders (loupe-*, loupe-bench-*) in the system temp dir;
-//   4. old runs in <.loupe>/runs beyond the newest --keep (default 5) — and in
-//      the runs it keeps, the raw shots/ once a marked/ copy and report.html
-//      exist (the evidence that matters survives);
+//   4. old runs in <.loupe>/runs beyond the newest --keep (default 5). Kept
+//      runs keep every file: findings.json, the report and Fix point at
+//      shots/. With --slim, kept runs other than the newest lose only the raw
+//      shots no findings.json entry refers to;
 //   5. benchmark runs beyond the newest --keep: <temp>/loupe-bench/<stamp>
 //      (where bench/run.mjs writes) and, from the plugin repo, bench/results.
 // Viewport holders (`cdp viewport`) are stopped with the browsers.
@@ -26,7 +27,7 @@ import { launchedFile, readHolders, writeHolders } from './lib/cdp-connect.mjs'
 
 const args = process.argv.slice(2)
 if (args.includes('--help')) {
-  console.log('usage: clean.mjs [.loupe] [--keep 5] [--all] [--keep-gallery] [--dry-run]')
+  console.log('usage: clean.mjs [.loupe] [--keep 5] [--all] [--keep-gallery] [--slim] [--dry-run]')
   process.exit(0)
 }
 const opt = (n, d) => (args.includes(`--${n}`) ? args[args.indexOf(`--${n}`) + 1] : d)
@@ -92,9 +93,15 @@ const prune = (dir, label, slim) => {
   if (!existsSync(dir)) return
   const runs = readdirSync(dir, { withFileTypes: true }).filter((d) => d.isDirectory()).map((d) => d.name).sort().reverse()
   runs.slice(keep).forEach((r) => remove(join(dir, r), label))
-  if (slim) for (const r of runs.slice(0, keep)) {
+  // Opt-in, and never the newest run (it may still be fixed or verified):
+  // only shots that findings.json doesn't point at.
+  if (slim && args.includes('--slim')) for (const r of runs.slice(1, keep)) {
     const run = join(dir, r)
-    if (existsSync(join(run, 'marked')) && existsSync(join(run, 'report.html'))) remove(join(run, 'shots'), 'raw shots (marked copies kept)')
+    const shots = join(run, 'shots')
+    if (!existsSync(shots)) continue
+    let used = ''
+    try { used = readFileSync(join(run, 'findings.json'), 'utf8').replaceAll('\\\\', '/') } catch { continue }
+    for (const f of readdirSync(shots)) if (!used.includes(`shots/${f}`)) remove(join(shots, f), 'raw shot no finding uses')
   }
 }
 prune(join(base, 'runs'), 'old run', true)

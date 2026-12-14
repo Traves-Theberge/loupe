@@ -284,6 +284,7 @@ Loupe is measured, not just written. `bench/` holds synthetic pages with **plant
 | Level | Command | Measures | Cost |
 | --- | --- | --- | --- |
 | **Tools** | `node bench/tools.mjs` | every helper command catches what it must, and nothing on the clean page | free, seconds |
+| **Feedback** | `node bench/feedback.mjs [--keep]` | the gallery's feedback loop with real DevTools input: drag a mark, type a note, approve / deny / bulk, `feedback.json` against the contract, re-render after reload, and the endpoint's 403 / 404 / 413 guards. `--agent` adds a real `claude -p` session that continues the run from Elicit and must act on that feedback | free, seconds (`--agent`: model tokens) |
 | **Agent** | `node bench/run.mjs [--fixtures …] [--out <dir outside the plugin>]` — results in `<temp>/loupe-bench/<stamp>/` by default; re-score with `node bench/score.mjs <that dir>` | real `claude -p` audits scored by `bench/score.mjs`: recall, precision, F1, severity agreement, rubric citations, format, false positives on the clean page | model tokens |
 | **Adherence** | `node bench/adherence.mjs <that dir>` (run.mjs calls it) | did the run follow its instructions, the pipeline's steps and its sources — shots at both widths, a11y / styles / inventory saved, findings valid, rubric ids real and on the right axis, sources from `docs/references.md` | free |
 

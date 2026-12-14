@@ -24,7 +24,7 @@
 //   shots. --help prints this; usage errors exit 2.
 import { readFileSync, readdirSync } from 'node:fs'
 import { basename, join, relative, resolve } from 'node:path'
-import { args, connect, helpOrUsage, jsonOut, main, requireNode22, target, usageError, wait, writeFile, writeJson } from './lib/cdp-connect.mjs'
+import { args, capture, connect, helpOrUsage, jsonOut, main, requireNode22, target, usageError, wait, writeFile, writeJson } from './lib/cdp-connect.mjs'
 
 requireNode22()
 const usageText = 'usage: components.mjs map [out.json] [--repo <dir>] | states <selector> <out-prefix> | usage <ComponentName> [repo]   [--json out.json] [--port N] [--page TEXT]'
@@ -146,9 +146,9 @@ await main(async () => {
           await conn.evaluate(`(() => { const el = document.querySelector('[data-loupe-state]'); el.style.setProperty('transition', 'none', 'important') })()`)
           await wait(120)
           const b = await box()
-          const shot = await conn.call('Page.captureScreenshot', { format: 'png', clip: { x: b.x, y: b.y, width: b.w, height: b.h, scale: 1 } })
+          const png = await capture(conn, { clip: { x: b.x, y: b.y, width: b.w, height: b.h, scale: 1 } })
           const file = `${prefix}-${state}.png`
-          if (shot.data) { writeFile(file, Buffer.from(shot.data, 'base64')); shots.push(file) }
+          writeFile(file, png); shots.push(file)
           results[state] = b.style
         }
       } finally {

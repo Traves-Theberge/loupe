@@ -29,7 +29,7 @@ Each check says what to look for, the threshold where one exists, and how to mea
 | L1 | Content edges align to a shared grid | left edges of label, input, heading and button columns within 2px; `cdp measure <sel> <sel>…` → `fromPrevious.leftEdgeDelta` | M |
 | L2 | Spacing rhythm is consistent | the same relationship (field→field, section→section) uses the same gap everywhere; gaps on the system's scale (`cdp styles --tokens`) | M |
 | L3 | Proximity groups what belongs together | inner gap < outer gap: a label is closer to its field than to the previous field; a section's gap > its rows' gap | M |
-| L4 | No stray horizontal scroll | `cdp overflow` → `pageScrollsSideways: false` at every viewport | H |
+| L4 | No stray horizontal scroll | `cdp overflow` → `pageScrollsSideways: false` at desktop widths (at the mobile width the same measurement is **R1**, not L4) | H |
 | L5 | Nothing overlaps or clips unintentionally | no text under other elements; truncation only with an ellipsis and a way to see the rest | H |
 | L6 | Reading measure | body prose 45–90 characters per line; forms ≤ ~640px wide unless two-column on purpose | L |
 | L7 | Balance and dead space | no large empty region beside cramped content; the primary content gets the space | M |
@@ -64,7 +64,7 @@ Each check says what to look for, the threshold where one exists, and how to mea
 
 | Id | Check | Threshold / how | Sev |
 | --- | --- | --- | --- |
-| R1 | Works at 390px | every control reachable and usable; no content cut off; `cdp overflow` clean | H |
+| R1 | Works at 390px | every control reachable and usable; no content cut off; `cdp --viewport 390x844 overflow` clean — the page scrolling sideways on mobile is R1 | H |
 | R2 | Columns collapse sensibly | multi-column layouts stack in reading order; side panels move below or into a drawer | M |
 | R3 | Tabs and toolbars don't clip | overflowing tab strips scroll or wrap; nothing unreachable | H |
 | R4 | Media keeps its aspect | images and avatars not squashed; `object-fit` set | L |

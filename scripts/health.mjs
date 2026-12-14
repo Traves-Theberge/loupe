@@ -87,7 +87,7 @@ await main(async () => {
   const logErrors = events.filter((e) => e.method === 'Log.entryAdded' && e.params.entry.level === 'error').map((e) => `${e.params.entry.source}: ${e.params.entry.text}`.slice(0, 300))
 
   const report = {
-    url: clean(here),
+    url: (() => { try { const x = new URL(here); return x.origin + x.pathname + x.hash } catch { return clean(here) } })(), // the hash is the route in a hash-routed app
     watched: `${seconds}s${reload ? ' from a reload' : ''}${clicks.length ? ` after clicking ${clicks.join(', then ')}` : ''}`,
     ...(clicked.length ? { clicks: clicked } : {}),
     requests: all.length,

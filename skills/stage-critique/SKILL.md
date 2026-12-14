@@ -21,7 +21,7 @@ Contract: `${CLAUDE_PLUGIN_ROOT}/docs/pipeline.md` §3. `cdp` = `node "${CLAUDE_
   - `a11y-<screen-id>.json` → A-findings: `contrast` holds the failures (A1); `contrastFromPixels` holds text on gradients or images that passed when measured from the pixels (not findings); `summary.contrastUnmeasured` counts text it could not measure — check those by eye on the shot;
   - `states/<screen-id>-<component>.json` → `noVisibleChange` with `hover` or `active` → **C7**; with `focus-visible` → **A7**. Look at the state shots before writing either;
   - `components.json` → `notSeen` and the prop-driven state shots → I3;
-  - `health-<screen-id>.json` → `failed`, `sockets`, `exceptions` → **D8**; `consoleErrors` → D6. Name the request or error and what the user was doing; one finding per distinct cause, with a count;
+  - `health-<screen-id>.json` → `failed`, `sockets`, `exceptions` → **D8**; `consoleErrors` → D6. Name the request or error and what the user was doing; one finding per distinct cause, with a count. Then look at the screen after the failure: if the UI never tells the user (a status stuck on "Loading…", a spinner that never ends, no error message near the control), that is a **separate I5 finding** on the element that should have spoken — the broken request (D8) and the missing feedback (I5) are fixed in different places, so they are two findings;
   - `components-<screen-id>.json` → the component behind each finding's element.
 - **Authority:** `${CLAUDE_PLUGIN_ROOT}/docs/references.md` when a threshold or behaviour is in doubt; cite it in `evidence.source`. Never quote a threshold from memory when it matters.
 
@@ -82,6 +82,7 @@ Field rules — `validate.mjs` enforces them:
 - `axis` — exactly one of `"layout"`, `"typography"`, `"colour"`, `"responsive"`, `"intent"`, `"complexity"`, `"dead"`, `"system"`, `"a11y"`. Nothing else — not `"accessibility"`, `"color"`, `"type"`, `"behaviour"`. It must match the prefix of `evidence.rubric`: L layout · T typography · C colour · R responsive · I intent · X complexity · D dead · S system · A a11y.
 - `severity` — `"high"`, `"medium"` or `"low"`.
 - `evidence.rubric` — a check id that exists in `docs/rubric.md` (e.g. `L2`, `D8`, `A7`).
+- `evidence.source` — the URL, exactly as listed in `docs/references.md`, of the authority the finding rests on (every `A` finding has one, e.g. the WCAG Understanding page); `null` when there is none. Never a run file, a doc name or prose: tool output (`health-…json`, `a11y-…json`) and numbers go in `measured`, a token or documented rule in `rule`.
 - `selector` — a CSS selector or `text=<exact text>` that `cdp mark` can resolve; never `:contains`. Omit for whole-screen findings and for D8 findings with no element.
 - `component` — `{ "name", "file" }` from `components-<screen-id>.json` when the element belongs to a known component; omit when unknown.
 - `shot` — only when the defect is seen in a scroll capture or a state shot rather than the first view: that file's path.

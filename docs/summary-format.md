@@ -277,4 +277,5 @@ cycles: <k>  (fix runs only — details in changes.json)
   cycle <k>: found <…> · planned <…> · action <…>
 checks: typecheck … · tests … · build … · console …
 blocked: <anything it needed but couldn't do, or "none">
+gaps: <each Loupe tool that failed, answered wrongly or needed an ad-hoc workaround — the command, what happened, what was done instead — or "none">
 ```

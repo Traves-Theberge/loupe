@@ -77,6 +77,8 @@ for (const [i, f] of (data.findings ?? []).entries()) {
   if (!rub) errors.push(`${at}: no evidence.rubric — every finding cites a rubric check`)
   else if (!RUBRIC_IDS.has(rub)) errors.push(`${at}: evidence.rubric "${rub}" is not a check in docs/rubric.md`)
   else if (Object.hasOwn(AXES, f.axis) && rub[0] !== AXES[f.axis]) warnings.push(`${at}: axis "${f.axis}" cites ${rub} — ${f.axis} checks start with ${AXES[f.axis]}`)
+  const src = f.evidence?.source
+  if (src != null && src !== '' && !(typeof src === 'string' && /^https?:\/\/\S+$/.test(src))) warnings.push(`${at}: evidence.source should be a URL from docs/references.md (or null) — put files and numbers in evidence.measured`)
   for (const k of ['needsDecision', 'regression']) if (k in f && typeof f[k] !== 'boolean') errors.push(`${at}: ${k} must be true or false`)
   if (f.selector != null && typeof f.selector !== 'string') errors.push(`${at}: selector must be a string`)
   if (typeof f.selector === 'string' && /:contains\(/.test(f.selector)) errors.push(`${at}: selector uses :contains — use text=<exact text> instead`)

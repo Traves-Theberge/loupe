@@ -8,10 +8,10 @@
 //
 // Scores Loupe's findings for the benchmark fixtures against their answer keys
 // (bench/fixtures/*.truth.json, matched by `screen`):
-//   recall      planted defects found            (a finding matches a defect when its
-//   precision   findings that match a defect      rubric id shares the defect's axis
-//   F1                                            letter and its text or selector mentions
-//                                                 one of the defect's target words)
+//   recall      planted defects found            (a finding matches a defect when its text or
+//   precision   findings that match a defect      selector mentions one of the defect's target
+//   F1                                            words and it cites the defect's rubric id —
+//                                                 or, in a second pass, one on the same axis)
 //   severity    matched findings with the right severity
 //   cited       findings with a rubric id in evidence.rubric
 //   format      findings with every required field, a valid severity, the
@@ -60,16 +60,27 @@ for (const [screen, truth] of Object.entries(truths)) {
   const open = [...truth.defects]
   const matched = []
   const extra = []
-  for (const f of mine) {
-    const hay = [f.title, f.detail, f.selector, f.fix, JSON.stringify(f.evidence ?? {})].join(' ').toLowerCase()
-    const rub = f.evidence?.rubric ?? f.rubric
-    const i = open.findIndex((d) => letter(d.rubric) === letter(rub) && d.targets.some((t) => hay.includes(t.toLowerCase())))
-    if (i >= 0) {
+  const hayOf = (f) => [f.title, f.detail, f.selector, f.fix, JSON.stringify(f.evidence ?? {})].join(' ').toLowerCase()
+  const rubOf = (f) => f.evidence?.rubric ?? f.rubric
+  const hits = (d, f) => d.targets.some((t) => hayOf(f).includes(t.toLowerCase()))
+  // Two passes, so a finding that cites a defect's exact check claims it before a
+  // same-axis neighbour does: 1) same rubric id, 2) same axis letter.
+  const left = [...mine]
+  const take = (same) => {
+    for (const f of [...left]) {
+      const i = open.findIndex((d) => same(d, f) && hits(d, f))
+      if (i < 0) continue
       const d = open.splice(i, 1)[0]
+      left.splice(left.indexOf(f), 1)
       matched.push({ defect: d.id, finding: f.id, severityOk: d.severity === f.severity })
       if (d.severity === f.severity) sevOk++
-    } else extra.push(f)
-    if (rub) cited++
+    }
+  }
+  take((d, f) => String(d.rubric).toUpperCase() === String(rubOf(f) ?? '').trim().toUpperCase())
+  take((d, f) => letter(d.rubric) === letter(rubOf(f)))
+  extra.push(...left)
+  for (const f of mine) {
+    if (rubOf(f)) cited++
     if (REQUIRED.every((k) => f[k]) && SEV.includes(f.severity) && /^F\d+$/.test(f.id) && AXES.includes(f.axis)) formatted++
   }
   if (truth.control) controlNoise += extra.filter((f) => f.severity !== 'low').length

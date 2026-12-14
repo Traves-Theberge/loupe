@@ -186,6 +186,33 @@ export async function loaded(conn, ms = 15000) {
 }
 export const fontsReady = (conn) => conn.evaluate('document.fonts ? document.fonts.ready.then(() => true) : true').catch(() => true)
 
+// A frame, or 150 ms — whichever comes first. A hidden or minimised window
+// paints no frames, so requestAnimationFrame alone would wait forever there.
+export const NEXT_FRAME = 'new Promise((r) => { let d = false; const f = () => { if (!d) { d = true; r(true) } }; requestAnimationFrame(() => requestAnimationFrame(f)); setTimeout(f, 150) })'
+
+// Page.captureScreenshot that fails in seconds, with a reason, instead of
+// hanging: a hidden or minimised window (an Electron app in the tray, a
+// minimised browser) paints nothing, so Chromium never answers. Loupe never
+// raises or restores someone's window itself.
+//
+// A window that is hidden but still allowed to paint (Electron with background
+// throttling off, Chrome with --disable-backgrounding-occluded-windows) never
+// answers the first request, however long you wait, yet answers the next one
+// within a second or two: so a short first try, then retries.
+export async function capture(conn, params = {}) {
+  let r
+  for (const ms of [4000, 8000, 8000]) {
+    r = await conn.call('Page.captureScreenshot', { format: 'png', ...params }, ms)
+    if (r.data) return Buffer.from(r.data, 'base64')
+    if (!/timed out/.test(r.error?.message ?? '')) break
+  }
+  const hidden = await conn.evaluate('document.visibilityState').then((v) => v === 'hidden', () => false)
+  if (hidden || /timed out/.test(r.error?.message ?? '')) {
+    throw new LoupeError(`screenshot failed: the page's window is ${hidden ? 'hidden or minimised' : 'not painting'} (document.visibilityState: ${hidden ? 'hidden' : 'visible'}), so Chromium draws no frames to capture. Restore the app's window on screen (it may sit behind others) and run the command again — Loupe doesn't raise someone else's window.`, 4)
+  }
+  throw new Error(`capture failed: ${JSON.stringify(r.error ?? r)}`)
+}
+
 // ------------------------------------------------------------------ emulation
 // Emulate WxH for one command. When `cdp viewport` holds the page at that
 // size, nothing changes; a different size while held is refused, because a
@@ -197,11 +224,23 @@ export async function emulate(conn, size) {
   if (!wh) throw new LoupeError(`viewport must be WxH, e.g. 390x844 (got "${size}")`, 2)
   const held = holderFor(conn.port, conn.page.id)
   if (held) {
-    if (held.size === size) return { held: true, release: async () => {} }
+    if (held.size === size) {
+      // Trust, but check: a holder whose override was dropped (its session closed,
+      // the window resized) would leave this command at the window's own size.
+      const w = await conn.evaluate('innerWidth').catch(() => null)
+      if (w === wh[0]) return { held: true, release: async () => {} }
+      console.error(`note: the viewport hold at ${size} was not in effect (page is ${w}px wide) — applying ${size} for this command; run "cdp.mjs viewport ${size}" again to re-hold it`)
+      await conn.call('Emulation.setDeviceMetricsOverride', { width: wh[0], height: wh[1], deviceScaleFactor: 1, mobile: wh[0] < 600 })
+      await conn.call('Emulation.setPageScaleFactor', { pageScaleFactor: 1 })
+      await wait(300)
+      return { held: false, release: async () => { await conn.call('Emulation.clearDeviceMetricsOverride') } }
+    }
     throw new LoupeError(`the viewport is held at ${held.size} by cdp viewport (pid ${held.pid}) — run "cdp.mjs viewport ${size}" to change it, or "cdp.mjs viewport off" first`, 2)
   }
   const [width, height] = wh
   await conn.call('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: width < 600 })
+  // A mobile override can inherit a zoomed-in page scale from the real window (seen in Electron) — reset it.
+  await conn.call('Emulation.setPageScaleFactor', { pageScaleFactor: 1 })
   await wait(300)
   await conn.evaluate(`(${restoreScroll.toString()})(${JSON.stringify(size)})`).catch(() => 0)
   return {
@@ -265,6 +304,13 @@ function clickTarget(target, never) {
     const all = [...document.querySelectorAll('a,button,[role=button],[role=tab],[role=menuitem],[role=menuitemradio],[role=menuitemcheckbox],[role=link],[role=option],[role=radio],[role=switch],[role=checkbox],summary,label')]
     const named = (c) => [(c.textContent || '').replace(/\s+/g, ' ').trim().toLowerCase(), (c.getAttribute('aria-label') || '').trim().toLowerCase()].includes(want)
     el = all.find((c) => named(c) && visible(c)) ?? all.find(named) ?? null
+    // A control whose label is split across children ("Advanced" + "Capture width…"):
+    // find the text the way measure and mark do, then press the control around it.
+    if (!el) {
+      const t = findElement(target)
+      const ctl = t?.closest('a,button,[role=button],[role=tab],[role=menuitem],[role=menuitemradio],[role=menuitemcheckbox],[role=link],[role=option],[role=radio],[role=switch],[role=checkbox],summary,label')
+      el = ctl ?? null
+    }
   } else {
     try { const all = [...document.querySelectorAll(target)]; el = all.find(visible) ?? all[0] ?? null } catch (e) { return { clicked: false, reason: `bad selector: ${e.message}`, target } }
   }
@@ -288,7 +334,7 @@ function clickTarget(target, never) {
 // the element, so libraries that act on pointerdown / mousedown (Radix, Headless UI)
 // respond as they do to a person. Then waits for the page to settle and reports.
 export async function guardedClick(conn, targetSel, never) {
-  const t = await conn.evaluate(`(${clickTarget.toString()})(${JSON.stringify(targetSel)}, ${JSON.stringify(never)})`)
+  const t = await conn.evaluate(`(() => { ${PAGE_HELPERS} return (${clickTarget.toString()})(${JSON.stringify(targetSel)}, ${JSON.stringify(never)}) })()`)
   if (!t.found) return { ...t, clicked: false }
   const before = await conn.evaluate('location.href')
   let via = 'mouse'
@@ -314,7 +360,7 @@ export async function settle(conn, quiet = 250, max = 2500) {
     let t = setTimeout(finish, ${quiet}); const stop = setTimeout(finish, ${max})
     const mo = new MutationObserver(() => { clearTimeout(t); t = setTimeout(finish, ${quiet}) })
     mo.observe(document, { subtree: true, childList: true, attributes: true, characterData: true })
-    function finish() { mo.disconnect(); clearTimeout(t); clearTimeout(stop); requestAnimationFrame(() => done(true)) }
+    function finish() { mo.disconnect(); clearTimeout(t); clearTimeout(stop); let d = false; const f = () => { if (!d) { d = true; done(true) } }; requestAnimationFrame(f); setTimeout(f, 150) }
   })`).catch(() => {})
 }
 

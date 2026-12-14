@@ -34,7 +34,9 @@ Pick one **mode** from the request and recent conversation. If two fit, take the
 
 ## 2. Open the run
 
-As soon as the mode is known — before onboarding — create `.loupe/runs/<YYYYMMDD-HHMM>-<slug>/run.json` with `run`, `created`, `mode`, `request` (verbatim), `autonomous`, `stage`, `tips: []`, and `steps` from the table above, all `pending` (`onboard` first if `.loupe/brief.json` doesn't exist; `elicit` and `handoff` notes say what the user will be asked). The gallery shows this plan as a stepper from the first second.
+**Continuing a run.** When the user names a run, or says to continue / carry on / pick up where you left off ("I've marked it up in the gallery, carry on"), don't open a new one: use the named run (else the newest in `.loupe/runs/`), keep its `run.json` (mode, steps) — set `autonomous` if they said so now — skip onboarding, and resume at the step they named or the first step not `done`. Read `<run>/feedback.json` first: it is the user's answer (contract §User feedback), whatever stage comes next.
+
+Otherwise, as soon as the mode is known — before onboarding — create `.loupe/runs/<YYYYMMDD-HHMM>-<slug>/run.json` with `run`, `created`, `mode`, `request` (verbatim), `autonomous`, `stage`, `tips: []`, and `steps` from the table above, all `pending` (`onboard` first if `.loupe/brief.json` doesn't exist; `elicit` and `handoff` notes say what the user will be asked). The gallery shows this plan as a stepper from the first second.
 
 ## 3. Keep the user oriented — quietly
 

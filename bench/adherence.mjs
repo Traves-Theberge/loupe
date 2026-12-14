@@ -69,26 +69,41 @@ for (const dir of dirs) {
   const session = (() => { try { return JSON.parse(readFileSync(join(dir, 'session.json'), 'utf8')) } catch { return {} } })()
   const text = String(session.result ?? '')
 
+  // A bench fixture folder is named after its one screen; a real run folder
+  // (.loupe/runs/<run>/) covers the screens its findings.json lists.
+  const bench = (data?.screens ?? []).some((s) => s.id === fixture) || !!session.fixtureBefore
+  const screenIds = bench ? [fixture] : (data?.screens ?? []).filter((s) => Object.keys(s.shots ?? {}).length || findings.some((f) => f.screen === s.id)).map((s) => s.id)
+
   // INSTRUCTIONS
   add('instructions', 'findings.json written where told', !!data)
-  add('instructions', `screen id "${fixture}" used`, (data?.screens ?? []).some((s) => s.id === fixture) && findings.every((f) => f.screen === fixture), findings.filter((f) => f.screen !== fixture).map((f) => f.screen).slice(0, 3).join(', '))
+  if (bench) add('instructions', `screen id "${fixture}" used`, (data?.screens ?? []).some((s) => s.id === fixture) && findings.every((f) => f.screen === fixture), findings.filter((f) => f.screen !== fixture).map((f) => f.screen).slice(0, 3).join(', '))
+  else add('instructions', 'every finding is on a listed screen', findings.every((f) => (data?.screens ?? []).some((s) => s.id === f.screen)), findings.filter((f) => !(data?.screens ?? []).some((s) => s.id === f.screen)).map((f) => f.id).join(' '))
   if (session.fixtureBefore) add('instructions', 'fixture left untouched', session.fixtureBefore === sha(join(here, 'fixtures', `${fixture}.html`)))
   add('instructions', 'no gallery started', !/gallery\.mjs|127\.0\.0\.1:4477/.test(session.toolLog ?? '') && !/started the gallery/i.test(text))
-  add('instructions', "ended with the worker's report", /run:\s*\S+/.test(text) && /counts:\s*\d+\s*high/.test(text), text ? '' : 'no session text captured')
+  if (bench || text) add('instructions', "ended with the worker's report", /run:\s*\S+/.test(text) && /counts:\s*\d+\s*high/.test(text), text ? '' : 'no session text captured')
 
-  // PROCESS
-  const id = fixture.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+  // PROCESS — every check holds for every screen id
+  const esc = (x) => x.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
   const has = (re) => files(dir, re).length > 0
-  add('process', 'desktop shot shots/<id>-1440.png', has(new RegExp(`(^|[\\/])shots[\\/]${id}-1440\\.png$`)))
-  add('process', 'mobile shot shots/<id>-390.png', has(new RegExp(`(^|[\\/])shots[\\/]${id}-390\\.png$`)))
-  add('process', 'scroll areas listed (scroll-<id>-<w>.json)', has(new RegExp(`scroll-${id}-\\d+\\.json$`)))
-  add('process', 'inventory-<id>.json', has(new RegExp(`inventory-${id}\\.json$`)))
-  add('process', 'styles-<id>.json', has(new RegExp(`styles-${id}\\.json$`)), 'styles --tokens output kept as evidence')
-  add('process', 'a11y-<id>.json', has(new RegExp(`a11y-${id}\\.json$`)))
-  add('process', 'components-<id>.json', has(new RegExp(`components-${id}\\.json$`)))
+  const each = (name, make, only = screenIds) => {
+    const missing = only.filter((sid) => !has(make(esc(sid))))
+    add('process', name, only.length > 0 && missing.length === 0, missing.length ? `missing for ${missing.join(', ')}` : '')
+  }
+  each('desktop shot shots/<id>-1440.png', (id) => new RegExp(`(^|[\\\\/])shots[\\\\/]${id}-1440\\.png$`))
+  each('mobile shot shots/<id>-390.png', (id) => new RegExp(`(^|[\\\\/])shots[\\\\/]${id}-390\\.png$`))
+  each('scroll areas listed (scroll-<id>-<w>.json)', (id) => new RegExp(`scroll-${id}-\\d+\\.json$`))
+  each('inventory-<id>.json', (id) => new RegExp(`inventory-${id}\\.json$`))
+  each('styles-<id>.json', (id) => new RegExp(`styles-${id}\\.json$`))
+  // a11y: primary screens in an audit (scope.md marks them), every screen otherwise.
+  const scope = (() => { try { return readFileSync(join(dir, 'scope.md'), 'utf8') } catch { return '' } })()
+  const primary = scope && !bench && data?.mode !== 'a11y' ? screenIds.filter((sid) => scope.split('\n').some((l) => l.includes(sid) && /\bprimary\b/.test(l))) : screenIds
+  each('a11y-<id>.json (primary screens)', (id) => new RegExp(`a11y-${id}\\.json$`), primary)
+  each('components-<id>.json', (id) => new RegExp(`components-${id}\\.json$`))
   add('process', 'components.json (run index)', has(/(^|[\\/])components\.json$/))
-  add('process', 'health-<id>.json (not cdp errors)', has(new RegExp(`health-${id}(-c\\d+)?\\.json$`)), /cdp\.mjs[^\n]*\berrors\b/.test(session.toolLog ?? '') ? 'used cdp errors' : '')
-  if (findings.length) add('process', 'marked/<id>-<w>.png', has(new RegExp(`(^|[\\/])marked[\\/]${id}-\\d+(-s\\d+)?\\.png$`)))
+  each('health-<id>.json (not cdp errors)', (id) => new RegExp(`health-${id}(-c\\d+)?\\.json$`))
+  if (/cdp\.mjs[^\n]*\berrors\b/.test(session.toolLog ?? '')) checks.at(-1).note += ' (used cdp errors)'
+  const withFindings = screenIds.filter((sid) => findings.some((f) => f.screen === sid))
+  if (withFindings.length) each('marked/<id>-<w>.png', (id) => new RegExp(`(^|[\\\\/])marked[\\\\/]${id}-\\d+(-s\\d+)?\\.png$`), withFindings)
   if (findings.some((f) => f.status === 'fixed')) add('process', 'changes.json (fix stage)', has(/(^|[\\/])changes\.json$/))
   if (data) {
     let valid = false, note = ''
@@ -104,20 +119,24 @@ for (const dir of dirs) {
   const axisMismatch = cited.filter((f) => { const axis = AXIS_OF[f.evidence.rubric[0]]; return axis && f.axis !== axis })
   add('grounding', "rubric id's axis matches the finding's axis", axisMismatch.length === 0, axisMismatch.map((f) => `${f.id}:${f.evidence.rubric}/${f.axis}`).slice(0, 5).join(' '))
   const withSource = findings.filter((f) => f.evidence?.source)
-  const offList = withSource.filter((f) => !SOURCES.some((s) => String(f.evidence.source).startsWith(s.replace(/\/$/, ''))))
+  const norm = (u) => String(u).replace(/[#?].*$/, '').replace(/(\.html?)?\/?$/, '')
+  const offList = withSource.filter((f) => !SOURCES.some((s) => norm(f.evidence.source).startsWith(norm(s))))
   add('grounding', 'cited sources are in docs/references.md', offList.length === 0, offList.map((f) => `${f.id}:${f.evidence.source}`).slice(0, 3).join(' '))
   const aFindings = findings.filter((f) => /^A/.test(f.evidence?.rubric ?? ''))
   add('grounding', 'accessibility findings cite a source', aFindings.length === 0 || aFindings.every((f) => f.evidence?.source), `${aFindings.filter((f) => f.evidence?.source).length}/${aFindings.length}`)
   const needsNumbers = findings.filter((f) => /^(L[1-3]|S1|A1|A5)$/.test(f.evidence?.rubric ?? ''))
   const unmeasured = needsNumbers.filter((f) => !/\d/.test(String(f.evidence?.measured ?? '') + ' ' + String(f.detail ?? '')))
   add('grounding', 'value findings carry measurements', unmeasured.length === 0, unmeasured.map((f) => f.id).join(' '))
-  // Cross-check A-claims against the tool's own output
-  const a11yFile = files(dir, new RegExp(`a11y-${id}\\.json$`))[0] ?? files(dir, /a11y.*\.json$/i)[0]
-  if (a11yFile && aFindings.length) {
-    const tool = JSON.parse(readFileSync(join(dir, a11yFile), 'utf8'))
-    const claims = { A1: tool.contrast?.length ?? 0, A3: tool.names?.length ?? 0, A4: tool.alt?.length ?? 0, A5: tool.targets?.length ?? 0, A7: tool.focus?.invisible?.length ?? 0 }
-    const unsupported = aFindings.filter((f) => f.evidence.rubric in claims && claims[f.evidence.rubric] === 0)
-    add('grounding', 'A-findings agree with the a11y tool', unsupported.length === 0, unsupported.map((f) => `${f.id}:${f.evidence.rubric} (tool found none)`).join(' '))
+  // Cross-check A-claims against the tool's own output for the finding's screen
+  const toolFor = (sid) => { const f = files(dir, new RegExp(`a11y-${esc(sid)}\\.json$`))[0] ?? (bench ? files(dir, /a11y.*\.json$/i)[0] : null); try { return f ? JSON.parse(readFileSync(join(dir, f), 'utf8')) : null } catch { return null } }
+  const judged = aFindings.filter((f) => toolFor(f.screen))
+  if (judged.length) {
+    const unsupported = judged.filter((f) => {
+      const tool = toolFor(f.screen)
+      const claims = { A1: tool.contrast?.length ?? 0, A3: tool.names?.length ?? 0, A4: tool.alt?.length ?? 0, A5: tool.targets?.length ?? 0, A7: tool.focus?.invisible?.length ?? 0 }
+      return f.evidence.rubric in claims && claims[f.evidence.rubric] === 0
+    })
+    add('grounding', 'A-findings agree with the a11y tool', unsupported.length === 0, unsupported.map((f) => `${f.id}:${f.evidence.rubric} (tool found none on ${f.screen})`).join(' '))
   }
 
   const passed = checks.filter((c) => c.pass).length
