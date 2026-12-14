@@ -10,11 +10,11 @@ Contract: `${CLAUDE_PLUGIN_ROOT}/docs/pipeline.md` §5. Inputs: `findings.json`,
 
 **Start.** Set `run.json` → `stage: "elicit"`, this step `running`. Show the progress line (`Loupe · 5/7 Elicit — your call on 10 findings`). In autonomous runs set this step `skipped` (note: `autonomous`), approve every high and medium, and go to Fix.
 
-**Read the user's own feedback first.** If `<run>/feedback.json` exists (the gallery saves it when the user draws marks or presses *fix* / *skip* / *note*), apply it before asking anything — contract §User feedback and §5: verdicts become `approved` / `declined`; each mark U<n> becomes a finding with `source: "user"` and `userMark`, already `approved` (`keep` marks become standing rules instead). Never re-ask what the user answered there, and say so in one line: *"Using your 2 marks and 3 verdicts from the gallery."* If the user mentions they marked things up, re-read the file.
+**Read the user's own feedback first.** If `<run>/feedback.json` exists (the gallery saves it when the user draws marks or presses *approve* / *deny* on findings), apply it before asking anything — contract §User feedback and §5: verdicts become `approved` / `declined`; each mark U<n> becomes a finding with `source: "user"` and `userMark`, already `approved` (`keep` marks become standing rules instead). Never re-ask what the user answered there, and say so in one line: *"Using your 2 marks and 3 verdicts from the gallery."* If the user mentions they marked things up, re-read the file.
 
 The user decides; you make deciding easy. Ask few, sharp questions, each standing on its own (the user may only see the question dialog).
 
-**Tell them they can answer in the gallery too** — once per session, as the stage's tip: *Tip: you can draw on any screenshot in the gallery and press fix / skip on findings — Loupe reads it.*
+**Tell them they can answer in the gallery too** — once per session, as the stage's tip: *Tip: you can draw on any screenshot in the gallery and approve or deny findings there — Loupe reads it.*
 
 **They must see what they're deciding on.** The gallery is open (Summary §3). Start each question with where to look: *"In the Loupe tab (Settings › Safety), F1–F4 are spacing…"*. For direction choices, save each variant's screenshot in the run folder first so it shows in the gallery, and name it in the option.
 

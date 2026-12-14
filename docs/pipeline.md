@@ -227,14 +227,14 @@ The front door writes this list as `steps`, all `pending`. `onboard` is prepende
 
 ## User feedback — `feedback.json` (written by the gallery, any time after Summary)
 
-The user can mark up screenshots and answer findings directly in the live gallery: drag a box on an image and write a note (kind `issue` / `idea` / `keep`), or press *fix* / *skip* / *note* on a finding. The gallery's local server saves it:
+The user can mark up screenshots and answer findings directly in the live gallery: drag a box on an image and write a note (kind `issue` / `idea` / `keep`), or **approve** / **deny** a finding (with an optional note) — one at a time, or in bulk ("approve all high" for a screen). The gallery's local server saves it:
 
 ```json
 {
   "updated": "2026-12-14T09:10:00Z",
   "marks": [{ "id": "U1", "screen": "settings", "viewport": "1440", "image": "marked/settings-1440.png",
               "box": { "x": 380, "y": 186, "w": 680, "h": 52 }, "kind": "issue", "note": "Too much space here", "at": "…" }],
-  "verdicts": { "F3": { "decision": "fix", "note": "", "at": "…" }, "F7": { "decision": "skip", "note": "intentional", "at": "…" } }
+  "verdicts": { "F3": { "decision": "approve", "note": "", "at": "…" }, "F7": { "decision": "deny", "note": "intentional", "at": "…" } }
 }
 ```
 
@@ -248,7 +248,7 @@ Box coordinates are image pixels of `image`. A verdict or mark is the user's own
   - `findings.json` → each finding `approved` or `declined` (unanswered stay `open`).
   - `decisions.json` — `{ "approved": ["F1"], "declined": ["F7"], "direction": { "id": "A", "summary": "…" } | null, "answers": [{ "question": "…", "answer": "…" }] }`.
   - `.loupe/decisions.json` — appended `{ "rule", "why", "date" }` for rules the user wants kept.
-- **Feedback first.** Apply `feedback.json` before asking: each verdict sets that finding `approved` (fix) or `declined` (skip), with the note kept in `decisions.json` → `answers`. Each user mark becomes a finding — next free `F` id, `source: "user"`, `userMark: "U1"`, the user's note as the title, axis and rubric id chosen from the note and the marked area (`intent`/`I1` if unclear), severity `medium` for `issue`, `low` for `idea`; `keep` marks become standing rules in `.loupe/decisions.json` ("don't change <area>") instead of findings — and `approved` straight away. Only ask about what the user hasn't already answered.
+- **Feedback first.** Apply `feedback.json` before asking: each verdict sets that finding `approved` (approve) or `declined` (deny), with the note kept in `decisions.json` → `answers`. Each user mark becomes a finding — next free `F` id, `source: "user"`, `userMark: "U1"`, the user's note as the title, axis and rubric id chosen from the note and the marked area (`intent`/`I1` if unclear), severity `medium` for `issue`, `low` for `idea`; `keep` marks become standing rules in `.loupe/decisions.json` ("don't change <area>") instead of findings — and `approved` straight away. Only ask about what the user hasn't already answered.
 - **Tools.** AskUserQuestion (max 4 questions, 2–4 options, recommended first); `validate <run>/findings.json`.
 - **Done when.** Every finding the user was asked about has a status; `decisions.json` written; `validate` passes.
 - **Shown to the user.** The progress line, then the questions (`summary-format.md` → Questions).
