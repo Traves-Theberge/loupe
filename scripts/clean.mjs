@@ -70,12 +70,13 @@ for (const b of launched) {
 }
 if (!dry && launched.length) writeFileSync(registry, '[]')
 
-// 2. gallery
-const galleryPid = join(tmpdir(), 'loupe', 'gallery.pid')
+// 2. galleries — one pid file per port (gallery-<port>.pid)
+const pidDir = join(tmpdir(), 'loupe')
+const pidFiles = existsSync(pidDir) ? readdirSync(pidDir).filter((f) => /^gallery(-\d+)?\.pid$/.test(f)) : []
 if (keepGallery) done.push('gallery left running (--keep-gallery)')
-else if (existsSync(galleryPid)) {
-  stop(Number(readFileSync(galleryPid, 'utf8')), 'gallery')
-  if (!dry) rmSync(galleryPid, { force: true })
+else for (const f of pidFiles) {
+  stop(Number(readFileSync(join(pidDir, f), 'utf8')), `gallery (${f.replace(/\.pid$/, '')})`)
+  if (!dry) rmSync(join(pidDir, f), { force: true })
 }
 
 // 3. stray temp folders
