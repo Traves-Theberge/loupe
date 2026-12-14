@@ -2,7 +2,10 @@
   "$comment": "loupe project profile. Copy to .claude/loupe.json in your project and fill in. Every field is optional; loupe infers what it can and asks for the rest.",
   "app": "My App",
   "url": "http://localhost:5173",
-  "cdp": { "port": 9222, "page": "My App" },
+  "cdp": {
+    "port": 9222,
+    "page": "My App"
+  },
   "start": {
     "command": "npm run dev",
     "allowed": false,
@@ -10,19 +13,56 @@
   },
   "build": "npm run build",
   "reload": "reload",
-  "verify": ["npx tsc --noEmit", "npm test", "npm run build"],
+  "verify": [
+    "npx tsc --noEmit",
+    "npm test",
+    "npm run build"
+  ],
   "designDoc": "DESIGN.md",
   "components": "src/components/ui",
-  "viewports": { "desktop": "1440x900", "mobile": "390x844" },
+  "system": ".loupe/system.json",
+  "references": [
+    {
+      "name": "Linear — settings",
+      "path": ".loupe/references/linear-settings",
+      "for": [
+        "settings",
+        "forms"
+      ]
+    }
+  ],
+  "viewports": {
+    "desktop": "1440x900",
+    "mobile": "390x844"
+  },
   "shots": ".loupe/shots",
   "routes": [
-    { "name": "Home", "path": "/" },
-    { "name": "Settings", "path": "#/settings", "how": "tabs along the left" }
+    {
+      "name": "Home",
+      "path": "/"
+    },
+    {
+      "name": "Settings",
+      "path": "#/settings",
+      "how": "tabs along the left"
+    }
   ],
   "safety": {
-    "never": ["Save", "Delete", "Send", "Pay", "Submit"],
-    "protectedPaths": [".env", "server/"],
+    "never": [
+      "Save",
+      "Delete",
+      "Send",
+      "Pay",
+      "Submit"
+    ],
+    "protectedPaths": [
+      ".env",
+      "server/"
+    ],
     "notes": "Real user data is shown — do not copy it into code, tests or reports."
   },
-  "cycles": { "min": 3, "max": 5 }
+  "cycles": {
+    "min": 3,
+    "max": 5
+  }
 }

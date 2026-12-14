@@ -26,6 +26,11 @@
 //                               over a window; exit 1 if any error.
 //   overflow                    Elements past the viewport, or clipped sideways.
 //   reload                      Reload and wait for the load to complete.
+//   styles [out.json] [--tokens system.json]
+//       Sample the computed styles in use on screen — colours, type sizes,
+//       weights, line heights, radii, spacing, shadows — with counts and an
+//       example selector each. With --tokens, list values off the design
+//       system's scales (spacing, radii, fontSizes in px; colors as hex).
 //   mark <findings.json> <screen-id> <out.png> [WxH]
 //       Draw each finding of that screen on the live page — an outline round
 //       its `selector` element and a numbered badge, coloured by severity —
@@ -57,6 +62,8 @@ const pageMatch = flag('page', process.env.LOUPE_PAGE ?? '')
 const headless = has('headless')
 const full = has('full')
 const reloadFirst = has('reload')
+const tokensFlag = flag('tokens', '')
+const flagValue = (name) => (name === 'tokens' ? tokensFlag : '')
 const width = Number(flag('width', 1440))
 const height = Number(flag('height', 900))
 const [mode, ...rest] = argv
@@ -66,7 +73,8 @@ const usage = `usage: cdp.mjs [--port N] [--page TEXT] <command>
   launch <url> [--headless] [--width W --height H]
   pages | nav <url|#hash> | reload | wait "<js>" [ms]
   shot <file> [WxH] [--full] | eval "<js>" | errors [s] [--reload] | overflow
-  mark <findings.json> <screen-id> <out.png> [WxH]`
+  mark <findings.json> <screen-id> <out.png> [WxH]
+  styles [out.json] [--tokens system.json]`
 
 if (!mode || mode === 'help' || mode === '--help') {
   console.log(usage)
@@ -177,7 +185,17 @@ const loaded = async (ms = 15000) => {
 }
 
 try {
-  if (mode === 'mark') {
+  if (mode === 'styles') {
+    // Sample the computed styles actually in use on screen; with --tokens,
+    // flag the values that are not on the design system's scales.
+    const tokensFile = flagValue('tokens')
+    const sample = await evaluate(`(${sampleStyles.toString()})()`)
+    const result = { url: await evaluate('location.href'), ...sample }
+    if (tokensFile) result.offScale = offScale(sample, JSON.parse(readFileSync(tokensFile, 'utf8')))
+    const outFile = rest.find((a) => a.endsWith('.json'))
+    if (outFile) writeFileSync(outFile, JSON.stringify(result, null, 2))
+    console.log(JSON.stringify(outFile ? summariseStyles(result) : result, null, 1).slice(0, 12000))
+  } else if (mode === 'mark') {
     const [file, screen, out] = rest
     if (!file || !screen || !out) throw new Error('mark needs <findings.json> <screen-id> <out.png>')
     const data = JSON.parse(readFileSync(file, 'utf8'))
@@ -349,4 +367,108 @@ function overlay(items) {
   }
   document.body.append(layer)
   return report
+}
+
+// Runs in the page: every visible element's colours, type, radii, spacing and
+// shadows, counted, each value with an example selector.
+function sampleStyles() {
+  const seen = { color: {}, background: {}, border: {}, fontSize: {}, fontWeight: {}, lineHeight: {}, fontFamily: {}, radius: {}, spacing: {}, shadow: {} }
+  const path = (el) => {
+    const bits = []
+    for (let e = el, i = 0; e && e.nodeType === 1 && i < 3; e = e.parentElement, i++) {
+      let s = e.tagName.toLowerCase()
+      if (e.id) { bits.unshift(s + '#' + e.id); break }
+      const cls = String(e.className && e.className.baseVal !== undefined ? e.className.baseVal : e.className).split(/\s+/).filter((c) => c && !c.includes(':') && !c.includes('[')).slice(0, 2)
+      if (cls.length) s += '.' + cls.join('.')
+      bits.unshift(s)
+    }
+    return bits.join(' > ')
+  }
+  const add = (bucket, value, el) => {
+    if (value === undefined || value === null || value === '' || value === 'none' || value === 'normal') return
+    const b = seen[bucket]
+    if (!b[value]) b[value] = { n: 0, example: path(el) }
+    b[value].n++
+  }
+  const px = (v) => (v && v.endsWith('px') ? Math.round(parseFloat(v) * 10) / 10 : null)
+  // Any CSS colour (oklch, color-mix, named…) → #rrggbb plus alpha, by painting
+  // one pixel and reading it back — the only conversion every browser agrees on.
+  const ctx = document.createElement('canvas').getContext('2d', { willReadFrequently: true })
+  const memo = {}
+  const hex = (c) => {
+    if (memo[c]) return memo[c]
+    ctx.clearRect(0, 0, 1, 1)
+    ctx.fillStyle = '#000'
+    ctx.fillStyle = c
+    ctx.fillRect(0, 0, 1, 1)
+    const [r, g, b, a] = ctx.getImageData(0, 0, 1, 1).data
+    const h = '#' + [r, g, b].map((x) => x.toString(16).padStart(2, '0')).join('')
+    const alpha = a / 255
+    return (memo[c] = alpha >= 0.995 ? h : h + ' / ' + alpha.toFixed(2))
+  }
+  const vw = innerWidth, vh = innerHeight
+  for (const el of document.querySelectorAll('body *')) {
+    if (el.closest('#loupe-overlay')) continue
+    const r = el.getBoundingClientRect()
+    if (!r.width || !r.height || r.bottom < 0 || r.top > vh || r.right < 0 || r.left > vw) continue
+    const cs = getComputedStyle(el)
+    if (cs.visibility === 'hidden' || cs.display === 'none' || parseFloat(cs.opacity) === 0) continue
+    const hasText = [...el.childNodes].some((n) => n.nodeType === 3 && n.textContent.trim())
+    if (hasText) {
+      add('color', hex(cs.color), el)
+      add('fontSize', px(cs.fontSize), el)
+      add('fontWeight', cs.fontWeight, el)
+      add('lineHeight', cs.lineHeight === 'normal' ? null : px(cs.lineHeight), el)
+      add('fontFamily', cs.fontFamily.split(',')[0].replace(/["']/g, '').trim(), el)
+    }
+    if (cs.backgroundColor && !/rgba\(0, 0, 0, 0\)|transparent/.test(cs.backgroundColor)) add('background', hex(cs.backgroundColor), el)
+    for (const side of ['Top', 'Right', 'Bottom', 'Left']) {
+      if (parseFloat(cs['border' + side + 'Width']) > 0 && !/rgba\(0, 0, 0, 0\)/.test(cs['border' + side + 'Color'])) { add('border', hex(cs['border' + side + 'Color']), el); break }
+    }
+    const rad = px(cs.borderTopLeftRadius)
+    if (rad) add('radius', rad >= Math.min(r.width, r.height) / 2 ? 'pill' : rad, el)
+    for (const p of ['paddingTop', 'paddingRight', 'paddingBottom', 'paddingLeft', 'marginTop', 'marginBottom', 'rowGap', 'columnGap']) {
+      const v = px(cs[p])
+      if (v && v > 0) add('spacing', v, el)
+    }
+    if (cs.boxShadow && cs.boxShadow !== 'none') add('shadow', cs.boxShadow, el)
+  }
+  const top = (b) => Object.entries(b).sort((a, c) => c[1].n - a[1].n).map(([value, v]) => ({ value, n: v.n, example: v.example }))
+  const out = {}
+  for (const k of Object.keys(seen)) out[k] = top(seen[k])
+  return out
+}
+
+// Node side: compare a sample with a tokens file. Scales are numbers (px);
+// colours are hex or rgb strings; a colour within ~2% of a token counts as on it.
+function offScale(sample, tokens) {
+  const rgb = (c) => {
+    c = String(c).trim()
+    if (c.startsWith('#')) {
+      const h = c.length === 4 ? c.slice(1).split('').map((x) => x + x).join('') : c.slice(1, 7)
+      return [0, 2, 4].map((i) => parseInt(h.slice(i, i + 2), 16))
+    }
+    const m = c.match(/[\d.]+/g)
+    return m ? m.slice(0, 3).map(Number) : null
+  }
+  const near = (a, b) => a && b && Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]) < 9
+  const palette = (tokens.colors ?? []).map(rgb).filter(Boolean)
+  const onScale = (list, scale, tol = 0.5) => list.filter((x) => x.value !== 'pill' && !scale.some((s) => Math.abs(Number(x.value) - s) <= tol))
+  const colourMiss = (list) => (palette.length ? list.filter((x) => !palette.some((p) => near(rgb(x.value), p))) : [])
+  return {
+    spacing: tokens.spacing ? onScale(sample.spacing, tokens.spacing) : [],
+    radius: tokens.radii ? onScale(sample.radius, tokens.radii) : [],
+    fontSize: tokens.fontSizes ? onScale(sample.fontSize, tokens.fontSizes) : [],
+    color: colourMiss(sample.color),
+    background: colourMiss(sample.background),
+    border: colourMiss(sample.border),
+  }
+}
+
+// A readable digest when the full sample went to a file.
+function summariseStyles(r) {
+  const head = (l, n = 8) => (l ?? []).slice(0, n).map((x) => `${x.value} x${x.n}`)
+  const s = { url: r.url, fontSize: head(r.fontSize), spacing: head(r.spacing, 12), radius: head(r.radius), color: head(r.color), background: head(r.background) }
+  if (r.offScale) s.offScale = Object.fromEntries(Object.entries(r.offScale).map(([k, v]) => [k, v.slice(0, 10).map((x) => `${x.value} x${x.n} (${x.example})`)]))
+  return s
 }

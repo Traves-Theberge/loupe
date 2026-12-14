@@ -1,0 +1,67 @@
+---
+name: onboard
+description: Loupe's first-run intake. When Loupe is used in a project for the first time (no .loupe/brief.json), or the user asks to set Loupe up, guide them to state the task and intent, pick and capture the right design references, name constraints, and build the design-system model — then write the brief and profile every later run starts from. Short, friendly, and skippable.
+---
+
+# Onboarding
+
+Loupe is only as good as what it's aiming at. The first run spends two or three minutes finding out — then never asks again unless the brief goes stale.
+
+Run this when `.loupe/brief.json` doesn't exist (or the user says "set up loupe", "start over", "new brief"). If the user's first message already says "just do it", ask nothing: infer a brief from the request and the code, write it marked `"inferred": true`, and continue — offer the full intake in the Summary.
+
+## Before asking anything — look
+
+Spend a minute so the questions are informed: read the profile if any, `package.json`, the design doc and tokens (a quick pass of `loupe:system` §1), the router for the screen list, and take one desktop screenshot of the app's main screen if it's reachable. You'll use these to make the questions concrete ("I see a settings page, a chat and a dashboard — which matter?").
+
+## The intake (one round, max 4 questions)
+
+Use AskUserQuestion when available; each question must stand on its own.
+
+1. **The task** — what they want from Loupe right now, as modes in plain words, multi-select:
+   *Find what's wrong* (audit) · *Make it clean and polished* (polish) · *Rethink a screen* (redesign) · *Fix something specific* (fix) · *Check accessibility* (a11y).
+2. **Where** — the screens that matter most, from the routes you found (multi-select, plus "everything").
+3. **The feel** — the direction they're after, multi-select: *calm & minimal* · *dense & powerful* · *friendly & warm* · *bold & expressive* · *native-app polish* — and anything that bugs them today (free text via "Other").
+4. **References** — products whose UI they'd like this to learn from. Offer 3–4 well-known, public exemplars *suited to the screens they picked* (see the list below) plus "I'll paste a link or image" and "No references". Recommend the one closest to their stated feel.
+
+Then, for each reference chosen: capture and measure it with **`loupe:references`** (separate headless browser, public pages only), show the screenshot, and confirm **what to borrow / avoid** in one short follow-up — offer the traits you observed as options.
+
+Optionally a last check, only if unclear from the code: **constraints** — "anything that must not change?" (brand colours, a layout the team loves, a component library), and whether Loupe may start the app itself.
+
+## Reference starting points (suggest, never impose)
+
+| Screen type | Exemplars to offer |
+| --- | --- |
+| Settings & preferences | Linear settings · Vercel dashboard settings · GitHub settings · macOS System Settings |
+| Forms & editors | Stripe Checkout · Linear issue editor · Notion page properties · Figma property panels |
+| Dashboards & data | Vercel analytics · Stripe dashboard · Grafana · PostHog |
+| Chat & assistants | ChatGPT · Claude.ai · Slack · Linear comments |
+| Lists & tables | Linear issues · Airtable · GitHub pull requests |
+| Onboarding & empty states | Linear onboarding · Notion templates · Raycast |
+| Marketing & landing | Stripe · Vercel · Linear homepage |
+
+Pick by the user's feel too: *calm & minimal* → Linear, Vercel; *dense & powerful* → Grafana, Airtable; *friendly & warm* → Notion, Slack; *native polish* → macOS, Raycast.
+
+## Write it down
+
+- **`.loupe/brief.json`**:
+
+```json
+{
+  "created": "2026-12-14",
+  "task": ["polish"],
+  "screens": ["settings", "editors"],
+  "feel": ["calm & minimal"],
+  "bugs": "forms feel rough; too many lines and boxes",
+  "references": ["linear-settings", "stripe-checkout"],
+  "constraints": ["keep the dark theme and the cyan accent"],
+  "startAllowed": false
+}
+```
+
+- The profile (`.claude/loupe.json`) — create or update it as `/loupe:init` would, adding `references` and `system`.
+- Build the design-system model with **`loupe:system`** if it doesn't exist yet.
+- Standing rules from the constraints go into `.loupe/decisions.json`.
+
+## Finish
+
+A short recap — task, screens, feel, references (with their images), constraints — and the next step, which is usually to start the run they asked for right away ("Starting the polish of Settings now"). Later runs read the brief in Discovery: the *feel* and *references* steer the critique, the *constraints* are never proposed against.

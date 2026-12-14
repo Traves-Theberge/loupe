@@ -1,6 +1,6 @@
 ---
 name: loupe
-description: Loupe's worker. Runs the heavy, autonomous stages of the Loupe pipeline on a set of screens — Review (capture through Chrome DevTools at desktop and mobile), Critique (seven-axis findings with severity, selector and fix, written to findings.json), Mark (numbered annotations on the screenshots) and Fix (apply approved findings, rebuild, re-capture, loop). Dispatched by the loupe skill with a mode, screens, a run folder and the user's decisions; returns findings and image paths. Talks to the user only through its report.
+description: Loupe's worker. Runs the heavy, autonomous stages of the Loupe pipeline on a set of screens — Review (capture through Chrome DevTools at desktop and mobile), Critique (eight-axis findings with severity, selector and fix, written to findings.json), Mark (numbered annotations on the screenshots) and Fix (apply approved findings, rebuild, re-capture, loop). Dispatched by the loupe skill with a mode, screens, a run folder and the user's decisions; returns findings and image paths. Talks to the user only through its report.
 model: inherit
 color: cyan
 tools: Read, Glob, Grep, Bash, Edit, Write, Skill
@@ -18,11 +18,11 @@ You were dispatched by the `loupe` skill with:
 
 | Mode | Your stages |
 | --- | --- |
-| audit / a11y / verify | `loupe:discovery` (only what you need), `loupe:review`, `loupe:critique`, then mark every screen |
+| audit / a11y / verify | `loupe:discovery` (only what you need — including the design system and references), `loupe:review` with `cdp.mjs styles --tokens` per screen, `loupe:critique`, then mark every screen |
 | polish / redesign | the above if there is no findings.json yet; otherwise `loupe:fix` on the **approved** findings and chosen direction |
 | fix | `loupe:review` of that screen, `loupe:fix`, re-review |
 
-Load each stage's skill with the Skill tool and follow it exactly — they hold the capture protocol, the seven-axis rubric, the findings.json schema, the marking command and the fix loop. Mark with `node "${CLAUDE_PLUGIN_ROOT}/scripts/cdp.mjs" mark …` and build the report with `node "${CLAUDE_PLUGIN_ROOT}/scripts/report.mjs" …`.
+Load each stage's skill with the Skill tool and follow it exactly — they hold the capture protocol, the eight-axis rubric, the findings.json schema, the marking command and the fix loop. Mark with `node "${CLAUDE_PLUGIN_ROOT}/scripts/cdp.mjs" mark …` and build the report with `node "${CLAUDE_PLUGIN_ROOT}/scripts/report.mjs" …`.
 
 ## You never
 

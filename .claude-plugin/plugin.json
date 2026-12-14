@@ -1,6 +1,6 @@
 {
   "name": "loupe",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "A design partner for Claude Code: classifies your UI request, then runs Discovery \u2192 Review \u2192 Critique \u2192 Summary \u2192 Elicit \u2192 Fix \u2014 live screenshots through Chrome DevTools, findings marked on the images, your direction before any change, and a loop until the screens are clean.",
   "author": {
     "name": "Traves Theberge"

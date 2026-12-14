@@ -1,0 +1,54 @@
+---
+name: system
+description: Ground Loupe in the project's design system. Builds (or refreshes) .loupe/system.json and system.md — tokens (colour roles, spacing, radii, type scale, shadows, motion), shared components and their variants, and the written rules — from the code and design docs, then checks them against the values the live app actually renders. Run in Discovery when no model exists or it is stale, and whenever the user says "use our design system".
+---
+
+# Design system
+
+The critique is only as good as its yardstick. This stage writes the yardstick down, from evidence, so every finding can say *which rule* it breaks.
+
+## 1. Read the declared system (code and docs)
+
+Look, in this order, and record where each fact came from:
+
+- **Design docs** — the profile's `designDoc`, `DESIGN.md`, `docs/design*`, `STYLEGUIDE*`, Storybook docs (`*.mdx`). Extract every *rule* ("one primary button per group", "labels in sentence case", "never colour as the only signal") verbatim with its source line.
+- **Tokens** — CSS custom properties (`:root`, `@theme`, `[data-theme]`), `tailwind.config.*` (`theme.extend`), `theme.ts`/`tokens.json`/Style Dictionary output, CSS-in-JS theme objects. Capture: colour *roles* (background, surface, text, muted, border, accent, danger, success, warning) with values per theme; the spacing scale; radii; type scale (size / line-height / weight); shadows; motion durations and easings; breakpoints.
+- **Components** — the shared folder (profile `components`; `components/ui`, a kit or design-system package). For each: name, variants and sizes (from `cva`/props), and what it's for. Note the form, button, dialog and table primitives especially — they decide most findings.
+
+## 2. Read the rendered system (live)
+
+On two or three representative screens (one dense, one form, one dialog), sample what is actually drawn:
+
+```
+node "${CLAUDE_PLUGIN_ROOT}/scripts/cdp.mjs" styles .loupe/system-sample-<screen>.json
+```
+
+Every colour (normalised to hex), font size, weight, line height, radius, spacing value and shadow in view, counted, with an example selector each.
+
+## 3. Reconcile and write
+
+- Values used often but **not declared** → candidate tokens (note them) or drift (findings later).
+- Declared tokens **never used** → mention, don't act.
+- Where code and docs disagree, the code that ships wins for "what is"; the doc wins for "what should be" — record both.
+
+Write **`.loupe/system.json`** (machine-readable — `cdp.mjs styles --tokens` reads `spacing`, `radii`, `fontSizes`, `colors`):
+
+```json
+{
+  "updated": "2026-12-14",
+  "sources": ["web/DESIGN.md", "web/src/index.css", "web/src/components/hud/form.tsx"],
+  "colors": ["#0b0f17", "#e8ebf2", "#8b93a7", "#22d3ee"],
+  "roles": { "text": "#e8ebf2", "muted": "#8b93a7", "accent": "#22d3ee", "danger": "#ef4444" },
+  "spacing": [0, 2, 4, 6, 8, 12, 16, 20, 24, 28, 32, 40, 48],
+  "radii": [6, 8, 12, 16],
+  "fontSizes": [11, 12, 12.5, 13, 14, 16, 20],
+  "weights": [400, 500, 600, 700],
+  "shadows": ["0 8px 24px rgba(0,0,0,.35)"],
+  "components": { "Button": ["accent", "ghost", "danger"], "EditorShell": [], "Field": [] },
+  "rules": [{ "rule": "One solid button per group", "source": "web/DESIGN.md:319" }]
+}
+```
+
+…and **`.loupe/system.md`**: the same as one page a human can read — principles, the scales, the component inventory, the rules with sources, and a short *drift* list (values in use that aren't on a scale).
+
+Refresh when the token files or design doc change (compare `updated` with their mtimes). Never edit the project's own design files from here — that's Fix's job, and only when approved.

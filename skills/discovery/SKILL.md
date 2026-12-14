@@ -9,8 +9,11 @@ Goal: know what "good" means *in this project* and be able to put any in-scope s
 
 ## Steps
 
-1. **Profile.** Read `.claude/loupe.json`. Missing → infer the same fields (below) and offer `/loupe:init` in the Summary. Read `.loupe/decisions.json` (standing preferences) if present.
-2. **Design system.** Find and read, in this order: the profile's `designDoc`; `DESIGN.md`, `docs/design*`, `STYLEGUIDE*`; the token source (CSS variables, `tailwind.config`, `theme.ts`); the shared components folder (profile `components`, `components/ui`, a kit/hud folder). Extract the rules you will judge by: spacing scale, radii, type scale, colour roles, the primary/secondary button rule, form patterns, anything marked "never".
+1. **Profile and brief.** Read `.claude/loupe.json` and `.loupe/brief.json` (task, screens, feel, references, constraints — from onboarding). No brief → run `loupe:onboard` first. Read `.loupe/decisions.json` (standing preferences) if present. The brief's *feel* and *references* steer the critique; its *constraints* are never proposed against.
+2. **Ground it.**
+   - *Design system* — load `.loupe/system.json` / `system.md`. Missing, or older than the token files and design doc → run the **`loupe:system`** skill first. This is the yardstick: scales, colour roles, components, rules with sources.
+   - *References* — load the references (profile `references`, `.loupe/references/*/ref.json`) whose `for` matches the screens in scope: their images and their *borrow* / *avoid* lists. If the user names a product or shares an image now, add it with **`loupe:references`**.
+   - *Live drift* — `cdp.mjs styles --tokens .loupe/system.json` on each screen in scope during Review; off-scale values become evidence for the critique.
 3. **Stack.** From `package.json`: framework, dev and build scripts, test/typecheck commands, Electron. Note how a change reaches the screen (hot reload vs build + reload).
 4. **Routes.** From the profile, or the router (React Router, Next `app/`/`pages/`, Vue Router, hash routes). For each screen in scope note how to reach it and its states worth seeing: empty / filled / error / loading; create vs edit dialogs; tabs; long content.
 5. **Reach it.** `node "${CLAUDE_PLUGIN_ROOT}/scripts/cdp.mjs" pages`. Pick the page (`--page`). If nothing answers, follow the profile's `start` rule — start it only when `allowed`, otherwise tell the user exactly how and stop. For a web app with a running dev server, `cdp.mjs launch <url>` opens a browser.

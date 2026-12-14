@@ -1,13 +1,13 @@
 ---
 name: critique
-description: Loupe stage 3. Judge each captured screen on seven axes (layout, typography/hierarchy, colour/contrast/polish, responsiveness, intent, over-complexity, dead behaviour), rate every finding, tie it to an element selector and a concrete fix, and write findings.json.
+description: Loupe stage 3. Judge each captured screen on eight axes (layout, typography/hierarchy, colour/contrast/polish, responsiveness, intent, over-complexity, dead behaviour, fit with the design system and references), rate every finding, tie it to an element selector and a concrete fix, and write findings.json.
 ---
 
 # Critique
 
-Judge against the project's own rules (from Discovery) first, then general craft. Be harsh and specific; also name what works, briefly.
+Judge against the project's own design system and the chosen references (from Discovery) first, then general craft. Be harsh and specific; also name what works, briefly. **Cite the yardstick**: a finding about a value names the token or rule it breaks (`spacing scale has 12 and 16, not 14 — system.json`), a finding about style names the reference trait (`Linear ref: 44px rows`).
 
-## The seven axes
+## The eight axes
 
 1. **Layout & alignment** — broken grids, overlaps, stray horizontal scroll, edges that don't line up, inconsistent padding/margins/gaps, poor balance, dead space.
 2. **Typography & hierarchy** — type scale, line height, truncation and wrapping, casing; does the primary action and the heading win, does secondary copy recede.
@@ -16,6 +16,7 @@ Judge against the project's own rules (from Discovery) first, then general craft
 5. **Intent & completeness** — the user's request and earlier feedback; standing decisions honoured.
 6. **Over-complexity** — more controls, fields, boxes, borders, rules or helper sentences than the job needs; the same choice in two places; nested boxes and double headers; rarely-used options always open.
 7. **Dead behaviour** — controls that do nothing, links to nowhere, wrong counts, unreachable or contradictory states, hover affordances on inert things, copy that describes UI that doesn't exist. Verify by (safe) clicking.
+8. **System & reference fit** — off-scale values from `cdp.mjs styles --tokens` (spacing, radii, type sizes, colours not in the palette), one-off components where a shared one exists, a documented rule broken, and gaps against the *borrow* list of the chosen references. Group repeated drift into one finding with a count ("14px gap ×16 — not on the scale").
 
 ## Severity
 
@@ -45,6 +46,7 @@ Write `<run>/findings.json`:
       "detail": "28px above Network, 16px above Shell.",
       "selector": "section:has(h3:contains('Network'))",
       "fix": "Use the 28px section gap for both.",
+      "evidence": { "rule": "section gap 28px — system.json spacing", "reference": null, "measured": "28 vs 16" },
       "status": "open" }
   ]
 }

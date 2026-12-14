@@ -34,6 +34,8 @@ Keep it short and visual:
 - **Top findings** — the highs, then the most visible mediums: `F3 · high · Settings › Keys — Clear deletes the key with no confirm`. At most ~8; the rest are in the report.
 - **The marked images** — reference the marked screenshot paths for the screens that matter (the user's interface shows images you Read; mention each path so they can open it).
 - **Over-complexity & dead behaviour** — called out separately; these are often the biggest wins.
+- **System drift** — how far the screen strays from the design system (off-scale values, one-off components), as a count and the worst examples.
+- **Against your references** — when references were in play, put the reference image beside the marked shot and list the *borrow* traits that are missing.
 - After a Fix cycle: **before → after** per screen, what changed, what's left.
 
 Then go to Elicit (unless the mode skips it).
