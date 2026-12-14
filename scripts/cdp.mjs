@@ -56,7 +56,8 @@
 //                               URL, dialogs and selected tabs after. Exit 3 when refused.
 //   errors [seconds] [--reload] Console errors/warnings and uncaught exceptions
 //                               over a window; exit 1 if any error.
-//   overflow                    Elements past the viewport, or clipped sideways.
+//   overflow                    Elements past the viewport, or clipped sideways (fit.mjs does
+//                               this and more: page widening, dialogs, truncation, covered content).
 //   reload                      Reload and wait for the load to complete.
 //   a11y [--json out] [tabs=40]
 //       Measured accessibility, for everything rendered (below the fold and
@@ -232,7 +233,7 @@ async function run() {
       const size = own || heldSize(conn)
       const vw = size ? size.split('x')[0] : null
       const items = (data.findings ?? [])
-        .filter((f) => f.screen === screen && (!vw || !f.viewport || String(f.viewport) === vw || String(f.viewport).startsWith(vw + 'x')))
+        .filter((f) => f.screen === screen && (!vw || !f.viewport || (String(f.viewport).includes('x') ? String(f.viewport) === size : String(f.viewport) === vw)))
         .map((f) => ({ id: f.id, severity: f.severity, title: f.title, selector: f.selector ?? '' }))
       await loaded(conn)
       await fontsReady(conn)

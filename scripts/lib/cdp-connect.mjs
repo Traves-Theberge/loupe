@@ -88,6 +88,22 @@ export function target(a, profile = loadProfile()) {
 
 export const parseSize = (s) => (s && /^\d+x\d+$/.test(s) ? s.split('x').map(Number) : null)
 
+// The sizes every screen is checked at (fit, controls, tooltips) — the
+// profile's `viewports.sizes` (or run.json's), else these defaults. The two
+// capture sizes stay `viewports.desktop` and `viewports.mobile`.
+export const DEFAULT_SIZES = ['390x844', '768x1024', '1280x800', '1280x640', '1440x900']
+export function profileSizes(profile = {}, run = {}) {
+  const pick = (v) => (Array.isArray(v?.sizes) && v.sizes.every((x) => parseSize(String(x))) && v.sizes.length ? v.sizes.map(String) : null)
+  return pick(run.viewports) ?? pick(profile.viewports) ?? DEFAULT_SIZES
+}
+// The short name of a size in file names: its width, or WxH when an earlier
+// size in the list already has that width (1280x800 → 1280, then 1280x640 → 1280x640).
+export function sizeKey(size, sizes = DEFAULT_SIZES) {
+  const w = String(size).split('x')[0]
+  const first = sizes.find((s) => String(s).split('x')[0] === w)
+  return !first || first === size ? w : size
+}
+
 // Git Bash (MSYS) rewrites arguments that look like POSIX paths: `#/settings`
 // arrives as `#C:/Program Files/Git/settings`, `/settings` as `C:/Program Files/Git/settings`.
 // Undo it when the value carries the Git install prefix.
@@ -354,7 +370,7 @@ export function releaseHolders(port, pageId) {
 }
 
 // ------------------------------------------------------------------ the guarded click
-export const DEFAULT_NEVER = 'save|submit|delete|remove|send|pay|buy|purchase|publish|confirm|sign ?(in|out|up)|log ?(in|out)|reset|clear|forget|discard|deploy|apply|connect|subscribe|invite|transfer|archive'
+export const DEFAULT_NEVER = 'save|submit|delete|remove|send|pay|buy|purchase|publish|confirm|sign ?(in|out|up)|log ?(in|out)|reset|clear|forget|discard|deploy|apply|connect|subscribe|invite|transfer|archive|restart|reboot|wake|shut ?down'
 // LOUPE_NEVER replaces the default list; the profile's safety.never labels are always added.
 export function neverPattern(profile = {}) {
   const base = process.env.LOUPE_NEVER || DEFAULT_NEVER
@@ -383,11 +399,9 @@ function clickTarget(target, never) {
     try { const all = [...document.querySelectorAll(target)]; el = all.find(visible) ?? all[0] ?? null } catch (e) { return { clicked: false, reason: `bad selector: ${e.message}`, target } }
   }
   if (!el) return { clicked: false, reason: 'not found', target }
-  const label = (el.getAttribute('aria-label') || el.textContent || el.getAttribute('title') || el.value || '').replace(/\s+/g, ' ').trim()
-  const risky = new RegExp(`\\b(${never})\\b`, 'i')
-  // Every <button> reports type 'submit' by default — it only submits when it belongs to a form.
-  const submits = !!el.form && (el.type === 'submit' || (el.tagName === 'INPUT' && el.type === 'image'))
-  if (risky.test(label) || submits) return { clicked: false, refused: true, label, reason: submits ? 'submits a form' : 'label sounds consequential — never clicked' }
+  const g = guardOf(el, never)
+  const label = g.label
+  if (g.refused) return { clicked: false, refused: true, label, reason: g.reason }
   el.scrollIntoView({ block: 'center', inline: 'nearest', behavior: 'instant' })
   const r = el.getBoundingClientRect()
   const x = r.left + r.width / 2, y = r.top + r.height / 2
@@ -432,7 +446,7 @@ export async function guardedClick(conn, targetSel, never) {
 // Runs in the page: the press a person's mouse makes, dispatched on the element
 // clickTarget chose — in the order Chromium fires it, so handlers on pointerdown,
 // mousedown, focus or click all see what they expect.
-function domPress() {
+export function domPress() {
   const el = window.__loupeClick
   if (!el || !el.isConnected) return false
   const r = el.getBoundingClientRect()
@@ -470,6 +484,47 @@ export async function settle(conn, quiet = 250, max = 2500) {
 }
 
 // ------------------------------------------------------------------ in-page helpers
+// The click guard, in the page: is pressing this element consequential? A label
+// matching the never pattern (save, delete, send, pay, restart… plus the
+// profile's safety.never), or a button that submits a form. `cdp click`,
+// `health --click` and `controls` all ask this one function. Serialised into the page.
+export function guardOf(el, never) {
+  const label = (el.getAttribute('aria-label') || el.textContent || el.getAttribute('title') || el.value || '').replace(/\s+/g, ' ').trim()
+  const risky = new RegExp(`\\b(${never})\\b`, 'i')
+  // Every <button> reports type 'submit' by default — it only submits when it belongs to a form.
+  const submits = !!el.form && (el.type === 'submit' || (el.tagName === 'INPUT' && el.type === 'image'))
+  if (risky.test(label) || submits) return { refused: true, label, reason: submits ? 'submits a form' : 'label sounds consequential — never clicked' }
+  return { refused: false, label }
+}
+
+// A CSS selector that matches this element and no other — an id when it is
+// unique, else a short path of tag, a stable attribute or classes, and
+// :nth-of-type where siblings share a tag. Usable by `cdp mark`. Serialised into the page.
+export function selectorFor(el) {
+  if (!el || el.nodeType !== 1) return ''
+  const esc = (v) => CSS.escape(v)
+  const unique = (q) => { try { return document.querySelectorAll(q).length === 1 } catch { return false } }
+  if (el.id && unique('#' + esc(el.id))) return '#' + esc(el.id)
+  const parts = []
+  for (let e = el; e && e.nodeType === 1 && e !== document.documentElement; e = e.parentElement) {
+    if (e !== el && e.id && unique('#' + esc(e.id))) { parts.unshift('#' + esc(e.id)); const q = parts.join(' > '); if (unique(q)) return q; continue }
+    let s = e.tagName.toLowerCase()
+    const attr = ['data-slot', 'data-testid', 'role', 'aria-label', 'name'].find((a) => e.hasAttribute(a) && e.getAttribute(a) && e.getAttribute(a).length < 40)
+    if (attr) s += `[${attr}="${e.getAttribute(attr).replace(/["\\]/g, '\\$&')}"]`
+    else {
+      const cls = [...e.classList].filter((c) => c.length < 30 && !/[:[\]/.()%#!@]/.test(c)).slice(0, 2)
+      if (cls.length) s += '.' + cls.map(esc).join('.')
+    }
+    const p = e.parentElement
+    if (p) { const same = [...p.children].filter((c) => c.tagName === e.tagName); if (same.length > 1) s += `:nth-of-type(${same.indexOf(e) + 1})` }
+    parts.unshift(s)
+    const q = parts.join(' > ')
+    if (unique(q)) return q
+    if (e === document.body) return q
+  }
+  return parts.join(' > ')
+}
+
 // A short CSS-ish path for an element — tag, id or first classes — for reports.
 // Serialised into the page with the functions that use it.
 export function elementPath(el) {
@@ -519,7 +574,7 @@ export function clipOf(el, pad = 0) {
   return { x, y, width: Math.max(1, r.right + scrollX + pad - x), height: Math.max(1, r.bottom + scrollY + pad - y) }
 }
 // An expression that defines the helpers, for composing page-side code.
-export const PAGE_HELPERS = `const elementPath = ${elementPath.toString()}; const findElement = ${findElement.toString()}; const clipOf = ${clipOf.toString()};`
+export const PAGE_HELPERS = `const elementPath = ${elementPath.toString()}; const findElement = ${findElement.toString()}; const clipOf = ${clipOf.toString()}; const guardOf = ${guardOf.toString()}; const selectorFor = ${selectorFor.toString()};`
 
 // Run a command body; LoupeError exits with its own code, anything else with 1.
 export async function main(fn) {
