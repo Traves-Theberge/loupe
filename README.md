@@ -18,7 +18,7 @@
 
 ## Contents
 
-[Why](#why) · [Quick start](#quick-start) · [The pipeline](#the-pipeline) · [Modes](#modes--intent-routing) · [Grounding](#grounding--design-system-and-references) · [Keeps your codebase's patterns](#keeps-your-codebases-patterns) · [Seeing the work](#seeing-the-work) · [The rubric](#the-rubric) · [Tools](#tools) · [Benchmark and self-improvement](#benchmark-and-self-improvement) · [Reference documentation](#reference-documentation) · [Files](#files-loupe-writes) · [Project profile](#project-profile--claudeloupejson) · [Frameworks](#frameworks) · [Safety](#safety) · [Repository](#repository) · [License](#license)
+[Why](#why) · [What it produces](#what-it-actually-produces) · [Quick start](#quick-start) · [The pipeline](#the-pipeline) · [Modes](#modes--intent-routing) · [Grounding](#grounding--design-system-and-references) · [Keeps your codebase's patterns](#keeps-your-codebases-patterns) · [Seeing the work](#seeing-the-work) · [The rubric](#the-rubric) · [Tools](#tools) · [Benchmark and self-improvement](#benchmark-and-self-improvement) · [Reference documentation](#reference-documentation) · [Files](#files-loupe-writes) · [Project profile](#project-profile--claudeloupejson) · [Frameworks](#frameworks) · [Safety](#safety) · [Repository](#repository) · [License](#license)
 
 ## Why
 
@@ -34,6 +34,28 @@ Code review can't see a UI. A component can pass every test and still have a but
 <p align="center">
   <img src="assets/example.svg" alt="Example Loupe summary: a profile settings screen with four numbered marks, beside the four findings with severity and fixes" width="100%">
 </p>
+
+## What it actually produces
+
+Real output — Loupe's own tools run against a synthetic settings page with planted defects ([`assets/examples/`](assets/examples/), regenerable).
+
+<table>
+<tr>
+<td width="50%"><b>Review</b> — the live page, captured through DevTools at 1440 × 900 (and 390 × 844)<br><br><img src="assets/examples/1-review-1440.png" alt="The synthetic workspace settings page as captured in Review"></td>
+<td width="50%"><b>Critique → marked</b> — each finding drawn on the live page, numbered and coloured by severity<br><br><img src="assets/examples/2-marked-1440.png" alt="The same page with seven numbered findings outlined: a loud unguarded reset button, a dead link, an unnamed tiny icon button, a placeholder-only field, a duplicated setting, an all-caps label and off-scale row spacing"></td>
+</tr>
+</table>
+
+```
+**Loupe · audit · Workspace › Settings** — 3 high · 3 medium · 1 low
+
+**Fix first**
+F1 · high · D7 · Workspace › Settings — Reset everything clears the form in one click, as loud as Save
+F2 · high · D2 · Workspace › Settings — Learn more links to #
+F3 · high · A3 · Workspace › Settings — The ✕ button has no accessible name and is 16×16px
+F5 · medium · X1 · Workspace › Settings — Weekly digest is offered twice
+F7 · medium · S1 · Workspace › Settings — Rows use 14px gaps, off the 4/8/12/16/24 scale
+```
 
 ## Quick start
 
@@ -72,7 +94,7 @@ A request goes to the **front door** (`/loupe:look`, or a mode call like `/loupe
 | ↳ | *Mark* | Draws numbered marks on the critiqued screens while they're still in state (`loupe:stage-summary` §1) | agent | `cdp mark` · `validate.mjs` | `findings.json` | `<run>/marked/` |
 | **4** | **Summary** | Shows and reports: builds the report, opens the live gallery, and leads the chat with what matters most | conversation | Bash · `report.mjs` · `gallery.mjs` | `findings.json`, `marked/` | `report.html` |
 | **5** | **Elicit** | Asks you — pointing at the marks in the gallery — which findings to fix, which direction to take, and the judgement calls; offers to remember rules | conversation | AskUserQuestion | `findings.json` | `<run>/decisions.json`, `.loupe/decisions.json` |
-| **6** | **Fix** ⟲ | Applies what you approved, rebuilds, re-captures, re-critiques; loops 3–5× until clean; marks findings fixed only once seen on a screenshot; runs your typecheck, tests and build | agent | Edit, Write, Bash · `cdp reload` `shot` `errors` | approved findings, chosen direction | your source, `shots/<screen-id>-c<N>-<width>.png`, `findings.json` statuses |
+| **6** | **Fix** ⟲ | Applies what you approved, rebuilds, re-captures, re-critiques; loops until clean (1–5 cycles); marks findings fixed only once seen on a screenshot; runs your typecheck, tests and build | agent | Edit, Write, Bash · `cdp reload` `shot` `errors` | approved findings, chosen direction | your source, `shots/<screen-id>-c<N>-<width>.png`, `findings.json` statuses |
 
 Then **Summary** runs again with before → after; **Handoff** (`loupe:stage-handoff`) writes `<run>/handoff.md` for the code's owners when code changed or decisions were left for them.
 

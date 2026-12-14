@@ -1,0 +1,19 @@
+{
+  "run": "example-settings",
+  "mode": "audit",
+  "request": "audit the workspace settings page",
+  "screens": [
+    { "id": "settings", "name": "Workspace › Settings", "route": "/settings.html", "state": "default",
+      "shots": { "1440": "shots/settings-1440.png", "390": "shots/settings-390.png" },
+      "works": ["One page title and a clear section order", "Save is the only accent-coloured action"] }
+  ],
+  "findings": [
+    { "id": "F1", "screen": "settings", "viewport": "1440", "axis": "dead", "severity": "high", "title": "Reset everything clears the form in one click, as loud as Save", "detail": "Red solid button beside the primary action, no confirmation.", "selector": "button.danger", "fix": "Quiet text button on the left, behind a confirm.", "evidence": { "rubric": "D7" }, "status": "open" },
+    { "id": "F2", "screen": "settings", "viewport": "1440", "axis": "dead", "severity": "high", "title": "Learn more links to #", "detail": "href=\"#\" — clicking does nothing.", "selector": "text=Learn more", "fix": "Link the help article or remove the link.", "evidence": { "rubric": "D2" }, "status": "open" },
+    { "id": "F3", "screen": "settings", "viewport": "1440", "axis": "a11y", "severity": "high", "title": "The ✕ button has no accessible name and is 16×16px", "detail": "Read aloud as \"multiplication x\"; under the 24px target minimum.", "selector": "button.icon", "fix": "aria-label=\"Revoke invite link\", 24px hit area.", "evidence": { "rubric": "A3", "source": "https://www.w3.org/WAI/WCAG22/Understanding/name-role-value.html", "measured": "16×16px" }, "status": "open" },
+    { "id": "F4", "screen": "settings", "viewport": "1440", "axis": "a11y", "severity": "medium", "title": "Notification email has only a placeholder for a label", "selector": "input[placeholder]", "fix": "A visible label, like the other rows.", "evidence": { "rubric": "A3", "source": "https://www.w3.org/WAI/WCAG22/Understanding/name-role-value.html" }, "status": "open" },
+    { "id": "F5", "screen": "settings", "viewport": "1440", "axis": "complexity", "severity": "medium", "title": "Weekly digest is offered twice", "detail": "\"Weekly digest\" and \"Send weekly digest\" set the same thing.", "selector": "text=Send weekly digest", "fix": "One row.", "evidence": { "rubric": "X1" }, "status": "open" },
+    { "id": "F6", "screen": "settings", "viewport": "1440", "axis": "typography", "severity": "low", "title": "The only ALL CAPS label", "selector": "label.caps", "fix": "Sentence case, like the others.", "evidence": { "rubric": "T5" }, "status": "open" },
+    { "id": "F7", "screen": "settings", "viewport": "1440", "axis": "system", "severity": "medium", "title": "Rows use 14px gaps, off the 4/8/12/16/24 scale", "selector": "section > .row:nth-of-type(3)", "fix": "12px or 16px from the scale.", "evidence": { "rubric": "S1", "measured": "14px ×34" }, "status": "open" }
+  ]
+}
