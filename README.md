@@ -18,7 +18,7 @@
 
 ## Contents
 
-[Why](#why) · [Quick start](#quick-start) · [The pipeline](#the-pipeline) · [Modes](#modes--intent-routing) · [Grounding](#grounding--design-system-and-references) · [Seeing the work](#seeing-the-work) · [The rubric](#the-rubric) · [Tools](#tools) · [Files](#files-loupe-writes) · [Project profile](#project-profile--claudeloupejson) · [Frameworks](#frameworks) · [Safety](#safety) · [Repository](#repository)
+[Why](#why) · [Quick start](#quick-start) · [The pipeline](#the-pipeline) · [Modes](#modes--intent-routing) · [Grounding](#grounding--design-system-and-references) · [Keeps your codebase's patterns](#keeps-your-codebases-patterns) · [Seeing the work](#seeing-the-work) · [The rubric](#the-rubric) · [Tools](#tools) · [Benchmark and self-improvement](#benchmark-and-self-improvement) · [Reference documentation](#reference-documentation) · [Files](#files-loupe-writes) · [Project profile](#project-profile--claudeloupejson) · [Frameworks](#frameworks) · [Safety](#safety) · [Repository](#repository) · [License](#license)
 
 ## Why
 
@@ -65,15 +65,16 @@ A request goes to the **front door** (`/loupe:look`, or a mode call like `/loupe
 | # | Step | What happens | Runs in | Tools | Reads | Writes |
 | --- | --- | --- | --- | --- | --- | --- |
 | **0** | **Onboard** — first run only | Looks at your code and main screen, then one round of questions: task, screens, feel, references (exemplars suggested for your kind of screen), constraints | conversation | Read, Grep, AskUserQuestion · `cdp launch` `shot` `styles` · gallery | `package.json`, design doc, routes | `.loupe/brief.json`, `.claude/loupe.json`, `.loupe/references/` |
-| **1** | **Discovery** — staging the run | Takes **this run's instructions and any references you attach** (captured and measured; kept for this run or added to the brief), loads the brief, design-system model and standing decisions, identifies the framework and routes, connects to the live app, and confirms the scope with a one-line plan | conversation | Read, Glob, Grep, AskUserQuestion · `cdp pages` `launch` · `docs/frameworks.md` | your request, profile, brief, system, references, decisions | `<run>/run.json`, `<run>/scope.md` |
+| **1** | **Discovery** — staging the run | Takes **this run's instructions and any references you attach** (captured and measured; kept for this run or added to the brief), loads the brief, design-system model and standing decisions, identifies the framework and routes, connects to the live app, and confirms the scope with a one-line plan | conversation | Read, Glob, Grep, AskUserQuestion · `discover.mjs` `patterns.mjs` `owners.mjs` · `cdp pages` `launch` · `docs/frameworks.md` | your request, profile, brief, system, references, decisions | `<run>/run.json`, `scope.md`, `discover.json`, `conventions.json` |
 | ↳ | *System* (as needed) | Builds the design-system model from tokens, components and docs, reconciled with what the app renders | conversation or agent | Read, Grep · `cdp styles` | tokens, theme, components, design docs | `.loupe/system.json`, `system.md` |
-| **2** | **Review** | Captures every screen in scope, in every meaningful state, at 1440 × 900 and 390 × 844, with the scroll covered; measures what looks off; checks the console and accessibility | agent | Read (each PNG) · `cdp nav` `wait` `eval` `shot` `overflow` `errors` `styles` `a11y` | `scope.md` | `<run>/shots/`, `a11y-*.json` |
-| **3** | **Critique** | Walks the rubric for every screen across eight axes plus accessibility, against this run's instructions and references; rates each finding; ties it to an element and a fix; cites the rule, reference or rubric id | agent | Read · `docs/rubric.md` | shots, `run.json`, system, references, a11y results | `<run>/findings.json` |
-| **4** | **Summary** | Draws numbered marks on the screenshots, builds the report, opens the live gallery, and leads the chat with what matters most | conversation | Bash · `cdp mark` · `report.mjs` · `gallery.mjs` | `findings.json` | `<run>/marked/`, `report.html` |
+| **2** | **Review** | Captures every screen in scope, in every meaningful state, at 1440 × 900 and 390 × 844, with the scroll covered; measures what looks off; checks the console and accessibility | agent | Read (each PNG) · `cdp nav` `wait` `inventory` `click` `measure` `eval` `shot` `overflow` `errors` `styles` `a11y` | `scope.md` | `<run>/shots/`, `inventory-*.json`, `styles-*.json`, `a11y-*.json` |
+| **3** | **Critique** | Walks the rubric for every screen across nine axes (the ninth is accessibility), against this run's instructions and references; rates each finding; ties it to an element and a fix; cites the rule, reference or rubric id | agent | Read · `docs/rubric.md` | shots, `run.json`, system, references, a11y results | `<run>/findings.json` |
+| ↳ | *Mark* | Draws numbered marks on the critiqued screens while they're still in state (`loupe:stage-summary` §1) | agent | `cdp mark` · `validate.mjs` | `findings.json` | `<run>/marked/` |
+| **4** | **Summary** | Shows and reports: builds the report, opens the live gallery, and leads the chat with what matters most | conversation | Bash · `report.mjs` · `gallery.mjs` | `findings.json`, `marked/` | `report.html` |
 | **5** | **Elicit** | Asks you — pointing at the marks in the gallery — which findings to fix, which direction to take, and the judgement calls; offers to remember rules | conversation | AskUserQuestion | `findings.json` | `<run>/decisions.json`, `.loupe/decisions.json` |
-| **6** | **Fix** ⟲ | Applies what you approved, rebuilds, re-captures, re-critiques; loops 3–5× until clean; marks findings fixed only once seen on a screenshot; runs your typecheck, tests and build | agent | Edit, Write, Bash · `cdp reload` `shot` `errors` | approved findings, chosen direction | your source, `-c<N>` shots, `findings.json` statuses |
+| **6** | **Fix** ⟲ | Applies what you approved, rebuilds, re-captures, re-critiques; loops 3–5× until clean; marks findings fixed only once seen on a screenshot; runs your typecheck, tests and build | agent | Edit, Write, Bash · `cdp reload` `shot` `errors` | approved findings, chosen direction | your source, `shots/<screen-id>-c<N>-<width>.png`, `findings.json` statuses |
 
-Then **Summary** runs again with before → after.
+Then **Summary** runs again with before → after; **Handoff** (`loupe:stage-handoff`) writes `<run>/handoff.md` for the code's owners when code changed or decisions were left for them.
 
 ## Modes — intent routing
 
@@ -87,8 +88,9 @@ Then **Summary** runs again with before → after.
 | ✅ **verify** | "did my change break anything?" | 2 → 3 (diffed against the last run) → 4 |
 | ♿ **a11y** | "check accessibility" | as audit, with `cdp a11y` on every screen and the A-checks first |
 | 📐 **ground** | "use our design system", "learn from Linear" | System and/or References → 4 |
+| ✉️ **handoff** | "tell the team", "write it up for the owners" | Handoff on the last run |
 
-Each mode has its own call (`/loupe:audit`, `/loupe:polish`, …); `/loupe:look` picks the mode for you. Step 0 runs first whenever there's no brief yet. Say **"just do it"** and Loupe runs autonomously: the brief is inferred, Elicit is skipped, every high and medium finding is fixed within the cycle cap, and you get a full report at the end.
+Most modes have their own call (`/loupe:audit`, `/loupe:polish`, `/loupe:fix`, `/loupe:verify`, `/loupe:a11y`, `/loupe:handoff`; ground is `/loupe:learn-system` or `/loupe:add-reference`; discover goes through `/loupe:look`); `/loupe:look` picks the mode for you. Step 0 runs first whenever there's no brief yet. Say **"just do it"** and Loupe runs autonomously: the brief is inferred, Elicit is skipped, every high and medium finding is fixed within the cycle cap, and you get a full report at the end.
 
 ## Keeps your codebase's patterns
 
@@ -102,7 +104,7 @@ Loupe never judges by taste alone. Its yardsticks, in order:
 | --- | --- | --- |
 | **This run's instructions** · `run.json` | What you asked for this time, and references you attached to it | Overrides the brief for this run |
 | **Your design system** · `.loupe/system.json` | Tokens (CSS variables, Tailwind theme, theme files), shared components and variants, rules in your design docs — **reconciled with what the live app renders** (`cdp styles` samples every colour, size, radius and gap on screen) | Off-scale values become findings with counts and example elements: *"14px gap ×16 — your scale has 12 and 16"* |
-| **Your references** · `.loupe/references/` | Pages or images you point at (`/loupe:add-reference <url\|image>`, onboarding, or attached to a run), captured at your viewports in a separate browser, measured, with **borrow** and **avoid** lists | Gaps against *borrow* become findings; redesign directions are anchored in them; shown side by side in the report |
+| **Your references** · `.loupe/references/` | Pages or images you point at (`/loupe:add-reference <url\|image>`, onboarding, or attached to a run), captured at your viewports in a separate browser, measured, with **borrow** and **avoid** lists | Gaps against *borrow* become findings; redesign directions are anchored in them; shown beside the screen they're for in the report (when listed in `run.json`) and all together in the gallery's `/refs` |
 | **The rubric** · `docs/rubric.md` | Numbered checks with thresholds | Everything else — always cited |
 
 A difference from a reference you didn't ask to borrow is never a finding.
@@ -114,7 +116,7 @@ Claude Code is a terminal — it can't draw images, and the screenshots Loupe re
 - 🖥️ **A live gallery** (`127.0.0.1:4477`, `.loupe/` only) opens in your browser and **follows the run** — screenshots as they're captured, then the numbered marks, then the findings beside them; references during onboarding; every past run.
 - 📄 **`report.html`** in each run folder — the same page as a file.
 - 🔗 **Clickable paths** in chat for every marked image, with findings referred to by number (F3).
-- ❓ **Questions that point at the picture** — *"In the Loupe tab (Settings · Safety), F1–F4 are spacing…"*.
+- ❓ **Questions that point at the picture** — *"In the Loupe tab (Settings › Safety), F1–F4 are spacing…"*.
 
 Where no browser can open (remote, CI), Loupe says so and falls back to the report and paths.
 
@@ -138,7 +140,7 @@ F4 · medium · L2 · Settings › Safety — 28px above Network, 16px above She
 …
 
 **Screens**
-Settings · Safety (1440) — `…/marked/settings-safety-1440.png`
+Settings › Safety (1440) — `…/marked/settings-safety-1440.png`
 
 Next: which of these should I fix?
 ```
@@ -178,6 +180,7 @@ Everything you type is `/loupe:<name>`. Each call's description says what it doe
 | `/loupe:learn-system` | Builds or refreshes the design-system model and shows the drift | no |
 | `/loupe:add-reference <url\|image> [what to borrow]` | Captures, measures and stores a reference | no |
 | `/loupe:gallery` | Opens the live gallery again | no |
+| `/loupe:clean [--keep 5] [--all] [--dry-run]` | Closes the browsers Loupe launched, stops the gallery, prunes old runs — never the brief, system, references or decisions | no |
 | `/loupe:handoff [run]` | Writes a note to the code's prime developers (CODEOWNERS + git history): what changed, where to see it, pointed questions — never sent without you | no |
 | `/loupe:bench [tools\|agent\|all]` | Benchmarks Loupe itself on planted-defect pages (for working on Loupe) | no |
 | `/loupe:improve [focus]` | Improves Loupe's own skills, rubric and tools — keeps a change only if the benchmark improves | Loupe's own files, on a branch |
@@ -188,10 +191,9 @@ Hidden from your slash menu (`user-invocable: false`) — the calls above load t
 
 | Name | Role |
 | --- | --- |
-| `loupe:look` | The front door behind every call: identity, intent classification, routing, grounding order, ground rules |
-| `loupe:stage-onboard` · `stage-discover` · `stage-review` · `stage-critique` · `stage-summary` · `stage-elicit` · `stage-fix` | One skill per pipeline step — each holds that step's protocol |
+| `loupe:stage-onboard` · `stage-discover` · `stage-review` · `stage-critique` · `stage-summary` · `stage-elicit` · `stage-fix` · `stage-handoff` | One skill per pipeline step — each holds that step's protocol |
 | `loupe:ground-system` · `ground-references` | Grounding: the design-system model; capturing and using references |
-| `loupe:worker` agent | Runs Review, Critique, Mark and Fix on many screens with the stage skills preloaded; reports back in the standard format, never to you directly |
+| `loupe:worker` agent | Runs Review and Critique (marking each screen while it's in state) and Fix on many screens with the stage skills preloaded; reports back in the standard format, never to you directly |
 
 ### Claude Code tools it uses
 
@@ -207,11 +209,12 @@ Hidden from your slash menu (`user-invocable: false`) — the calls above load t
 
 ### `scripts/cdp.mjs` — the DevTools helper
 
-`node scripts/cdp.mjs [--port 9222] [--page TEXT] [--viewport WxH] <command>` — no dependencies. `--viewport` runs any command at an emulated size. `LOUPE_PORT`, `LOUPE_PAGE`, `LOUPE_VIEWPORT`, `LOUPE_BROWSER`, `LOUPE_NEVER` set the defaults.
+`node scripts/cdp.mjs [--port 9222] [--page TEXT] [--viewport WxH] <command>` — no dependencies, Node 22+. `--viewport` runs any command at an emulated size. Defaults come from flags, then env vars, then the project profile (`.claude/loupe.json` in the working folder: `cdp.port`, `cdp.page`; its `safety.never` labels are added to the click guard). Env vars: `LOUPE_PORT`, `LOUPE_PAGE`, `LOUPE_VIEWPORT`, `LOUPE_BROWSER` (browser executable), `LOUPE_NEVER` (replaces the default never-click list), and `LOUPE_GALLERY_PORT` for the gallery. Usage errors exit 2.
 
 | Command | Does | Used in |
 | --- | --- | --- |
-| `launch <url> [--headless]` | Opens Chrome / Edge with a temporary profile and DevTools on `--port` | Discovery, References |
+| `launch <url> [--headless] [--width W --height H]` | Opens Chrome / Edge with a temporary profile and DevTools on `--port`; refuses if the port already has a browser | Discovery, References |
+| `close` | Closes the whole browser on `--port` | Clean |
 | `pages` | Lists debuggable pages | Discovery |
 | `nav <url \| #hash>` | Navigates | Review |
 | `reload` | Reloads and waits for the load | Fix |
@@ -220,7 +223,7 @@ Hidden from your slash menu (`user-invocable: false`) — the calls above load t
 | `eval "<js>"` | Runs JavaScript in the page — for what no command covers | Review |
 | `inventory [out.json]` | Map of the page: headings, landmarks, every control (role, name, size, state), forms, dialogs, tabs — flags dead links, unnamed and duplicated controls | Review, Critique (D, X) |
 | `measure <sel> [<sel> …]` | Box, padding, margin, gap, type, colours, radius per element, and gaps / edge deltas between them | Review, Critique (L) |
-| `click <sel \| text=…>` | Guarded click: refuses save / delete / send / reset… and submit buttons; reports what opened | Review, Critique (D) |
+| `click <sel \| text=…>` | Guarded click: refuses save / delete / send / reset… (plus the profile's `safety.never`) and submit buttons — no override; reports what opened | Review, Critique (D) |
 | `errors [s] [--reload]` | Console errors, warnings, exceptions; exit 1 on errors | Review, Fix |
 | `overflow` | Elements past the viewport or clipped sideways | Review |
 | `styles [out.json] [--tokens system.json]` | Every colour (as hex), size, weight, radius, gap and shadow in view, counted; off-scale values flagged | System, Review |
@@ -233,11 +236,12 @@ Hidden from your slash menu (`user-invocable: false`) — the calls above load t
 | --- | --- |
 | `node scripts/report.mjs <run>/findings.json [--open]` | One run as a self-contained `report.html` — summary, marked shots, findings with evidence and fixes |
 | `node scripts/gallery.mjs [.loupe] [--port 4477] [--no-open]` | The live gallery — newest run, all runs, references; reloads as files change; local only |
+| `node scripts/clean.mjs [.loupe] [--keep 5] [--all] [--dry-run]` | Closes launched browsers, stops the gallery, removes temp folders and old runs |
 | `node scripts/discover.mjs [repo] [--json out.json]` | Maps a repository's UI in one call — frameworks, scripts, routes, token sources, components, design docs |
-| `node scripts/patterns.mjs conventions [repo]` | How this repo writes UI — styling, class helper, variants, naming, exports, tests, primitives, icons — with counts |
+| `node scripts/patterns.mjs conventions [repo] [--json out.json]` | How this repo writes UI — styling, class helper, variants, naming, exports, tests, primitives, icons — with counts |
 | `node scripts/patterns.mjs examples "<query>" [repo]` | The existing files most like what's being built, ranked by match and reuse — the pattern to copy |
-| `node scripts/owners.mjs <paths> [--since …]` | The prime developers for those paths — CODEOWNERS, then git history; names and handles, never emails |
-| `node scripts/validate.mjs <findings.json>` | Checks findings against the schema — fields, ids, severities, rubric citations, usable selectors |
+| `node scripts/owners.mjs <paths> [--since …] [--json out.json]` | The prime developers for those paths — CODEOWNERS, then git history; names and handles, never emails |
+| `node scripts/validate.mjs <findings.json>` | Checks findings against the schema — fields, ids, severities, the nine axis values, rubric ids that exist in `docs/rubric.md`, boolean `needsDecision` / `regression`, no `:contains` selectors |
 
 ## Benchmark and self-improvement
 
@@ -247,8 +251,9 @@ Loupe is measured, not just written. `bench/` holds synthetic pages with **plant
 | --- | --- | --- | --- |
 | **Tools** | `node bench/tools.mjs` | every helper command catches what it must, and nothing on the clean page | free, seconds |
 | **Agent** | `node bench/run.mjs [--fixtures …]` | real `claude -p` audits scored by `bench/score.mjs`: recall, precision, F1, severity agreement, rubric citations, format, false positives on the clean page | model tokens |
+| **Adherence** | `node bench/adherence.mjs <run-dir>…` (run.mjs calls it) | did the run follow its instructions, the pipeline's steps and its sources — shots at both widths, a11y / styles / inventory saved, findings valid, rubric ids real and on the right axis, sources from `docs/references.md` | free |
 
-Scores accumulate in `bench/history.jsonl`. `/loupe:improve` closes the loop: baseline → find the weakest area (missed defects, false positives, format slips, cost, tool friction) → change one skill, rubric line or tool → re-benchmark → keep it only if the score rises with no regression → log it in `bench/IMPROVEMENTS.md`. It never weakens a safety rule, never special-cases a fixture, and never edits an answer key.
+Scores accumulate in `bench/history.jsonl` (`score.mjs --no-history` re-scores without adding a line). `/loupe:improve` closes the loop: baseline → find the weakest area (missed defects, false positives, format slips, cost, tool friction) → change one skill, rubric line or tool → re-benchmark → keep it only if the score rises with no regression → log it in `bench/IMPROVEMENTS.md`. It never weakens a safety rule, never special-cases a fixture, and never edits an answer key.
 
 ## Reference documentation
 
@@ -265,12 +270,17 @@ Scores accumulate in `bench/history.jsonl`. `/loupe:improve` closes the loop: ba
 .loupe/runs/<when>-<what>/    one run:
     run.json                    mode, request, this run's instructions and references
     scope.md                    screens and states in scope
-    shots/                      raw screenshots, desktop and mobile
+    discover.json               the repo map (frameworks, routes, tokens, components)
+    conventions.json            how this repo writes UI
+    shots/                      <screen-id>[-part]-<width>.png; Fix cycles add -c<N>
     marked/                     the same with numbered findings drawn on
+    inventory-<screen>.json     every control, form, dialog and tab on screen
+    styles-<screen>.json        values in use, and those off the system's scales
     a11y-<screen>.json          measured accessibility results
     findings.json               every finding: axis, severity, element, evidence, fix, status
     decisions.json              what you approved, declined and chose
     report.html                 the run, browsable
+    handoff.md                  the note to the code's owners
 ```
 
 Commit `.claude/loupe.json`, `brief.json`, `system.*`, `references/` and `decisions.json` so your team shares one yardstick; `/loupe:setup` adds `.loupe/runs/` to `.gitignore`.
@@ -316,12 +326,12 @@ Built to run against real apps with real data:
 
 ```
 .claude-plugin/       plugin + marketplace manifests
-skills/               calls: look · audit · polish · redesign · fix · verify · a11y · setup · learn-system · add-reference · gallery · handoff · bench · improve
+skills/               calls: look · audit · polish · redesign · fix · verify · a11y · setup · learn-system · add-reference · gallery · handoff · clean · bench · improve
                       internal: stage-onboard · stage-discover · stage-review · stage-critique · stage-summary · stage-elicit · stage-fix · stage-handoff · ground-system · ground-references
 agents/worker.md      loupe:worker
-scripts/              cdp.mjs · report.mjs · gallery.mjs · discover.mjs · patterns.mjs · owners.mjs · validate.mjs
+scripts/              cdp.mjs · report.mjs · gallery.mjs · discover.mjs · patterns.mjs · owners.mjs · validate.mjs · clean.mjs
 docs/                 rubric.md · references.md · frameworks.md · summary-format.md
-bench/                fixtures/ · tools.mjs · run.mjs · score.mjs
+bench/                fixtures/ · tools.mjs · run.mjs · score.mjs · adherence.mjs
 templates/loupe.json  project profile template
 assets/               pipeline.svg · example.svg
 ```

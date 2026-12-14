@@ -1,7 +1,8 @@
 #!/usr/bin/env node
-// loupe — learn how this repository writes UI, and find the examples to copy.
+// Loupe — learn how this repository writes UI, and find the examples to copy.
 //
-//   node scripts/patterns.mjs conventions [repo]            how UI code is written here
+//   node scripts/patterns.mjs conventions [repo] [--json out.json]
+//                                                           how UI code is written here
 //   node scripts/patterns.mjs examples "<query>" [repo] [--n 5]
 //                                                           the existing files most like <query>
 //
@@ -14,17 +15,29 @@
 //   match the query (e.g. "dialog editor form", "settings row toggle"), boosted
 //   by how often they're imported (shared building blocks first). Prints the
 //   path, why it matched, its imports and its exported signature — enough to
-//   copy the house pattern instead of inventing one. Read-only.
-import { readFileSync, readdirSync } from 'node:fs'
+//   copy the house pattern instead of inventing one.
+// --json writes conventions to a file as UTF-8 (no shell redirect needed).
+// Read-only apart from that file.
+import { readFileSync, readdirSync, writeFileSync } from 'node:fs'
 import { join, relative, resolve, basename } from 'node:path'
 
 const args = process.argv.slice(2)
 const cmd = args[0]
+const usage = 'usage: patterns.mjs conventions [repo] [--json out.json] | examples "<query>" [repo] [--n 5]'
+if (cmd === '--help' || cmd === 'help') {
+  console.log(usage)
+  process.exit(0)
+}
+if (cmd !== 'conventions' && cmd !== 'examples') {
+  console.error(cmd ? `unknown command "${cmd}"\n${usage}` : usage)
+  process.exit(2)
+}
 const opt = (n, d) => (args.includes(`--${n}`) ? args[args.indexOf(`--${n}`) + 1] : d)
 const positional = args.slice(1).filter((a, i, all) => !a.startsWith('--') && !(all[i - 1] ?? '').startsWith('--'))
 const query = cmd === 'examples' ? positional[0] ?? '' : ''
 const root = resolve((cmd === 'examples' ? positional[1] : positional[0]) ?? '.')
 const n = Number(opt('n', 5))
+const jsonOut = opt('json', null)
 const SKIP = new Set(['node_modules', '.git', 'dist', 'build', '.next', '.nuxt', '.svelte-kit', '.output', 'out', 'coverage', '.turbo', '.cache', 'vendor', '.loupe'])
 const UI = /\.(tsx|jsx|vue|svelte|astro|component\.ts|component\.html|ts|js|html|css|scss)$/
 
@@ -74,8 +87,10 @@ if (cmd === 'conventions') {
     primitives: { radix: count(/@radix-ui\//), headless: count(/@headlessui\//), ark: count(/@ark-ui\//), kobalte: count(/@kobalte\//), angularMaterial: count(/@angular\/material/), mui: count(/@mui\//) },
     comments: { docBlocks: count(/^\s*\/\*\*/m), share: `${Math.round((count(/^\s*\/\*\*/m) / Math.max(1, components.length)) * 100)}% of components open with a doc comment` },
   }
-  console.log(JSON.stringify(result, null, 2))
-} else if (cmd === 'examples') {
+  const json = JSON.stringify(result, null, 2)
+  if (jsonOut) writeFileSync(jsonOut, json)
+  console.log(json)
+} else {
   if (!query) { console.error('usage: patterns.mjs examples "<query>" [repo] [--n 5]'); process.exit(2) }
   const terms = query.toLowerCase().split(/[^a-z0-9]+/).filter((t) => t.length > 2)
   const importCount = new Map()
@@ -104,6 +119,4 @@ if (cmd === 'conventions') {
     for (const s of sig) console.log(`  ${s}`)
   }
   if (!scored.length) console.log(`no component matches "${query}" — try broader words`)
-} else {
-  console.log('usage: patterns.mjs conventions [repo] | examples "<query>" [repo] [--n 5]')
 }

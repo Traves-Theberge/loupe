@@ -7,11 +7,12 @@ argument-hint: "[tools | agent | all] [--fixtures settings,dashboard,clean-form]
 Benchmark Loupe from its own folder (`${CLAUDE_PLUGIN_ROOT}`). Synthetic fixtures only — never a user's app.
 
 1. **Tools** (always; free, deterministic): `node "${CLAUDE_PLUGIN_ROOT}/bench/tools.mjs"`. Every planted defect a helper command must catch (contrast, names, targets, focus, structure, off-scale spacing, overflow, alt) and the clean page reporting nothing.
-2. **Agent** (when asked, or `all`; costs model tokens — say roughly how much first and confirm unless the user already accepted it): `node "${CLAUDE_PLUGIN_ROOT}/bench/run.mjs" [--fixtures …]`. Real `claude -p` sessions audit each fixture with this plugin loaded; `score.mjs` compares the findings with the answer keys.
+2. **Agent** (when asked, or `all`; costs model tokens — say roughly how much first and confirm unless the user already accepted it): `node "${CLAUDE_PLUGIN_ROOT}/bench/run.mjs" [--fixtures …]`. Real `claude -p` sessions audit each fixture with this plugin loaded; `score.mjs` compares the findings with the answer keys, and `adherence.mjs` checks each run followed its instructions, the pipeline's steps and its sources.
 3. **Show** the scorecard in Loupe's standard voice:
 
 ```
 **Loupe bench** — tools <p>/<n> · recall <r>% · precision <p>% · F1 <f> · severity <s>% · cited <c>% · format <m>% · control noise <k>
+Adherence — <p>/<n> · instructions <a/b> · process <a/b> · grounding <a/b>  (agent runs only, from bench/adherence.mjs)
 vs last run: <+/- per metric from bench/history.jsonl>
 
 **Missed** — <fixture>: <defect id (rubric)>, …

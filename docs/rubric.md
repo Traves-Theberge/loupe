@@ -1,8 +1,24 @@
 # Loupe critique rubric
 
-The checks behind the eight axes. Every finding cites one rule id here (`evidence.rubric`) **in addition to** any project rule or reference trait — the project's own design system always outranks this rubric where they disagree.
+The checks behind the nine axes. Every finding cites one rule id here (`evidence.rubric`) **in addition to** any project rule or reference trait — the project's own design system always outranks this rubric where they disagree.
 
-Each check says what to look for, the threshold where one exists, and how to measure it (`cdp` = `scripts/cdp.mjs`). The authoritative source for each family of checks is in [`references.md`](references.md) — read it when a threshold or behaviour is in doubt, and cite it as `evidence.source`. Severity guidance: **H** high · **M** medium · **L** low — a default, not a law; context (a primary screen, a destructive action) can raise it.
+Each check says what to look for, the threshold where one exists, and how to measure it (`cdp` = `scripts/cdp.mjs`). The authoritative source for each family of checks is in [`references.md`](references.md) — read it when a threshold or behaviour is in doubt, and cite it as `evidence.source`.
+
+**The nine axes.** A finding's `axis` is the one its rubric id belongs to — exactly these values (`scripts/validate.mjs` checks them):
+
+| Prefix | `axis` | Family |
+| --- | --- | --- |
+| L | `layout` | Layout & alignment |
+| T | `typography` | Typography & hierarchy |
+| C | `colour` | Colour, contrast & polish |
+| R | `responsive` | Responsiveness & clipping |
+| I | `intent` | Intent & completeness |
+| X | `complexity` | Over-complexity |
+| D | `dead` | Dead behaviour |
+| S | `system` | System & reference fit |
+| A | `a11y` | Accessibility (WCAG 2.2 AA) |
+
+**Severity key** (the *Sev* column): **H** = high · **M** = medium · **L** = low — not the L of layout. A default, not a law; context (a primary screen, a destructive action) can raise it.
 
 ---
 
@@ -10,7 +26,7 @@ Each check says what to look for, the threshold where one exists, and how to mea
 
 | Id | Check | Threshold / how | Sev |
 | --- | --- | --- | --- |
-| L1 | Content edges align to a shared grid | left edges of label, input, heading and button columns within 2px; `cdp eval` bounding boxes | M |
+| L1 | Content edges align to a shared grid | left edges of label, input, heading and button columns within 2px; `cdp measure <sel> <sel>…` → `fromPrevious.leftEdgeDelta` | M |
 | L2 | Spacing rhythm is consistent | the same relationship (field→field, section→section) uses the same gap everywhere; gaps on the system's scale (`cdp styles --tokens`) | M |
 | L3 | Proximity groups what belongs together | inner gap < outer gap: a label is closer to its field than to the previous field; a section's gap > its rows' gap | M |
 | L4 | No stray horizontal scroll | `cdp overflow` → `pageScrollsSideways: false` at every viewport | H |
@@ -95,8 +111,8 @@ Each check says what to look for, the threshold where one exists, and how to mea
 | S2 | Shared components used | no one-off button, field, dialog or table where the kit has one | M |
 | S3 | Documented rules followed | each rule in `system.json` → `rules` | M |
 | S4 | Reference traits present | each *borrow* trait of the chosen references, measured where possible | M |
-| S6 | Repo conventions kept | new or changed code follows `patterns.mjs conventions` (styling, class helper, variants, naming, exports) and reuses the component `patterns.mjs examples` points to | M |
 | S5 | No reference traits it was told to avoid | each *avoid* trait | L |
+| S6 | Repo conventions kept | new or changed code follows `patterns.mjs conventions` (styling, class helper, variants, naming, exports) and reuses the component `patterns.mjs examples` points to | M |
 
 ## A · Accessibility (WCAG 2.2 AA)
 
@@ -113,7 +129,7 @@ Measured with `cdp a11y` — run it on every screen in **a11y** mode and on prim
 | A7 | Focus is always visible | 2.4.7 | `a11y.focus.invisible` | H |
 | A8 | Focus never lands off-screen or behind overlays | 2.4.11 | `a11y.focus.offscreen` | M |
 | A9 | Structure: one h1, no skipped levels, a `main` landmark | 1.3.1 | `a11y.structure` | L |
-| A10 | Page language set; ids unique | 3.1.1, 4.1.1 | `a11y.structure` | L |
+| A10 | Page language set; ids unique | 3.1.1 (unique ids: best practice — they break `label for` and ARIA references; 4.1.1 Parsing was removed in 2.2) | `a11y.structure` | L |
 | A11 | Information not by colour alone | 1.4.1 | by eye (C2) | M |
 | A12 | Reflow at 320px without loss | 1.4.10 | shot at `320x720` + `cdp overflow` | M |
 | A13 | Motion respects reduced-motion | 2.3.3 | emulate `prefers-reduced-motion` (`cdp eval` on media queries) and look | L |

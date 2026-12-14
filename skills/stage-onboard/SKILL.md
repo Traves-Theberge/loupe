@@ -24,7 +24,7 @@ Use AskUserQuestion when available; each question must stand on its own.
 3. **The feel** — the direction they're after, multi-select: *calm & minimal* · *dense & powerful* · *friendly & warm* · *bold & expressive* · *native-app polish* — and anything that bugs them today (free text via "Other").
 4. **References** — products whose UI they'd like this to learn from. Offer 3–4 well-known, public exemplars *suited to the screens they picked* (see the list below) plus "I'll paste a link or image" and "No references". Recommend the one closest to their stated feel.
 
-Then, for each reference chosen: capture and measure it with **`loupe:ground-references`** (separate headless browser, public pages only), and **show it to the user** — start the gallery (Summary §3; references appear under `/refs/<slug>/`) or open the image with `report.mjs`-style `--open` — then confirm **what to borrow / avoid** in one short follow-up, offering the traits you observed as options.
+Then, for each reference chosen: capture and measure it with **`loupe:ground-references`** (separate headless browser, public pages only), and **show it to the user** — start the gallery (Summary §3; references appear at `http://127.0.0.1:4477/refs`) — then confirm **what to borrow / avoid** in one short follow-up, offering the traits you observed as options.
 
 Optionally a last check, only if unclear from the code: **constraints** — "anything that must not change?" (brand colours, a layout the team loves, a component library), and whether Loupe may start the app itself.
 
@@ -54,12 +54,11 @@ Pick by the user's feel too: *calm & minimal* → Linear, Vercel; *dense & power
   "feel": ["calm & minimal"],
   "bugs": "forms feel rough; too many lines and boxes",
   "references": ["linear-settings", "stripe-checkout"],
-  "constraints": ["keep the dark theme and the cyan accent"],
-  "startAllowed": false
+  "constraints": ["keep the dark theme and the cyan accent"]
 }
 ```
 
-- The profile (`.claude/loupe.json`) — create or update it as `/loupe:setup` would, adding `references` and `system`.
+- The profile (`.claude/loupe.json`) — create or update it from `${CLAUDE_PLUGIN_ROOT}/templates/loupe.json`, filling `url`, `cdp`, `start` (with `allowed` — whether Loupe may start the app), `verify`, `references` and `system`; drop what doesn't apply.
 - Build the design-system model with **`loupe:ground-system`** if it doesn't exist yet.
 - Standing rules from the constraints go into `.loupe/decisions.json`.
 

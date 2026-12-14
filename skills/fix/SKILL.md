@@ -8,4 +8,4 @@ Use the `loupe:look` skill in **fix** mode — the mode is decided, so skip clas
 
 $ARGUMENTS
 
-If no screens were given, use the brief's screens (with no brief, ask which screens to look at). Everything else — staging, grounding, the reporting format, safety — is as `loupe:look` describes.
+If no defect was given, ask what is wrong and where. Find the screen it is on from the user's words (or the routes); capture only that screen. Everything else — staging, grounding, the reporting format, safety — is as `loupe:look` describes.

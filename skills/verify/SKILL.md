@@ -8,4 +8,4 @@ Use the `loupe:look` skill in **verify** mode — the mode is decided, so skip c
 
 $ARGUMENTS
 
-If no screens were given, use the brief's screens (with no brief, ask which screens to look at). Everything else — staging, grounding, the reporting format, safety — is as `loupe:look` describes.
+If no screens were given, use the last run's screens (with no earlier run, the brief's; with neither, ask). Everything else — staging, grounding, the reporting format, safety — is as `loupe:look` describes.

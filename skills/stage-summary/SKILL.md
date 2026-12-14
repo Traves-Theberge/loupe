@@ -1,6 +1,6 @@
 ---
 name: stage-summary
-description: Loupe stage 4. Turn findings into something the user can see — numbered marks drawn on the live screenshots, an HTML report with every screen and finding, and a short chat summary that leads with the most important problems and shows the marked images.
+description: Loupe stage 4. Turn findings into something the user can see — the marked screenshots (drawn by whoever ran the critique, usually the loupe:worker), an HTML report with every screen and finding, the live gallery, and a short chat summary that leads with the most important problems and shows the marked images.
 user-invocable: false
 ---
 
@@ -9,6 +9,8 @@ user-invocable: false
 `cdp` = `node "${CLAUDE_PLUGIN_ROOT}/scripts/cdp.mjs"`.
 
 ## 1. Mark the screenshots
+
+**Who marks:** whoever ran Review and Critique, while the page is still in each state — normally the `loupe:worker` agent, which loads this section for the command. Its `marked:` line says where the images are; Summary in the main conversation then only shows and reports (§2–4). Mark here yourself only when Review and Critique ran in this conversation, or a marked image is missing.
 
 First `node "${CLAUDE_PLUGIN_ROOT}/scripts/validate.mjs" <run>/findings.json` — don't mark or report an invalid file. Then, for each screen with findings, put the screen back in the same state (Review's steps) and run:
 
@@ -24,7 +26,7 @@ It outlines each finding's element with a numbered badge (colour by severity: hi
 node "${CLAUDE_PLUGIN_ROOT}/scripts/report.mjs" <run>/findings.json
 ```
 
-writes `<run>/report.html`: per screen, the marked image beside its numbered findings (axis, severity, detail, fix, status), plus a summary table. Give the user the path (it opens in any browser).
+writes `<run>/report.html`: a summary table of every finding, then per screen the marked image beside its numbered findings (axis, severity, rubric id, detail, measurement, source, fix, status, *needs decision*), **Before → after** where Fix left `shots/<screen-id>-c<N>-<width>.png` re-captures, and a **Reference** panel (image, borrow, avoid) for each `run.json` reference with an image for that screen. Give the user the path (it opens in any browser).
 
 ## 3. Show it — where images actually render
 
@@ -40,6 +42,6 @@ If the client *does* render images inline (e.g. a desktop or IDE surface that di
 
 ## 4. Tell the user, in chat — in the standard format
 
-Use the templates in `${CLAUDE_PLUGIN_ROOT}/docs/summary-format.md` exactly: **§2 Findings summary** after a critique, **§3 After a fix cycle** after Fix, **§4 Verify result** in verify mode. Same headings, same order, the standard finding line (`F3 · high · A3 · Settings › Keys — …`), the "Open:" block first, absolute image paths last. Optional sections appear only when they have content. No preamble, no closing recap.
+Use the templates in `${CLAUDE_PLUGIN_ROOT}/docs/summary-format.md` exactly: **§2 Findings summary** after a critique, **§3 After a fix cycle** after Fix, **§4 Verify result** in verify mode. Same headings, same order, the standard finding line (`F3 · high · D7 · Settings › Keys — …`), the "Open:" block first, absolute image paths last. Optional sections appear only when they have content. No preamble, no closing recap.
 
 Then go to Elicit (unless the mode skips it).

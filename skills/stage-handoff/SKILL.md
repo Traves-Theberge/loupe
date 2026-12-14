@@ -16,8 +16,8 @@ Loupe is a visitor in someone's codebase. When a run changes UI code — or find
 
 Ask only what Loupe could not settle from the code, the design system, the references or the docs. Good questions name the evidence and offer choices:
 
-- **Intent** — "Settings › Safety shows Restart only on Audio and Safety because keys apply at the next wake (`src/config/credentials.ts`). Was Restart on Keys meant to stay? (a) no, as built (b) yes, keep it for discoverability"
-- **Convention conflicts** — "`stream-editor.tsx` uses a hand-rolled dialog while 9 other editors use `EditorShell` (`patterns.mjs examples`). Move it onto the kit? (a) yes (b) it's intentionally different because …"
+- **Intent** — "Settings › Billing hides the Cancel plan button behind a menu, while every other destructive action is a visible button (`src/settings/billing.tsx`). Was that deliberate? (a) yes, keep it hidden (b) no, show it like the others"
+- **Convention conflicts** — "`profile-form.tsx` uses a hand-rolled modal while 9 other forms use the shared `Dialog` (`patterns.mjs examples`). Move it onto the kit? (a) yes (b) it's intentionally different because …"
 - **needsDecision findings** — every finding flagged `needsDecision`, with Loupe's recommendation first.
 - **Trade-offs Loupe made** — anything it chose between two documented options, so the owner can overrule.
 

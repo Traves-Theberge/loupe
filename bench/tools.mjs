@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// loupe bench — level 1: do the tools catch what they must?
+// Loupe bench — level 1: do the tools catch what they must?
 //
 //   node bench/tools.mjs [--port 9444] [--keep]
 //
@@ -21,7 +21,8 @@ const here = dirname(fileURLToPath(import.meta.url))
 const fixtures = join(here, 'fixtures')
 const cdp = join(here, '..', 'scripts', 'cdp.mjs')
 const args = process.argv.slice(2)
-const port = Number(args[args.indexOf('--port') + 1] || 9444)
+const i = args.indexOf('--port')
+const port = i >= 0 ? Number(args[i + 1]) : 9444
 const keep = args.includes('--keep')
 const serve = 4590
 
@@ -43,7 +44,8 @@ const server = createServer((req, res) => {
 const exec = promisify(execFile)
 const run = async (...a) => {
   try {
-    const { stdout } = await exec('node', [cdp, '--port', String(port), ...a], { encoding: 'utf8', maxBuffer: 1 << 24 })
+    // cwd is the bench folder, so a project profile (.claude/loupe.json) in the caller's folder can't change the result.
+    const { stdout } = await exec('node', [cdp, '--port', String(port), ...a], { cwd: here, encoding: 'utf8', maxBuffer: 1 << 24 })
     return { ok: true, out: stdout }
   } catch (e) {
     return { ok: false, out: String(e.stdout ?? '') + String(e.stderr ?? '') }

@@ -1,38 +1,43 @@
 #!/usr/bin/env node
-// loupe — drive a live web UI over the Chrome DevTools Protocol for visual QA.
+// Loupe — drive a live web UI over the Chrome DevTools Protocol for visual QA.
 //
 // Works with anything that exposes a DevTools port: Chrome, Edge, Electron,
 // or a browser this script launches for you. No dependencies (Node 22+).
 //
-// Target selection (flags or env):
-//   --port <n>        DevTools port            (LOUPE_PORT, default 9222)
+// Target selection (flags, then env, then the project profile):
+//   --port <n>        DevTools port            (LOUPE_PORT, profile cdp.port, default 9222)
 //   --viewport WxH    run the command at an emulated viewport (LOUPE_VIEWPORT)
-//   --page <text>     page whose title or URL contains <text> (LOUPE_PAGE;
-//                     default: the first ordinary page)
+//   --page <text>     page whose title or URL contains <text> (LOUPE_PAGE,
+//                     profile cdp.page; default: the first ordinary page)
+// The profile is .claude/loupe.json in the working folder, when it exists;
+// its safety.never labels are added to the click guard.
 //
 // Commands:
 //   launch <url> [--headless] [--width W --height H]
 //       Start Chrome/Edge with a temporary profile and DevTools on --port,
-//       open <url>. Prints the browser's PID. Skip if your app already
-//       exposes a port (e.g. Electron started with --remote-debugging-port).
+//       open <url>. Prints the browser's PID. Refuses (exit 2) if something
+//       already answers on --port. Skip if your app already exposes a port
+//       (e.g. Electron started with --remote-debugging-port).
 //   close                       Close the whole browser on --port (Browser.close).
 //   pages                       List debuggable pages.
 //   nav <url | #hash>           Navigate (a "#..." value only changes the hash).
 //   wait "<js condition>" [ms]  Poll until the expression is truthy (default 10 s).
-//   shot <file.png> [WxH] [--full]
+//   shot <file.png> [WxH] [--full] [--clip <sel>]
 //       Screenshot; with WxH the viewport is emulated for the capture and
 //       restored after. Waits for fonts and lets transitions settle (600 ms).
-//       --full captures the whole scrollable document.
+//       --full captures the whole scrollable document; --clip crops to one
+//       element (+16px).
 //   eval "<js>"                 Evaluate in the page (awaits promises), print JSON.
+//                               A thrown exception is printed and exits 1.
 //   inventory [out.json]        Map of the page: headings, landmarks, every control (role,
 //                               name, size, state), forms, dialogs, tabs, and suspicious
 //                               things (dead links, unnamed or duplicated controls).
 //   measure <sel> [<sel> …]     Box, padding, margin, gap, font, colours, radius per element,
 //                               and the gaps / left-edge deltas between consecutive ones.
 //   click <sel | text=…>        Guarded click: refuses consequential labels (save, delete,
-//                               send, pay, reset… — LOUPE_NEVER overrides) and submit buttons;
+//                               send, pay, reset… — LOUPE_NEVER replaces the default list,
+//                               the profile's safety.never adds to it) and submit buttons;
 //                               reports the URL and dialogs after. Exit 3 when refused.
-//   shot … --clip <sel>         Crop the screenshot to one element (+16px).
 //   errors [seconds] [--reload] Console errors/warnings and uncaught exceptions
 //                               over a window; exit 1 if any error.
 //   overflow                    Elements past the viewport, or clipped sideways.
@@ -42,8 +47,10 @@
 //       background (WCAG 1.4.3), controls without accessible names (4.1.2),
 //       images without alt (1.1.1), targets under 24px (2.5.8), headings,
 //       landmarks, lang, duplicate ids — then Tab through the page recording
-//       focus order and stops with no visible focus indicator (2.4.7).
-//       Tab only moves focus; nothing is activated. Exit 1 if anything fails.
+//       focus order and stops with no visible focus indicator (2.4.7): a stop
+//       counts as visible only when its outline or box-shadow differs from
+//       the unfocused element. Tab only moves focus; nothing is activated.
+//       Exit 1 if anything fails.
 //   styles [out.json] [--tokens system.json]
 //       Sample the computed styles in use on screen — colours, type sizes,
 //       weights, line heights, radii, spacing, shadows — with counts and an
@@ -60,6 +67,11 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync as writ
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 
+if (Number(process.versions.node.split('.')[0]) < 22) {
+  console.error(`Loupe needs Node 22+ (this is ${process.version}).`)
+  process.exit(2)
+}
+
 // Every file this tool writes gets its folder created first (shots/, marked/…).
 const writeFileSync = (file, data) => {
   mkdirSync(dirname(file), { recursive: true })
@@ -72,6 +84,13 @@ const remember = (entry) => {
   try { list = JSON.parse(readFileSync(registry, 'utf8')) } catch {}
   list.push(entry)
   writeFileSync(registry, JSON.stringify(list, null, 2))
+}
+
+// The project profile, when the working folder has one: default port and page, and never-click labels.
+let profile = {}
+const profileFile = join(process.cwd(), '.claude', 'loupe.json')
+if (existsSync(profileFile)) {
+  try { profile = JSON.parse(readFileSync(profileFile, 'utf8')) } catch (e) { console.error(`ignoring ${profileFile}: ${e.message}`) }
 }
 
 const argv = process.argv.slice(2)
@@ -89,31 +108,41 @@ const has = (name) => {
   return true
 }
 
-const port = Number(flag('port', process.env.LOUPE_PORT ?? 9222))
-const pageMatch = flag('page', process.env.LOUPE_PAGE ?? '')
+const port = Number(flag('port', process.env.LOUPE_PORT ?? profile.cdp?.port ?? 9222))
+const pageMatch = flag('page', process.env.LOUPE_PAGE ?? profile.cdp?.page ?? '')
 const headless = has('headless')
 const full = has('full')
 const reloadFirst = has('reload')
 const clipSel = flag('clip', '')
 const viewportFlag = flag('viewport', process.env.LOUPE_VIEWPORT ?? '')
-const tokensFlag = flag('tokens', '')
-const flagValue = (name) => (name === 'tokens' ? tokensFlag : '')
+const tokensFile = flag('tokens', '')
 const width = Number(flag('width', 1440))
 const height = Number(flag('height', 900))
 const [mode, ...rest] = argv
 const wait = (ms) => new Promise((r) => setTimeout(r, ms))
 
-const usage = `usage: cdp.mjs [--port N] [--page TEXT] <command>
+const usage = `usage: cdp.mjs [--port N] [--page TEXT] [--viewport WxH] <command>
   launch <url> [--headless] [--width W --height H]
   close | pages | nav <url|#hash> | reload | wait "<js>" [ms]
-  shot <file> [WxH] [--full] | eval "<js>" | errors [s] [--reload] | overflow
+  shot <file> [WxH] [--full] [--clip <sel>] | eval "<js>" | errors [s] [--reload] | overflow
   mark <findings.json> <screen-id> <out.png> [WxH]
   styles [out.json] [--tokens system.json] | a11y [out.json] [tabs]
-  inventory [out.json] | measure <sel>… | click <sel|text=…> | shot … --clip <sel>`
+  inventory [out.json] | measure <sel>… | click <sel|text=…>`
 
-if (!mode || mode === 'help' || mode === '--help') {
+const COMMANDS = ['launch', 'close', 'pages', 'nav', 'reload', 'wait', 'shot', 'eval', 'errors', 'overflow', 'mark', 'styles', 'a11y', 'inventory', 'measure', 'click']
+if (mode === 'help' || mode === '--help') {
   console.log(usage)
   process.exit(0)
+}
+if (!mode || !COMMANDS.includes(mode)) {
+  console.error(`${mode ? `unknown command "${mode}"\n` : ''}${usage}`)
+  process.exit(2)
+}
+// Commands that need an argument say so before anything connects.
+const needs = { nav: 'nav needs a URL or a #hash', eval: 'eval needs a JavaScript expression', wait: 'wait needs a JavaScript condition, e.g. wait "document.querySelector(\'main\')"', shot: 'shot needs a file name', click: 'click needs a selector or text=…', measure: 'measure needs one or more selectors (CSS or text=…)', mark: 'mark needs <findings.json> <screen-id> <out.png>' }
+if (needs[mode] && !rest[0]) {
+  console.error(needs[mode])
+  process.exit(2)
 }
 
 if (mode === 'launch') {
@@ -139,12 +168,18 @@ if (mode === 'launch') {
     console.error('No Chrome/Chromium/Edge found. Set LOUPE_BROWSER to the browser executable.')
     process.exit(2)
   }
-  const profile = mkdtempSync(join(tmpdir(), 'loupe-'))
+  // Something already on the port would answer the readiness probe below and look like success.
+  const taken = await fetch(`http://127.0.0.1:${port}/json/version`).then(() => true, () => false)
+  if (taken) {
+    console.error(`port ${port} already has a browser — use it or pick --port`)
+    process.exit(2)
+  }
+  const userDir = mkdtempSync(join(tmpdir(), 'loupe-'))
   const child = spawn(
     bin,
     [
       `--remote-debugging-port=${port}`,
-      `--user-data-dir=${profile}`,
+      `--user-data-dir=${userDir}`,
       `--window-size=${width},${height}`,
       '--no-first-run',
       '--no-default-browser-check',
@@ -157,7 +192,7 @@ if (mode === 'launch') {
   for (let i = 0; i < 50; i++) {
     try {
       await fetch(`http://127.0.0.1:${port}/json/version`)
-      remember({ pid: child.pid, port, profile, url, at: new Date().toISOString() })
+      remember({ pid: child.pid, port, profile: userDir, url, at: new Date().toISOString() })
       console.log(`launched ${bin} (pid ${child.pid}) on port ${port} → ${url}`)
       process.exit(0)
     } catch {
@@ -171,6 +206,16 @@ if (mode === 'launch') {
 // close: shut down the whole browser on --port through DevTools (Browser.close).
 // Killing the launch pid isn't enough — on Windows Chrome hands off to a new process.
 if (mode === 'close') {
+  // Only ever close a browser Loupe launched itself. A port is just a number:
+  // the browser on it may be the user's app (an Electron window, their own
+  // Chrome) — closing that is never Loupe's call. Proven the hard way: a
+  // defaulted port once closed a live app.
+  let mine = []
+  try { mine = JSON.parse(readFileSync(registry, 'utf8')) } catch {}
+  if (!mine.some((b) => Number(b.port) === port)) {
+    console.error(`refused: the browser on port ${port} was not launched by Loupe (cdp.mjs launch) — not closing it`)
+    process.exit(3)
+  }
   try {
     const v = await (await fetch(`http://127.0.0.1:${port}/json/version`)).json()
     const bws = new WebSocket(v.webSocketDebuggerUrl)
@@ -178,6 +223,7 @@ if (mode === 'close') {
     bws.send(JSON.stringify({ id: 1, method: 'Browser.close' }))
     await wait(500)
     console.log(`closed the browser on port ${port}`)
+    try { writeFileSync(registry, JSON.stringify(mine.filter((b) => Number(b.port) !== port), null, 2)) } catch {}
   } catch {
     console.log(`nothing on port ${port}`)
   }
@@ -225,8 +271,13 @@ const call = (method, params = {}) =>
     listeners.add(on)
     ws.send(JSON.stringify({ id: me, method, params }))
   })
-const evaluate = async (expression) =>
-  (await call('Runtime.evaluate', { expression, awaitPromise: true, returnByValue: true })).result?.value
+// Evaluate in the page; a thrown exception becomes an error carrying the page's own message.
+const evaluate = async (expression) => {
+  const r = await call('Runtime.evaluate', { expression, awaitPromise: true, returnByValue: true })
+  if (r.exceptionDetails) throw new Error(`page exception: ${r.exceptionDetails.exception?.description ?? r.exceptionDetails.text}`)
+  if (r.error) throw new Error(`DevTools: ${r.error.message ?? JSON.stringify(r.error)}`)
+  return r.result?.value
+}
 const loaded = async (ms = 15000) => {
   const until = Date.now() + ms
   while (Date.now() < until) {
@@ -253,15 +304,16 @@ try {
   } else if (mode === 'measure') {
     // Box, spacing, type and colour for each selector, and the gaps between them in order.
     const sels = rest.filter((a) => !a.endsWith('.json'))
-    if (!sels.length) throw new Error('measure needs one or more selectors (CSS or text=…)')
     const r = await evaluate(`(${measureElements.toString()})(${JSON.stringify(sels)})`)
     console.log(JSON.stringify(r, null, 1))
   } else if (mode === 'click') {
     // A guarded click: refuses anything that sounds consequential, reports what changed.
     const target = rest[0]
-    if (!target) throw new Error('click needs a selector or text=…')
-    const never = (process.env.LOUPE_NEVER || 'save|submit|delete|remove|send|pay|buy|purchase|publish|confirm|sign ?(in|out|up)|log ?(in|out)|reset|clear|forget|wake|stand down|discard|deploy|apply|connect|subscribe|invite|transfer|archive')
-    const r = await evaluate(`(${guardedClick.toString()})(${JSON.stringify(target)}, ${JSON.stringify(never)}, ${JSON.stringify(has('force-safe'))})`)
+    // LOUPE_NEVER replaces the default list; the profile's safety.never labels are always added.
+    const base = process.env.LOUPE_NEVER || 'save|submit|delete|remove|send|pay|buy|purchase|publish|confirm|sign ?(in|out|up)|log ?(in|out)|reset|clear|forget|discard|deploy|apply|connect|subscribe|invite|transfer|archive'
+    const extra = (Array.isArray(profile.safety?.never) ? profile.safety.never : []).map((l) => String(l).trim().replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).filter(Boolean)
+    const never = [base, ...extra].join('|')
+    const r = await evaluate(`(${guardedClick.toString()})(${JSON.stringify(target)}, ${JSON.stringify(never)})`)
     await wait(400)
     const after = await evaluate(`({ url: location.href, dialogs: [...document.querySelectorAll('[role=dialog],[role=alertdialog],dialog[open]')].filter(d => d.getBoundingClientRect().width).map(d => (d.getAttribute('aria-label') || d.querySelector('h1,h2,h3,[role=heading]')?.textContent || 'dialog').trim().slice(0,60)) })`)
     console.log(JSON.stringify({ ...r, after }, null, 1))
@@ -305,7 +357,6 @@ try {
   } else if (mode === 'styles') {
     // Sample the computed styles actually in use on screen; with --tokens,
     // flag the values that are not on the design system's scales.
-    const tokensFile = flagValue('tokens')
     const sample = await evaluate(`(${sampleStyles.toString()})()`)
     const result = { url: await evaluate('location.href'), ...sample }
     if (tokensFile) result.offScale = offScale(sample, JSON.parse(readFileSync(tokensFile, 'utf8')))
@@ -314,7 +365,7 @@ try {
     console.log(JSON.stringify(outFile ? summariseStyles(result) : result, null, 1).slice(0, 12000))
   } else if (mode === 'mark') {
     const [file, screen, out] = rest
-    if (!file || !screen || !out) throw new Error('mark needs <findings.json> <screen-id> <out.png>')
+    if (!screen || !out) throw new Error('mark needs <findings.json> <screen-id> <out.png>')
     const data = JSON.parse(readFileSync(file, 'utf8'))
     const size = rest.find((a) => /^\d+x\d+$/.test(a))
     const vw = size ? size.split('x')[0] : null
@@ -337,7 +388,10 @@ try {
     console.log('saved', out, '—', (placed ?? []).join(', ') || 'no findings for this screen')
   } else if (mode === 'eval') {
     const r = await call('Runtime.evaluate', { expression: rest[0], awaitPromise: true, returnByValue: true })
-    console.log(JSON.stringify(r.result?.value ?? r.exceptionDetails ?? r, null, 1).slice(0, 8000))
+    if (r.exceptionDetails) {
+      console.error(`page exception: ${r.exceptionDetails.exception?.description ?? r.exceptionDetails.text}`)
+      process.exitCode = 1
+    } else console.log(JSON.stringify(r.result?.value ?? null, null, 1).slice(0, 8000))
   } else if (mode === 'nav') {
     const to = rest[0]
     if (to.startsWith('#')) await evaluate(`location.hash = ${JSON.stringify(to)}`)
@@ -355,12 +409,14 @@ try {
     const ms = Number(rest[1] ?? 10000)
     const until = Date.now() + ms
     let ok = false
-    while (Date.now() < until && !(ok = Boolean(await evaluate(rest[0])))) await wait(250)
-    console.log(ok ? 'ready' : `timed out after ${ms} ms`)
+    let lastError = ''
+    // A condition that throws (the element isn't there yet) counts as not ready.
+    const check = async () => { try { return Boolean(await evaluate(rest[0])) } catch (e) { lastError = e.message; return false } }
+    while (Date.now() < until && !(ok = await check())) await wait(250)
+    console.log(ok ? 'ready' : `timed out after ${ms} ms${lastError ? ` — last error: ${lastError}` : ''}`)
     if (!ok) process.exitCode = 1
   } else if (mode === 'shot') {
     const file = rest[0]
-    if (!file) throw new Error('shot needs a file name')
     const size = rest.find((a) => /^\d+x\d+$/.test(a))
     if (size) {
       const [w, h] = size.split('x').map(Number)
@@ -408,16 +464,14 @@ try {
       const vw = document.documentElement.clientWidth, out = []
       for (const el of document.querySelectorAll('body *')) {
         const b = el.getBoundingClientRect()
-        if (!b.width || getComputedStyle(el).position === 'fixed') continue
         const cs = getComputedStyle(el)
+        if (!b.width || cs.position === 'fixed') continue
         const clipped = el.scrollWidth > el.clientWidth + 1 && ['hidden', 'clip'].includes(cs.overflowX) && el.clientWidth > 40 && cs.textOverflow !== 'ellipsis'
-        if (b.right > vw + 1 || clipped) out.push((b.right > vw + 1 ? 'past viewport ' : 'clipped ') + el.tagName.toLowerCase() + '.' + String(el.className).split(' ').slice(0, 4).join('.') + ' ' + Math.round(b.width) + 'px')
+        if (b.right > vw + 1 || clipped) out.push((b.right > vw + 1 ? 'past viewport ' : 'clipped ') + el.tagName.toLowerCase() + '.' + String(el.className?.baseVal ?? el.className).split(' ').slice(0, 4).join('.') + ' ' + Math.round(b.width) + 'px')
       }
       return { viewport: vw, pageScrollsSideways: document.documentElement.scrollWidth > vw, offenders: out.slice(0, 30) }
     })()`)
     console.log(JSON.stringify(r, null, 1))
-  } else {
-    console.log(usage)
   }
 } catch (err) {
   console.error(String(err?.message ?? err))
@@ -468,7 +522,9 @@ function overlay(items) {
     box.style.cssText = `position:fixed;left:${r.left - 3}px;top:${r.top - 3}px;width:${r.width + 6}px;height:${r.height + 6}px;border:2px solid ${c};border-radius:6px;box-shadow:0 0 0 2px rgba(0,0,0,.35)`
     const tag = document.createElement('div')
     tag.textContent = n
-    tag.style.cssText = `position:fixed;left:${Math.max(2, r.left - 12)}px;top:${Math.max(2, r.top - 12)}px;min-width:22px;height:22px;padding:0 6px;border-radius:11px;background:${c};color:#fff;display:flex;align-items:center;justify-content:center;box-shadow:0 1px 4px rgba(0,0,0,.5)`
+    // The badge sits outside the box, above-left, so it never covers the element; near an edge it tucks inside.
+    const shiftX = r.left > 32 ? '-100%' : '0', shiftY = r.top > 30 ? '-100%' : '0'
+    tag.style.cssText = `position:fixed;left:${Math.max(2, r.left - 3)}px;top:${Math.max(2, r.top - 3)}px;transform:translate(${shiftX},${shiftY});min-width:22px;height:22px;padding:0 6px;border-radius:11px;background:${c};color:#fff;display:flex;align-items:center;justify-content:center;box-shadow:0 1px 4px rgba(0,0,0,.5)`
     layer.append(box, tag)
     report.push(`${n}: marked`)
   })
@@ -614,7 +670,7 @@ function auditPage() {
     return [0, 1, 2].map((i) => (top[i] * top[3] + under[i] * under[3] * (1 - top[3])) / a).concat(a)
   }
   const lum = ([r, g, b]) => {
-    const f = (v) => ((v /= 255) <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4)
+    const f = (v) => ((v /= 255) <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4)
     return 0.2126 * f(r) + 0.7152 * f(g) + 0.0722 * f(b)
   }
   const ratio = (a, b) => {
@@ -719,7 +775,7 @@ function auditPage() {
   const ids = {}
   for (const el of document.querySelectorAll('[id]')) ids[el.id] = (ids[el.id] || 0) + 1
   const dups = Object.entries(ids).filter(([, n]) => n > 1).map(([id]) => id)
-  if (dups.length) structure.push({ issue: `duplicate ids: ${dups.slice(0, 8).join(', ')}`, sc: '4.1.1' })
+  if (dups.length) structure.push({ issue: `duplicate ids: ${dups.slice(0, 8).join(', ')}`, sc: 'best practice — breaks label for= and aria references' })
 
   return { url: location.href, contrast, unknownBackground: unknownBg, names, alt, targets: targets.slice(0, 40), structure }
 }
@@ -739,21 +795,29 @@ function focusInfo() {
     }
     return bits.join(' > ')
   }
-  const cs = getComputedStyle(el)
-  const outline = cs.outlineStyle !== 'none' && parseFloat(cs.outlineWidth) > 0
-  const ring = cs.boxShadow && cs.boxShadow !== 'none'
+  // A persistent ring is not a focus indicator: compare the element focused
+  // (as Tab left it) with the same element blurred, then give focus back.
+  // Transitions are paused for the reads so each one sees its end state.
+  const look = () => { const cs = getComputedStyle(el); return { key: [cs.outlineStyle, cs.outlineWidth, cs.outlineColor, cs.outlineOffset, cs.boxShadow].join('|'), shows: (cs.outlineStyle !== 'none' && parseFloat(cs.outlineWidth) > 0) || (!!cs.boxShadow && cs.boxShadow !== 'none') } }
+  const inline = el.style ? el.style.transition : ''
+  if (el.style) el.style.transition = 'none'
+  const focused = look()
+  el.blur()
+  const unfocused = look()
+  el.focus({ preventScroll: true })
+  if (el.style) el.style.transition = inline
   const r = el.getBoundingClientRect()
   return {
     path: path(el),
     name: (el.getAttribute('aria-label') || el.textContent || el.getAttribute('placeholder') || '').replace(/\s+/g, ' ').trim().slice(0, 40),
-    visible: outline || ring || el.matches(':focus-visible') && (outline || ring),
+    visible: focused.shows && focused.key !== unfocused.key,
     offscreen: r.bottom < 0 || r.top > innerHeight || r.right < 0 || r.left > innerWidth || !r.width,
   }
 }
 
 // Runs in the page: headings, landmarks, controls (role, name, size, state),
 // forms and their labels, dialogs, tabs, and suspicious things (dead links,
-// unnamed controls, disabled-looking but enabled).
+// unnamed controls, the same control twice on screen).
 function inventoryPage() {
   const vis = (el) => { const r = el.getBoundingClientRect(); const cs = getComputedStyle(el); return r.width > 0 && r.height > 0 && cs.visibility !== 'hidden' && cs.display !== 'none' }
   const path = (el) => { const b = []; for (let e = el, i = 0; e && e.nodeType === 1 && i < 3; e = e.parentElement, i++) { let s = e.tagName.toLowerCase(); if (e.id) { b.unshift(s + '#' + e.id); break } const c = String(e.className && e.className.baseVal !== undefined ? e.className.baseVal : e.className).split(/\s+/).filter((x) => x && !/[:[\]/]/.test(x)).slice(0, 2); if (c.length) s += '.' + c.join('.'); b.unshift(s) } return b.join(' > ') }
@@ -799,7 +863,7 @@ function measureElements(sels) {
 }
 
 // Runs in the page: click one element unless its label sounds consequential.
-function guardedClick(target, never, forceSafe) {
+function guardedClick(target, never) {
   let el = null
   if (target.startsWith('text=')) { const want = target.slice(5).trim().toLowerCase(); for (const c of document.querySelectorAll('a,button,[role=button],[role=tab],[role=menuitem],[role=link],summary,label,[role=option]')) { if ((c.textContent || c.getAttribute('aria-label') || '').trim().toLowerCase() === want) { el = c; break } } }
   else { try { el = document.querySelector(target) } catch {} }
@@ -808,7 +872,7 @@ function guardedClick(target, never, forceSafe) {
   const risky = new RegExp(`\\b(${never})\\b`, 'i')
   // Every <button> reports type 'submit' by default — it only submits when it belongs to a form.
   const submits = !!el.form && (el.type === 'submit' || (el.tagName === 'INPUT' && el.type === 'image'))
-  if ((risky.test(label) || submits) && !forceSafe) return { clicked: false, refused: true, label, reason: submits ? 'submits a form' : 'label sounds consequential — never clicked' }
+  if (risky.test(label) || submits) return { clicked: false, refused: true, label, reason: submits ? 'submits a form' : 'label sounds consequential — never clicked' }
   el.scrollIntoView({ block: 'center' })
   el.click()
   return { clicked: true, label: label.slice(0, 60) }

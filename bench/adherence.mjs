@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// loupe bench — did the run follow its instructions, its process and its sources?
+// Loupe bench — did the run follow its instructions, its process and its sources?
 //
 //   node bench/adherence.mjs <fixture-run-dir> [<dir> …] [--json out.json]
 //
@@ -15,8 +15,9 @@
 //   desktop shot (1440) · mobile shot (390) · a11y results · styles results ·
 //   page inventory · findings pass scripts/validate.mjs
 // GROUNDING (findings tied to the sources)
-//   rubric ids exist in docs/rubric.md · rubric id's axis matches the finding's
-//   axis · cited sources are listed in docs/references.md · value findings
+//   rubric ids exist in docs/rubric.md · the finding's axis is the one its
+//   rubric id belongs to (L layout · T typography · C colour · R responsive ·
+//   I intent · X complexity · D dead · S system · A a11y — scripts/validate.mjs) · cited sources are listed in docs/references.md · value findings
 //   (L, S, A1, A5) carry measurements · A-findings agree with the a11y tool's
 //   own results (no contrast/name/target claim the tool didn't see)
 import { createHash } from 'node:crypto'
@@ -30,11 +31,15 @@ const root = join(here, '..')
 const args = process.argv.slice(2)
 const jsonOut = args.includes('--json') ? args[args.indexOf('--json') + 1] : null
 const dirs = args.filter((a, i) => !a.startsWith('--') && args[i - 1] !== '--json')
+if (!dirs.length) {
+  console.error('usage: adherence.mjs <fixture-run-dir> [<dir> …] [--json out.json]')
+  process.exit(2)
+}
 
 const rubric = readFileSync(join(root, 'docs', 'rubric.md'), 'utf8')
 const RUBRIC_IDS = new Set([...rubric.matchAll(/^\|\s*([LTCRIXDSA]\d+)\s*\|/gm)].map((m) => m[1]))
 const SOURCES = [...readFileSync(join(root, 'docs', 'references.md'), 'utf8').matchAll(/https?:\/\/[^\s)|>]+/g)].map((m) => m[0].replace(/[.,]+$/, ''))
-const AXIS_OF = { L: /layout|align/i, T: /typ|hierarch/i, C: /colou?r|contrast|polish/i, R: /respons|mobile|clip/i, I: /intent|complete/i, X: /complex/i, D: /dead|behav/i, S: /system|reference|token|scale/i, A: /a11y|access|contrast|focus/i }
+const AXIS_OF = { L: 'layout', T: 'typography', C: 'colour', R: 'responsive', I: 'intent', X: 'complexity', D: 'dead', S: 'system', A: 'a11y' }
 const files = (d, re) => (existsSync(d) ? readdirSync(d, { recursive: true }).map(String).filter((f) => re.test(f)) : [])
 const sha = (p) => (existsSync(p) ? createHash('sha256').update(readFileSync(p)).digest('hex') : null)
 
@@ -75,7 +80,7 @@ for (const dir of dirs) {
   const unknown = cited.filter((f) => !RUBRIC_IDS.has(f.evidence.rubric))
   add('grounding', 'every finding cites a rubric id', cited.length === findings.length, `${cited.length}/${findings.length}`)
   add('grounding', 'cited rubric ids exist in docs/rubric.md', unknown.length === 0, unknown.map((f) => `${f.id}:${f.evidence.rubric}`).join(' '))
-  const axisMismatch = cited.filter((f) => { const re = AXIS_OF[f.evidence.rubric[0]]; return re && f.axis && !re.test(f.axis) })
+  const axisMismatch = cited.filter((f) => { const axis = AXIS_OF[f.evidence.rubric[0]]; return axis && f.axis !== axis })
   add('grounding', "rubric id's axis matches the finding's axis", axisMismatch.length === 0, axisMismatch.map((f) => `${f.id}:${f.evidence.rubric}/${f.axis}`).slice(0, 5).join(' '))
   const withSource = findings.filter((f) => f.evidence?.source)
   const offList = withSource.filter((f) => !SOURCES.some((s) => String(f.evidence.source).startsWith(s.replace(/\/$/, ''))))

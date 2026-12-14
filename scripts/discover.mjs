@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// loupe — map a repository's UI in one call (instead of a dozen Grep/Glob calls).
+// Loupe — map a repository's UI in one call (instead of a dozen Grep/Glob calls).
 //
 //   node scripts/discover.mjs [repo-dir] [--json out.json]
 //
@@ -13,6 +13,10 @@ import { existsSync, readFileSync, readdirSync, statSync, writeFileSync } from '
 import { join, relative, resolve } from 'node:path'
 
 const args = process.argv.slice(2)
+if (args.includes('--help')) {
+  console.log('usage: discover.mjs [repo-dir] [--json out.json]')
+  process.exit(0)
+}
 const out = args.includes('--json') ? args[args.indexOf('--json') + 1] : null
 const root = resolve(args.find((a, i) => !a.startsWith('--') && args[i - 1] !== '--json') ?? '.')
 const SKIP = new Set(['node_modules', '.git', 'dist', 'build', '.next', '.nuxt', '.svelte-kit', '.output', 'out', 'coverage', '.turbo', '.cache', 'vendor', 'target', '.loupe'])
@@ -88,7 +92,7 @@ const themeConfigs = files.filter((f) => /(^|\/)(tailwind\.config\.[cm]?[jt]s|th
 const tailwindV4 = css.filter((f) => /@theme\b/.test(read(f))).map(rel)
 
 // Components and docs
-const componentDirs = [...new Set(files.filter((f) => /\/(components\/ui|components\/hud|ui\/components|design-system|ds|kit)\//.test(rel(f))).map((f) => rel(f).replace(/\/[^/]+$/, '')))].slice(0, 12)
+const componentDirs = [...new Set(files.filter((f) => /\/(components\/ui|components\/common|components\/shared|ui\/components|design-system|ds|kit)\//.test(rel(f))).map((f) => rel(f).replace(/\/[^/]+$/, '')))].slice(0, 12)
 const designDocs = files.filter((f) => /(^|\/)(DESIGN|STYLEGUIDE|design[-_]?system|BRAND)[^/]*\.mdx?$/i.test(rel(f)) || /\/docs\/design[^/]*\.mdx?$/i.test(rel(f))).map(rel)
 
 const loupe = {

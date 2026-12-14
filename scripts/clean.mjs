@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// loupe — clean up what Loupe left behind.
+// Loupe — clean up what Loupe left behind.
 //
 //   node scripts/clean.mjs [.loupe] [--keep 5] [--all] [--dry-run]
 //

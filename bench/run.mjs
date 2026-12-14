@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// loupe bench — level 2 runner: let Loupe audit the fixtures, then score it.
+// Loupe bench — level 2 runner: let Loupe audit the fixtures, then score it.
 //
 //   node bench/run.mjs [--fixtures settings,dashboard,clean-form] [--model <id>] [--plugin <dir>]
 //
@@ -16,7 +16,7 @@ import { execFile, spawn } from 'node:child_process'
 import { createHash } from 'node:crypto'
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { createServer } from 'node:http'
-import { dirname, join, resolve } from 'node:path'
+import { delimiter, dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { promisify } from 'node:util'
 
@@ -43,6 +43,19 @@ const server = createServer((req, res) => {
 }).listen(serve, '127.0.0.1')
 await new Promise((r) => server.on('listening', r))
 
+// The claude executable: spawned directly when there is one on PATH (claude.exe on Windows);
+// otherwise, on Windows only, through the shell so a claude.cmd shim still runs.
+const claudeExe = (() => {
+  const names = process.platform === 'win32' ? ['claude.exe'] : ['claude']
+  for (const d of (process.env.PATH ?? '').split(delimiter)) for (const n of names) if (d && existsSync(join(d, n))) return join(d, n)
+  return null
+})()
+const quote = (a) => `"${String(a).replace(/"/g, '\\"')}"`
+const startClaude = (claudeArgs, cwd) =>
+  claudeExe
+    ? spawn(claudeExe, claudeArgs, { cwd })
+    : spawn(process.platform === 'win32' ? ['claude', ...claudeArgs.map(quote)].join(' ') : 'claude', process.platform === 'win32' ? [] : claudeArgs, { cwd, shell: process.platform === 'win32' })
+
 const cdp = join(root, 'scripts', 'cdp.mjs')
 const { stdout } = await exec('node', [cdp, '--port', String(port), 'launch', `http://127.0.0.1:${serve}/clean-form.html`, '--headless'])
 const pid = Number(stdout.match(/pid (\d+)/)?.[1])
@@ -64,11 +77,13 @@ try {
     if (model) claudeArgs.push('--model', model)
     console.log(`→ ${fixture}: running Loupe…`)
     const r = await new Promise((done) => {
-      const child = spawn('claude', claudeArgs, { cwd: dir })
+      const child = startClaude(claudeArgs, dir)
       let out = ''
-      child.stdout.on('data', (d) => (out += d))
+      child.stdout?.on('data', (d) => (out += d))
+      child.on('error', (e) => done({ code: -1, out, error: `could not start claude: ${e.message}` }))
       child.on('close', (code) => done({ code, out }))
     })
+    if (r.error) console.error(`  ${r.error}`)
     // stream-json: one event per line — keep the final result and a log of every tool call
     let meta = {}
     const toolLog = []

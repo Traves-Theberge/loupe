@@ -10,7 +10,7 @@ The critique is only as good as its yardstick. This stage writes the yardstick d
 
 ## 1. Read the declared system (code and docs)
 
-Start from `scripts/discover.mjs` (token sources ranked by custom-property count, Tailwind `@theme` files, theme configs, component folders, design docs). Then look, in this order, and record where each fact came from (for the token file *format*, see designtokens.org in `docs/references.md`):
+Start from `node "${CLAUDE_PLUGIN_ROOT}/scripts/discover.mjs" .` (token sources ranked by custom-property count, Tailwind `@theme` files, theme configs, component folders, design docs). Then look, in this order, and record where each fact came from (for the token file *format*, see designtokens.org in `docs/references.md`):
 
 - **Design docs** — the profile's `designDoc`, `DESIGN.md`, `docs/design*`, `STYLEGUIDE*`, Storybook docs (`*.mdx`). Extract every *rule* ("one primary button per group", "labels in sentence case", "never colour as the only signal") verbatim with its source line.
 - **Tokens** — CSS custom properties (`:root`, `@theme`, `[data-theme]`), `tailwind.config.*` (`theme.extend`), `theme.ts`/`tokens.json`/Style Dictionary output, CSS-in-JS theme objects. Capture: colour *roles* (background, surface, text, muted, border, accent, danger, success, warning) with values per theme; the spacing scale; radii; type scale (size / line-height / weight); shadows; motion durations and easings; breakpoints.
@@ -37,7 +37,7 @@ Write **`.loupe/system.json`** (machine-readable — `cdp.mjs styles --tokens` r
 ```json
 {
   "updated": "2026-12-14",
-  "sources": ["web/DESIGN.md", "web/src/index.css", "web/src/components/hud/form.tsx"],
+  "sources": ["DESIGN.md", "src/styles/tokens.css", "src/components/ui/button.tsx"],
   "colors": ["#0b0f17", "#e8ebf2", "#8b93a7", "#22d3ee"],
   "roles": { "text": "#e8ebf2", "muted": "#8b93a7", "accent": "#22d3ee", "danger": "#ef4444" },
   "spacing": [0, 2, 4, 6, 8, 12, 16, 20, 24, 28, 32, 40, 48],
@@ -45,8 +45,8 @@ Write **`.loupe/system.json`** (machine-readable — `cdp.mjs styles --tokens` r
   "fontSizes": [11, 12, 12.5, 13, 14, 16, 20],
   "weights": [400, 500, 600, 700],
   "shadows": ["0 8px 24px rgba(0,0,0,.35)"],
-  "components": { "Button": ["accent", "ghost", "danger"], "EditorShell": [], "Field": [] },
-  "rules": [{ "rule": "One solid button per group", "source": "web/DESIGN.md:319" }]
+  "components": { "Button": ["primary", "ghost", "danger"], "Dialog": [], "Field": [] },
+  "rules": [{ "rule": "One solid button per group", "source": "DESIGN.md:42" }]
 }
 ```
 

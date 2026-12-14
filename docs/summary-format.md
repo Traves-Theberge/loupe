@@ -7,10 +7,10 @@ Everything Loupe tells the user in chat uses one of the templates below, in this
 **Finding line** — always exactly this shape, one per line:
 
 ```
-F3 · high · A3 · Settings › Keys — Clear deletes the key in one click with no confirm
+F3 · high · D7 · Settings › Keys — Clear deletes the key in one click with no confirm
 ```
 
-`<id> · <severity> · <rubric id> · <screen> — <what's wrong, one sentence>`. Severity words are `high`, `medium`, `low` — never icons alone. When a fix status matters, append ` → fixed` / ` → still open` / ` → won't fix (<why>)`.
+`<id> · <severity> · <rubric id> · <screen> — <what's wrong, one sentence>`, where `<screen>` is `Screen › section` (always `›` between a screen and its part). Severity words are `high`, `medium`, `low` — never icons alone. When a fix status matters, append ` → fixed` / ` → still open` / ` → won't fix (<why>)`.
 
 **Where to look** — always the first block after the headline:
 
@@ -21,7 +21,7 @@ Report: file:///…/.loupe/runs/<run>/report.html
 
 If no browser can open: `No browser here — open the report file above, or the paths below.`
 
-**Image paths** — absolute, in backticks, one per line, labelled by screen and width: `` Settings · Safety (1440) — `C:\…\marked\settings-safety-1440.png` ``. Only for the screens the summary talks about.
+**Image paths** — absolute, in backticks, one per line, labelled by screen and width: `` Settings › Safety (1440) — `C:\…\marked\settings-safety-1440.png` ``. Only for the screens the summary talks about.
 
 **Counts** — `<n> high · <n> medium · <n> low` (zeros included).
 
@@ -144,7 +144,7 @@ Hi <name(s) or @handles>,
 
 Loupe <audited | polished | redesigned> <screens> <today / on date> <at <user>'s request>. <one line on why>.
 
-**Changed** (following <the patterns it copied — e.g. EditorShell, cn, kebab-case files>)
+**Changed** (following <the patterns it copied — e.g. the shared Dialog component, the class helper, kebab-case files>)
 - `<file>` — <what and why, one line>
 …
 
@@ -163,7 +163,7 @@ Reply inline (1a, 2b…) or in the PR — Loupe reads the answers into `.loupe/d
 
 ## Questions (Elicit)
 
-Every question starts with where to look and names findings by id: *"In the Loupe tab (Settings · Safety): F1–F4 are spacing, F7 is a dead button. Which should I fix?"* Options name the ids they cover. Recommended option first, marked "(Recommended)".
+Every question starts with where to look and names findings by id: *"In the Loupe tab (Settings › Safety): F1–F4 are spacing, F7 is a dead button. Which should I fix?"* Options name the ids they cover. Recommended option first, marked "(Recommended)".
 
 ## The worker's report (agent → main session)
 

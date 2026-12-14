@@ -1,35 +1,48 @@
 #!/usr/bin/env node
-// loupe — who knows this code: the prime developers for a set of paths.
+// Loupe — who knows this code: the prime developers for a set of paths.
 //
-//   node scripts/owners.mjs <path> [<path> …] [--since "12 months ago"] [--repo .]
+//   node scripts/owners.mjs <path> [<path> …] [--since "12 months ago"] [--repo .] [--json out.json]
 //
 // For the files Loupe touched or reviewed: CODEOWNERS entries that match, then
 // git history — authors ranked by commits and by lines changed in those paths
 // over the window, with their most recent commit. These are the people a
 // handoff is addressed to and whose conventions win. Prints names and GitHub
-// handles only (from CODEOWNERS or a users.noreply address) — never emails.
-// Read-only; needs git.
+// handles only (from CODEOWNERS or a users.noreply address) — never emails;
+// email owners in CODEOWNERS are left out. --json also writes the result to a
+// file (UTF-8, so no shell redirect is needed). Read-only; needs git.
 import { execFileSync } from 'node:child_process'
-import { existsSync, readFileSync } from 'node:fs'
+import { existsSync, readFileSync, writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 
 const args = process.argv.slice(2)
+const usage = 'usage: owners.mjs <path> [...] [--since "12 months ago"] [--repo .] [--json out.json]'
+if (args.includes('--help')) {
+  console.log(usage)
+  process.exit(0)
+}
 const opt = (n, d) => (args.includes(`--${n}`) ? args[args.indexOf(`--${n}`) + 1] : d)
 const since = opt('since', '12 months ago')
 const repo = resolve(opt('repo', '.'))
+const jsonOut = opt('json', null)
 const paths = args.filter((a, i) => !a.startsWith('--') && !(args[i - 1] ?? '').startsWith('--'))
 if (!paths.length) {
-  console.error('usage: owners.mjs <path> [...] [--since "12 months ago"] [--repo .]')
+  console.error(usage)
   process.exit(2)
 }
+let gitMissing = false
 const git = (...a) => {
-  try { return execFileSync('git', ['-C', repo, ...a], { encoding: 'utf8', maxBuffer: 1 << 26 }) } catch { return '' }
+  try {
+    return execFileSync('git', ['-C', repo, ...a], { encoding: 'utf8', maxBuffer: 1 << 26, stdio: ['ignore', 'pipe', 'ignore'] })
+  } catch (e) {
+    if (e.code === 'ENOENT') gitMissing = true
+    return ''
+  }
 }
 
 // CODEOWNERS — last matching rule wins, like GitHub
 const coFile = ['.github/CODEOWNERS', 'CODEOWNERS', 'docs/CODEOWNERS'].map((p) => join(repo, p)).find(existsSync)
 const rules = coFile
-  ? readFileSync(coFile, 'utf8').split(/\r?\n/).map((l) => l.trim()).filter((l) => l && !l.startsWith('#')).map((l) => { const [pat, ...owners] = l.split(/\s+/); return { pat, owners } })
+  ? readFileSync(coFile, 'utf8').split(/\r?\n/).map((l) => l.trim()).filter((l) => l && !l.startsWith('#')).map((l) => { const [pat, ...owners] = l.split(/\s+/); return { pat, owners: owners.filter((o) => !o.includes('@') || o.startsWith('@')) } })
   : []
 const glob = (pat) => new RegExp('^' + (pat.startsWith('/') ? '' : '(.*/)?') + pat.replace(/^\//, '').replace(/[.+^${}()|[\]\\]/g, '\\$&').replace(/\*\*/g, '§').replace(/\*/g, '[^/]*').replace(/§/g, '.*') + (pat.endsWith('/') ? '.*' : '(/.*)?') + '$')
 const codeowners = {}
@@ -63,6 +76,8 @@ const out = {
   codeowners,
   prime: ranked.slice(0, 3).map(({ name, handle, commits, lines, last }) => ({ name, handle, commits, lines, last })),
   others: ranked.slice(3, 8).map(({ name, handle, commits, last }) => ({ name, handle, commits, last })),
-  note: ranked.length ? undefined : 'no history in this window — widen --since, or the paths are new',
+  note: gitMissing ? 'git not available — install git or put it on PATH; CODEOWNERS only' : ranked.length ? undefined : 'no history in this window — widen --since, or the paths are new',
 }
-console.log(JSON.stringify(out, null, 2))
+const json = JSON.stringify(out, null, 2)
+if (jsonOut) writeFileSync(jsonOut, json)
+console.log(json)

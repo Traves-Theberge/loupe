@@ -1,7 +1,7 @@
 #!/usr/bin/env node
-// loupe bench — level 2: how good was a run's critique?
+// Loupe bench — level 2: how good was a run's critique?
 //
-//   node bench/score.mjs <findings.json> [<findings.json> …] [--json out.json]
+//   node bench/score.mjs <findings.json> [<findings.json> …] [--json out.json] [--no-history]
 //
 // Scores Loupe's findings for the benchmark fixtures against their answer keys
 // (bench/fixtures/*.truth.json, matched by `screen`):
@@ -11,10 +11,12 @@
 //                                                 one of the defect's target words)
 //   severity    matched findings with the right severity
 //   cited       findings with a rubric id in evidence.rubric
-//   format      findings with every required field, a valid severity and the
-//               standard id shape
+//   format      findings with every required field, a valid severity, the
+//               standard id shape and one of the nine axes (the same list as
+//               scripts/validate.mjs)
 //   control     high/medium findings on the clean page (should be 0)
-// Prints a scorecard per fixture and overall, appends to bench/history.jsonl.
+// Prints a scorecard per fixture and overall, and appends it to
+// bench/history.jsonl unless --no-history (for re-scoring old runs).
 import { appendFileSync, readFileSync, readdirSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -22,9 +24,10 @@ import { fileURLToPath } from 'node:url'
 const here = dirname(fileURLToPath(import.meta.url))
 const args = process.argv.slice(2)
 const jsonOut = args.includes('--json') ? args[args.indexOf('--json') + 1] : null
+const history = !args.includes('--no-history')
 const files = args.filter((a, i) => a.endsWith('.json') && args[i - 1] !== '--json')
 if (!files.length) {
-  console.error('usage: score.mjs <findings.json> [...] [--json out.json]')
+  console.error('usage: score.mjs <findings.json> [...] [--json out.json] [--no-history]')
   process.exit(2)
 }
 
@@ -37,6 +40,7 @@ const truths = Object.fromEntries(
 
 const REQUIRED = ['id', 'screen', 'axis', 'severity', 'title', 'fix']
 const SEV = ['high', 'medium', 'low']
+const AXES = ['layout', 'typography', 'colour', 'responsive', 'intent', 'complexity', 'dead', 'system', 'a11y']
 const letter = (r) => String(r ?? '').trim().charAt(0).toUpperCase()
 
 const all = files.flatMap((f) => JSON.parse(readFileSync(f, 'utf8')).findings ?? [])
@@ -59,7 +63,7 @@ for (const [screen, truth] of Object.entries(truths)) {
       if (d.severity === f.severity) sevOk++
     } else extra.push(f)
     if (rub) cited++
-    if (REQUIRED.every((k) => f[k]) && SEV.includes(f.severity) && /^F\d+$/.test(f.id)) formatted++
+    if (REQUIRED.every((k) => f[k]) && SEV.includes(f.severity) && /^F\d+$/.test(f.id) && AXES.includes(f.axis)) formatted++
   }
   if (truth.control) controlNoise += extra.filter((f) => f.severity !== 'low').length
   tp += matched.length
@@ -96,4 +100,4 @@ for (const [s, r] of Object.entries(perScreen)) {
   if (r.extra.length) console.log('  unmatched: ' + r.extra.slice(0, 8).join(' | '))
 }
 if (jsonOut) writeFileSync(jsonOut, JSON.stringify(card, null, 2))
-appendFileSync(join(here, 'history.jsonl'), JSON.stringify({ at: card.at, level: 'agent', recall, precision, f1, severity: card.severity, cited: card.cited, format: card.format, controlNoise }) + '\n')
+if (history) appendFileSync(join(here, 'history.jsonl'), JSON.stringify({ at: card.at, level: 'agent', recall, precision, f1, severity: card.severity, cited: card.cited, format: card.format, controlNoise }) + '\n')
