@@ -1,6 +1,6 @@
 ---
 name: improve
-description: Improve the Loupe plugin itself, recursively and measurably — benchmark it, find the weakest area (missed defect types, false positives, format slips, slow or costly steps, tool gaps), change the skill, rubric, tool or prompt responsible, re-benchmark, and keep the change only if the score improves with no regression. Use when working on Loupe and asked to make it better, optimise it, or fix what the benchmark shows.
+description: Improve the Loupe plugin itself, recursively and measurably — benchmark it, find the weakest area (missed defect types, false positives, format slips, slow or costly steps, tool gaps), change the skill, rubric, tool or prompt responsible, re-benchmark, and keep the change only if the score improves with no regression. Use when working on Loupe and asked to make it better, optimise it, or fix what the benchmark shows. Triggers — "improve Loupe", "make Loupe better at accessibility", "fix what the bench shows".
 argument-hint: "[focus — e.g. recall on accessibility, fewer false positives, cost] [--rounds 3]"
 ---
 

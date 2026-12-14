@@ -2,9 +2,9 @@
 
 The checks behind the nine axes. Every finding cites one rule id here (`evidence.rubric`) **in addition to** any project rule or reference trait — the project's own design system always outranks this rubric where they disagree.
 
-Each check says what to look for, the threshold where one exists, and how to measure it (`cdp` = `scripts/cdp.mjs`). The authoritative source for each family of checks is in [`references.md`](references.md) — read it when a threshold or behaviour is in doubt, and cite it as `evidence.source`.
+Each check says what to look for, the threshold where one exists, and how to measure it (`cdp` = `scripts/cdp.mjs`; `components`, `health` and `scroll` are the scripts of those names; the files they write are listed in [`pipeline.md`](pipeline.md)). Judge the whole screen: the first view, every scroll capture (`shots/<screen-id>-scroll-*`) and every component state (`states/`). The authoritative source for each family of checks is in [`references.md`](references.md) — read it when a threshold or behaviour is in doubt, and cite it as `evidence.source`.
 
-**The nine axes.** A finding's `axis` is the one its rubric id belongs to — exactly these values (`scripts/validate.mjs` checks them):
+**The nine axes.** A finding's `axis` is the one its rubric id belongs to — exactly these nine strings, nothing else (`accessibility`, `color`, `type` are rejected by `scripts/validate.mjs`):
 
 | Prefix | `axis` | Family |
 | --- | --- | --- |
@@ -58,7 +58,7 @@ Each check says what to look for, the threshold where one exists, and how to mea
 | C4 | Disabled looks disabled — quietly | disabled controls are clearly inert but not heavy grey blocks; never the most prominent thing | L |
 | C5 | Depth is consistent | one elevation scale; shadows and borders not both doing the same job | L |
 | C6 | Borders earn their place | no box inside a box inside a box; separation by space first, hairlines second, boxes last | M |
-| C7 | States are designed | hover, focus, active, selected and error states exist and differ visibly | M |
+| C7 | States are designed | hover, focus, active, selected and error states exist and differ visibly; `states/<screen-id>-<component>.json` → `noVisibleChange` containing `hover` (or `active`) on an interactive component is a C7 finding | M |
 
 ## R · Responsiveness & clipping
 
@@ -76,7 +76,7 @@ Each check says what to look for, the threshold where one exists, and how to mea
 | --- | --- | --- | --- |
 | I1 | Does what was asked | the user's request and the brief's task and feel are met on every screen in scope | H |
 | I2 | Honours decisions | nothing in `.loupe/decisions.json` or the brief's constraints is contradicted | H |
-| I3 | Every state is designed | empty, loading, error, long content, many items — each looks intentional | M |
+| I3 | Every state is designed | empty, loading, error, disabled, long content, many items — each looks intentional; from `components.json` → `states` (Storybook or safely triggered) and `notSeen` | M |
 | I4 | Copy is accurate | labels and help describe what the UI actually does (verify by clicking) | M |
 | I5 | Feedback after actions | saving, errors and success are announced near where they happened | M |
 
@@ -100,8 +100,9 @@ Each check says what to look for, the threshold where one exists, and how to mea
 | D3 | Counts are right | badges and "N of M" match the content | M |
 | D4 | No impossible states | two contradictory messages at once; a filter on a list that has no filter | M |
 | D5 | Affordances are honest | hover/pointer styling only on things that can be used; inert things don't look clickable | L |
-| D6 | No console errors | `cdp errors` clean after load and after each interaction | M |
+| D6 | No console errors | `health-<screen-id>.json` → `consoleErrors` (or `cdp errors`) clean after load and after each interaction | M |
 | D7 | Destructive actions are guarded | delete/clear/reset confirm, or offer undo | H |
+| D8 | What's behind the UI is broken | `health-<screen-id>.json` → `failed` (HTTP 4xx/5xx, network errors, blocked by CORS / CSP / mixed content), `sockets` (WebSocket or EventSource failed or dropped) or `exceptions` (uncaught, unhandled rejections) while loading or using the screen; name the request or error and what the user did. One finding per distinct cause, with a count | H |
 
 ## S · System & reference fit
 
@@ -126,7 +127,7 @@ Measured with `cdp a11y` — run it on every screen in **a11y** mode and on prim
 | A4 | Images have alt text (empty `alt=""` if decorative) | 1.1.1 | `a11y.alt` | M |
 | A5 | Targets ≥ 24×24px (or spaced) | 2.5.8 | `a11y.targets` | M |
 | A6 | Keyboard reaches everything, in a sensible order | 2.1.1, 2.4.3 | `a11y.focus.order` — compare with visual order | H |
-| A7 | Focus is always visible | 2.4.7 | `a11y.focus.invisible` | H |
+| A7 | Focus is always visible | 2.4.7 | `a11y.focus.invisible`; `states/<screen-id>-<component>.json` → `noVisibleChange` containing `focus-visible` | H |
 | A8 | Focus never lands off-screen or behind overlays | 2.4.11 | `a11y.focus.offscreen` | M |
 | A9 | Structure: one h1, no skipped levels, a `main` landmark | 1.3.1 | `a11y.structure` | L |
 | A10 | Page language set; ids unique | 3.1.1 (unique ids: best practice — they break `label for` and ARIA references; 4.1.1 Parsing was removed in 2.2) | `a11y.structure` | L |

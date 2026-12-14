@@ -1,16 +1,20 @@
 ---
 name: stage-handoff
-description: Loupe's handoff step. Write a message to the prime developers of the code a run touched — who they are from CODEOWNERS and git history, what Loupe found and changed, where to see it, and pointed questions about the decisions only they can make (design intent, convention conflicts, trade-offs, anything flagged needsDecision). Writes handoff.md; never sends it.
+description: Loupe stage 7 — Handoff. Write a message to the prime developers of the code a run touched — who they are from CODEOWNERS and git history, what Loupe found and changed, where to see it, and pointed questions about the decisions only they can make (design intent, convention conflicts, trade-offs, anything flagged needsDecision). Writes handoff.md; never sends it.
 user-invocable: false
 ---
 
 # Handoff
 
+Contract: `${CLAUDE_PLUGIN_ROOT}/docs/pipeline.md` §7. Inputs: `changes.json`, `findings.json` (`needsDecision`, what was left), `decisions.json`, `owners.json`, the report and `marked/` paths.
+
+**Start.** Set `run.json` → `stage: "handoff"`, this step `running` (appended to `steps` when called on its own through `/loupe:handoff`). Show the progress line with ` · next: how to deliver it`.
+
 Loupe is a visitor in someone's codebase. When a run changes UI code — or finds things it shouldn't decide alone — the people who own that code get a short, specific note.
 
 ## 1. Who
 
-`node "${CLAUDE_PLUGIN_ROOT}/scripts/owners.mjs" <files touched or reviewed> --repo .` → CODEOWNERS for those paths, then the **prime developers** by recent commits and lines changed. Address the CODEOWNERS first, else the top one or two prime developers. Use names and GitHub handles only — never put an email address in the message.
+Read `<run>/owners.json`; if it is missing or the changed files in `changes.json` aren't covered, run `node "${CLAUDE_PLUGIN_ROOT}/scripts/owners.mjs" <changed files> --repo . --json <run>/owners.json` → CODEOWNERS for those paths, then the **prime developers** by recent commits and lines changed. Address the CODEOWNERS first, else the top one or two prime developers. Use names and GitHub handles only — never put an email address in the message.
 
 ## 2. What to ask — pointed, answerable, few
 
@@ -30,3 +34,7 @@ Write `<run>/handoff.md` in the format in `${CLAUDE_PLUGIN_ROOT}/docs/summary-fo
 ## 4. Deliver — only as the user says
 
 Show the user the message and the recipients. Then ask how it should go: leave it as a file, paste it into a pull request / issue (`gh` — only with the user's explicit yes, since that publishes it), or copy into chat for them to send. Never post, email or message anyone on your own.
+
+## Done
+
+`handoff.md` exists and the user has said how to deliver it. Set this step `done` (note: `to @owner · 3 questions`) and `run.json` → `stage: "done"`.

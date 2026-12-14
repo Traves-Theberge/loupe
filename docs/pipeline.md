@@ -1,0 +1,297 @@
+# The Loupe pipeline — stage contract
+
+Every stage reads exactly what the stage before it wrote, and writes exactly what the stage after it reads. This page is the contract; the stage skills, `docs/summary-format.md`, `docs/rubric.md`, `agents/worker.md` and the scripts follow it. Where a skill and this page disagree, this page wins and the skill is the bug.
+
+## Conventions
+
+**Command aliases** — run from the project root (the profile `.claude/loupe.json` supplies `cdp.port` and `cdp.page`; pass `--port` / `--page` only to override):
+
+| Alias | Command |
+| --- | --- |
+| `cdp` | `node "${CLAUDE_PLUGIN_ROOT}/scripts/cdp.mjs"` |
+| `components` | `node "${CLAUDE_PLUGIN_ROOT}/scripts/components.mjs"` |
+| `health` | `node "${CLAUDE_PLUGIN_ROOT}/scripts/health.mjs"` |
+| `scroll` | `node "${CLAUDE_PLUGIN_ROOT}/scripts/scroll.mjs"` |
+| `validate` | `node "${CLAUDE_PLUGIN_ROOT}/scripts/validate.mjs"` |
+| `report` | `node "${CLAUDE_PLUGIN_ROOT}/scripts/report.mjs"` |
+| `gallery` | `node "${CLAUDE_PLUGIN_ROOT}/scripts/gallery.mjs"` |
+
+**Names.**
+
+- `<run>` — `.loupe/runs/<YYYYMMDD-HHMM>-<slug>/`. The run id is the folder name.
+- `<screen-id>` — kebab-case, screen plus state: `settings-safety`, `editor-create-empty`. Every per-screen file uses it — never a bare screen name.
+- `<width>` — the viewport width: `1440` (desktop) and `390` (mobile) unless the profile's `viewports` say otherwise.
+- `<component>` — the component's name in kebab-case (`Button` → `button`, `FormSection` → `form-section`).
+- `<state>` — `default`, `hover`, `focus`, `focus-visible`, `active` (forced by `components states`), or a prop-driven state: `disabled`, `loading`, `error`, `empty`, `selected`, `long`.
+
+**The axis list.** A finding's `axis` is exactly one of these nine strings, the one its rubric id's prefix belongs to — nothing else (not `accessibility`, not `color`, not `type`):
+
+| Prefix | `axis` |
+| --- | --- |
+| L | `layout` |
+| T | `typography` |
+| C | `colour` |
+| R | `responsive` |
+| I | `intent` |
+| X | `complexity` |
+| D | `dead` |
+| S | `system` |
+| A | `a11y` |
+
+## The run folder
+
+```
+.loupe/runs/<run>/
+  run.json                                  the plan and progress (below)                — look, every stage
+  scope.md                                  the screens and states to capture (checklist) — discover → review
+  discover.json · conventions.json · owners.json   repo map, house style, prime developers — discover
+  shots/<screen-id>-<width>.png             first view at each width                     — review
+  shots/<screen-id>-scroll-<width>-<area>-<n>.png  every scroll position of every area    — review
+  shots/<screen-id>-c<N>-<width>.png        re-capture after fix cycle N                 — fix
+  health-<screen-id>-c<N>.json              health after fix cycle N                     — fix
+  scroll-<screen-id>-<width>.json           scrollable areas and what they hide          — review
+  inventory-<screen-id>.json                controls, forms, dialogs, tabs, suspicious   — review
+  components-<screen-id>.json               every component instance on screen           — review
+  states/<screen-id>-<component>-<state>.png  each state of each interactive component  — review
+  states/<screen-id>-<component>.json       style changes per forced state               — review
+  components.json                           run-level component index, states seen       — review
+  styles-<screen-id>.json                   values in use, off-scale values              — review
+  a11y-<screen-id>.json                     measured accessibility                       — review
+  health-<screen-id>.json                   failed requests, sockets, exceptions         — review
+  notes.md                                  first impressions and measurements per screen — review
+  findings.json                             the findings (validated)                     — critique, elicit, fix
+  marked/<screen-id>-<width>[-s<n>].png     findings drawn on the screen                 — critique (mark)
+  report.html                               the run, browsable                           — summary, fix
+  decisions.json                            what the user approved, declined, chose      — elicit
+  changes.json                              files changed, cycles, checks                — fix
+  handoff.md                                the note to the code's owners                — handoff
+```
+
+## `run.json`
+
+Created by the front door (`loupe:look`, or a mode call through it) the moment the mode is known — before onboarding — so the gallery can show the plan from the first second. Every stage updates `stage` and its own `steps` entry; nothing else rewrites another stage's fields.
+
+```json
+{
+  "run": "20261214-0130-settings",
+  "created": "2026-12-14T01:30:00",
+  "mode": "audit",
+  "request": "the user's words, verbatim",
+  "autonomous": false,
+  "instructions": "only the editors; ignore the chat",
+  "references": [{ "slug": "linear-settings", "path": ".loupe/references/linear-settings", "for": ["settings-safety"], "keep": true }],
+  "url": "http://localhost:5173",
+  "viewports": { "desktop": "1440x900", "mobile": "390x844" },
+  "previous": "20261213-2210-settings",
+  "stage": "review",
+  "steps": [
+    { "name": "discover", "status": "done", "note": "4 screens · 9 states" },
+    { "name": "review", "status": "running", "note": "2 of 4 screens" },
+    { "name": "critique", "status": "pending", "note": "" },
+    { "name": "summary", "status": "pending", "note": "" },
+    { "name": "elicit", "status": "pending", "note": "you choose what to fix" }
+  ],
+  "tips": ["review.watch"],
+  "updated": "2026-12-14T01:34:12"
+}
+```
+
+| Field | Written by | Meaning |
+| --- | --- | --- |
+| `run`, `created`, `mode`, `request`, `autonomous` | look | identity of the run; `autonomous` true for "just do it" or non-interactive runs |
+| `stage` | each stage, on entry | the step `name` now running; `"done"` when the flow ends |
+| `steps` | look (the plan); each stage (its own entry) | ordered list of `{ name, status, note }`; `status` is `pending` · `running` · `done` · `skipped`; `note` is one short phrase (counts, cycle, why skipped) |
+| `instructions`, `references`, `url`, `viewports`, `previous` | discover | this run's own words (override the brief), references for this run (`keep`: also saved to the brief), where the app is, the sizes, the run verify compares with (verify only, else omitted) |
+| `tips` | any stage that shows a tip | ids of tips already shown (see `summary-format.md` §0) |
+| `updated` | every write | ISO time of the last write |
+
+Step names are exactly the stage names: `onboard`, `discover`, `review`, `critique`, `summary`, `elicit`, `fix`, `handoff`. When several workers run in parallel, only the main session writes `run.json`.
+
+## Modes and their steps
+
+The front door writes this list as `steps`, all `pending`. `onboard` is prepended when `.loupe/brief.json` doesn't exist. The progress line's `n/m` is the step's position in this list.
+
+| Mode | `steps` |
+| --- | --- |
+| discover | discover · summary |
+| audit · a11y | discover · review · critique · summary · elicit |
+| polish · redesign | discover · review · critique · summary · elicit · fix · handoff |
+| fix | discover · review · fix · handoff |
+| verify | discover · review · critique · summary |
+| handoff | handoff — appended to the newest run's `steps` (or the named run's) |
+| ground | no run folder — `ground-system` and/or `ground-references`, then a digest |
+
+`handoff` is set `skipped` (note: "no code changed") when Fix changed no files and no finding is `needsDecision`. `elicit` is set `skipped` (note: "autonomous") in autonomous runs.
+
+## Hand-offs at a glance
+
+| From | Writes | Read by |
+| --- | --- | --- |
+| look | `run.json` (identity, plan) | every stage |
+| onboard | `.loupe/brief.json`, `.claude/loupe.json`, `.loupe/system.*`, `.loupe/references/`, `.loupe/decisions.json` | discover |
+| discover | `run.json` (+ instructions, references, url, viewports, previous), `scope.md`, `discover.json`, `conventions.json`, `owners.json` | review, fix, handoff |
+| review | `shots/`, `scroll-*`, `inventory-*`, `components-*`, `states/`, `components.json`, `styles-*`, `a11y-*`, `health-*`, `notes.md` | critique, explain |
+| critique | `findings.json` (status `open`), `marked/` | summary, explain |
+| summary | `report.html`, the gallery, the chat summary | elicit |
+| elicit | `findings.json` (status `approved` / `declined`), `decisions.json`, `.loupe/decisions.json` | fix |
+| fix | source edits, `shots/*-c<N>-*`, `findings.json` (status `fixed` / `wontfix`), `changes.json`, `report.html` | handoff |
+| handoff | `handoff.md` | the user |
+
+---
+
+## 0 · Onboard — `loupe:stage-onboard`
+
+- **Purpose.** First run in a project: learn the task, screens, feel, references and constraints once, so every later run starts informed.
+- **Inputs.** `package.json`; the design doc and tokens (via `discover.mjs`); the router; one desktop shot of the main screen if reachable; the user's answers. Existing `.claude/loupe.json` if any.
+- **Outputs.**
+  - `.loupe/brief.json` — `created`, `task[]` (modes), `screens[]`, `feel[]`, `bugs`, `references[]` (slugs), `constraints[]`, `inferred` (true when nothing was asked).
+  - `.claude/loupe.json` — from `templates/loupe.json`: `url`, `cdp`, `start`, `build`, `verify`, `designDoc`, `components`, `system`, `references`, `routes`, `viewports`, `safety`, `cycles`.
+  - `.loupe/system.json` and `system.md` (via ground-system), `.loupe/references/<slug>/` (via ground-references), `.loupe/decisions.json` (constraints as rules).
+  - `run.json` → `onboard` step `done` (only inside a run).
+- **Tools.** Read, Glob, Grep, AskUserQuestion; `node "${CLAUDE_PLUGIN_ROOT}/scripts/discover.mjs" .`; `cdp launch <url>`; `cdp shot <file> 1440x900`; `gallery .loupe` (references at `/refs`).
+- **Done when.** `brief.json` exists and parses; the profile has `url` and `cdp`; the system model exists; each chosen reference has a `ref.json` with `borrow` and `avoid`.
+- **Shown to the user.** The progress line; one round of at most four questions; the onboarding recap (`summary-format.md` §5).
+
+## 1 · Discover — `loupe:stage-discover`
+
+- **Purpose.** Stage the run: this run's instructions and references, the yardsticks, the repo, the live app, and the exact list of screens and states to capture.
+- **Inputs.** `run.json` (mode, request); `.claude/loupe.json`; `.loupe/brief.json`; `.loupe/system.json`; `.loupe/references/*/ref.json`; `.loupe/decisions.json`; the previous run's `findings.json` (verify).
+- **Outputs.**
+  - `run.json` → `instructions`, `references`, `url`, `viewports`, `previous` (verify).
+  - `scope.md` — one checklist line per screen-id, the only list Review works from:
+    `- [ ] <screen-id> · <Screen › part> · <route> · <how to reach: cdp click "text=…"> · primary` (`primary` marks screens that get `a11y` in an audit).
+  - `discover.json`, `conventions.json`, `owners.json`.
+- **Tools.**
+  `node "${CLAUDE_PLUGIN_ROOT}/scripts/discover.mjs" . --json <run>/discover.json` ·
+  `node "${CLAUDE_PLUGIN_ROOT}/scripts/patterns.mjs" conventions . --json <run>/conventions.json` ·
+  `node "${CLAUDE_PLUGIN_ROOT}/scripts/owners.mjs" <source files> --repo . --json <run>/owners.json` ·
+  `cdp pages` · `cdp launch <url>` · `loupe:ground-system` (missing or stale model) · `loupe:ground-references` (attached references) · `docs/frameworks.md`.
+- **Done when.** The app answers on the DevTools port; every scope line has a route and a way to reach it; `run.json` has `url` and `viewports`.
+- **Shown to the user.** The progress line, then the staging plan (`summary-format.md` §1). If the app isn't running or scope is unclear, the one thing needed instead.
+
+## 2 · Review — `loupe:stage-review`
+
+- **Purpose.** Gather every piece of evidence the critique will judge: every screen and state, every scroll position, every component state, and whether what's behind the UI works.
+- **Inputs.** `scope.md`; `run.json` → `viewports`; `.loupe/system.json`; the profile's `safety`.
+- **Outputs (per screen-id in scope).**
+  - `shots/<screen-id>-<width>.png` at both widths.
+  - `scroll-<screen-id>-<width>.json` and, when any area hides content, `shots/<screen-id>-scroll-<width>-<area>-<n>.png`.
+  - `inventory-<screen-id>.json`, `styles-<screen-id>.json`, `components-<screen-id>.json`.
+  - `states/<screen-id>-<component>-<state>.png` and `states/<screen-id>-<component>.json` — one representative instance per interactive component type.
+  - `health-<screen-id>.json`.
+  - `a11y-<screen-id>.json` — `primary` screens in audit; every screen in a11y mode.
+  - `notes.md` — `## <screen-id>`: first impression, what was measured (`cdp measure` / `cdp overflow` output in one line each), states that could not be reached and why.
+  - `components.json` — the run's component index:
+    ```json
+    { "Button": { "file": "src/components/ui/button.tsx", "screens": ["settings-keys"], "selector": "[data-slot=button]",
+        "states": { "hover": { "shot": "states/settings-keys-button-hover.png", "changes": true },
+                    "focus-visible": { "shot": "states/settings-keys-button-focus-visible.png", "changes": false },
+                    "disabled": { "shot": "states/settings-keys-button-disabled.png", "source": "storybook" } },
+        "notSeen": ["loading"] } }
+    ```
+  - `scope.md` lines ticked `- [x]`.
+- **Tools.**
+  `cdp nav <url|#hash>` · `cdp wait "<js>"` · `cdp click "text=<label>"` ·
+  `cdp shot <run>/shots/<screen-id>-1440.png 1440x900` · `cdp shot <run>/shots/<screen-id>-390.png 390x844` ·
+  `scroll --viewport 1440x900 list > <run>/scroll-<screen-id>-1440.json` (and `390x844`) ·
+  `scroll --viewport <WxH> capture <run>/shots/<screen-id>-scroll-<width>` ·
+  `cdp inventory <run>/inventory-<screen-id>.json` ·
+  `components map <run>/components-<screen-id>.json --repo .` ·
+  `components states "<selector>" <run>/states/<screen-id>-<component> > <run>/states/<screen-id>-<component>.json` ·
+  `health <run>/health-<screen-id>.json --reload --seconds 6` (a screen reached by navigation) — or, for a state reached by a click, `health <run>/health-<screen-id>.json --seconds 6` started in the background, then the `cdp click` that opens it ·
+  `cdp styles <run>/styles-<screen-id>.json --tokens .loupe/system.json` ·
+  `cdp a11y <run>/a11y-<screen-id>.json` · `cdp measure <sel> …` · `cdp --viewport 390x844 overflow` · `cdp shot <file> --clip <sel>`.
+- **Done when.** Every scope line is ticked or has a reason in `notes.md`; every screen-id has both widths, a `scroll-*` file per width (and scroll shots wherever anything was hidden), `inventory`, `components`, `styles` and `health` files; every interactive component type on screen has a `states/*.json`; every PNG has been read.
+- **Shown to the user.** The progress line (`Loupe · 2/5 Review — capturing 4 screens`) and, the first time, where to watch. Nothing else until Summary.
+
+## 3 · Critique — `loupe:stage-critique`
+
+- **Purpose.** Judge every capture against this run's instructions, the design system, the references and the rubric; write findings that point at an element and can be fixed today; mark them on the screen.
+- **Inputs.** `run.json` (instructions, references); `.loupe/brief.json`; `.loupe/system.json`; `.loupe/decisions.json`; `scope.md`; `notes.md`; every `shots/` file including the scroll sets; `inventory-*`, `styles-*`, `a11y-*`, `health-*`, `components-*`, `states/*.json`, `components.json`; `docs/rubric.md`; `docs/references.md`; the previous run's `findings.json` (verify).
+- **Outputs.**
+  - `findings.json` — schema in `loupe:stage-critique`: `run`, `mode`, `request`, `screens[]` (`id`, `name`, `route`, `state`, `shots` `{ "<width>": path }`, `scroll[]`, `works[]`), `findings[]` (`id` F1…, `screen`, `viewport`, `axis` — one of the nine, `severity` high · medium · low, `title`, `detail`, `selector`, `component` `{ name, file }`, `shot`, `fix`, `evidence` `{ rubric, source, rule, reference, measured }`, `status` `open`, optional `needsDecision`, `regression`).
+  - `marked/<screen-id>-<width>.png` for every screen-width with findings; `marked/<screen-id>-<width>-s<n>.png` for findings only visible at scroll step `n`.
+- **Tools.** Read; `docs/rubric.md`; `docs/references.md`; `cdp click` (to confirm D-findings); `validate <run>/findings.json`; `cdp mark <run>/findings.json <screen-id> <run>/marked/<screen-id>-<width>.png <W>x<H>`.
+- **Done when.** `validate` prints `valid`; every screen-id in scope appears in `screens`; every scroll shot was read; every `noVisibleChange` in a `states/*.json` and every failure in a `health-*.json` has been judged; every screen with findings has a marked image whose marks were checked by reading it.
+- **Shown to the user.** The progress line only (Critique usually runs inside the worker; the gallery shows marks as they land).
+
+## 4 · Summary — `loupe:stage-summary`
+
+- **Purpose.** Put the result where the user can see it and lead with what matters.
+- **Inputs.** `findings.json` (valid); `marked/`; `run.json`; `components.json`; `health-*.json` (counts for *Broken underneath*).
+- **Outputs.** `report.html`; the gallery running; the chat summary.
+- **Tools.** `validate <run>/findings.json` · `report <run>/findings.json [--open]` · `gallery .loupe` (background, once per session).
+- **Done when.** `report.html` exists; the gallery is up (or its absence stated); the chat message follows `summary-format.md` §2 (§4 in verify, §8 in discover).
+- **Shown to the user.** The progress line; the summary; at most one tip.
+
+## 5 · Elicit — `loupe:stage-elicit`
+
+- **Purpose.** The user decides what changes; Loupe makes deciding easy.
+- **Inputs.** `findings.json`; the gallery open on the marked images; `run.json` (mode — directions in redesign).
+- **Outputs.**
+  - `findings.json` → each finding `approved` or `declined` (unanswered stay `open`).
+  - `decisions.json` — `{ "approved": ["F1"], "declined": ["F7"], "direction": { "id": "A", "summary": "…" } | null, "answers": [{ "question": "…", "answer": "…" }] }`.
+  - `.loupe/decisions.json` — appended `{ "rule", "why", "date" }` for rules the user wants kept.
+- **Tools.** AskUserQuestion (max 4 questions, 2–4 options, recommended first); `validate <run>/findings.json`.
+- **Done when.** Every finding the user was asked about has a status; `decisions.json` written; `validate` passes.
+- **Shown to the user.** The progress line, then the questions (`summary-format.md` → Questions).
+
+## 6 · Fix — `loupe:stage-fix`
+
+- **Purpose.** Apply what was approved, prove it on a screenshot, loop until clean.
+- **Inputs.** `findings.json` (status `approved`; in fix mode, F1 written from the user's defect); `decisions.json` (direction); `conventions.json`; `scope.md` (how to reach each screen); the profile's `build`, `verify`, `cycles`, `safety.protectedPaths`.
+- **Outputs.**
+  - Source edits.
+  - `shots/<screen-id>-c<N>-<width>.png` and `health-<screen-id>-c<N>.json` for every touched screen, each cycle.
+  - `findings.json` → `fixed` (seen fixed on a screenshot) or `wontfix` (with the reason in `fix`); new findings from re-critique added as `open`.
+  - `changes.json` — `{ "files": [{ "path", "why", "findings": ["F1"] }], "cycles": [{ "n": 1, "fixed": ["F1"], "new": [] }], "checks": { "typecheck": "pass", "tests": "12 passed", "build": "pass", "console": "clean", "health": "clean" } }`.
+  - `report.html` rebuilt.
+- **Tools.** Edit, Write; `node "${CLAUDE_PLUGIN_ROOT}/scripts/patterns.mjs" examples "<what>" .`; `cdp reload`; `cdp wait "document.readyState==='complete'"`; `cdp shot <run>/shots/<screen-id>-c<N>-<width>.png <W>x<H>`; `health <run>/health-<screen-id>-c<N>.json --reload --seconds 6`; `validate <run>/findings.json`; `report <run>/findings.json`; the profile's `verify` commands.
+- **Cycles.** At least `cycles.min` (default 1), at most `cycles.max` (default 5). One clean cycle is enough: Fix stops as soon as a fresh capture shows no medium or high finding, and loops again only while some remain, up to the max.
+- **Done when.** A fresh capture shows no approved finding still `open` and no new high or medium, and health shows no new failures — or `cycles.max` is reached; the verify commands ran (a red check is reported as red).
+- **Shown to the user.** The progress line per cycle (`Loupe · 6/7 Fix — cycle 2 of 5`), then the after-fix summary (`summary-format.md` §3).
+
+## 7 · Handoff — `loupe:stage-handoff`
+
+- **Purpose.** Tell the code's owners what changed and ask what only they can decide.
+- **Inputs.** `changes.json`; `findings.json` (`needsDecision`, what was left); `decisions.json`; `owners.json` (or a fresh `owners.mjs` run for the changed files); `report.html` and `marked/` paths.
+- **Outputs.** `handoff.md` (`summary-format.md` §6).
+- **Tools.** `node "${CLAUDE_PLUGIN_ROOT}/scripts/owners.mjs" <changed files> --repo . --json <run>/owners.json`; `gh` only with the user's explicit yes.
+- **Done when.** `handoff.md` exists, addressed by name or handle (never email), at most five questions; the user has said how to deliver it.
+- **Shown to the user.** The progress line, the note, the recipients, and one question: how to deliver it.
+
+## Ground · System — `loupe:ground-system`
+
+- **Purpose.** Write the design-system yardstick from evidence.
+- **Inputs.** `discover.mjs` output; the design doc; token files; the shared component folder; two or three live screens.
+- **Outputs.** `.loupe/system.json` (`updated`, `sources`, `colors`, `roles`, `spacing`, `radii`, `fontSizes`, `weights`, `shadows`, `components`, `rules[{ rule, source }]`) — the fields `cdp styles --tokens` reads are `spacing`, `radii`, `fontSizes`, `colors`; `.loupe/system.md`; `.loupe/system-sample-<screen>.json`.
+- **Tools.** `node "${CLAUDE_PLUGIN_ROOT}/scripts/discover.mjs" .`; Read, Grep; `cdp styles .loupe/system-sample-<screen>.json`.
+- **Done when.** `system.json` parses and has the four scale fields; `system.md` lists the drift.
+- **Shown to the user.** The progress line; a digest (scales, components, rules, drift) when called directly.
+
+## Ground · References — `loupe:ground-references`
+
+- **Purpose.** Capture a reference and say what to borrow and avoid.
+- **Inputs.** A public URL or an image path; what the user likes about it; the profile's `viewports`.
+- **Outputs.** `.loupe/references/<slug>/` — `desktop.png`, `mobile.png` (or the image), `styles.json` (URLs), `ref.json` (`name`, `source`, `added`, `for[]`, `borrow[]`, `avoid[]`, `measured`); the profile's `references[]` entry; inside a run, `run.json` → `references[]`.
+- **Tools.** `cdp --port 9333 launch <url> --headless`; `cdp --port 9333 shot <ref>/desktop.png 1440x900` and `… mobile.png 390x844`; `cdp --port 9333 styles <ref>/styles.json`; `cdp --port 9333 close`.
+- **Done when.** `ref.json` has non-empty `borrow`; images exist; the reference browser is closed.
+- **Shown to the user.** The progress line; the reference in the gallery's `/refs`; its borrow and avoid lists.
+
+## Explain — `loupe:explain`
+
+- **Purpose.** Answer "what is this, where does it live, how do I use it" for one component.
+- **Inputs.** A component name, a finding id, or an element (selector, `text=…`, or a description); the newest run's `findings.json`, `components.json`, `components-*.json`.
+- **Outputs.** None on disk; the explain card (`summary-format.md` §7).
+- **Tools.** `components usage <Name> .`; `components map <file> --repo .` (when no run has it); Read.
+- **Done when.** The card names the file, the props with types, the variants, real call sites, and the states seen (or "not captured yet").
+- **Shown to the user.** The explain card.
+
+## Clean — `loupe:clean`
+
+- **Purpose.** Leave nothing behind but the evidence that matters.
+- **Inputs.** `.loupe/` (runs, launched-browser records, the gallery's pid).
+- **Outputs.** Closed browsers Loupe launched and their profiles; the gallery stopped; temp folders and runs beyond `--keep` removed. Never the brief, system model, references, decisions or profile.
+- **Tools.** `node "${CLAUDE_PLUGIN_ROOT}/scripts/clean.mjs" .loupe [--keep 5] [--all] [--dry-run]`. At the end of a flow, while the user may still be looking: `… clean.mjs .loupe --keep-gallery`.
+- **Done when.** The script exits 0 and its list of what went has been shown.
+- **Shown to the user.** One short list of what was removed (after a `--dry-run` when the user didn't ask for it).

@@ -1,10 +1,12 @@
 ---
 name: stage-onboard
-description: Loupe's first-run intake. When Loupe is used in a project for the first time (no .loupe/brief.json), or the user asks to set Loupe up, guide them to state the task and intent, pick and capture the right design references, name constraints, and build the design-system model — then write the brief and profile every later run starts from. Short, friendly, and skippable.
+description: Loupe stage 0 — Onboard. First-run intake — when Loupe is used in a project for the first time (no .loupe/brief.json), or the user asks to set Loupe up, guide them to state the task and intent, pick and capture the right design references, name constraints, and build the design-system model — then write the brief and profile every later run starts from. Short, friendly, and skippable.
 user-invocable: false
 ---
 
 # Onboarding
+
+Contract: `${CLAUDE_PLUGIN_ROOT}/docs/pipeline.md` §0. Inside a run, set `run.json` → `stage: "onboard"`, this step `running`, and show the progress line (`Loupe · 1/6 Onboard — learning the project · next: four quick questions`) with the `onboard.auto` tip (`summary-format.md` §0). Called through `/loupe:setup` there is no run: the line has no `n/m`.
 
 Loupe is only as good as what it's aiming at. The first run spends two or three minutes finding out — then never asks again unless the brief goes stale.
 
@@ -59,9 +61,11 @@ Pick by the user's feel too: *calm & minimal* → Linear, Vercel; *dense & power
 ```
 
 - The profile (`.claude/loupe.json`) — create or update it from `${CLAUDE_PLUGIN_ROOT}/templates/loupe.json`, filling `url`, `cdp`, `start` (with `allowed` — whether Loupe may start the app), `verify`, `references` and `system`; drop what doesn't apply.
-- Build the design-system model with **`loupe:ground-system`** if it doesn't exist yet.
+- Build the design-system model with **`loupe:ground-system`** if it doesn't exist yet (`.loupe/system.json` with `spacing`, `radii`, `fontSizes`, `colors`).
 - Standing rules from the constraints go into `.loupe/decisions.json`.
 
 ## Finish
+
+Done when `brief.json` parses, the profile has `url` and `cdp`, the system model exists, and each chosen reference has `borrow` and `avoid`. Inside a run, set this step `done` (note: `brief written`).
 
 The **onboarding recap** in the standard format (`${CLAUDE_PLUGIN_ROOT}/docs/summary-format.md` §5) — task, screens, feel, references with what to borrow and avoid, constraints, the design-system digest — and the next step, which is usually to start the run they asked for right away ("Starting the polish of Settings now"). Later runs read the brief in Discovery: the *feel* and *references* steer the critique, the *constraints* are never proposed against.

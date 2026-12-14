@@ -59,7 +59,8 @@
     "notes": "Real user data is shown — do not copy it into code, tests or reports."
   },
   "cycles": {
-    "min": 3,
-    "max": 5
+    "min": 1,
+    "max": 5,
+    "$comment": "Fix runs at least min cycles and at most max. One clean cycle is enough: it stops as soon as a fresh capture shows no medium or high findings."
   }
 }

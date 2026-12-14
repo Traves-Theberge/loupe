@@ -1,29 +1,34 @@
 ---
 name: stage-elicit
-description: Loupe stage 5. Get the user's direction before changing their UI — which findings to fix, which design direction to take, which trade-offs they accept — with questions tied to the numbered marks on the screenshots. Records the answers so they steer the fix and future runs.
+description: Loupe stage 5 — Elicit. Get the user's direction before changing their UI — which findings to fix, which design direction to take, which trade-offs they accept — with questions tied to the numbered marks in the gallery. Records the answers in findings.json and decisions.json so they steer Fix and future runs.
 user-invocable: false
 ---
 
 # Elicit
 
+Contract: `${CLAUDE_PLUGIN_ROOT}/docs/pipeline.md` §5. Inputs: `findings.json`, the gallery open on the marked images, `run.json` → `mode`.
+
+**Start.** Set `run.json` → `stage: "elicit"`, this step `running`. Show the progress line (`Loupe · 5/7 Elicit — your call on 10 findings`). In autonomous runs set this step `skipped` (note: `autonomous`), approve every high and medium, and go to Fix.
+
 The user decides; you make deciding easy. Ask few, sharp questions, each standing on its own (the user may only see the question dialog).
 
-**Make sure they can see what they're deciding on.** Before asking, the gallery must be open (Summary §3) — a question about "F3" is meaningless if the marked screenshot isn't in front of them. Start each question with where to look: *"In the Loupe tab (Settings › Safety), F1–F4 are spacing…"*. For direction choices, put each variant's screenshot in the run folder first so it shows in the gallery, and name it in the option.
+**They must see what they're deciding on.** The gallery is open (Summary §3). Start each question with where to look: *"In the Loupe tab (Settings › Safety), F1–F4 are spacing…"*. For direction choices, save each variant's screenshot in the run folder first so it shows in the gallery, and name it in the option.
 
 ## What to ask
 
-1. **What to fix** — group findings into 2–4 themes ("Spacing & alignment: F1, F4, F7", "Dead buttons: F2, F9"), multi-select, with a recommended default (all highs and mediums). Name the screen and the mark numbers in each option so the user can match them to the marked images.
-2. **Judgement calls** — anything where taste or product intent decides: removing a feature, changing a documented convention, a safety trade-off. One question each; state the current behaviour, your recommendation first and why, and the alternative.
-3. **Directions** (redesign mode) — 2–3 genuinely different directions for the screen, each in a sentence of what changes and what it optimises ("Writing-first: editor fills the panel, metadata in a side column — fastest to author"). Where it helps, sketch each as a quick throwaway variant (a branch of CSS applied with `cdp eval`, captured, then reverted) and reference the screenshot in the option.
-4. **Standing preferences** — if the user's answer is a rule ("never red for off"), offer to remember it.
+1. **What to fix** — group findings into 2–4 themes ("Spacing & alignment: F1, F4, F7", "Broken underneath: F2"), multi-select, recommended default first (all highs and mediums). Name the screen and the ids in each option.
+2. **Judgement calls** — removing a feature, changing a documented convention, a safety trade-off, anything `needsDecision`. One question each: the current behaviour, your recommendation first and why, the alternative.
+3. **Directions** (redesign) — 2–3 genuinely different directions, each one sentence on what changes and what it optimises, anchored in references where possible. A quick throwaway variant (CSS applied with `cdp eval`, captured, reverted) helps.
+4. **Standing preferences** — if an answer is a rule ("never red for off"), offer to remember it.
 
-Phrase questions as `docs/summary-format.md` → *Questions* describes: where to look first, findings by id, recommended option first.
-
-Use the AskUserQuestion tool when available (max 4 questions, 2–4 options each, recommended option first). Otherwise ask in a short numbered list.
+AskUserQuestion when available (max 4 questions, 2–4 options, recommended first, marked "(Recommended)"); otherwise a short numbered list. Phrase as `summary-format.md` → *Questions*.
 
 ## Record
 
-- Update each finding's `status` in `findings.json` (`approved` / `declined`) and write `<run>/decisions.json` with the answers verbatim.
-- Append rules the user wants kept to `.loupe/decisions.json` (`{ "rule": "...", "why": "...", "date": "..." }`).
+- `findings.json` — each finding the user answered: `approved` or `declined`. Re-run `node "${CLAUDE_PLUGIN_ROOT}/scripts/validate.mjs" <run>/findings.json`.
+- `<run>/decisions.json` — `{ "approved": [ids], "declined": [ids], "direction": { "id", "summary" } | null, "answers": [{ "question", "answer" }] }`, answers verbatim.
+- `.loupe/decisions.json` — append `{ "rule", "why", "date" }` for each rule the user wants kept.
 
-Then hand the approved findings and chosen direction to Fix. If the user declines everything, end with the report path.
+## Done
+
+Set this step `done` (note: `6 approved · 2 declined`). Hand the approved findings and the direction to Fix. If the user declined everything, set `fix` and `handoff` `skipped` and end with the report path.

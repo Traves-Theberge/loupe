@@ -1,6 +1,6 @@
 # How Loupe reports — one format, every time
 
-Everything Loupe tells the user in chat uses one of the templates below, in this order, with these headings. Same words, same symbols, same finding line — so a user who has read one Loupe summary can read any of them at a glance. Fill the `<…>` parts; drop a section only where the template says it is optional. No preamble before the first line, no recap after the last.
+Everything Loupe tells the user in chat uses one of the templates below, in this order, with these headings. The files and fields each template draws on are in [`pipeline.md`](pipeline.md). Same words, same symbols, same finding line — so a user who has read one Loupe summary can read any of them at a glance. Fill the `<…>` parts; drop a section only where the template says it is optional. No preamble before the first line, no recap after the last.
 
 ## Shared parts
 
@@ -29,6 +29,53 @@ If no browser can open: `No browser here — open the report file above, or the 
 
 ---
 
+## 0. Progress line and tips
+
+**Progress line** — every stage begins with exactly one quiet line, plain text, no bold:
+
+```
+Loupe · 2/5 Review — capturing 4 screens
+Loupe · 3/5 Critique — judging 4 screens · next: you choose what to fix
+Loupe · 6/7 Fix — cycle 2 of 5
+Loupe · Explain — reading Button
+```
+
+`Loupe · <n>/<m> <Stage> — <what is happening now, a few words>[ · next: <what the user will be asked>]`
+
+- `<n>/<m>` is the step's position in `run.json` → `steps` and their count; outside a run (setup, learn-system, add-reference, explain, clean) leave it out.
+- `<Stage>` is the step name, capitalised: Onboard, Discover, Review, Critique, Summary, Elicit, Fix, Handoff.
+- Add ` · next: …` only when the next step asks the user something (Elicit, a direction, how to deliver a handoff). Nothing else is ever announced ahead.
+- When the worker runs several stages, the line names the first and what follows: `Loupe · 2/5 Review — capturing 4 screens, then critique`. The gallery's stepper (`run.json` → `stage`, `steps`) shows the rest live.
+- Never more than one progress line per stage; no "Now I will…" prose around it.
+
+**Tips** — at most one per stage, only when its condition holds, never one already shown this session (check the conversation and `run.json` → `tips`, and add the id when you show one). One muted line, in italics, directly under the progress line:
+
+```
+*Tip: Say "fix F1–F4, skip F7" to answer by id.*
+```
+
+No tips in autonomous runs, and the worker never shows them.
+
+| Stage | Id | Show when | Tip |
+| --- | --- | --- | --- |
+| onboard | `onboard.auto` | asking the intake questions | Say "just do it" any time and Loupe infers the brief and works without stopping. |
+| onboard | `onboard.refs` | the user chose no references | Add one later with /loupe:add-reference <url or image>. |
+| discover | `discover.attach` | the run has no references | Paste a link or image with any request to use it as this run's reference. |
+| discover | `discover.narrow` | more than 6 screens in scope | Name a part ("Settings › Keys") to keep a run short. |
+| review | `review.watch` | the gallery is running | Shots appear in the gallery as they're taken. |
+| review | `review.stories` | prop-driven states weren't reachable and there's no Storybook | Stories for disabled, loading and error states let Loupe capture them too. |
+| critique | `critique.system` | no `.loupe/system.json` | /loupe:learn-system makes findings cite your own tokens. |
+| summary | `summary.explain` | a finding carries `component` | /loupe:explain F3 shows the component behind a finding — file, props, call sites. |
+| summary | `summary.rubric` | first summary of the session | Each id (L2, D7) is a check in Loupe's rubric, so runs judge the same way. |
+| elicit | `elicit.ids` | asking what to fix | Answer by id: "fix F1–F4, skip F7". |
+| elicit | `elicit.remember` | an answer sounds like a rule | Say "always" or "never" and Loupe will remember it for next time. |
+| fix | `fix.verify` | the flow is ending | After your own changes, /loupe:verify compares with this run. |
+| handoff | `handoff.replies` | the note has questions | Owners can reply "1a, 2b"; Loupe reads the answers into decisions next run. |
+| explain | `explain.point` | the user named a finding or a component | You can point at anything: /loupe:explain "the Save button". |
+| clean | `clean.dry` | the user ran clean without flags | /loupe:clean --dry-run lists what would go first. |
+
+---
+
 ## 1. Staging plan — before a run starts (Discovery)
 
 ```
@@ -36,10 +83,11 @@ If no browser can open: `No browser here — open the report file above, or the 
 Instructions: <the user's words for this run, or "from the brief">
 References: <name (this run / kept)>, … — or "none"
 Grounded in: <design doc / system.json> · rubric
+Steps: <Discover → Review → Critique → Summary → Elicit> — <when the user is asked next: "I'll ask what to fix after the summary" / "no questions until the end">
 Starting now. Open: http://127.0.0.1:4477/ to watch.
 ```
 
-Five lines. If something blocks the start (app not running, scope unclear), replace the last line with the one thing needed.
+Six lines; `Steps` is `run.json` → `steps` in order. If something blocks the start (app not running, scope unclear), replace the last line with the one thing needed.
 
 ## 2. Findings summary — after Critique (Summary)
 
@@ -65,9 +113,16 @@ Report: <file link>
 <n> values off your scales — worst: <value ×count> (<example>), …
 Against <reference>: missing <borrow trait>, …
 
+**Broken underneath**                         (optional — only if there are D8 findings)
+<finding line>        ← failed or blocked requests, dropped sockets, uncaught exceptions
+<n> failed requests · <n> socket drops · <n> exceptions across <n> screens
+
 **Accessibility**                             (optional — only if a11y ran)
 <n> contrast · <n> unnamed controls · <n> small targets · <n> focus issues — <one-line worst>
 Checked by eye only: <what automation can't check>
+
+**Components**                                (optional — only if components.json lists any)
+<n> types on screen · <n> with no hover change · <n> with no visible focus · <n> states not seen — /loupe:explain <name or F-id> for any
 
 **Screens**
 <image path lines for the screens above>
@@ -75,7 +130,7 @@ Checked by eye only: <what automation can't check>
 Next: <the question(s) that follow, or "fixing the highs and mediums now" if autonomous>
 ```
 
-The rest of the findings are in the report — say so on the `Fix first` line if more than 8.
+The rest of the findings are in the report — say so on the `Fix first` line if more than 8. A finding appears in one section only: D8 findings go under *Broken underneath*, not *Fix first*.
 
 ## 3. After a fix cycle (Fix → Summary)
 
@@ -92,7 +147,7 @@ Open: http://127.0.0.1:4477/  (before → after)
 <finding line> → still open / won't fix (<why>)
 …
 
-**Checks** — typecheck <pass|fail> · tests <n passed|n failed> · build <pass|fail> · console <clean|n errors>
+**Checks** — typecheck <pass|fail> · tests <n passed|n failed> · build <pass|fail> · console <clean|n errors> · health <clean|n failures>
 
 **Screens**
 <screen> — before `<path>` → after `<path>`
@@ -161,6 +216,44 @@ Loupe <audited | polished | redesigned> <screens> <today / on date> <at <user>'s
 Reply inline (1a, 2b…) or in the PR — Loupe reads the answers into `.loupe/decisions.json` next run.
 ```
 
+## 7. Explain card (`/loupe:explain`)
+
+```
+**Loupe · explain · <Name>** — `<file>`
+<one line: what it is for, from its doc comment or how it's used>
+
+**Props**
+- `<prop>`: `<type>` — <doc, or "no doc">  (default `<value>`)
+…
+
+**Variants** — <axis>: <a> · <b> · <c>; <axis>: …      (optional — only if it has variants)
+
+**Used in** — <n> places
+- `<file:line>` — `<the call, one line>`
+…                                                      (at most 4)
+
+**States seen** — default · hover <changes|no change> · focus-visible <changes|no change> · <prop state> (<storybook|app>) · not seen: <states>
+**On screen** — <Screen › part> · findings <F-ids or "none">
+
+Next: <a suggestion, e.g. "/loupe:fix F7 to give it a focus ring", or "nothing to do">
+```
+
+Props come from `components usage`; states and screens from the newest run's `components.json`. If no run captured it: `**States seen** — not captured yet (run /loupe:audit on <screen>)`. If the name is ambiguous, list the candidates (`alsoMatched`) on one line and ask which.
+
+## 8. Screen map (discover mode)
+
+```
+**Loupe · discover** — <n> screens · <n> states
+
+Open: http://127.0.0.1:4477/
+
+**Screens**
+- <Screen> — `<route>` · states: <list> · reached by <how>
+…
+
+Next: <which mode to run, on which screens>
+```
+
 ## Questions (Elicit)
 
 Every question starts with where to look and names findings by id: *"In the Loupe tab (Settings › Safety): F1–F4 are spacing, F7 is a dead button. Which should I fix?"* Options name the ids they cover. Recommended option first, marked "(Recommended)".
@@ -172,13 +265,15 @@ The `loupe:worker` agent reports in the same vocabulary so the main session can 
 ```
 run: <run id> · mode: <mode> · screens: <list>
 counts: <n> high · <n> medium · <n> low
+stage: <the last step it finished>   steps: <name status, …>
 findings: <path to findings.json>   report: <path>   marked: <dir>
+evidence: <n> shots · <n> scroll shots · <n> component states · health <clean|n failures>
 top:
   <finding line>
   …
 needs decision:
   <finding line> — <recommendation>
-cycles: <k>  (fix runs only)
+cycles: <k>  (fix runs only — details in changes.json)
   cycle <k>: found <…> · planned <…> · action <…>
 checks: typecheck … · tests … · build … · console …
 blocked: <anything it needed but couldn't do, or "none">

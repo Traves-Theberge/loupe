@@ -1,22 +1,36 @@
 ---
 name: stage-fix
-description: Loupe stage 6. Apply the approved findings and chosen direction to the code, rebuild, re-capture and re-critique, looping until the screens are clean or the cycle cap is reached, with no new console errors and the project's checks passing.
+description: Loupe stage 6 — Fix. Apply the approved findings and chosen direction to the code in the repo's own patterns, rebuild, re-capture and re-critique; stop as soon as a fresh capture shows no medium or high findings, loop again only while some remain (up to the cycle cap), with no new console errors or broken requests and the project's checks passing.
 user-invocable: false
 ---
 
 # Fix
 
-## Loop (profile `cycles`, default 3–5)
+Contract: `${CLAUDE_PLUGIN_ROOT}/docs/pipeline.md` §6. Inputs: `findings.json` (status `approved`), `decisions.json` (direction), `conventions.json`, `scope.md` (how to reach each screen), the profile's `build`, `verify`, `cycles`, `safety.protectedPaths`. `cdp` = `node "${CLAUDE_PLUGIN_ROOT}/scripts/cdp.mjs"` · `health` = `node "${CLAUDE_PLUGIN_ROOT}/scripts/health.mjs"`.
 
-1. **Plan** — order approved findings by severity and by file. Prefer one change in a shared component over the same patch in five places. Use the project's tokens and primitives; extend the kit when a pattern repeats.
-2. **Copy the house pattern** — before writing anything, `node "${CLAUDE_PLUGIN_ROOT}/scripts/patterns.mjs" examples "<what you're building>" .` and open the top matches: reuse the shared component they use, their imports, naming, export style and comment voice (`conventions.json`). A fix that introduces a second way of doing something the repo already does once is a regression, even if it looks right.
-3. **Apply** — before changing an interactive component, read its pattern in the ARIA Authoring Practices and, for an A-finding, the axe rule page and the framework's accessibility guide (`docs/references.md`). Edit cleanly; keep behaviour, props and data flow unchanged unless the finding is about behaviour. Don't touch the profile's `protectedPaths`; if a fix needs the server or a protected file, mark the finding `wontfix` with the reason and recommend it in the Summary.
-4. **Reload** — hot reload, or the profile's `build` then `cdp reload` / `cdp wait "document.readyState==='complete'"`.
-5. **Check** — `cdp errors 3`: no new console errors. Re-capture the touched screens as `<run>/shots/<screen-id>-c<N>-<width>.png` (N = this cycle; the report shows the newest beside the original under *Before → after*), read them, and re-critique: did each finding go away, did anything regress, is there anything new at medium or high?
-6. **Decide** — medium/high left or new: next cycle. Clean: stop.
+**Start.** Set `run.json` → `stage: "fix"`, this step `running`. Unless you are the worker, show the progress line each cycle (`Loupe · 6/7 Fix — cycle 1`).
 
-Mark findings `fixed` as you confirm them on a screenshot (not when you've merely edited the code), then re-run `node "${CLAUDE_PLUGIN_ROOT}/scripts/validate.mjs" <run>/findings.json`.
+**Fix mode** (one named defect, no Critique): first reproduce it on the Review screenshot, then write it to `findings.json` as `F1`, `approved`, with its rubric id, axis, selector and component — then the loop below.
+
+## Loop — at least `cycles.min` (default 1), at most `cycles.max` (default 5)
+
+One clean cycle is enough: stop as soon as a fresh capture shows no medium or high finding; loop again only while some remain, up to the max.
+
+1. **Plan** — order approved findings by severity and by file. One change in a shared component beats the same patch in five places. Use the project's tokens and primitives.
+2. **Copy the house pattern** — `node "${CLAUDE_PLUGIN_ROOT}/scripts/patterns.mjs" examples "<what you're building>" .` and open the top matches; reuse their components, imports, naming, export style and comment voice (`conventions.json`). A second way of doing something the repo already does once is a regression (S6). The finding's `component.file` is usually where the fix belongs.
+3. **Apply** — before changing an interactive component, read its ARIA Authoring Practices pattern and, for an A-finding, the axe rule page (`docs/references.md`). Keep behaviour, props and data flow unless the finding is about behaviour. A D8 fix that needs the server or a protected path: mark `wontfix` with the reason and recommend it.
+4. **Reload** — hot reload, or the profile's `build` then `cdp reload` and `cdp wait "document.readyState==='complete'"`.
+5. **Check** — for each touched screen, in its state: `cdp shot <run>/shots/<screen-id>-c<N>-<width>.png <W>x<H>` at both widths (and the scroll position where the finding was, if it was in a scroll capture); `health <run>/health-<screen-id>-c<N>.json --reload --seconds 6` (no new failures, no new console errors); for C7 / A7, `components states` again. Read each shot and re-critique: is each finding gone, did anything regress, is there anything new at medium or high (add it as `open`)?
+6. **Decide** — medium or high left, or new, and under the max: next cycle. Otherwise stop.
+
+Mark findings `fixed` only once seen fixed on a screenshot (or a clean health file for D8), never on the edit alone; `wontfix` with the reason in `fix`. Re-run `node "${CLAUDE_PLUGIN_ROOT}/scripts/validate.mjs" <run>/findings.json`. Append the cycle to `<run>/changes.json` (`files[{ path, why, findings }]`, `cycles[{ n, fixed, new }]`) and update this step's note (`cycle 2 of 5`).
 
 ## Finish
 
-Run the profile's `verify` commands (typecheck, tests, build). Report failures honestly; don't claim done with a red check. Then clean up — `node "${CLAUDE_PLUGIN_ROOT}/scripts/clean.mjs" .loupe` closes the browsers Loupe launched, removes their temporary profiles, prunes old runs (keeps the newest 5; raw shots dropped where marked copies exist) — and Summary again with before → after marked images, and **Handoff** (`loupe:stage-handoff`) when code was changed or decisions were left for the owners. Never commit, push, deploy or restart unless the user and profile allow it.
+1. Run the profile's `verify` commands (typecheck, tests, build); record them in `changes.json` → `checks` with `console` and `health`. A red check is reported red — never "done" with one.
+2. `node "${CLAUDE_PLUGIN_ROOT}/scripts/report.mjs" <run>/findings.json` to rebuild the report with before → after.
+3. Show the after-fix summary (`summary-format.md` §3) — unless you are the worker, which reports instead.
+4. Set this step `done` (note: `fixed 6 of 7 · 2 cycles`). Then Handoff when files changed or a finding is `needsDecision`; otherwise set `handoff` `skipped`.
+5. `node "${CLAUDE_PLUGIN_ROOT}/scripts/clean.mjs" .loupe --keep-gallery` — closes the browsers Loupe launched and prunes old runs while the gallery stays up.
+
+Never commit, push, deploy or restart unless the user and profile allow it; never edit `protectedPaths`.

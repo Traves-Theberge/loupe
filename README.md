@@ -18,7 +18,7 @@
 
 ## Contents
 
-[Why](#why) · [What it produces](#what-it-actually-produces) · [Quick start](#quick-start) · [The pipeline](#the-pipeline) · [Modes](#modes--intent-routing) · [Grounding](#grounding--design-system-and-references) · [Keeps your codebase's patterns](#keeps-your-codebases-patterns) · [Seeing the work](#seeing-the-work) · [The rubric](#the-rubric) · [Tools](#tools) · [Benchmark and self-improvement](#benchmark-and-self-improvement) · [Reference documentation](#reference-documentation) · [Files](#files-loupe-writes) · [Project profile](#project-profile--claudeloupejson) · [Frameworks](#frameworks) · [Safety](#safety) · [Repository](#repository) · [License](#license)
+[Why](#why) · [What it produces](#what-it-actually-produces) · [Quick start](#quick-start) · [The pipeline](#the-pipeline) · [Modes](#modes--intent-routing) · [Grounding](#grounding--design-system-and-references) · [Keeps your codebase's patterns](#keeps-your-codebases-patterns) · [Seeing the work](#seeing-the-work) · [The rubric](#the-rubric) · [Tools](#tools) · [Benchmark and self-improvement](#benchmark-and-self-improvement) · [Stage contract](#the-stage-contract) · [Reference documentation](#reference-documentation) · [Files](#files-loupe-writes) · [Project profile](#project-profile--claudeloupejson) · [Frameworks](#frameworks) · [Safety](#safety) · [Repository](#repository) · [License](#license)
 
 ## Why
 
@@ -179,7 +179,7 @@ Every finding cites a numbered check from [`docs/rubric.md`](docs/rubric.md), so
 | **R** | Responsiveness | R1 works at 390px · R3 tabs don't clip · R5 touch-friendly targets |
 | **I** | Intent & completeness | I1 does what was asked · I2 honours decisions · I3 every state designed |
 | **X** | Over-complexity | X1 no duplicated control · X3 progressive disclosure · X6 one way to do a thing |
-| **D** | Dead behaviour | D1 controls do something · D2 links go somewhere · D7 destructive actions guarded |
+| **D** | Dead behaviour | D1 controls do something · D2 links go somewhere · D7 destructive actions guarded · D8 what's behind the UI is broken |
 | **S** | System & reference fit | S1 values on scale · S2 shared components used · S4 reference traits present |
 | **A** | Accessibility — WCAG 2.2 AA | A1 contrast · A3 names · A5 target size · A6 focus order · A7 visible focus |
 
@@ -202,6 +202,7 @@ Everything you type is `/loupe:<name>`. Each call's description says what it doe
 | `/loupe:learn-system` | Builds or refreshes the design-system model and shows the drift | no |
 | `/loupe:add-reference <url\|image> [what to borrow]` | Captures, measures and stores a reference | no |
 | `/loupe:gallery` | Opens the live gallery again | no |
+| `/loupe:explain <component \| F3 \| element>` | What that is — the component, its file, props (types and docs), variants, real call sites, the states Loupe saw — and how to use it | no |
 | `/loupe:clean [--keep 5] [--all] [--dry-run]` | Closes the browsers Loupe launched, stops the gallery, prunes old runs — never the brief, system, references or decisions | no |
 | `/loupe:handoff [run]` | Writes a note to the code's prime developers (CODEOWNERS + git history): what changed, where to see it, pointed questions — never sent without you | no |
 | `/loupe:bench [tools\|agent\|all]` | Benchmarks Loupe itself on planted-defect pages (for working on Loupe) | no |
@@ -277,6 +278,10 @@ Loupe is measured, not just written. `bench/` holds synthetic pages with **plant
 
 Scores accumulate in `bench/history.jsonl` (`score.mjs --no-history` re-scores without adding a line). `/loupe:improve` closes the loop: baseline → find the weakest area (missed defects, false positives, format slips, cost, tool friction) → change one skill, rubric line or tool → re-benchmark → keep it only if the score rises with no regression → log it in `bench/IMPROVEMENTS.md`. It never weakens a safety rule, never special-cases a fixture, and never edits an answer key.
 
+## The stage contract
+
+[`docs/pipeline.md`](docs/pipeline.md) is the contract that keeps the pipeline contiguous: for every stage, its purpose, the exact files and fields it reads and writes, the commands it runs, when it's done, and what you see. Each stage's outputs are the next stage's inputs — `run.json` (with the live `stage` and `steps` the gallery's stepper shows), `scope.md`, per-screen `components`, `states/`, `scroll`, `health`, `a11y`, `styles` and `inventory` evidence, `findings.json`, `marked/`, `decisions.json`, `changes.json`, `handoff.md`. Skills, tools and the benchmark's adherence checks are all held to it.
+
 ## Reference documentation
 
 [`docs/references.md`](docs/references.md) maps every check and step to its authoritative source — WCAG 2.2 and its Understanding pages, the ARIA Authoring Practices, accessible-name computation, axe rule docs, Nielsen's heuristics, Laws of UX, GOV.UK form patterns, Material / Apple / Fluent guidance, typography and layout references, framework accessibility guides and the DevTools Protocol. Stages read the source when a threshold or behaviour is in doubt and cite it in `evidence.source`; nothing normative is quoted from memory.
@@ -325,7 +330,7 @@ Optional — onboarding writes it. Full template: [`templates/loupe.json`](templ
   "routes": [{ "name": "Settings", "path": "#/settings" }],
   "viewports": { "desktop": "1440x900", "mobile": "390x844" },
   "safety": { "never": ["Save", "Delete", "Send", "Pay"], "protectedPaths": [".env", "server/"] },
-  "cycles": { "min": 3, "max": 5 }
+  "cycles": { "min": 1, "max": 5 }
 }
 ```
 
@@ -352,7 +357,7 @@ skills/               calls: look · audit · polish · redesign · fix · verif
                       internal: stage-onboard · stage-discover · stage-review · stage-critique · stage-summary · stage-elicit · stage-fix · stage-handoff · ground-system · ground-references
 agents/worker.md      loupe:worker
 scripts/              cdp.mjs · report.mjs · gallery.mjs · discover.mjs · patterns.mjs · owners.mjs · validate.mjs · clean.mjs
-docs/                 rubric.md · references.md · frameworks.md · summary-format.md
+docs/                 pipeline.md · rubric.md · references.md · frameworks.md · summary-format.md
 bench/                fixtures/ · tools.mjs · run.mjs · score.mjs · adherence.mjs
 templates/loupe.json  project profile template
 assets/               pipeline.svg · example.svg

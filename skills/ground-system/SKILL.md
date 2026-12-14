@@ -1,10 +1,12 @@
 ---
 name: ground-system
-description: Ground Loupe in the project's design system. Builds (or refreshes) .loupe/system.json and system.md — tokens (colour roles, spacing, radii, type scale, shadows, motion), shared components and their variants, and the written rules — from the code and design docs, then checks them against the values the live app actually renders. Run in Discovery when no model exists or it is stale, and whenever the user says "use our design system".
+description: Loupe stage 1 — Ground system, part of Discover (also used by Onboard and /loupe:learn-system). Builds (or refreshes) .loupe/system.json and system.md — tokens (colour roles, spacing, radii, type scale, shadows, motion), shared components and their variants, and the written rules — from the code and design docs, then checks them against the values the live app actually renders. Run in Discovery when no model exists or it is stale, and whenever the user says "use our design system".
 user-invocable: false
 ---
 
 # Design system
+
+Contract: `${CLAUDE_PLUGIN_ROOT}/docs/pipeline.md` → *Ground · System*. Show the progress line `Loupe · System — reading tokens and components` when called directly; inside Discover it is part of that step and has no line of its own.
 
 The critique is only as good as its yardstick. This stage writes the yardstick down, from evidence, so every finding can say *which rule* it breaks.
 

@@ -1,6 +1,6 @@
 ---
 name: polish
-description: Polish a web UI with Loupe — audit it, ask which findings to fix, then fix them in a screenshot-checked loop until clean. Use when the user wants a screen cleaner, calmer, more consistent or polished.
+description: Polish a web UI with Loupe — audit it, ask which findings to fix, then fix them in a screenshot-checked loop until clean. Use when the user wants a screen cleaner, calmer, more consistent or polished. Triggers — "polish the editors", "clean this up", "make it look better", "tighten the spacing".
 argument-hint: "[screens and any direction — e.g. every editor dialog, clean and consistent]"
 ---
 
