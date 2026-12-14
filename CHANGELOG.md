@@ -2,7 +2,22 @@
 
 From `git log --oneline`, newest first.
 
-## Unreleased
+## 0.12.0 — 2026-12-14
+
+Every screen is checked at every size, every control is tried, and the critique says how the layout should use each size. Default in Review — not an extra.
+
+- **`scripts/fit.mjs`** — what doesn't fit at a size: elements past an edge (outermost, with the cause: an `auto` grid track, a row that won't wrap, a table, nowrap text, a fixed width), the page widened past the emulated width (`innerWidth` 855 at a 390 phone), content clipped sideways, dialogs and sheets too big or with a footer button out of reach even scrolled into view, truncated text and whether the rest can be read, content under fixed or sticky bars at the end of the scroll. Skips `aria-hidden`, decorative and sr-only content. Selectors are unique, for `cdp mark`.
+- **`fit --tooltips`** — hovers every tooltip trigger (Radix, `role=tooltip`, `aria-describedby`, `[data-tooltip]`), nearest the edges first, with the real mouse then a pointermove of `pointerType: mouse`; tooltips off screen, clipped by their own max-height, over 300 characters; native `title`s as info. Escape only while its own tooltip is up, so an open dialog stays open.
+- **`scripts/controls.mjs`** — every control: name, hover / active / focus-visible (forced; a ring on a wrapper through `:focus-within` counts), disabled looks disabled next to its enabled twin, target size (WCAG 2.5.8 with the spacing exception), icon-only name and tooltip; inputs' label, placeholder fit, width, under-16px text on phones (info); menus, selects, comboboxes and popovers opened through the guarded path and checked for fit, `overflow: hidden` clipping, readable options, ArrowDown, Escape and focus return, then closed — no option is ever picked; tabs, disclosures and filter inputs exercised and put back. Guarded exactly like `cdp click` (one shared `guardOf`), plus real switches: never pressed, reported `notExercised: "guarded — …"`.
+- **`fit sweep <run> <screen-id>`** — fit, tooltips and controls at every size in the profile's new `viewports.sizes` (default `390x844 768x1024 1280x800 1280x640 1440x900`; 1440 and 390 stay the capture sizes), writing `fit-`, `tooltips-` and `controls-<screen-id>-<w>.json`. A held `cdp viewport` is released for it and held again after.
+- **Rubric** — R6 fits at every size · R7 page never wider than the window · R8 dialogs fit, footer reachable · R9 tooltips fit · R10 fixed bars cover nothing; I6 menus open and fit · I7 keyboard in menus · I8 safe controls work · I9 inputs fit · I10 icon-only controls explain themselves; and *uses the size well*: L9 tablet adapts · L10 data reshapes on phones · L11 toolbars collapse · L12 mobile forms · L13 wide screens. The I family is now "Intent, completeness & interaction".
+- **Critique** reads the per-size files, writes findings per size with `viewport: "390x844"` and concrete fixes, and judges each size for how the layout should be optimised there. **Summary** has one line per size; finding lines say `at 390x844`.
+- **`validate.mjs`** checks a finding's `viewport` (a width or `WxH`), warns when it isn't one of the run's sizes or is missing on a per-size check. **`cdp mark`** tells 1280x800 from 1280x640.
+- **Report and gallery** — a *Fits* grid of screens by sizes with issue counts and a per-size line; findings show their size; the gallery's run list carries the per-size line.
+- **Click guard** — the default never-list adds `restart`, `reboot`, `wake` and `shut down`.
+- **Bench** — tool-only fixtures `fit` and `controls` (the bugs a real app had, and Delete / Save / Restart / a switch whose presses are recorded and must stay at zero), new checks on `clean-form` (clean at 390 and 1440), `dashboard`, `states`, `scroll-panel` and `settings`; a `fits` check for the report's grid; a model-bench fixture `sizes` that never breaks but uses 390, 768 and 1440 badly, scored with a new *size* agreement metric; adherence expects the sweep's files. `node bench/tools.mjs`: 130 checks (was 65).
+
+## 0.11.1 — 2026-12-14
 
 Tool repairs from a real run against an Electron app with a hidden window at device pixel ratio 1.2. Each has a check in `bench/tools.mjs` (new fixture `tooling.html`, run in its own browser at scale 1.2 and minimised where the check needs a really hidden window).
 

@@ -28,6 +28,7 @@ Code review can't see a UI. A component can pass every test and still have a but
 - 🎯 **Shows, not tells** — every finding is a numbered mark on the screenshot, with a severity, the evidence and a fix you could ship today.
 - 📐 **Grounded** — each finding cites your design system, a reference you chose, or a numbered rubric check. Not taste.
 - ♿ **Measured accessibility** — contrast, names, focus order and target sizes computed on the live page, mapped to WCAG 2.2 AA.
+- 📏 **Every size, every control** — at five sizes by default (390, 768, 1280, a short 1280 × 640, 1440) it checks that each screen fits, that its tooltips and dialogs fit, and that every control works and shows its states — then judges how well the layout uses each size.
 - 🧭 **You decide** — it summarises in your browser, asks which findings and which direction, and remembers what you said no to.
 - 🔁 **It checks its own work** — after fixing it re-captures and re-critiques, looping until clean.
 
@@ -93,10 +94,10 @@ A request goes to the **front door** (`/loupe:look`, or a mode call like `/loupe
 | **0** | **Onboard** — first run only | Looks at your code and main screen, then one round of questions: task, screens, feel, references (exemplars suggested for your kind of screen), constraints | conversation | Read, Grep, AskUserQuestion · `cdp launch` `shot` `styles` · gallery | `package.json`, design doc, routes | `.loupe/brief.json`, `.claude/loupe.json`, `.loupe/references/` |
 | **1** | **Discovery** — staging the run | Takes **this run's instructions and any references you attach** (captured and measured; kept for this run or added to the brief), loads the brief, design-system model and standing decisions, identifies the framework and routes, connects to the live app, and confirms the scope with a one-line plan | conversation | Read, Glob, Grep, AskUserQuestion · `discover.mjs` `patterns.mjs` `owners.mjs` · `cdp pages` `launch` · `docs/frameworks.md` | your request, profile, brief, system, references, decisions | `<run>/run.json`, `scope.md`, `discover.json`, `conventions.json` |
 | ↳ | *System* (as needed) | Builds the design-system model from tokens, components and docs, reconciled with what the app renders | conversation or agent | Read, Grep · `cdp styles` | tokens, theme, components, design docs | `.loupe/system.json`, `system.md` |
-| **2** | **Review** | Captures every screen in scope, in every meaningful state, at 1440 × 900 and 390 × 844, with the scroll covered; measures what looks off; checks the console and accessibility | agent | Read (each PNG) · `cdp nav` `wait` `viewport` `inventory` `click` `measure` `eval` `shot` `overflow` `styles` `a11y` · `scroll list` `capture` · `components map` `states` · `health` | `scope.md` | `<run>/shots/`, `scroll-*.json`, `states/`, `components-*.json`, `health-*.json`, `inventory-*.json`, `styles-*.json`, `a11y-*.json` |
-| **3** | **Critique** | Walks the rubric for every screen across nine axes (the ninth is accessibility), against this run's instructions and references; rates each finding; ties it to an element and a fix; cites the rule, reference or rubric id | agent | Read · `docs/rubric.md` | shots, `run.json`, system, references, a11y results | `<run>/findings.json` |
+| **2** | **Review** | Captures every screen in scope, in every meaningful state, at 1440 × 900 and 390 × 844, with the scroll covered; at **every profile size** checks that it fits, that its tooltips fit and that every control works (the fit sweep); measures what looks off; checks the console and accessibility | agent | Read (each PNG) · `cdp nav` `wait` `viewport` `inventory` `click` `measure` `eval` `shot` `styles` `a11y` · `scroll list` `capture` · `components map` `states` · `health` · `fit sweep` (`fit`, `fit --tooltips`, `controls`) | `scope.md`, `run.json` → `viewports.sizes` | `<run>/shots/`, `scroll-*.json`, `states/`, `components-*.json`, `health-*.json`, `inventory-*.json`, `styles-*.json`, `a11y-*.json`, `fit-*`, `tooltips-*`, `controls-*-<w>.json` |
+| **3** | **Critique** | Walks the rubric for every screen across nine axes (the ninth is accessibility), against this run's instructions and references, **size by size** — what doesn't fit or doesn't work at each size, and how the layout should be optimised for it; rates each finding; ties it to an element, a size and a fix; cites the rule, reference or rubric id | agent | Read · `docs/rubric.md` | shots, `run.json`, system, references, a11y results, the per-size `fit` / `tooltips` / `controls` files | `<run>/findings.json` |
 | ↳ | *Mark* | Draws numbered marks on the critiqued screens while they're still in state (`loupe:stage-critique` → *Mark*) | agent | `cdp mark` · `validate.mjs` | `findings.json` | `<run>/marked/` |
-| **4** | **Summary** | Shows and reports: builds the report, opens the live gallery, and leads the chat with what matters most | conversation | Bash · `report.mjs` · `gallery.mjs` | `findings.json`, `marked/` | `report.html` |
+| **4** | **Summary** | Shows and reports: builds the report (with a *Fits* grid of screens by sizes), opens the live gallery, and leads the chat with what matters most and one line per size | conversation | Bash · `report.mjs` · `gallery.mjs` | `findings.json`, `marked/` | `report.html` |
 | **5** | **Elicit** | Asks you — pointing at the marks in the gallery — which findings to fix, which direction to take, and the judgement calls; offers to remember rules | conversation | AskUserQuestion | `findings.json` | `<run>/decisions.json`, `.loupe/decisions.json` |
 | **6** | **Fix** ⟲ | Applies what you approved, rebuilds, re-captures, re-critiques; loops until clean (1–5 cycles); marks findings fixed only once seen on a screenshot; runs your typecheck, tests and build | agent | Edit, Write, Bash · `cdp reload` `wait` `shot` · `health` · `patterns.mjs examples` | approved findings, chosen direction | your source, `shots/<screen-id>-c<N>-<width>.png`, `findings.json` statuses |
 
@@ -173,15 +174,15 @@ Next: which of these should I fix?
 
 ## The rubric
 
-Every finding cites a numbered check from [`docs/rubric.md`](docs/rubric.md), so two runs judge the same way. Your design system outranks the rubric where they disagree.
+Every finding cites a numbered check from [`docs/rubric.md`](docs/rubric.md), so two runs judge the same way. Your design system outranks the rubric where they disagree. Findings from a per-size check carry their size (`viewport: "390x844"`), and the summary says it: `F5 · high · R7 · Settings › Keys at 390x844 — the tabs widen the page to 855px`.
 
 | Prefix | Axis | Examples |
 | --- | --- | --- |
-| **L** | Layout & alignment | L1 shared grid · L2 spacing rhythm · L4 no horizontal scroll · L8 concentric radii |
+| **L** | Layout & alignment | L1 shared grid · L2 spacing rhythm · L4 no horizontal scroll · L8 concentric radii · **uses the size well:** L9 tablet adapts · L10 tables become cards on phones · L11 toolbars collapse · L12 one-column mobile forms with reachable actions · L13 line length and space at 1440+ |
 | **T** | Typography & hierarchy | T1 visible hierarchy · T3 the primary action wins · T5 consistent casing |
 | **C** | Colour, contrast & polish | C2 colour means one thing · C3 one loud thing · C6 borders earn their place |
-| **R** | Responsiveness | R1 works at 390px · R3 tabs don't clip · R5 touch-friendly targets |
-| **I** | Intent & completeness | I1 does what was asked · I2 honours decisions · I3 every state designed |
+| **R** | Responsiveness | R1 works at 390px · R3 tabs don't clip · R5 touch-friendly targets · **at every size:** R6 nothing past an edge or clipped · R7 page never wider than the window · R8 dialogs fit, footer reachable · R9 tooltips fit · R10 fixed bars cover nothing |
+| **I** | Intent, completeness & interaction | I1 does what was asked · I2 honours decisions · I3 every state designed · **controls:** I6 menus open and fit · I7 keyboard in menus · I8 safe controls work · I9 inputs fit · I10 icon-only controls explain themselves |
 | **X** | Over-complexity | X1 no duplicated control · X3 progressive disclosure · X6 one way to do a thing |
 | **D** | Dead behaviour | D1 controls do something · D2 links go somewhere · D7 destructive actions guarded · D8 what's behind the UI is broken |
 | **S** | System & reference fit | S1 values on scale · S2 shared components used · S4 reference traits present |
@@ -253,7 +254,7 @@ Hidden from your slash menu (`user-invocable: false`) — the calls above load t
 | `measure <sel> [<sel> …] [--json out]` | Box, padding, margin, gap, type, colours, radius per element, and gaps / edge deltas between them | Review, Critique (L) |
 | `click <sel \| text=…>` | Guarded click with real mouse input — when the mouse can't reach the element (covered, a tiny or hidden window) the full pointer / mouse sequence is dispatched on it (`via: "dom-events"`), so Radix-style widgets that act on pointerdown still respond: refuses save / delete / send / reset… (plus the profile's `safety.never`) and submit buttons — no override, exit 3; waits for the page to settle and reports the URL, dialogs, selected tabs and whether the URL changed | Review, Critique (D) |
 | `errors [s] [--reload]` | Console errors, warnings, exceptions; exit 1 on errors | ad hoc — Review and Fix use `health.mjs` |
-| `overflow [--json out]` | Elements past the viewport or clipped sideways | Review |
+| `overflow [--json out]` | Elements past the viewport or clipped sideways — the quick look; `fit.mjs` is the full check | ad hoc |
 | `styles [--json out] [--tokens system.json]` | Every colour (as hex), size, weight, radius, gap and shadow in view, counted; off-scale values flagged | System, Review |
 | `a11y [--json out] [tabs]` | Contrast against the real background (text on gradients, images or glass measured from the rendered pixels), accessible names, alt text, target sizes, structure, and a Tab-only keyboard pass for focus order and visibility. `contrast` lists failures, `contrastFromPixels` pixel-measured passes, `summary.contrastUnmeasured` what couldn't be measured (a blank or stale capture, or text whose pixels don't change when hidden, is unmeasured — never a 1:1). Under 200 CSS px either side it warns and skips target sizes (`targetsSkipped`) — hold a real viewport first | Review (a11y) |
 | `mark <findings.json> <screen-id> <out.png> [WxH] [--scroll …]` | Draws numbered, severity-coloured outlines on the live page and captures; findings off screen are scrolled into view and drawn on `<out>-s<n>.png`; writes a sidecar `<image>.json` (`[{id,x,y,w,h,badge,cut?,ambiguous?}]`) beside each image. Scope selectors to the screen: one that matches several elements marks the one on screen and says how many matched (`ambiguous: n`) | Critique |
@@ -265,28 +266,32 @@ Hidden from your slash menu (`user-invocable: false`) — the calls above load t
 | `node scripts/components.mjs map [out.json] [--repo <dir>]` | Every component instance on screen through the framework's dev hooks (React, Vue, Svelte, Angular, custom elements) — name, props, source file |
 | `node scripts/components.mjs states "<sel>" <out-prefix>` | Forces default, hover, focus, focus-visible and active without clicking; writes `<out-prefix>-<state>.png` (cropped to the element) and `<out-prefix>.json` (style changes, `noVisibleChange`); puts back every scroll position it changed |
 | `node scripts/components.mjs usage <Name> [repo]` | A component's props, variants, file and real call sites — read-only, no browser |
+| `node scripts/fit.mjs [--viewport WxH] [--json out.json]` | What doesn't fit at this size: elements past an edge (outermost, with the cause — an `auto` grid track, a row that won't wrap, a table, nowrap text, a fixed width), the page widened past the window (`innerWidth` over the emulated width), content clipped sideways, dialogs and sheets too big or with a footer button out of reach, truncated text and whether the rest can be read, content under fixed or sticky bars. Skips `aria-hidden`, decorative and sr-only content. Each finding: `{ kind, severity, rubric, selector, name, detail, measured }` — the selector resolves with `cdp mark` |
+| `node scripts/fit.mjs --tooltips [--max 24] [--viewport WxH] [--json out.json]` | Hovers every tooltip trigger (Radix `[data-slot=tooltip-trigger]` / popper wrapper, `role=tooltip`, `aria-describedby`, `[data-tooltip]`), nearest the edges first, with the real mouse and then a pointermove of `pointerType: mouse`; reports tooltips off screen, clipped inside their own box, or over 300 characters, and native `title`s as info. Escape only while a tooltip it opened is still up |
+| `node scripts/fit.mjs sweep <run> <screen-id> [--sizes …] [--skip tooltips,controls]` | Review's default step: fit, tooltips and controls at every size in `viewports.sizes`, writing `fit-`, `tooltips-` and `controls-<screen-id>-<w>.json`; one line per size. Releases a held `cdp viewport` for the sweep and holds it again after |
+| `node scripts/controls.mjs [--viewport WxH] [--scope <sel>] [--max 150] [--no-exercise] [--json out.json]` | Every control in scope: name, hover / active / focus-visible (forced, the ring may be on a wrapper), disabled looks disabled, target size (WCAG 2.5.8), icon-only name and tooltip; inputs' label, placeholder fit, width, 16px on phones (info); menus, selects, comboboxes and popovers opened through the guarded path (real pointer, then the pointerdown sequence) and checked for fit, `overflow: hidden` clipping, readable options, ArrowDown, Escape and focus return, then closed — no option is ever picked; tabs switched and switched back, disclosures opened and closed, filter inputs typed into and cleared. Guarded like `cdp click` — Save, Submit, Delete, Send, Pay, Connect, Restart, Wake, `safety.never`, submit buttons — and real switches are never pressed (`notExercised: "guarded — …"`). Output per control: `{ selector, kind, name, checks: { <check>: { pass } }, notExercised? }` plus `failures` with severity and rubric id |
 | `node scripts/scroll.mjs [--viewport WxH] list [--json out.json]` | Every scrollable area — the document and inner panels — with how much each hides |
 | `node scripts/scroll.mjs [--viewport WxH] capture <out-prefix> [--max 12] [--json out.json]` | Scrolls each area top to bottom and writes `<out-prefix>-<area>-NN.png` (area `page` = the document), then restores positions |
 | `node scripts/health.mjs [--json out.json] [--seconds 8] [--reload] [--click <sel\|text=…>]…` | Failed and blocked requests, slow requests, dropped sockets, console errors and uncaught exceptions while watching — from a reload, or around guarded clicks (`--click` repeatable); exit 1 on failures, 3 when a click is refused |
-| `node scripts/report.mjs <findings.json> [out.html] [--open]` | One run as a self-contained `report.html` — summary, marked shots, findings with evidence and fixes |
-| `node scripts/gallery.mjs [.loupe] [--port 4477] [--no-open]` | The live gallery — newest run, all runs, references; reloads as files change; local only |
+| `node scripts/report.mjs <findings.json> [out.html] [--open]` | One run as a self-contained `report.html` — summary, a *Fits* grid of screens by sizes with issue counts, marked shots, findings with evidence, size and fixes |
+| `node scripts/gallery.mjs [.loupe] [--port 4477] [--no-open]` | The live gallery — newest run (with the *Fits* grid), all runs (each with its per-size line), references; reloads as files change; local only |
 | `node scripts/clean.mjs [.loupe] [--keep 5] [--all] [--keep-gallery] [--dry-run]` | Closes launched browsers and viewport holders, stops the gallery (unless `--keep-gallery`, used at the end of a flow), removes temp folders, old runs and old bench results |
 | `node scripts/discover.mjs [repo] [--json out.json]` | Maps a repository's UI in one call — frameworks, scripts, routes, token sources, components, design docs |
 | `node scripts/patterns.mjs conventions [repo] [--json out.json]` | How this repo writes UI — styling, class helper, variants, naming, exports, tests, primitives, icons — with counts |
 | `node scripts/patterns.mjs examples "<query>" [repo] [--n 5]` | The existing files most like what's being built, ranked by match and reuse — the pattern to copy |
 | `node scripts/owners.mjs <paths> [--since …] [--repo .] [--json out.json]` | The prime developers for those paths — CODEOWNERS, then git history; names and handles, never emails |
-| `node scripts/validate.mjs <findings.json>` | Checks findings against the schema — fields, ids, severities, the nine axis values, rubric ids that exist in `docs/rubric.md`, boolean `needsDecision` / `regression`, no `:contains` selectors; warns about a `run.json` beside it whose `steps` use `id` instead of `name`, or name no stage |
+| `node scripts/validate.mjs <findings.json>` | Checks findings against the schema — fields, ids, severities, the nine axis values, rubric ids that exist in `docs/rubric.md`, `viewport` as a width or `WxH` (warned when it isn't one of the run's sizes, or missing on a per-size check), boolean `needsDecision` / `regression`, no `:contains` selectors; warns about a `run.json` beside it whose `steps` use `id` instead of `name`, or name no stage |
 
 ## Benchmark and self-improvement
 
-Loupe is measured, not just written. `bench/` holds synthetic pages with **planted defects** and answer keys — a settings page (contrast, unnamed and tiny controls, removed focus, off-scale spacing, a dead link, a duplicated toggle, an unguarded reset…), a dashboard (horizontal overflow, clipped tabs, a wrong count, nested boxes, missing alt…), a scroll panel, a states page, a broken fetch, and a deliberately **clean form** that must come back empty. Fixtures: `settings`, `dashboard`, `clean-form`, `scroll-panel`, `states`, `broken-fetch`.
+Loupe is measured, not just written. `bench/` holds synthetic pages with **planted defects** and answer keys — a settings page (contrast, unnamed and tiny controls, removed focus, off-scale spacing, a dead link, a duplicated toggle, an unguarded reset…), a dashboard (horizontal overflow, clipped tabs, a wrong count, nested boxes, missing alt…), a scroll panel, a states page, a broken fetch, a **sizes** page that never breaks but uses 390, 768 and 1440 badly (a table that should be cards, a squashed two-column layout, over-long lines), and a deliberately **clean form** that must come back empty. Tool-only fixtures: `fit` (an `auto` grid track off a 390 screen, a table off its card, a tab strip that widens the page, a dialog whose Save is out of reach, tooltips off the top edge and one of 2,000 characters, a bar over the last row) and `controls` (a menu clipped by its panel, an Escape that drops focus, an input with no ring, an unnamed icon button, a disabled twin, crowded targets — and Delete, Save, Restart and a switch whose presses are recorded and must stay at zero). Fixtures: `settings`, `dashboard`, `clean-form`, `scroll-panel`, `states`, `broken-fetch`, `sizes`; tool-only `tooling`, `fit`, `controls`.
 
 | Level | Command | Measures | Cost |
 | --- | --- | --- | --- |
-| **Tools** | `node bench/tools.mjs` | every helper command catches what it must, and nothing on the clean page | free, seconds |
+| **Tools** | `node bench/tools.mjs [--port 9444] [--serve 4590]` | every helper command catches what it must, and nothing on the clean page — including `fit`, `fit --tooltips` and `controls` at several sizes, and that nothing guarded was ever pressed | free, about three minutes |
 | **Feedback** | `node bench/feedback.mjs [--keep]` | the gallery's feedback loop with real DevTools input: drag a mark, type a note, approve / deny / bulk, `feedback.json` against the contract, re-render after reload, and the endpoint's 403 / 404 / 413 guards. `--agent` adds a real `claude -p` session that continues the run from Elicit and must act on that feedback | free, seconds (`--agent`: model tokens) |
-| **Agent** | `node bench/run.mjs [--fixtures …] [--out <dir outside the plugin>]` — results in `<temp>/loupe-bench/<stamp>/` by default; re-score with `node bench/score.mjs <that dir>` | real `claude -p` audits scored by `bench/score.mjs`: recall, precision, F1, severity agreement, rubric citations, format, false positives on the clean page | model tokens |
-| **Adherence** | `node bench/adherence.mjs <that dir>` (run.mjs calls it) | did the run follow its instructions, the pipeline's steps and its sources — shots at both widths, a11y / styles / inventory saved, findings valid, rubric ids real and on the right axis, sources from `docs/references.md` | free |
+| **Agent** | `node bench/run.mjs [--fixtures …] [--out <dir outside the plugin>]` — results in `<temp>/loupe-bench/<stamp>/` by default; re-score with `node bench/score.mjs <that dir>` | real `claude -p` audits scored by `bench/score.mjs`: recall, precision, F1, severity agreement, size agreement (a per-size finding names the defect's size), rubric citations, format, false positives on the clean page | model tokens |
+| **Adherence** | `node bench/adherence.mjs <that dir>` (run.mjs calls it) | did the run follow its instructions, the pipeline's steps and its sources — shots at both widths, a11y / styles / inventory saved, the fit sweep's `fit-` and `controls-` files, findings valid, rubric ids real and on the right axis, sources from `docs/references.md` | free |
 
 Scores accumulate in `bench/history.jsonl` (`score.mjs --no-history` re-scores without adding a line). `/loupe:improve` closes the loop: baseline → find the weakest area (missed defects, false positives, format slips, cost, tool friction) → change one skill, rubric line or tool → re-benchmark → keep it only if the score rises with no regression → log it in `bench/IMPROVEMENTS.md`. It never weakens a safety rule, never special-cases a fixture, and never edits an answer key.
 
@@ -320,6 +325,9 @@ Scores accumulate in `bench/history.jsonl` (`score.mjs --no-history` re-scores w
     inventory-<screen>.json     every control, form, dialog and tab on screen
     styles-<screen>.json        values in use, and those off the system's scales
     a11y-<screen>.json          measured accessibility results
+    fit-<screen>-<w>.json       what doesn't fit at each size (w = 390, 768, 1280, 1280x640, 1440)
+    tooltips-<screen>-<w>.json  tooltips off screen, clipped or too long, at each size
+    controls-<screen>-<w>.json  every control's states, menus, keyboard and safe exercises, at each size
     findings.json               every finding: axis, severity, element, evidence, fix, status
     decisions.json              what you approved, declined and chose
     report.html                 the run, browsable
@@ -344,8 +352,11 @@ Optional — onboarding writes it. Full template: [`templates/loupe.json`](templ
   "system": ".loupe/system.json",
   "references": [{ "name": "Linear — settings", "path": ".loupe/references/linear-settings", "for": ["settings"] }],
   "routes": [{ "name": "Settings", "path": "#/settings" }],   // on the command line: cdp nav "hash:/settings"
-  "viewports": { "desktop": "1440x900", "mobile": "390x844" },
-  "safety": { "never": ["Save", "Delete", "Send", "Pay"], "protectedPaths": [".env", "server/"] },
+  "viewports": {                                            // desktop + mobile are captured; every size gets the fit sweep
+    "desktop": "1440x900", "mobile": "390x844",
+    "sizes": ["390x844", "768x1024", "1280x800", "1280x640", "1440x900"]
+  },
+  "safety": { "never": ["Save", "Delete", "Send", "Pay", "Restart"], "protectedPaths": [".env", "server/"] },
   "cycles": { "min": 1, "max": 5 }
 }
 ```
@@ -358,7 +369,7 @@ Loupe judges the rendered page, so the framework only changes how it starts the 
 
 Built to run against real apps with real data:
 
-- 🚫 never presses **Save / Submit / Delete / Send / Pay**, never toggles a real setting, never types into a live message box
+- 🚫 never presses **Save / Submit / Delete / Send / Pay / Connect / Restart / Wake** (or your `safety.never`), never toggles a real setting, never picks a dropdown option, never types into a live message box — `controls` opens menus, switches tabs and types into filter boxes only, and puts each back
 - 🧪 fills forms only in **unsaved** create dialogs, then cancels; the a11y keyboard pass presses Tab only
 - 🔌 never starts or restarts your app unless the profile says it may
 - 🌐 references open in a **separate** headless browser — public pages only, no sign-ins, no forms
@@ -372,7 +383,7 @@ Built to run against real apps with real data:
 skills/               calls: look · audit · polish · redesign · fix · verify · a11y · setup · learn-system · add-reference · gallery · handoff · clean · bench · improve
                       internal: stage-onboard · stage-discover · stage-review · stage-critique · stage-summary · stage-elicit · stage-fix · stage-handoff · ground-system · ground-references
 agents/worker.md      loupe:worker
-scripts/              cdp.mjs · components.mjs · scroll.mjs · health.mjs · report.mjs · gallery.mjs · discover.mjs · patterns.mjs · owners.mjs · validate.mjs · clean.mjs · lib/cdp-connect.mjs
+scripts/              cdp.mjs · components.mjs · scroll.mjs · health.mjs · fit.mjs · controls.mjs · report.mjs · gallery.mjs · discover.mjs · patterns.mjs · owners.mjs · validate.mjs · clean.mjs · lib/cdp-connect.mjs
 docs/                 pipeline.md · rubric.md · references.md · frameworks.md · summary-format.md
 bench/                fixtures/ · tools.mjs · run.mjs · serve.mjs · score.mjs · adherence.mjs · history.jsonl
 templates/loupe.json  project profile template
