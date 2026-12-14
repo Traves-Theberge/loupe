@@ -4,7 +4,7 @@ Everything Loupe tells the user in chat uses one of the templates below, in this
 
 ## Shared parts
 
-**Finding line** — always exactly this shape, one per line:
+**Finding line** — always exactly this shape, one per line (a finding created from the user's own gallery mark ends with ` · yours (U1)`):
 
 ```
 F3 · high · D7 · Settings › Keys — Clear deletes the key in one click with no confirm

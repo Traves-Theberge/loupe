@@ -62,6 +62,7 @@ Every stage reads exactly what the stage before it wrote, and writes exactly wha
   findings.json                             the findings (validated)                     — critique, elicit, fix
   marked/<screen-id>-<width>[-s<n>].png     findings drawn on the screen                 — critique (mark)
   report.html                               the run, browsable                           — summary, fix
+  feedback.json                             the user's own marks (U1…) and verdicts, from the gallery — user → elicit, fix
   decisions.json                            what the user approved, declined, chose      — elicit
   changes.json                              files changed, cycles, checks                — fix
   handoff.md                                the note to the code's owners                — handoff
@@ -224,14 +225,30 @@ The front door writes this list as `steps`, all `pending`. `onboard` is prepende
 - **Done when.** `report.html` exists; the gallery is up (or its absence stated); the chat message follows `summary-format.md` §2 (§4 in verify, §8 in discover).
 - **Shown to the user.** The progress line; the summary; at most one tip.
 
+## User feedback — `feedback.json` (written by the gallery, any time after Summary)
+
+The user can mark up screenshots and answer findings directly in the live gallery: drag a box on an image and write a note (kind `issue` / `idea` / `keep`), or press *fix* / *skip* / *note* on a finding. The gallery's local server saves it:
+
+```json
+{
+  "updated": "2026-12-14T09:10:00Z",
+  "marks": [{ "id": "U1", "screen": "settings", "viewport": "1440", "image": "marked/settings-1440.png",
+              "box": { "x": 380, "y": 186, "w": 680, "h": 52 }, "kind": "issue", "note": "Too much space here", "at": "…" }],
+  "verdicts": { "F3": { "decision": "fix", "note": "", "at": "…" }, "F7": { "decision": "skip", "note": "intentional", "at": "…" } }
+}
+```
+
+Box coordinates are image pixels of `image`. A verdict or mark is the user's own decision: it outranks Loupe's recommendation and is never re-asked.
+
 ## 5 · Elicit — `loupe:stage-elicit`
 
 - **Purpose.** The user decides what changes; Loupe makes deciding easy.
-- **Inputs.** `findings.json`; the gallery open on the marked images; `run.json` (mode — directions in redesign).
+- **Inputs.** `findings.json`; **`feedback.json` if present** (verdicts and the user's own marks); the gallery open on the marked images; `run.json` (mode — directions in redesign).
 - **Outputs.**
   - `findings.json` → each finding `approved` or `declined` (unanswered stay `open`).
   - `decisions.json` — `{ "approved": ["F1"], "declined": ["F7"], "direction": { "id": "A", "summary": "…" } | null, "answers": [{ "question": "…", "answer": "…" }] }`.
   - `.loupe/decisions.json` — appended `{ "rule", "why", "date" }` for rules the user wants kept.
+- **Feedback first.** Apply `feedback.json` before asking: each verdict sets that finding `approved` (fix) or `declined` (skip), with the note kept in `decisions.json` → `answers`. Each user mark becomes a finding — next free `F` id, `source: "user"`, `userMark: "U1"`, the user's note as the title, axis and rubric id chosen from the note and the marked area (`intent`/`I1` if unclear), severity `medium` for `issue`, `low` for `idea`; `keep` marks become standing rules in `.loupe/decisions.json` ("don't change <area>") instead of findings — and `approved` straight away. Only ask about what the user hasn't already answered.
 - **Tools.** AskUserQuestion (max 4 questions, 2–4 options, recommended first); `validate <run>/findings.json`.
 - **Done when.** Every finding the user was asked about has a status; `decisions.json` written; `validate` passes.
 - **Shown to the user.** The progress line, then the questions (`summary-format.md` → Questions).
@@ -239,7 +256,7 @@ The front door writes this list as `steps`, all `pending`. `onboard` is prepende
 ## 6 · Fix — `loupe:stage-fix`
 
 - **Purpose.** Apply what was approved, prove it on a screenshot, loop until clean.
-- **Inputs.** `findings.json` (status `approved`; in fix mode, F1 written from the user's defect); `decisions.json` (direction); `conventions.json`; `scope.md` (how to reach each screen); the profile's `build`, `verify`, `cycles`, `safety.protectedPaths`.
+- **Inputs.** `findings.json` (status `approved` — including findings created from the user's own marks, `source: "user"`; in fix mode, F1 written from the user's defect); `feedback.json` (re-read at the start of each cycle — the user may add marks between cycles); `decisions.json` (direction); `conventions.json`; `scope.md` (how to reach each screen); the profile's `build`, `verify`, `cycles`, `safety.protectedPaths`.
 - **Outputs.**
   - Source edits.
   - `shots/<screen-id>-c<N>-<width>.png` and `health-<screen-id>-c<N>.json` for every touched screen, each cycle.

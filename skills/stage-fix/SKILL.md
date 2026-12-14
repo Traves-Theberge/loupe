@@ -12,6 +12,8 @@ Contract: `${CLAUDE_PLUGIN_ROOT}/docs/pipeline.md` §6. Inputs: `findings.json` 
 
 **Fix mode** (one named defect, no Critique): first reproduce it on the Review screenshot, then write it to `findings.json` as `F1`, `approved`, with its rubric id, axis, selector and component — then the loop below.
 
+**User marks and verdicts.** At the start of every cycle re-read `<run>/feedback.json`: new verdicts change what's approved; new marks become approved findings (`source: "user"`, as in Elicit). Findings from the user's marks are fixed like any other and reported by their mark id too ("U1 → F12 fixed").
+
 ## Loop — at least `cycles.min` (default 1), at most `cycles.max` (default 5)
 
 One clean cycle is enough: stop as soon as a fresh capture shows no medium or high finding; loop again only while some remain, up to the max.
