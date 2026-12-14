@@ -1,6 +1,6 @@
 ---
 name: stage-review
-description: Loupe stage 2 — Review. Capture every in-scope screen of the live app through Chrome DevTools at desktop and mobile, with every scroll position of the page and its panels, every state of every interactive component, and a health watch of the requests, sockets and exceptions behind each screen. Produces the evidence Critique judges, named exactly as docs/pipeline.md says.
+description: Loupe stage 2 — Review. Capture every in-scope screen of the live app through Chrome DevTools at desktop and mobile, with every scroll position of the page and its panels, every state of every interactive component, a health watch of the requests, sockets and exceptions behind each screen, and — at every profile size — whether it fits, whether its tooltips fit, and whether every control works and shows its states. Produces the evidence Critique judges, named exactly as docs/pipeline.md says.
 user-invocable: false
 ---
 
@@ -8,7 +8,7 @@ user-invocable: false
 
 Contract: `${CLAUDE_PLUGIN_ROOT}/docs/pipeline.md` §2. Inputs: `scope.md`, `run.json` → `viewports`, `.loupe/system.json`, the profile's `safety`. Every file below is per `<screen-id>` (screen plus state, e.g. `editor-create-empty`).
 
-`cdp` = `node "${CLAUDE_PLUGIN_ROOT}/scripts/cdp.mjs"` · `components` = `node "${CLAUDE_PLUGIN_ROOT}/scripts/components.mjs"` · `health` = `node "${CLAUDE_PLUGIN_ROOT}/scripts/health.mjs"` · `scroll` = `node "${CLAUDE_PLUGIN_ROOT}/scripts/scroll.mjs"`. Run from the project root; the profile supplies the port and page.
+`cdp` = `node "${CLAUDE_PLUGIN_ROOT}/scripts/cdp.mjs"` · `components` = `node "${CLAUDE_PLUGIN_ROOT}/scripts/components.mjs"` · `health` = `node "${CLAUDE_PLUGIN_ROOT}/scripts/health.mjs"` · `scroll` = `node "${CLAUDE_PLUGIN_ROOT}/scripts/scroll.mjs"` · `fit` = `node "${CLAUDE_PLUGIN_ROOT}/scripts/fit.mjs"` · `controls` = `node "${CLAUDE_PLUGIN_ROOT}/scripts/controls.mjs"`. Run from the project root; the profile supplies the port and page.
 
 **Start.** Set `run.json` → `stage: "review"`, this step `running`. Unless you are the worker, show the progress line (`summary-format.md` §0) — `Loupe · 2/5 Review — capturing 4 screens` — and, if the gallery is running and it hasn't been said, where to watch.
 
@@ -32,8 +32,14 @@ Contract: `${CLAUDE_PLUGIN_ROOT}/docs/pipeline.md` §2. Inputs: `scope.md`, `run
    - what you could not reach goes in `notSeen`.
 7. **Styles** — `cdp styles <run>/styles-<screen-id>.json --tokens .loupe/system.json` at desktop.
 8. **Accessibility** — `cdp a11y <run>/a11y-<screen-id>.json` on `primary` screens (every screen in a11y mode). It presses Tab only. `contrast` lists failures, `contrastFromPixels` the text on gradients or images that passed when measured from the pixels, and `summary.contrastUnmeasured` counts text it could not measure at all.
-9. **Look and measure** — read every PNG. Note the first impression before measuring: what draws the eye, what feels wrong. When something looks off: `cdp measure <sel> <sel>…` (boxes, gaps, edge deltas — L1–L3), `cdp --viewport 390x844 overflow` (and at 1440), `cdp shot <file> --clip <sel>` to look closely.
-10. **Write it down** — append `## <screen-id>` to `<run>/notes.md` (first impression; each measurement in one line; states not reached and why), merge the screen's components into `<run>/components.json` (pipeline.md §2 shape: `file`, `screens`, `selector`, `states` with `shot` and `changes`, `notSeen`), and tick the line in `scope.md` (`- [x]`). Update this step's `note` in `run.json` (`2 of 4 screens`).
+9. **Every size — fit, tooltips, controls.** Default for every screen-id, not only when something looks off. With the screen in its state:
+   `fit sweep <run> <screen-id>`
+   It runs at each size in `run.json` → `viewports.sizes` (default `390x844 768x1024 1280x800 1280x640 1440x900`) and writes, per size, `fit-<screen-id>-<w>.json` (past an edge with the cause, page widened past the window, clipped sideways, dialogs too big or with an unreachable footer, truncation and whether the rest can be read, content under fixed bars), `tooltips-<screen-id>-<w>.json` (each trigger hovered: off screen, clipped, too long; native `title`s) and `controls-<screen-id>-<w>.json` (every control: name, hover / active / focus-visible, disabled look, target size; inputs' label, placeholder and width; menus opened, checked for fit, clipping, readable options, ArrowDown, Escape and focus return, then closed; tabs, disclosures and filters exercised and put back). It prints one line per size. A size held by `cdp viewport` is released for the sweep and held again afterwards.
+   - **Open dropdowns only in the states `scope.md` lists; never save.** The sweep never picks an option and never presses what `cdp click` refuses (Save, Submit, Delete, Send, Pay, Connect, Restart, Wake…, the profile's `safety.never`, submit buttons) or a real switch — those are judged from their states and listed as `notExercised: "guarded — …"`.
+   - A dialog or sheet in scope gets its own sweep while it is open — that is where `dialog-too-big` and `dialog-footer-unreachable` come from. Check the short size (1280x640) with particular care.
+   - Look at the screen at each size where the sweep reported something — `cdp shot <run>/shots/<screen-id>-<w>.png <WxH>` for a size other than the two capture sizes — so Critique can see it, and so you can judge **how the layout uses that size** (L9–L13), not only whether it breaks.
+10. **Look and measure** — read every PNG. Note the first impression before measuring: what draws the eye, what feels wrong. When something looks off: `cdp measure <sel> <sel>…` (boxes, gaps, edge deltas — L1–L3), `cdp shot <file> --clip <sel>` to look closely.
+11. **Write it down** — append `## <screen-id>` to `<run>/notes.md` (first impression; each measurement in one line; the sweep's per-size line, e.g. `390 · 3 issues · 768 · 1 issue · 1280 · clean · 1280x640 · 1 issue · 1440 · clean`; states not reached and why), merge the screen's components into `<run>/components.json` (pipeline.md §2 shape: `file`, `screens`, `selector`, `states` with `shot` and `changes`, `notSeen`), and tick the line in `scope.md` (`- [x]`). Update this step's `note` in `run.json` (`2 of 4 screens`).
 
 Delete any capture that shows a secret (QR codes, keys, tokens) and say so in `notes.md`.
 
@@ -41,4 +47,4 @@ Delete any capture that shows a secret (QR codes, keys, tokens) and say so in `n
 
 ## Done
 
-Every scope line is ticked or explained in `notes.md`; each screen-id has both widths, `scroll-*` per width (plus scroll shots wherever content was hidden), `inventory-*`, `components-*`, `styles-*`, `health-*`; each interactive component type has `states/*.json`; every PNG has been read. Set this step `done` with a note like `4 screens · 18 scroll shots · 9 component states · 2 health failures`.
+Every scope line is ticked or explained in `notes.md`; each screen-id has both widths, `scroll-*` per width (plus scroll shots wherever content was hidden), `inventory-*`, `components-*`, `styles-*`, `health-*`, and `fit-*`, `tooltips-*` and `controls-*` at every size; each interactive component type has `states/*.json`; every PNG has been read. Set this step `done` with a note like `4 screens · 5 sizes · 18 scroll shots · 9 component states · 2 health failures`.

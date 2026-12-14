@@ -20,7 +20,7 @@ Contract: `${CLAUDE_PLUGIN_ROOT}/docs/pipeline.md` §4. Inputs: `findings.json` 
 node "${CLAUDE_PLUGIN_ROOT}/scripts/report.mjs" <run>/findings.json
 ```
 
-writes `<run>/report.html`: every finding, the marked images, *Before → after* where Fix left `shots/<screen-id>-c<N>-<width>.png`, and a *Reference* panel for each `run.json` reference. It prints a `file://` link.
+writes `<run>/report.html`: every finding, the marked images, a *Fits* grid of screens by sizes from the fit sweep's files, *Before → after* where Fix left `shots/<screen-id>-c<N>-<width>.png`, and a *Reference* panel for each `run.json` reference. It prints a `file://` link.
 
 ## 3. Show it where images render
 
@@ -34,7 +34,7 @@ If the client renders Markdown images, you may also embed them — alongside the
 
 ## 4. Tell the user — in the standard format
 
-Use `${CLAUDE_PLUGIN_ROOT}/docs/summary-format.md` exactly: §2 after a critique (with *Broken underneath* when there are D8 findings and *Components* when `components.json` has entries), §4 in verify mode, §8 in discover mode. The finding line, the "Open:" block first, image paths last; optional sections only with content; at most one tip; no preamble, no recap.
+Use `${CLAUDE_PLUGIN_ROOT}/docs/summary-format.md` exactly: §2 after a critique (with the *Sizes* line when the run has `fit-*` files, findings that hold at one size naming it — `at 390x844` — *Broken underneath* when there are D8 findings and *Components* when `components.json` has entries), §4 in verify mode, §8 in discover mode. The finding line, the "Open:" block first, image paths last; optional sections only with content; at most one tip; no preamble, no recap.
 
 ## Done
 

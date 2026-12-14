@@ -22,22 +22,45 @@ Contract: `${CLAUDE_PLUGIN_ROOT}/docs/pipeline.md` §3. `cdp` = `node "${CLAUDE_
   - `states/<screen-id>-<component>.json` → `noVisibleChange` with `hover` or `active` → **C7**; with `focus-visible` → **A7**. Look at the state shots before writing either;
   - `components.json` → `notSeen` and the prop-driven state shots → I3;
   - `health-<screen-id>.json` → `failed`, `sockets`, `exceptions` → **D8**; `consoleErrors` → D6. Name the request or error and what the user was doing; one finding per distinct cause, with a count. Then look at the screen after the failure: if the UI never tells the user (a status stuck on "Loading…", a spinner that never ends, no error message near the control), that is a **separate I5 finding** on the element that should have spoken — the broken request (D8) and the missing feedback (I5) are fixed in different places, so they are two findings;
-  - `components-<screen-id>.json` → the component behind each finding's element.
+  - `components-<screen-id>.json` → the component behind each finding's element;
+  - **every size** — `fit-<screen-id>-<w>.json`, `tooltips-<screen-id>-<w>.json` and `controls-<screen-id>-<w>.json` for each size in `run.json` → `viewports.sizes` (see *Per size* below).
 - **Authority:** `${CLAUDE_PLUGIN_ROOT}/docs/references.md` when a threshold or behaviour is in doubt; cite it in `evidence.source`. Never quote a threshold from memory when it matters.
 
 Judge against the yardsticks first, then general craft. Be harsh and specific; name what works, briefly. A finding about a value names the token or rule it breaks (`spacing scale has 12 and 16, not 14 — system.json`); one about style names the reference trait (`Linear ref: 44px rows`). A difference from a reference trait the user didn't ask to borrow is not a finding.
 
 ## The nine axes
 
-1. **layout** — grids, overlaps, stray horizontal scroll, edges, padding and gaps, balance, dead space.
+1. **layout** — grids, overlaps, stray horizontal scroll, edges, padding and gaps, balance, dead space, and the layout optimised for each size (L9–L13).
 2. **typography** — scale, line height, truncation, casing; the heading and primary action win, secondary copy recedes.
 3. **colour** — contrast, token consistency, radius harmony, depth, one loud thing, designed interaction states (C7).
-4. **responsive** — at 390 and 1440: clipped content, cramped items, squashed media, unreachable controls.
-5. **intent** — the request, earlier feedback, standing decisions, every state designed.
+4. **responsive** — at every profile size: things past an edge, a page wider than the window, dialogs and tooltips that don't fit, bars covering content (the `fit` and `tooltips` files), cramped items, squashed media, unreachable controls.
+5. **intent** — the request, earlier feedback, standing decisions, every state designed, and every control working: menus that open and fit, keyboard in menus, safe controls doing what they say, inputs that fit (the `controls` files).
 6. **complexity** — more controls, fields, boxes, borders or sentences than the job needs; duplicates; nested chrome.
 7. **dead** — controls that do nothing, links to nowhere, wrong counts, impossible states, console errors (D6), and what's behind the UI broken (D8).
 8. **system** — off-scale values, one-off components where a shared one exists, documented rules broken, missing *borrow* traits. Group repeats with a count.
 9. **a11y** — WCAG 2.2 AA, measured: contrast, names, alt, targets, focus order and visibility, structure.
+
+## Per size — fits, controls, and layout optimised for the size
+
+Judge each size on its own. For every high or medium entry in the per-size files, write a finding or say in `notes.md` why it isn't one; give every such finding the size it was seen at in `viewport` (`"390x844"`), and say the size in the title or detail (*at 390x844*):
+
+| File → entry | Rubric |
+| --- | --- |
+| `fit` → `past-edge`, `clipped` | R6 (name the cause `fit` gives: an `auto` grid track → `minmax(0, 1fr)`; a row that won't wrap → wrap, scroll or collapse) |
+| `fit` → `page-widened` | R7 — name the culprit selector |
+| `fit` → `dialog-too-big`, `dialog-footer-unreachable` | R8 |
+| `fit` → `covered` | R10 |
+| `fit` → `truncated` with `fullText: "none"` | T7 |
+| `tooltips` → `tooltip-off-screen`, `tooltip-clipped`, `tooltip-long` | R9; `native-title` on an icon-only control → I10 |
+| `controls` → `opens`, `fits`, `notClipped`, `readable` | I6 |
+| `controls` → `arrowKeys`, `escapeCloses`, `focusReturns`, `closed` | I7 |
+| `controls` → `switchesPanel`, `opensRegion`, `narrows` | I8 |
+| `controls` → `placeholderFits`, `widthFits` (`mobileFontSize` only when the brief targets phones) | I9 |
+| `controls` → `tooltip` | I10 · `name` / `label` → A3 · `focusVisible` → A7 · `target` → A5 · `hover` / `active` → C7 · `disabledLooksDisabled` → C4 |
+
+One defect seen at several sizes is **one finding** at the smallest size it appears, with the other sizes in `detail` (*also at 768x1024*) — unless the fix differs by size. A control failing the same check on many instances of one component is one finding with a count, pointed at the component. A guarded control (`notExercised: "guarded — …"`) is never a D1 "does nothing" finding: it was not pressed.
+
+Then go past "doesn't break": **is the layout right for this size?** Look at the shot for each size (the capture sizes, and any per-size shot Review took) and apply L9–L13 — at 768, a desktop two-column layout squashed rather than adapted (L9); at 390, a table that should be stacked rows or cards (L10), a toolbar that should collapse into a menu (L11), a form that should be single-column with full-width inputs and reachable actions — a sticky footer on a tall form (L12); at 1440 and up, prose over ~75 characters a line or one narrow column in a sea of space (L13). Each such finding names the size and what the layout should become there, concretely: *"At 390x844 the six-column members table scrolls sideways; show each member as a card with name, role and last active, and keep the table from 768 up."*
 
 ## Severity
 
@@ -57,11 +80,12 @@ Each finding: one defect, observable on a screenshot (or in a health file), with
   "screens": [
     { "id": "settings-safety", "name": "Settings › Safety", "route": "#/settings", "state": "default",
       "shots": { "1440": "shots/settings-safety-1440.png", "390": "shots/settings-safety-390.png" },
+      "sizes": "390 · 3 issues · 768 · 1 issue · 1280 · clean · 1280x640 · 1 issue · 1440 · clean",
       "scroll": ["shots/settings-safety-scroll-1440-main-1.png", "shots/settings-safety-scroll-1440-main-2.png"],
       "works": ["Clear section rail", "Rows read in one line each"] }
   ],
   "findings": [
-    { "id": "F1", "screen": "settings-safety", "viewport": "1440", "axis": "layout", "severity": "medium",
+    { "id": "F1", "screen": "settings-safety", "viewport": "1440x900", "axis": "layout", "severity": "medium",
       "title": "Uneven gap between groups",
       "detail": "28px above Network, 16px above Shell.",
       "selector": "text=Network",
@@ -77,8 +101,8 @@ Each finding: one defect, observable on a screenshot (or in a health file), with
 Field rules — `validate.mjs` enforces them:
 
 - `id` — `F1`, `F2`, … unique, never renumbered later.
-- `screen` — a screen-id listed in `screens`. Every screen-id in `scope.md` is listed, with or without findings.
-- `viewport` — `"1440"` or `"390"` (the profile's widths).
+- `screen` — a screen-id listed in `screens`. Every screen-id in `scope.md` is listed, with or without findings; its `sizes` is the sweep's per-size line (from `fit sweep`'s output or `notes.md`).
+- `viewport` — the size it was seen at, `"390x844"` (one of `run.json` → `viewports`; a bare width `"390"` is still accepted). Required on every finding from a per-size check (R6–R10, I6–I10, L9–L13) — `validate` warns without it; omit it only for a finding that holds at every size.
 - `axis` — exactly one of `"layout"`, `"typography"`, `"colour"`, `"responsive"`, `"intent"`, `"complexity"`, `"dead"`, `"system"`, `"a11y"`. Nothing else — not `"accessibility"`, `"color"`, `"type"`, `"behaviour"`. It must match the prefix of `evidence.rubric`: L layout · T typography · C colour · R responsive · I intent · X complexity · D dead · S system · A a11y.
 - `severity` — `"high"`, `"medium"` or `"low"`.
 - `evidence.rubric` — a check id that exists in `docs/rubric.md` (e.g. `L2`, `D8`, `A7`).
@@ -101,8 +125,10 @@ For each screen-id with findings, put the screen back in its state (Review's ste
 cdp mark <run>/findings.json <screen-id> <run>/marked/<screen-id>-1440.png 1440x900
 ```
 
+A finding at another size is marked at that size: `cdp mark <run>/findings.json <screen-id> <run>/marked/<screen-id>-768.png 768x1024` (`<w>` as in the per-size files: `…-1280x640.png 1280x640`). `mark` draws only the findings whose `viewport` matches the size it runs at.
+
 One call per screen-width does it all. Badges are numbered and coloured by severity; findings sharing an element share one outline; findings whose selector matches nothing go in a corner legend. A finding whose element is off screen or scrolled out of its panel is scrolled into view by `mark` itself and drawn on its own image, `marked/<screen-id>-<width>-s<n>.png` (scroll positions are put back) — no manual scrolling. `--scroll top|bottom|<px>|<sel>` scrolls the page first. Each image gets a sidecar written by `mark`, `marked/<image-without-.png>.json` (`[{ id, x, y, w, h, badge, cut?, ambiguous? }]` in image pixels) — the gallery reads it; don't write it yourself. Read each marked PNG; fix any selector that missed, re-validate and re-mark.
 
 ## Done
 
-`validate` prints `valid`; every screen-id is in `screens`; every scroll shot, state file and health file was judged; every screen-width with findings has a marked image you have checked. Set this step `done` with the counts as its note (`2 high · 5 medium · 3 low`).
+`validate` prints `valid`; every screen-id is in `screens`; every scroll shot, state file and health file was judged; every per-size file was judged and every size was looked at for L9–L13; every screen-width with findings has a marked image you have checked. Set this step `done` with the counts as its note (`2 high · 5 medium · 3 low`).

@@ -2,7 +2,7 @@
 
 The checks behind the nine axes. Every finding cites one rule id here (`evidence.rubric`) **in addition to** any project rule or reference trait — the project's own design system always outranks this rubric where they disagree.
 
-Each check says what to look for, the threshold where one exists, and how to measure it (`cdp` = `scripts/cdp.mjs`; `components`, `health` and `scroll` are the scripts of those names; the files they write are listed in [`pipeline.md`](pipeline.md)). Judge the whole screen: the first view, every scroll capture (`shots/<screen-id>-scroll-<width>-<area>-NN.png`) and every component state (`states/`). The authoritative source for each family of checks is in [`references.md`](references.md) — read it when a threshold or behaviour is in doubt, and cite it as `evidence.source`.
+Each check says what to look for, the threshold where one exists, and how to measure it (`cdp` = `scripts/cdp.mjs`; `components`, `health`, `scroll`, `fit` and `controls` are the scripts of those names; the files they write are listed in [`pipeline.md`](pipeline.md)). Judge the whole screen: the first view, every scroll capture (`shots/<screen-id>-scroll-<width>-<area>-NN.png`), every component state (`states/`) and every size — `fit-`, `tooltips-` and `controls-<screen-id>-<w>.json` exist for each of the profile's `viewports.sizes`, and a finding from them carries its size in `viewport` (`"390x844"`). The authoritative source for each family of checks is in [`references.md`](references.md) — read it when a threshold or behaviour is in doubt, and cite it as `evidence.source`.
 
 **The nine axes.** A finding's `axis` is the one its rubric id belongs to — exactly these nine strings, nothing else (`accessibility`, `color`, `type` are rejected by `scripts/validate.mjs`):
 
@@ -12,7 +12,7 @@ Each check says what to look for, the threshold where one exists, and how to mea
 | T | `typography` | Typography & hierarchy |
 | C | `colour` | Colour, contrast & polish |
 | R | `responsive` | Responsiveness & clipping |
-| I | `intent` | Intent & completeness |
+| I | `intent` | Intent, completeness & interaction |
 | X | `complexity` | Over-complexity |
 | D | `dead` | Dead behaviour |
 | S | `system` | System & reference fit |
@@ -35,6 +35,16 @@ Each check says what to look for, the threshold where one exists, and how to mea
 | L7 | Balance and dead space | no large empty region beside cramped content; the primary content gets the space | M |
 | L8 | Concentric radii | nested rounded boxes: inner radius = outer radius − padding (or the system's step) | L |
 
+**Uses the size well** — not just "doesn't break" (R) but laid out for the size it is seen at. Judge each profile size on its own shot and its `fit-<screen-id>-<w>.json`; a finding cites the size (`viewport: "768x1024"`) and says what the layout should become there.
+
+| Id | Check | Threshold / how | Sev |
+| --- | --- | --- | --- |
+| L9 | Tablet adapts, not squashed | at 768: a desktop two-column layout (sidebar + content, label column + field column) that only shrank — content column under ~480px, labels wrapping to three lines — should stack, move the side panel into a drawer, or drop to one column | M |
+| L10 | Data reshapes on phones | at 390: a table wider than the screen (`fit` → `past-edge` with a table cause, or a sideways-scrolling table holding the main content) should become stacked rows or cards with the two or three key values; a wide table scrolling inside its own box is acceptable only for genuinely tabular data | M |
+| L11 | Toolbars collapse | when a toolbar or action row wraps to a second line or runs past the edge (`fit` → `past-edge` with a flex-row cause), its secondary actions go into a "More" menu; the primary stays visible | M |
+| L12 | Mobile forms: one column, reachable actions | at 390: forms single-column with full-width inputs (no side-by-side fields under ~160px each); on a form taller than the window, the submit and cancel actions stay reachable — a sticky footer or repeated at the top — not only at the very end | M |
+| L13 | Wide screens use the space | at 1440 and up: body text lines under ~75ch (measure with `cdp measure` — width ÷ font size × ~2); a single narrow column with more than half the window empty, or full-width prose, should take a max-width, a second column or a side panel | L |
+
 ## T · Typography & hierarchy
 
 | Id | Check | Threshold / how | Sev |
@@ -55,20 +65,25 @@ Each check says what to look for, the threshold where one exists, and how to mea
 | C1 | Colours from the palette | `cdp styles --tokens` → no off-palette colours; roles used for their meaning | M |
 | C2 | Colour carries meaning, consistently | red = danger/error only, green = success/on, amber = warning/needs attention; never colour as the only signal (pair with icon/text) | M |
 | C3 | One loud thing | at most one high-saturation or glowing element competing for attention per view | M |
-| C4 | Disabled looks disabled — quietly | disabled controls are clearly inert but not heavy grey blocks; never the most prominent thing | L |
+| C4 | Disabled looks disabled — quietly | disabled controls are clearly inert but not heavy grey blocks; never the most prominent thing; `controls` → `disabledLooksDisabled` false (it looks exactly like its enabled twin) is a C4 finding | L |
 | C5 | Depth is consistent | one elevation scale; shadows and borders not both doing the same job | L |
 | C6 | Borders earn their place | no box inside a box inside a box; separation by space first, hairlines second, boxes last | M |
-| C7 | States are designed | hover, focus, active, selected and error states exist and differ visibly; `states/<screen-id>-<component>.json` → `noVisibleChange` containing `hover` (or `active`) on an interactive component is a C7 finding | M |
+| C7 | States are designed | hover, focus, active, selected and error states exist and differ visibly; `states/<screen-id>-<component>.json` → `noVisibleChange` containing `hover` (or `active`) on an interactive component, or `controls` → `hover` / `active` false, is a C7 finding | M |
 
 ## R · Responsiveness & clipping
 
 | Id | Check | Threshold / how | Sev |
 | --- | --- | --- | --- |
-| R1 | Works at 390px | every control reachable and usable; no content cut off; `cdp --viewport 390x844 overflow` clean — the page scrolling sideways on mobile is R1 | H |
+| R1 | Works at 390px | every control reachable and usable; no content cut off — judged on the 390 shot by eye; what `fit` measures at 390 (past an edge, page widened, dialogs) is R6–R8, not R1 | H |
 | R2 | Columns collapse sensibly | multi-column layouts stack in reading order; side panels move below or into a drawer | M |
 | R3 | Tabs and toolbars don't clip | overflowing tab strips scroll or wrap; nothing unreachable | H |
 | R4 | Media keeps its aspect | images and avatars not squashed; `object-fit` set | L |
 | R5 | Touch-friendly on small screens | targets ≥ 24px (A5), ≥ 44px recommended for primary actions on mobile | M |
+| R6 | Fits at every size | at each profile size (`viewports.sizes`), `fit-<screen-id>-<w>.json` → no `past-edge` (an element past the left or right edge, outside any area that scrolls on purpose — the cause is named: an `auto` grid track, a row that won't wrap, nowrap text, a table, a fixed width) and no `clipped` (content cut off sideways, no ellipsis). One finding per element per size | H |
+| R7 | The page is never wider than the window | `fit` → `page-widened`: `innerWidth` or the document's scroll width past the emulated width (a tab strip that makes a 390px page 855px wide). Name the culprit `fit` gives | H |
+| R8 | Dialogs and sheets fit, footer reachable | `fit` → `dialog-too-big` (taller or wider than the window) and `dialog-footer-unreachable` (a footer button that stays off screen even scrolled into view — the Save out of reach); check the short size (1280x640) too | H |
+| R9 | Tooltips and popovers fit | `tooltips-<screen-id>-<w>.json` → `tooltip-off-screen`, `tooltip-clipped` (text cut inside its own box — often a max-height from the space available), `tooltip-long` (over ~300 characters: move it into the page) | M |
+| R10 | Fixed and sticky bars cover nothing | `fit` → `covered`: a control or text under a fixed or sticky bar at the end of the scroll, where it can't be scrolled clear — pad the scroll area by the bar's height | M |
 
 ## I · Intent & completeness
 
@@ -79,6 +94,11 @@ Each check says what to look for, the threshold where one exists, and how to mea
 | I3 | Every state is designed | empty, loading, error, disabled, long content, many items — each looks intentional; from `components.json` → `states` (Storybook or safely triggered) and `notSeen` | M |
 | I4 | Copy is accurate | labels and help describe what the UI actually does (verify by clicking) | M |
 | I5 | Feedback after actions | saving, errors and success are announced near where they happened | M |
+| I6 | Menus, selects and popovers open and fit | `controls-<screen-id>-<w>.json` → `opens` (through the guarded path: real pointer, then the pointerdown sequence), `fits` (inside the window), `notClipped` (not cut off by an `overflow: hidden` ancestor — portal it), `readable` (every option visible and labelled) | H |
+| I7 | Keyboard works in menus | `controls` → `arrowKeys` (ArrowDown moves the highlight), `escapeCloses`, `focusReturns` (Escape puts focus back on the trigger), `closed` | M |
+| I8 | Safe controls do what they say | `controls` → `switchesPanel` (a tab shows its panel), `opensRegion` (a disclosure opens its region), `narrows` (typing in a filter narrows the list beside it). Guarded controls (`notExercised: "guarded — …"`) are judged from their states only, never pressed | H |
+| I9 | Inputs fit their size | `controls` → `label` (not a placeholder alone — that is A3), `placeholderFits`, `widthFits` (inside the window and its container); `mobileFontSize` under 16px at a phone width is info (iOS zooms the page on focus) — a finding only when the brief targets phones | M |
+| I10 | Icon-only controls explain themselves | `controls` → `tooltip` on an icon-only control: a real tooltip on hover and focus, not a native `title` (`tooltips` → `native-title`); its accessible name is A3 | M |
 
 ## X · Over-complexity
 
@@ -123,11 +143,11 @@ Measured with `cdp a11y` — run it on every screen in **a11y** mode and on prim
 | --- | --- | --- | --- | --- |
 | A1 | Text contrast ≥ 4.5:1 (≥ 3:1 for 24px+ or 18.66px+ bold) | 1.4.3 | `a11y.contrast` — the failures, measured against the composited background (text on gradients, images or glass measured from the rendered pixels). `a11y.contrastFromPixels` lists such text that passed — not a finding; `a11y.summary.contrastUnmeasured` counts text that couldn't be measured — judge it on the shot | H |
 | A2 | UI component and focus-ring contrast ≥ 3:1 | 1.4.11 | inspect borders of inputs, switches, focus rings (`cdp eval`) | M |
-| A3 | Every control has an accessible name | 4.1.2 | `a11y.names` — placeholder alone is not a name | H |
+| A3 | Every control has an accessible name | 4.1.2 | `a11y.names`, `controls` → `name` / `label` — placeholder alone is not a name | H |
 | A4 | Images have alt text (empty `alt=""` if decorative) | 1.1.1 | `a11y.alt` | M |
-| A5 | Targets ≥ 24×24px (or spaced) | 2.5.8 | `a11y.targets` | M |
+| A5 | Targets ≥ 24×24px (or spaced) | 2.5.8 | `a11y.targets`; `controls` → `target` at each size (a control can be fine at 1440 and crowded at 390) | M |
 | A6 | Keyboard reaches everything, in a sensible order | 2.1.1, 2.4.3 | `a11y.focus.order` — compare with visual order | H |
-| A7 | Focus is always visible | 2.4.7 | `a11y.focus.invisible`; `states/<screen-id>-<component>.json` → `noVisibleChange` containing `focus-visible` | H |
+| A7 | Focus is always visible | 2.4.7 | `a11y.focus.invisible`; `states/<screen-id>-<component>.json` → `noVisibleChange` containing `focus-visible`; `controls` → `focusVisible` false (no change on the control or the two boxes around it) | H |
 | A8 | Focus never lands off-screen or behind overlays | 2.4.11 | `a11y.focus.offscreen` | M |
 | A9 | Structure: one h1, no skipped levels, a `main` landmark | 1.3.1 | `a11y.structure` | L |
 | A10 | Page language set; ids unique | 3.1.1 (unique ids: best practice — they break `label for` and ARIA references; 4.1.1 Parsing was removed in 2.2) | `a11y.structure` | L |

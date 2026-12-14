@@ -31,7 +31,15 @@
   ],
   "viewports": {
     "desktop": "1440x900",
-    "mobile": "390x844"
+    "mobile": "390x844",
+    "sizes": [
+      "390x844",
+      "768x1024",
+      "1280x800",
+      "1280x640",
+      "1440x900"
+    ],
+    "$comment": "desktop and mobile are captured (screenshots, scroll sets, marks). Every size in sizes gets the fit sweep on every screen: fit, tooltips and controls (scripts/fit.mjs sweep). 1280x640 is the short desktop — dialogs and sticky footers that don't fit show up there."
   },
   "routes": [
     {
@@ -50,7 +58,10 @@
       "Delete",
       "Send",
       "Pay",
-      "Submit"
+      "Submit",
+      "Connect",
+      "Restart",
+      "Wake"
     ],
     "protectedPaths": [
       ".env",

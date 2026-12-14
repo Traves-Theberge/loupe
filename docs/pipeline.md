@@ -12,10 +12,14 @@ Every stage reads exactly what the stage before it wrote, and writes exactly wha
 | `components` | `node "${CLAUDE_PLUGIN_ROOT}/scripts/components.mjs"` |
 | `health` | `node "${CLAUDE_PLUGIN_ROOT}/scripts/health.mjs"` |
 | `scroll` | `node "${CLAUDE_PLUGIN_ROOT}/scripts/scroll.mjs"` |
+| `fit` | `node "${CLAUDE_PLUGIN_ROOT}/scripts/fit.mjs"` |
+| `controls` | `node "${CLAUDE_PLUGIN_ROOT}/scripts/controls.mjs"` |
 | `validate` | `node "${CLAUDE_PLUGIN_ROOT}/scripts/validate.mjs"` |
 | `report` | `node "${CLAUDE_PLUGIN_ROOT}/scripts/report.mjs"` |
 | `gallery` | `node "${CLAUDE_PLUGIN_ROOT}/scripts/gallery.mjs"` |
 | `clean` | `node "${CLAUDE_PLUGIN_ROOT}/scripts/clean.mjs"` |
+
+**Exercising controls.** `controls` (and so the sweep) opens dropdowns, switches tabs, opens disclosures and types into filter inputs — only in the states `scope.md` lists, and it puts each back. It never picks an option, never saves, and never presses anything the click guard refuses (Save, Submit, Delete, Send, Pay, Connect, Restart, Wake…, the profile's `safety.never`, submit buttons) or a real switch.
 
 **Shell.** Hash routes go to `cdp nav` as `"hash:/settings"` or `--hash settings` — never a bare `"#/settings"`, which Git Bash rewrites into a Windows path (`cdp` repairs and notes it; `MSYS_NO_PATHCONV=1` also avoids it). While `cdp viewport <WxH>` holds a size, a command at another size is refused — run `cdp viewport off` (or `cdp viewport <other>`) first. Every tool that writes a file writes it itself (`--json <file>`, or the out path it takes) — no `> file` redirects.
 
@@ -23,7 +27,8 @@ Every stage reads exactly what the stage before it wrote, and writes exactly wha
 
 - `<run>` — `.loupe/runs/<YYYYMMDD-HHMM>-<slug>/`. The run id is the folder name.
 - `<screen-id>` — kebab-case, screen plus state: `settings-safety`, `editor-create-empty`. Every per-screen file uses it — never a bare screen name.
-- `<width>` — the viewport width: `1440` (desktop) and `390` (mobile) unless the profile's `viewports` say otherwise.
+- `<width>` — the viewport width of a capture: `1440` (desktop) and `390` (mobile) unless the profile's `viewports.desktop` / `viewports.mobile` say otherwise.
+- `<w>` — a checked size in a per-size file name: its width, or `WxH` when an earlier size in `viewports.sizes` already has that width. The default sizes `390x844 · 768x1024 · 1280x800 · 1280x640 · 1440x900` are named `390 · 768 · 1280 · 1280x640 · 1440`.
 - `<component>` — the component's name in kebab-case (`Button` → `button`, `FormSection` → `form-section`).
 - `<state>` — `default`, `hover`, `focus`, `focus-visible`, `active` (forced by `components states`), or a prop-driven state: `disabled`, `loading`, `error`, `empty`, `selected`, `long`.
 
@@ -60,6 +65,9 @@ Every stage reads exactly what the stage before it wrote, and writes exactly wha
   components.json                           run-level component index, states seen       — review
   styles-<screen-id>.json                   values in use, off-scale values              — review
   a11y-<screen-id>.json                     measured accessibility                       — review
+  fit-<screen-id>-<w>.json                  what doesn't fit at each size (fit sweep)    — review
+  tooltips-<screen-id>-<w>.json             tooltips off screen, clipped, too long       — review
+  controls-<screen-id>-<w>.json             every control: states, menus, keyboard, works — review
   health-<screen-id>.json                   failed requests, sockets, exceptions         — review
   notes.md                                  first impressions and measurements per screen — review
   findings.json                             the findings (validated)                     — critique, elicit, fix
@@ -86,7 +94,7 @@ Created by the front door (`loupe:look`, or a mode call through it) the moment t
   "instructions": "only the editors; ignore the chat",
   "references": [{ "slug": "linear-settings", "path": ".loupe/references/linear-settings", "for": ["settings-safety"], "keep": true }],
   "url": "http://localhost:5173",
-  "viewports": { "desktop": "1440x900", "mobile": "390x844" },
+  "viewports": { "desktop": "1440x900", "mobile": "390x844", "sizes": ["390x844", "768x1024", "1280x800", "1280x640", "1440x900"] },
   "previous": "20261213-2210-settings",
   "stage": "review",
   "steps": [
@@ -106,7 +114,7 @@ Created by the front door (`loupe:look`, or a mode call through it) the moment t
 | `run`, `created`, `mode`, `request`, `autonomous` | look | identity of the run; `autonomous` true for "just do it" or non-interactive runs |
 | `stage` | each stage, on entry | the step `name` now running; `"done"` when the flow ends |
 | `steps` | look (the plan); each stage (its own entry) | ordered list of `{ name, status, note }`; `status` is `pending` · `running` · `done` · `skipped`; `note` is one short phrase (counts, cycle, why skipped) |
-| `instructions`, `references`, `url`, `viewports`, `previous` | discover | this run's own words (override the brief), references for this run (`keep`: also saved to the brief), where the app is, the sizes, the run verify compares with (verify only, else omitted) |
+| `instructions`, `references`, `url`, `viewports`, `previous` | discover | this run's own words (override the brief), references for this run (`keep`: also saved to the brief), where the app is, the sizes (`desktop` and `mobile` are captured; every size in `sizes` gets the fit sweep — from the profile, default the five above), the run verify compares with (verify only, else omitted) |
 | `tips` | any stage that shows a tip | ids of tips already shown (see `summary-format.md` §0) |
 | `updated` | every write | ISO time of the last write |
 
@@ -135,7 +143,7 @@ The front door writes this list as `steps`, all `pending`. `onboard` is prepende
 | look | `run.json` (identity, plan) | every stage |
 | onboard | `.loupe/brief.json`, `.claude/loupe.json`, `.loupe/system.*`, `.loupe/references/`, `.loupe/decisions.json` | discover |
 | discover | `run.json` (+ instructions, references, url, viewports, previous), `scope.md`, `discover.json`, `conventions.json`, `owners.json` | review, fix, handoff |
-| review | `shots/`, `scroll-*`, `inventory-*`, `components-*`, `states/`, `components.json`, `styles-*`, `a11y-*`, `health-*`, `notes.md` | critique, explain |
+| review | `shots/`, `scroll-*`, `inventory-*`, `components-*`, `states/`, `components.json`, `styles-*`, `a11y-*`, `health-*`, `fit-*`, `tooltips-*`, `controls-*`, `notes.md` | critique, explain, summary |
 | critique | `findings.json` (status `open`), `marked/` | summary, explain |
 | summary | `report.html`, the gallery, the chat summary | elicit |
 | elicit | `findings.json` (status `approved` / `declined`), `decisions.json`, `.loupe/decisions.json` | fix |
@@ -185,6 +193,7 @@ The front door writes this list as `steps`, all `pending`. `onboard` is prepende
   - `states/<screen-id>-<component>-<state>.png` and `states/<screen-id>-<component>.json` (both written by `components states`) — one representative instance per interactive component type.
   - `health-<screen-id>.json`.
   - `a11y-<screen-id>.json` — `primary` screens in audit; every screen in a11y mode.
+  - `fit-<screen-id>-<w>.json`, `tooltips-<screen-id>-<w>.json` and `controls-<screen-id>-<w>.json` at **every** size in `run.json` → `viewports.sizes`, for every screen-id — one `fit sweep` call writes all of them. `fit`: things past an edge (with the cause), the page widened past the window, content clipped sideways, dialogs and sheets that don't fit or whose footer can't be reached, truncated text and whether the rest can be read, content under fixed or sticky bars. `tooltips`: each trigger hovered, tooltips off screen, clipped or too long, native `title`s. `controls`: every control's name, hover / active / focus-visible, disabled look, target size; inputs' label, placeholder and width; menus and selects opened through the guarded path, fit, unclipped, readable, ArrowDown and Escape with focus returned, closed again; tabs, disclosures and filters exercised and put back; guarded controls never pressed (`notExercised`). Every finding has `{ kind or check, severity, rubric, selector }`.
   - `notes.md` — `## <screen-id>`: first impression, what was measured (`cdp measure` / `cdp overflow` output in one line each), states that could not be reached and why.
   - `components.json` — the run's component index:
     ```json
@@ -206,25 +215,27 @@ The front door writes this list as `steps`, all `pending`. `onboard` is prepende
   `components states "<selector>" <run>/states/<screen-id>-<component>` (writes `<…-component>.json` and the `-<state>.png` shots itself) ·
   `health <run>/health-<screen-id>.json --reload --seconds 6` (a screen reached by navigation) — or, for a state reached by a click, `health <run>/health-<screen-id>.json --seconds 6 --click "text=<label>"` (`--click` repeatable, same guard as `cdp click`) ·
   `cdp styles <run>/styles-<screen-id>.json --tokens .loupe/system.json` ·
-  `cdp a11y <run>/a11y-<screen-id>.json` (`contrast` = failures, `contrastFromPixels` = passes measured from pixels, `summary.contrastUnmeasured` = not measurable) · `cdp measure <sel> …` · `cdp --viewport 390x844 overflow` · `cdp shot <file> --clip <sel>`.
-- **Done when.** Every scope line is ticked or has a reason in `notes.md`; every screen-id has both widths, a `scroll-*` file per width (and scroll shots wherever anything was hidden), `inventory`, `components`, `styles` and `health` files; every interactive component type on screen has a `states/*.json`; every PNG has been read.
+  `cdp a11y <run>/a11y-<screen-id>.json` (`contrast` = failures, `contrastFromPixels` = passes measured from pixels, `summary.contrastUnmeasured` = not measurable) ·
+  `fit sweep <run> <screen-id>` (fit, tooltips and controls at every size in `viewports.sizes`; writes the three files per size and prints one line per size; a held `cdp viewport` is released for it and held again after; `--skip tooltips,controls` only when the user asked for a quick look) — one size at a time instead: `cdp viewport <WxH>`, then `fit --json <run>/fit-<screen-id>-<w>.json`, `fit --tooltips --json <run>/tooltips-<screen-id>-<w>.json`, `controls --json <run>/controls-<screen-id>-<w>.json` ·
+  `cdp measure <sel> …` · `cdp shot <file> --clip <sel>`.
+- **Done when.** Every scope line is ticked or has a reason in `notes.md`; every screen-id has both widths, a `scroll-*` file per width (and scroll shots wherever anything was hidden), `inventory`, `components`, `styles` and `health` files, and `fit-`, `tooltips-` and `controls-` files at every size in `viewports.sizes`; every interactive component type on screen has a `states/*.json`; every PNG has been read.
 - **Shown to the user.** The progress line (`Loupe · 2/5 Review — capturing 4 screens`) and, the first time, where to watch. Nothing else until Summary.
 
 ## 3 · Critique — `loupe:stage-critique`
 
 - **Purpose.** Judge every capture against this run's instructions, the design system, the references and the rubric; write findings that point at an element and can be fixed today; mark them on the screen.
-- **Inputs.** `run.json` (instructions, references); `.loupe/brief.json`; `.loupe/system.json`; `.loupe/decisions.json`; `scope.md`; `notes.md`; every `shots/` file including the scroll sets; `inventory-*`, `styles-*`, `a11y-*`, `health-*`, `components-*`, `states/*.json`, `components.json`; `docs/rubric.md`; `docs/references.md`; the previous run's `findings.json` (verify).
+- **Inputs.** `run.json` (instructions, references, `viewports.sizes`); `.loupe/brief.json`; `.loupe/system.json`; `.loupe/decisions.json`; `scope.md`; `notes.md`; every `shots/` file including the scroll sets; `inventory-*`, `styles-*`, `a11y-*`, `health-*`, `components-*`, `states/*.json`, `components.json`; **`fit-*`, `tooltips-*` and `controls-*` at every size** (R6–R10, I6–I10, A3, A5, A7, C4, C7, T7); `docs/rubric.md`; `docs/references.md`; the previous run's `findings.json` (verify).
 - **Outputs.**
-  - `findings.json` — schema in `loupe:stage-critique`: `run`, `mode`, `request`, `screens[]` (`id`, `name`, `route`, `state`, `shots` `{ "<width>": path }`, `scroll[]`, `works[]`), `findings[]` (`id` F1…, `screen`, `viewport`, `axis` — one of the nine, `severity` high · medium · low, `title`, `detail`, `selector`, `component` `{ name, file }`, `shot`, `fix`, `evidence` `{ rubric, source, rule, reference, measured }`, `status` `open`, optional `needsDecision`, `regression`).
+  - `findings.json` — schema in `loupe:stage-critique`: `run`, `mode`, `request`, `screens[]` (`id`, `name`, `route`, `state`, `shots` `{ "<width>": path }`, `scroll[]`, `works[]`), `findings[]` (`id` F1…, `screen`, `viewport` — the size it was seen at, `"390x844"` (a bare width `"390"` is accepted), required on every per-size check, `axis` — one of the nine, `severity` high · medium · low, `title`, `detail`, `selector`, `component` `{ name, file }`, `shot`, `fix`, `evidence` `{ rubric, source, rule, reference, measured }`, `status` `open`, optional `needsDecision`, `regression`).
   - `marked/<screen-id>-<width>.png` for every screen-width with findings; `marked/<screen-id>-<width>-s<n>.png` when findings were off screen or scrolled out of their panel (`mark` scrolls them into view, pass `n`); a sidecar `.json` beside each image. All written by one `cdp mark` call.
 - **Tools.** Read; `docs/rubric.md`; `docs/references.md`; `cdp click` (to confirm D-findings); `validate <run>/findings.json`; `cdp mark <run>/findings.json <screen-id> <run>/marked/<screen-id>-<width>.png <W>x<H> [--scroll top|bottom|<px>|<sel>]`.
-- **Done when.** `validate` prints `valid`; every screen-id in scope appears in `screens`; every scroll shot was read; every `noVisibleChange` in a `states/*.json` and every failure in a `health-*.json` has been judged; every screen with findings has a marked image whose marks were checked by reading it.
+- **Done when.** `validate` prints `valid`; every screen-id in scope appears in `screens`; every scroll shot was read; every `noVisibleChange` in a `states/*.json`, every failure in a `health-*.json` and every high or medium entry in a `fit-*`, `tooltips-*` or `controls-*` file has been judged (a finding, or a reason in `notes.md`); every size has been judged for *layout optimised for this size* (L9–L13); every screen with findings has a marked image whose marks were checked by reading it.
 - **Shown to the user.** The progress line only (Critique usually runs inside the worker; the gallery shows marks as they land).
 
 ## 4 · Summary — `loupe:stage-summary`
 
 - **Purpose.** Put the result where the user can see it and lead with what matters.
-- **Inputs.** `findings.json` (valid); `marked/`; `run.json`; `components.json`; `health-*.json` (counts for *Broken underneath*).
+- **Inputs.** `findings.json` (valid); `marked/`; `run.json`; `components.json`; `health-*.json` (counts for *Broken underneath*); `fit-*`, `tooltips-*`, `controls-*` (the per-size line and the report's Fits grid).
 - **Outputs.** `report.html`; the gallery running; the chat summary.
 - **Tools.** `validate <run>/findings.json` · `report <run>/findings.json [--open]` · `gallery .loupe` (background, once per session).
 - **Done when.** `report.html` exists; the gallery is up (or its absence stated); the chat message follows `summary-format.md` §2 (§4 in verify, §8 in discover).

@@ -17,11 +17,15 @@ Loupe's skills and rubric cite these sources so a process is done the documented
 | Target size 24×24 (2.5.8) | https://www.w3.org/WAI/WCAG22/Understanding/target-size-minimum.html | A5, R5 |
 | Focus order (2.4.3) | https://www.w3.org/WAI/WCAG22/Understanding/focus-order.html | A6 |
 | Focus visible (2.4.7) | https://www.w3.org/WAI/WCAG22/Understanding/focus-visible.html | A7 |
-| Focus not obscured (2.4.11) | https://www.w3.org/WAI/WCAG22/Understanding/focus-not-obscured-minimum.html | A8 |
+| Focus not obscured (2.4.11) | https://www.w3.org/WAI/WCAG22/Understanding/focus-not-obscured-minimum.html | A8, R10 |
 | Info and relationships — headings, landmarks, labels (1.3.1) | https://www.w3.org/WAI/WCAG22/Understanding/info-and-relationships.html | A9 |
-| Reflow at 320px (1.4.10) | https://www.w3.org/WAI/WCAG22/Understanding/reflow.html | A12, R1 |
+| Reflow at 320px (1.4.10) | https://www.w3.org/WAI/WCAG22/Understanding/reflow.html | A12, R1, R6, R7 |
+| Content on hover or focus (1.4.13) | https://www.w3.org/WAI/WCAG22/Understanding/content-on-hover-or-focus.html | R9, I10, `fit --tooltips` |
 | Consistent help (3.2.6) | https://www.w3.org/WAI/WCAG22/Understanding/consistent-help.html | I-checks |
-| Component behaviour — dialogs, tabs, switches, menus, comboboxes | https://www.w3.org/WAI/ARIA/apg/patterns/ (e.g. [dialog](https://www.w3.org/WAI/ARIA/apg/patterns/dialog-modal/), [tabs](https://www.w3.org/WAI/ARIA/apg/patterns/tabs/), [switch](https://www.w3.org/WAI/ARIA/apg/patterns/switch/)) | D-checks on keyboard behaviour, A6, Fix |
+| Component behaviour — dialogs, tabs, switches, menus, comboboxes | https://www.w3.org/WAI/ARIA/apg/patterns/ (e.g. [dialog](https://www.w3.org/WAI/ARIA/apg/patterns/dialog-modal/), [tabs](https://www.w3.org/WAI/ARIA/apg/patterns/tabs/), [switch](https://www.w3.org/WAI/ARIA/apg/patterns/switch/)) | D-checks on keyboard behaviour, A6, I8, Fix |
+| Menu button — opens on press, arrows move, Escape closes and returns focus | https://www.w3.org/WAI/ARIA/apg/patterns/menu-button/ | I6, I7, `controls` |
+| Combobox and listbox — the highlight follows the arrows (focus or `aria-activedescendant`) | https://www.w3.org/WAI/ARIA/apg/patterns/combobox/ · https://www.w3.org/WAI/ARIA/apg/patterns/listbox/ | I6, I7, `controls` |
+| Disclosure — `aria-expanded` and the region it controls | https://www.w3.org/WAI/ARIA/apg/patterns/disclosure/ | I8, `controls` |
 | Rule explanations and fixes (axe) | https://dequeuniversity.com/rules/axe/ | Fix — how to repair an A-finding |
 | Practical guides | https://developer.mozilla.org/en-US/docs/Web/Accessibility · https://web.dev/learn/accessibility | Fix |
 | Accessible component recipes | https://inclusive-components.design/ | Fix, redesign directions |

@@ -8,9 +8,10 @@ Everything Loupe tells the user in chat uses one of the templates below, in this
 
 ```
 F3 · high · D7 · Settings › Keys — Clear deletes the key in one click with no confirm
+F5 · high · R7 · Settings › Keys at 390x844 — the section tabs widen the page to 855px
 ```
 
-`<id> · <severity> · <rubric id> · <screen> — <what's wrong, one sentence>`, where `<screen>` is `Screen › section` (always `›` between a screen and its part). Severity words are `high`, `medium`, `low` — never icons alone. When a fix status matters, append ` → fixed` / ` → still open` / ` → won't fix (<why>)`.
+`<id> · <severity> · <rubric id> · <screen>[ at <WxH>] — <what's wrong, one sentence>`, where `<screen>` is `Screen › section` (always `›` between a screen and its part) and ` at <WxH>` is the finding's `viewport` — always there when the finding holds at one size (every R6–R10, I6–I10 and L9–L13 finding), left out when it holds at every size. Severity words are `high`, `medium`, `low` — never icons alone. When a fix status matters, append ` → fixed` / ` → still open` / ` → won't fix (<why>)`.
 
 **Where to look** — always the first block after the headline:
 
@@ -24,6 +25,8 @@ If no browser can open: `No browser here — open the report file above, or the 
 **Image paths** — absolute, in backticks, one per line, labelled by screen and width: `` Settings › Safety (1440) — `C:\…\marked\settings-safety-1440.png` ``. Only for the screens the summary talks about.
 
 **Counts** — `<n> high · <n> medium · <n> low` (zeros included).
+
+**Sizes** — one line, from the fit sweep's files (the report's *Fits* grid in short): each checked size's `<w>` and its high and medium issues across the screens, `clean` when there are none — `Sizes: 390 · 3 issues · 768 · 1 issue · 1280 · clean · 1280x640 · 1 issue · 1440 · clean`.
 
 **Numbers** — findings are referred to by id everywhere (chat, questions, report). Never renumber between a summary and the questions that follow it.
 
@@ -93,6 +96,7 @@ Six lines; `Steps` is `run.json` → `steps` in order. If something blocks the s
 
 ```
 **Loupe · <mode> · <screens>** — <n> high · <n> medium · <n> low
+Sizes: <w> · <n issues | clean> · …          ← one line, every checked size
 
 Open: http://127.0.0.1:4477/  (live)
 Report: <file link>
@@ -268,6 +272,7 @@ counts: <n> high · <n> medium · <n> low
 stage: <the last step it finished>   steps: <name status, …>
 findings: <path to findings.json>   report: <path>   marked: <dir>
 evidence: <n> shots · <n> scroll shots · <n> component states · health <clean|n failures>
+sizes: <w> · <n issues | clean> · …   (the fit sweep, every checked size)
 top:
   <finding line>
   …
