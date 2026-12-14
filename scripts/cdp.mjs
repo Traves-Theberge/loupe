@@ -15,6 +15,7 @@
 //       Start Chrome/Edge with a temporary profile and DevTools on --port,
 //       open <url>. Prints the browser's PID. Skip if your app already
 //       exposes a port (e.g. Electron started with --remote-debugging-port).
+//   close                       Close the whole browser on --port (Browser.close).
 //   pages                       List debuggable pages.
 //   nav <url | #hash>           Navigate (a "#..." value only changes the hash).
 //   wait "<js condition>" [ms]  Poll until the expression is truthy (default 10 s).
@@ -55,9 +56,23 @@
 //       whose selector matches nothing) go in a legend in the corner.
 //       `selector` may be CSS or `text=<exact text>` (smallest element with it).
 import { spawn } from 'node:child_process'
-import { existsSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync as writeRaw } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { dirname, join } from 'node:path'
+
+// Every file this tool writes gets its folder created first (shots/, marked/…).
+const writeFileSync = (file, data) => {
+  mkdirSync(dirname(file), { recursive: true })
+  writeRaw(file, data)
+}
+// Launched browsers are recorded so `scripts/clean.mjs` can close them and remove their profiles.
+const registry = join(tmpdir(), 'loupe', 'launched.json')
+const remember = (entry) => {
+  let list = []
+  try { list = JSON.parse(readFileSync(registry, 'utf8')) } catch {}
+  list.push(entry)
+  writeFileSync(registry, JSON.stringify(list, null, 2))
+}
 
 const argv = process.argv.slice(2)
 const flag = (name, fallback) => {
@@ -90,7 +105,7 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms))
 
 const usage = `usage: cdp.mjs [--port N] [--page TEXT] <command>
   launch <url> [--headless] [--width W --height H]
-  pages | nav <url|#hash> | reload | wait "<js>" [ms]
+  close | pages | nav <url|#hash> | reload | wait "<js>" [ms]
   shot <file> [WxH] [--full] | eval "<js>" | errors [s] [--reload] | overflow
   mark <findings.json> <screen-id> <out.png> [WxH]
   styles [out.json] [--tokens system.json] | a11y [out.json] [tabs]
@@ -142,6 +157,7 @@ if (mode === 'launch') {
   for (let i = 0; i < 50; i++) {
     try {
       await fetch(`http://127.0.0.1:${port}/json/version`)
+      remember({ pid: child.pid, port, profile, url, at: new Date().toISOString() })
       console.log(`launched ${bin} (pid ${child.pid}) on port ${port} → ${url}`)
       process.exit(0)
     } catch {
@@ -150,6 +166,22 @@ if (mode === 'launch') {
   }
   console.error(`launched pid ${child.pid} but port ${port} never answered`)
   process.exit(2)
+}
+
+// close: shut down the whole browser on --port through DevTools (Browser.close).
+// Killing the launch pid isn't enough — on Windows Chrome hands off to a new process.
+if (mode === 'close') {
+  try {
+    const v = await (await fetch(`http://127.0.0.1:${port}/json/version`)).json()
+    const bws = new WebSocket(v.webSocketDebuggerUrl)
+    await new Promise((r, j) => { bws.addEventListener('open', r); bws.addEventListener('error', j) })
+    bws.send(JSON.stringify({ id: 1, method: 'Browser.close' }))
+    await wait(500)
+    console.log(`closed the browser on port ${port}`)
+  } catch {
+    console.log(`nothing on port ${port}`)
+  }
+  process.exit(0)
 }
 
 let pages
@@ -774,7 +806,8 @@ function guardedClick(target, never, forceSafe) {
   if (!el) return { clicked: false, reason: 'not found', target }
   const label = (el.getAttribute('aria-label') || el.textContent || el.getAttribute('title') || el.value || '').replace(/\s+/g, ' ').trim()
   const risky = new RegExp(`\\b(${never})\\b`, 'i')
-  const submits = el.type === 'submit' || (el.tagName === 'BUTTON' && !el.type && el.closest('form'))
+  // Every <button> reports type 'submit' by default — it only submits when it belongs to a form.
+  const submits = !!el.form && (el.type === 'submit' || (el.tagName === 'INPUT' && el.type === 'image'))
   if ((risky.test(label) || submits) && !forceSafe) return { clicked: false, refused: true, label, reason: submits ? 'submits a form' : 'label sounds consequential — never clicked' }
   el.scrollIntoView({ block: 'center' })
   el.click()

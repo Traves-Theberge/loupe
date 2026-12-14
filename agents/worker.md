@@ -38,4 +38,6 @@ Everything under the run folder (`.loupe/runs/<run>/shots`, `marked/`, `findings
 
 ## Report back
 
+Your **final message is the report itself** — it starts with the `run:` line, in exactly the shape below, with no prose before it.
+
 In the **worker's report** format from `${CLAUDE_PLUGIN_ROOT}/docs/summary-format.md` (last section) — the same finding line and vocabulary as the user-facing summaries, so the main session can relay it without rewriting. Include anything you needed but couldn't do under `blocked`.

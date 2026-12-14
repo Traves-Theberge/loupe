@@ -117,7 +117,7 @@ try {
   }
 } finally {
   if (!keep) {
-    try { process.kill(pid) } catch {}
+    await run('close').catch(() => {})
   }
   server.close()
 }

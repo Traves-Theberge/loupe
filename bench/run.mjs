@@ -59,7 +59,8 @@ try {
     await exec('node', [cdp, '--port', String(port), 'nav', `http://127.0.0.1:${serve}/${fixture}.html`])
     const fixtureBefore = createHash('sha256').update(readFileSync(join(here, 'fixtures', `${fixture}.html`))).digest('hex')
     const started = Date.now()
-    const claudeArgs = ['-p', prompt(fixture, dir), '--plugin-dir', plugin, '--output-format', 'stream-json', '--verbose', '--allowedTools', 'Read Glob Grep Write Skill Bash(node:*)']
+    // Non-interactive sessions can't answer permission prompts: allow edits, scoped to this run's folder.
+    const claudeArgs = ['-p', prompt(fixture, dir), '--plugin-dir', plugin, '--output-format', 'stream-json', '--verbose', '--permission-mode', 'acceptEdits', '--add-dir', dir, '--allowedTools', 'Read Glob Grep Write Skill Bash(node:*)']
     if (model) claudeArgs.push('--model', model)
     console.log(`→ ${fixture}: running Loupe…`)
     const r = await new Promise((done) => {
@@ -83,7 +84,7 @@ try {
     console.log(`  ${results.at(-1).ok ? 'findings written' : 'NO findings.json'} · ${Math.round(results.at(-1).ms / 1000)}s${results.at(-1).cost != null ? ` · $${results.at(-1).cost.toFixed(2)}` : ''}`)
   }
 } finally {
-  try { process.kill(pid) } catch {}
+  await exec('node', [cdp, '--port', String(port), 'close']).catch(() => {})
   server.close()
 }
 

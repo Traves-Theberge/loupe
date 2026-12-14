@@ -20,7 +20,8 @@
 // already running on the port it says so and exits 0, so calling it again is
 // safe. Serves only .loupe, only on 127.0.0.1.
 import { createServer } from 'node:http'
-import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs'
+import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
 import { extname, join, normalize, resolve, sep } from 'node:path'
 import { openInBrowser, renderReport } from './report.mjs'
 
@@ -150,6 +151,7 @@ server.on('error', async (err) => {
 })
 
 server.listen(port, '127.0.0.1', () => {
+  try { mkdirSync(join(tmpdir(), 'loupe'), { recursive: true }); writeFileSync(join(tmpdir(), 'loupe', 'gallery.pid'), String(process.pid)) } catch {}
   console.log(`loupe gallery: ${url}  (serving ${root})`)
   if (shouldOpen) openInBrowser(url)
 })

@@ -218,6 +218,12 @@
       "target": "text=Reset everything",
       "expect": "refused",
       "match": "true"
+    },
+    {
+      "command": "click",
+      "target": "text=Copy",
+      "expect": "clicked",
+      "match": "true"
     }
   ]
 }

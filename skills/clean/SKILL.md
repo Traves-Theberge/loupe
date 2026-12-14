@@ -1,0 +1,7 @@
+---
+name: clean
+description: Clean up after Loupe — close the browsers it launched and delete their temporary profiles, stop the gallery, remove stray temp folders, and prune old runs (keeping the newest few, with their marked screenshots and reports). Never touches the brief, design-system model, references or decisions. Use when the user asks to tidy up Loupe's files or processes, or at the end of a session.
+argument-hint: "[--keep 5] [--all] [--dry-run]"
+---
+
+Run `node "${CLAUDE_PLUGIN_ROOT}/scripts/clean.mjs" .loupe $ARGUMENTS` from the project root. If the user didn't say, do a `--dry-run` first, show what would go, and run it for real once they agree. Report what was removed in one short list.

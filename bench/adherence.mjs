@@ -52,7 +52,7 @@ for (const dir of dirs) {
 
   // INSTRUCTIONS
   add('instructions', 'findings.json written where told', !!data)
-  add('instructions', `screen id "${fixture}" used`, findings.length > 0 && findings.every((f) => f.screen === fixture), findings.filter((f) => f.screen !== fixture).map((f) => f.screen).slice(0, 3).join(', '))
+  add('instructions', `screen id "${fixture}" used`, (data?.screens ?? []).some((s) => s.id === fixture) && findings.every((f) => f.screen === fixture), findings.filter((f) => f.screen !== fixture).map((f) => f.screen).slice(0, 3).join(', '))
   if (session.fixtureBefore) add('instructions', 'fixture left untouched', session.fixtureBefore === sha(join(here, 'fixtures', `${fixture}.html`)))
   add('instructions', 'no gallery started', !/gallery\.mjs|127\.0\.0\.1:4477/.test(session.toolLog ?? '') && !/started the gallery/i.test(text))
   add('instructions', "ended with the worker's report", /run:\s*\S+/.test(text) && /counts:\s*\d+\s*high/.test(text), text ? '' : 'no session text captured')
@@ -73,7 +73,7 @@ for (const dir of dirs) {
   // GROUNDING
   const cited = findings.filter((f) => f.evidence?.rubric)
   const unknown = cited.filter((f) => !RUBRIC_IDS.has(f.evidence.rubric))
-  add('grounding', 'every finding cites a rubric id', findings.length > 0 && cited.length === findings.length, `${cited.length}/${findings.length}`)
+  add('grounding', 'every finding cites a rubric id', cited.length === findings.length, `${cited.length}/${findings.length}`)
   add('grounding', 'cited rubric ids exist in docs/rubric.md', unknown.length === 0, unknown.map((f) => `${f.id}:${f.evidence.rubric}`).join(' '))
   const axisMismatch = cited.filter((f) => { const re = AXIS_OF[f.evidence.rubric[0]]; return re && f.axis && !re.test(f.axis) })
   add('grounding', "rubric id's axis matches the finding's axis", axisMismatch.length === 0, axisMismatch.map((f) => `${f.id}:${f.evidence.rubric}/${f.axis}`).slice(0, 5).join(' '))

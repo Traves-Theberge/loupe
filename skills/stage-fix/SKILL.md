@@ -19,4 +19,4 @@ Mark findings `fixed` as you confirm them on a screenshot (not when you've merel
 
 ## Finish
 
-Run the profile's `verify` commands (typecheck, tests, build). Report failures honestly; don't claim done with a red check. Then Summary again with before → after marked images, and **Handoff** (`loupe:stage-handoff`) when code was changed or decisions were left for the owners. Never commit, push, deploy or restart unless the user and profile allow it.
+Run the profile's `verify` commands (typecheck, tests, build). Report failures honestly; don't claim done with a red check. Then clean up — `node "${CLAUDE_PLUGIN_ROOT}/scripts/clean.mjs" .loupe` closes the browsers Loupe launched, removes their temporary profiles, prunes old runs (keeps the newest 5; raw shots dropped where marked copies exist) — and Summary again with before → after marked images, and **Handoff** (`loupe:stage-handoff`) when code was changed or decisions were left for the owners. Never commit, push, deploy or restart unless the user and profile allow it.
