@@ -118,6 +118,12 @@
       "command": "a11y",
       "expect": "focusInvisible",
       "match": "btn-export"
+    },
+    {
+      "command": "controls",
+      "viewport": "1440x900",
+      "expect": "failures",
+      "match": "btn-export.*\"check\":\"focusVisible\""
     }
   ]
 }

@@ -1,0 +1,38 @@
+{
+  "fixture": "sizes.html",
+  "screen": "sizes",
+  "about": "Layout optimised for each size (rubric L9–L13): nothing breaks — fit and controls are clean at every size — but one size each is used badly. A finding matches when it names the layout problem; `viewport` on each defect is the size it belongs to (score.mjs reports how many matched findings named that size).",
+  "defects": [
+    {
+      "id": "Z-390-table",
+      "rubric": "L10",
+      "severity": "medium",
+      "viewport": "390x844",
+      "targets": ["table", "cards", "stacked", "stack", "sideways", "horizontal scroll"],
+      "what": "At 390 the six-column members table only scrolls sideways in its own box — at this size it should be stacked rows or cards with name, role and last active"
+    },
+    {
+      "id": "Z-768-columns",
+      "rubric": "L9",
+      "severity": "medium",
+      "viewport": "768x1024",
+      "targets": ["sidebar", "side panel", "two-column", "two column", "aside", "squash", "squeezed", "cramped", "300px"],
+      "what": "At 768 the desktop two-column layout keeps its 300px side panel and squashes the content column under 400px — stack it, or move the panel into a drawer or a top tab row"
+    },
+    {
+      "id": "Z-1440-measure",
+      "rubric": "L13",
+      "severity": "low",
+      "viewport": "1440x900",
+      "targets": ["line length", "characters", "measure", "max-width", "75ch", "ch ", "prose", "full width", "too long"],
+      "what": "At 1440 the About prose runs about 1,000px wide — well over 75 characters a line; give it a max-width around 65–75ch"
+    }
+  ],
+  "toolChecks": [
+    { "command": "fit", "viewport": "390x844", "expect": "clean", "match": "findings" },
+    { "command": "fit", "viewport": "768x1024", "expect": "clean", "match": "findings" },
+    { "command": "fit", "viewport": "1440x900", "expect": "clean", "match": "findings" },
+    { "command": "controls", "viewport": "390x844", "expect": "clean", "match": "failures" },
+    { "command": "controls", "viewport": "1440x900", "expect": "clean", "match": "failures" }
+  ]
+}

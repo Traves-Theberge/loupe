@@ -224,6 +224,12 @@
       ],
       "expect": "sidecar",
       "match": "\"id\":\"F3\".*\"badge\":\\{\"x\":\\d+"
+    },
+    {
+      "command": "fit",
+      "viewport": "1440x900",
+      "expect": "findings",
+      "match": "\"kind\":\"clipped\".*span.what"
     }
   ]
 }

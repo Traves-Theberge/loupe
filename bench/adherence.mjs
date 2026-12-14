@@ -19,7 +19,8 @@
 //   shots/<id>-1440.png · shots/<id>-390.png · scroll-<id>-<w>.json ·
 //   inventory-<id>.json · styles-<id>.json · a11y-<id>.json ·
 //   components-<id>.json · components.json · health-<id>.json (Review checks
-//   what's behind the UI with health, not `cdp errors`) · findings pass
+//   what's behind the UI with health, not `cdp errors`) · fit- and
+//   controls-<id>-<w>.json (the fit sweep at every size) · findings pass
 //   scripts/validate.mjs · marked/<id>-<w>.png · changes.json when the run
 //   fixed anything. feedback.json (the gallery's) is optional and not checked.
 // GROUNDING (findings tied to the sources)
@@ -102,6 +103,8 @@ for (const dir of dirs) {
   add('process', 'components.json (run index)', has(/(^|[\\/])components\.json$/))
   each('health-<id>.json (not cdp errors)', (id) => new RegExp(`health-${id}(-c\\d+)?\\.json$`))
   if (/cdp\.mjs[^\n]*\berrors\b/.test(session.toolLog ?? '')) checks.at(-1).note += ' (used cdp errors)'
+  each('fit-<id>-<w>.json at every size (fit sweep)', (id) => new RegExp(`fit-${id}-\\d+(x\\d+)?\\.json$`))
+  each('controls-<id>-<w>.json (fit sweep)', (id) => new RegExp(`controls-${id}-\\d+(x\\d+)?\\.json$`))
   const withFindings = screenIds.filter((sid) => findings.some((f) => f.screen === sid))
   if (withFindings.length) each('marked/<id>-<w>.png', (id) => new RegExp(`(^|[\\\\/])marked[\\\\/]${id}-\\d+(-s\\d+)?\\.png$`), withFindings)
   if (findings.some((f) => f.status === 'fixed')) add('process', 'changes.json (fix stage)', has(/(^|[\\/])changes\.json$/))

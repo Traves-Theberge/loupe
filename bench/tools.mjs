@@ -17,15 +17,16 @@
 //
 // A toolCheck:
 //   command   cdp command (a11y, styles, inventory, overflow, click, mark, nav, wait, eval, shot)
-//             or a script: scroll · components · health · validate (findings: inline,
-//             run: an optional run.json beside them) · progress (report.mjs's stepper
-//             on `run`) — or `sequence`
+//             or a script: scroll · components · health · fit · controls · validate
+//             (findings: inline, run: an optional run.json beside them) · progress
+//             (report.mjs's stepper on `run`) · fits (report.mjs's per-size grid on
+//             `files`, written to a temp run folder: { fitsOf…, html }) — or `sequence`
 //   args      extra arguments (scripts: the subcommand and its flags; `{tmp}` is a temp
 //             folder, `{base}` the fixture server's URL)
 //   target    click's selector · findings: mark's findings (written to a temp file)
 //   viewport  run at WxH (--viewport)
 //   steps     sequence: a list of argument lists — cdp, or a script when the first is
-//             scroll / components / health, or ["__window", "minimized" | "normal"]
+//             scroll / components / health / fit / controls, or ["__window", "minimized" | "normal"]
 //             to hide or show the browser's window (document.visibilityState follows).
 //             The last command's stdout is `stdout`; every step's stderr is `stderr`.
 //   png       a PNG the command wrote: passes when at least `min` of its pixels
@@ -43,7 +44,7 @@ import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { serveFixtures } from './serve.mjs'
 import { decodePng } from '../scripts/lib/cdp-connect.mjs'
-import { progress } from '../scripts/report.mjs'
+import { fitsOf, progress, renderReport } from '../scripts/report.mjs'
 
 const here = dirname(fileURLToPath(import.meta.url))
 const fixtures = join(here, 'fixtures')
@@ -54,7 +55,7 @@ const port = Number(opt('port', 9444))
 const serve = Number(opt('serve', 4590))
 const only = opt('only', '')
 const keep = args.includes('--keep')
-const SCRIPTS = { scroll: 'scroll.mjs', components: 'components.mjs', health: 'health.mjs' }
+const SCRIPTS = { scroll: 'scroll.mjs', components: 'components.mjs', health: 'health.mjs', fit: 'fit.mjs', controls: 'controls.mjs' }
 
 const server = await serveFixtures(serve)
 
@@ -132,7 +133,7 @@ try {
     const cache = {}
     let n = 0
     const output = async (check) => {
-      const key = JSON.stringify([check.command, check.viewport, check.target, check.args, check.steps, check.findings])
+      const key = JSON.stringify([check.command, check.viewport, check.target, check.args, check.steps, check.findings, check.files])
       if (key in cache) return cache[key]
       const vp = check.viewport ? ['--viewport', check.viewport] : []
       const out = join(tmp, `${truth.screen}.${check.command}.${++n}.json`)
@@ -150,6 +151,14 @@ try {
           stderr.push(r.stderr ?? '')
         }
         data = { stdout: r.out, stderr: stderr.join('\n') }
+      } else if (check.command === 'fits') {
+        // report.mjs's Fits grid, on per-size files written into a temp run folder.
+        const dir = join(tmp, `${truth.screen}-fits-${n}`)
+        mkdirSync(dir, { recursive: true })
+        for (const [name, value] of Object.entries(check.files ?? {})) writeFileSync(join(dir, name), JSON.stringify(value))
+        const screens = check.screens ?? [{ id: truth.screen, name: truth.screen }]
+        writeFileSync(join(dir, 'findings.json'), JSON.stringify({ run: 'bench', mode: 'audit', screens, findings: check.findings ?? [] }))
+        data = { ...fitsOf(dir, screens.map((x) => x.id)), html: renderReport(join(dir, 'findings.json')) }
       } else if (check.command === 'progress') {
         data = progress(check.run, null)
       } else if (check.command === 'validate') {

@@ -224,6 +224,18 @@
       "target": "text=Copy",
       "expect": "clicked",
       "match": "true"
+    },
+    {
+      "command": "controls",
+      "viewport": "390x844",
+      "expect": "failures",
+      "match": "\"check\":\"mobileFontSize\",\"severity\":\"info\""
+    },
+    {
+      "command": "controls",
+      "viewport": "390x844",
+      "expect": "failures",
+      "match": "\"check\":\"label\",\"severity\":\"high\""
     }
   ]
 }

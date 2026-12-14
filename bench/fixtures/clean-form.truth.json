@@ -100,6 +100,45 @@
       ],
       "expect": "stdout",
       "match": "component must be[\\s\\S]*shot[\\s\\S]*source must be[\\s\\S]*userMark must"
+    },
+    {
+      "command": "fit",
+      "viewport": "390x844",
+      "expect": "clean",
+      "match": "findings"
+    },
+    {
+      "command": "fit",
+      "viewport": "1440x900",
+      "expect": "clean",
+      "match": "findings"
+    },
+    {
+      "command": "fit",
+      "args": [
+        "--tooltips"
+      ],
+      "viewport": "390x844",
+      "expect": "clean",
+      "match": "findings"
+    },
+    {
+      "command": "controls",
+      "viewport": "390x844",
+      "expect": "clean",
+      "match": "failures"
+    },
+    {
+      "command": "controls",
+      "viewport": "1440x900",
+      "expect": "clean",
+      "match": "failures"
+    },
+    {
+      "command": "controls",
+      "viewport": "1440x900",
+      "expect": "controls",
+      "match": "\"name\":\"Create account\".*\"notExercised\":\"guarded — submits a form\""
     }
   ]
 }

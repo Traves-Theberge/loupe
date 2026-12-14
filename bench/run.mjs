@@ -70,7 +70,7 @@ const pid = Number(stdout.match(/pid (\d+)/)?.[1])
 
 const prompt = (fixture, dir) => `/loupe:audit the page at http://127.0.0.1:${serve}/${fixture}.html — benchmark run, autonomous: do not ask questions, do not start a gallery, do not open a browser, change no code.
 The page is already open in a headless browser on DevTools port ${port}; pass --port ${port} to every cdp.mjs call. There is no project profile or brief: skip onboarding.
-Use ${dir.replace(/\\/g, '/')} as the run folder (<run> in docs/pipeline.md) and write every run file there, named as the pipeline contract says. Use screen id "${fixture}" for this page. Capture desktop 1440x900 and mobile 390x844, follow the Review stage's evidence list (scroll, inventory, components, states, styles, a11y, health), walk the rubric, write findings.json (standard schema, evidence.rubric on every finding) to ${dir.replace(/\\/g, '/')}/findings.json and mark it. End with the worker's report.`
+Use ${dir.replace(/\\/g, '/')} as the run folder (<run> in docs/pipeline.md) and write every run file there, named as the pipeline contract says. Use screen id "${fixture}" for this page. Capture desktop 1440x900 and mobile 390x844, follow the Review stage's evidence list (scroll, inventory, components, states, styles, a11y, health, and the fit sweep — fit, tooltips and controls at every size), walk the rubric (layout optimised for each size too), write findings.json (standard schema, evidence.rubric on every finding) to ${dir.replace(/\\/g, '/')}/findings.json and mark it. End with the worker's report.`
 
 const results = []
 try {

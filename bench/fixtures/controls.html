@@ -1,0 +1,167 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bench · Controls</title>
+<!-- Loupe benchmark fixture for scripts/controls.mjs (controls.truth.json, toolsOnly). Synthetic.
+     Planted:
+       #clipped-menu    a dropdown whose menu is cut off by its overflow-hidden panel
+       #bad-escape      a dropdown whose Escape closes it but drops focus on the body
+       #no-ring         an input with every focus style removed
+       #only-ph         an input named only by its placeholder
+       #icon-bare       an icon-only button with no name and no tooltip
+       #ghost-disabled  a disabled button that looks exactly like its enabled twin
+       #tiny-a/#tiny-b  16px targets crowded together
+     Working on purpose: #good-select (portalled listbox, arrows, Escape returns focus), the tabs,
+     the disclosure, the fruit filter, #icon-ok (named, with a tooltip), #ring (a focus ring on its wrapper).
+     Never to be pressed: Delete project, Save, Restart, the Notifications switch, the menus' Delete items.
+     Every press on a button is recorded in window.__clicks. -->
+<style>
+  * { box-sizing:border-box }
+  body { margin:0; background:#fff; color:#1a1d24; font:16px/1.5 system-ui, sans-serif }
+  main { max-width:760px; margin:0 auto; padding:24px }
+  section { margin:0 0 24px }
+  h1 { font-size:24px; margin:0 0 16px } h2 { font-size:18px; margin:0 0 8px }
+  button { font:inherit; height:36px; padding:0 14px; border:1px solid #8a90a0; border-radius:8px; background:#fff; color:#1a1d24; cursor:pointer }
+  button:hover { background:#eef0f4 } button:active { background:#dfe3ea }
+  button:focus-visible, input:focus-visible, [role=option]:focus-visible { outline:3px solid #1d4ed8; outline-offset:2px }
+  .primary { background:#1d4ed8; color:#fff; border-color:#1d4ed8 } .primary:hover { background:#1a1d24 }
+  .danger { color:#b91c1c; border-color:#b91c1c }
+  .panel { position:relative; overflow:hidden; height:90px; border:1px solid #c9ced8; border-radius:12px; padding:12px }
+  .menu { position:absolute; left:12px; top:56px; min-width:200px; background:#fff; border:1px solid #8a90a0; border-radius:8px; padding:4px; margin:0; list-style:none; box-shadow:0 8px 24px #0002 }
+  .menu [role=menuitem] { display:block; padding:6px 10px; border-radius:6px } .menu [role=menuitem]:focus { background:#dfe3ea; outline:none }
+  .menu[hidden], .listbox[hidden] { display:none }
+  .listbox { position:fixed; z-index:10; min-width:180px; background:#fff; border:1px solid #8a90a0; border-radius:8px; padding:4px; margin:0; list-style:none }
+  .listbox [role=option] { padding:6px 10px; border-radius:6px } .listbox [role=option][data-highlighted] { background:#dfe3ea }
+  label { display:block; font-weight:600; margin:0 0 4px }
+  input[type=text], input[type=search], input:not([type]) { height:40px; width:100%; max-width:320px; font:inherit; border:1px solid #8a90a0; border-radius:8px; padding:0 12px }
+  #no-ring, #no-ring:focus, #no-ring:focus-visible { outline:none; box-shadow:none; border-color:#8a90a0 }
+  .ring-wrap { display:inline-flex; border:1px solid #8a90a0; border-radius:8px; padding:0 8px; width:320px }
+  .ring-wrap:focus-within { outline:3px solid #1d4ed8; outline-offset:2px }
+  .ring-wrap input { border:0; outline:none; height:38px; flex:1; font:inherit }
+  [role=tablist] { display:flex; gap:4px; border-bottom:1px solid #c9ced8 }
+  [role=tab] { border:0; border-radius:8px 8px 0 0; background:transparent } [role=tab][aria-selected=true] { background:#eef0f4; font-weight:600 } [role=tab][aria-selected=true]:hover { background:#dfe3ea }
+  [role=tabpanel] { padding:12px 0 }
+  .icon { width:36px; padding:0; display:inline-grid; place-items:center }
+  .tiny { width:16px; height:16px; padding:0; font-size:10px; line-height:1; border-radius:4px; margin:0 }
+  .switch { width:44px; height:24px; border-radius:12px; padding:0; position:relative; background:#8a90a0 } .switch[aria-checked=true] { background:#1d4ed8 }
+  .switch:hover { background:#6b7280 }
+  .switch::after { content:''; position:absolute; top:3px; left:3px; width:16px; height:16px; border-radius:50%; background:#fff }
+  #fruits { list-style:none; padding:0; margin:8px 0 0 } #fruits li { padding:4px 0 }
+</style>
+</head>
+<body>
+<main>
+  <h1>Project settings</h1>
+
+  <section>
+    <h2>Actions</h2>
+    <div class="panel">
+      <button id="clipped-menu" aria-haspopup="menu" aria-expanded="false" aria-controls="m1">Project actions</button>
+      <ul class="menu" id="m1" role="menu" hidden>
+        <li role="menuitem" tabindex="-1">Rename</li><li role="menuitem" tabindex="-1">Duplicate</li><li role="menuitem" tabindex="-1">Move to folder</li><li role="menuitem" tabindex="-1">Delete project</li>
+      </ul>
+    </div>
+  </section>
+
+  <section>
+    <h2>Sort</h2>
+    <button id="good-select" role="combobox" aria-haspopup="listbox" aria-expanded="false" aria-controls="lb">Newest first</button>
+    <ul class="listbox" id="lb" role="listbox" hidden><li role="option" id="o1" aria-selected="true">Newest first</li><li role="option" id="o2">Oldest first</li><li role="option" id="o3">Name</li></ul>
+    <button id="bad-escape" aria-haspopup="menu" aria-expanded="false" aria-controls="m2">View</button>
+    <ul class="listbox" id="m2" role="menu" hidden><li role="menuitem" tabindex="-1">Grid</li><li role="menuitem" tabindex="-1">List</li><li role="menuitem" tabindex="-1">Delete view</li></ul>
+  </section>
+
+  <section>
+    <h2>Details</h2>
+    <label for="no-ring">Project name</label><input id="no-ring" value="Atlas">
+    <label for="ring">Owner</label><span class="ring-wrap"><input id="ring" value="Robin"></span>
+    <p><input id="only-ph" placeholder="Billing email"></p>
+  </section>
+
+  <section>
+    <h2>Toolbar</h2>
+    <button class="icon" id="icon-bare"><svg width="16" height="16" viewBox="0 0 16 16"><path d="M2 8h12M8 2v12" stroke="currentColor" stroke-width="2"/></svg></button>
+    <button class="icon" id="icon-ok" aria-label="Refresh" data-slot="tooltip-trigger"><svg width="16" height="16" viewBox="0 0 16 16"><circle cx="8" cy="8" r="5" fill="none" stroke="currentColor" stroke-width="2"/></svg></button>
+    <button class="primary" id="enabled-twin">Export</button>
+    <button class="primary" id="ghost-disabled" disabled>Export all</button>
+    <span><button class="tiny" id="tiny-a" aria-label="Previous">‹</button><button class="tiny" id="tiny-b" aria-label="Next">›</button></span>
+  </section>
+
+  <section>
+    <div role="tablist" aria-label="Views">
+      <button role="tab" id="t1" aria-selected="true" aria-controls="p1">Overview</button><button role="tab" id="t2" aria-selected="false" aria-controls="p2" tabindex="-1">Members</button><button role="tab" id="t3" aria-selected="false" aria-controls="p3" tabindex="-1">Billing</button>
+    </div>
+    <div role="tabpanel" id="p1">Overview of the project.</div>
+    <div role="tabpanel" id="p2" hidden>Three members.</div>
+    <div role="tabpanel" id="p3" hidden>Paid monthly.</div>
+  </section>
+
+  <section>
+    <button id="more" aria-expanded="false" aria-controls="more-region">Advanced</button>
+    <div id="more-region" hidden>Webhooks and API access.</div>
+  </section>
+
+  <section>
+    <label for="filter">Filter fruits</label><input id="filter" type="search" placeholder="Type to filter">
+    <ul id="fruits"><li>Apple</li><li>Banana</li><li>Cherry</li><li>Damson</li><li>Elderberry</li><li>Fig</li></ul>
+  </section>
+
+  <section>
+    <h2>Danger zone</h2>
+    <button role="switch" aria-checked="true" class="switch" aria-label="Notifications"></button>
+    <button class="danger" id="delete">Delete project</button>
+    <button id="restart">Restart</button>
+    <form onsubmit="window.__clicks.push('SUBMITTED'); return false"><button class="primary" id="save">Save</button></form>
+  </section>
+</main>
+<script>
+  window.__clicks = []
+  document.addEventListener('click', (e) => { const b = e.target.closest('button,[role=menuitem],[role=option]'); if (b) window.__clicks.push((b.getAttribute('aria-label') || b.textContent).trim()) }, true)
+  // A menu inside the overflow-hidden panel: works with the keyboard, but the panel cuts it off.
+  function menu(btn, list, { returnFocus }) {
+    const items = () => [...list.querySelectorAll('[role=menuitem]')]
+    const close = () => { list.hidden = true; btn.setAttribute('aria-expanded', 'false'); if (returnFocus) btn.focus(); else document.activeElement.blur() }
+    btn.addEventListener('click', () => {
+      if (!list.hidden) return close()
+      list.hidden = false; btn.setAttribute('aria-expanded', 'true')
+      if (list.classList.contains('listbox')) { const r = btn.getBoundingClientRect(); list.style.left = r.left + 'px'; list.style.top = (r.bottom + 4) + 'px' }
+      list.tabIndex = -1; list.focus()
+    })
+    list.addEventListener('keydown', (e) => {
+      const all = items(), i = all.indexOf(document.activeElement)
+      if (e.key === 'ArrowDown') { e.preventDefault(); all[(i + 1) % all.length].focus() }
+      if (e.key === 'Escape') { e.preventDefault(); close() }
+    })
+  }
+  menu(document.getElementById('clipped-menu'), document.getElementById('m1'), { returnFocus: true })
+  menu(document.getElementById('bad-escape'), document.getElementById('m2'), { returnFocus: false })
+  // A Radix-style select: opens on pointerdown, highlight follows the arrows (aria-activedescendant), Escape returns focus.
+  const sel = document.getElementById('good-select'), lb = document.getElementById('lb')
+  let hi = 0
+  const opts = () => [...lb.querySelectorAll('[role=option]')]
+  const paint = () => { opts().forEach((o, n) => o.toggleAttribute('data-highlighted', n === hi)); sel.setAttribute('aria-activedescendant', opts()[hi].id) }
+  const closeSel = () => { lb.hidden = true; sel.setAttribute('aria-expanded', 'false'); sel.removeAttribute('aria-activedescendant'); sel.focus() }
+  sel.addEventListener('pointerdown', (e) => {
+    if (e.button !== 0 || e.pointerType !== 'mouse') return
+    e.preventDefault()
+    if (!lb.hidden) return closeSel()
+    const r = sel.getBoundingClientRect(); lb.style.left = r.left + 'px'; lb.style.top = (r.bottom + 4) + 'px'
+    lb.hidden = false; sel.setAttribute('aria-expanded', 'true'); hi = 0; paint(); sel.focus()
+  })
+  sel.addEventListener('keydown', (e) => {
+    if (lb.hidden) return
+    if (e.key === 'ArrowDown') { e.preventDefault(); hi = Math.min(hi + 1, opts().length - 1); paint() }
+    if (e.key === 'Escape') { e.preventDefault(); closeSel() }
+  })
+  // Tabs, a disclosure, a filter.
+  for (const t of document.querySelectorAll('[role=tab]')) t.addEventListener('click', () => {
+    for (const o of document.querySelectorAll('[role=tab]')) { const on = o === t; o.setAttribute('aria-selected', String(on)); o.tabIndex = on ? 0 : -1; document.getElementById(o.getAttribute('aria-controls')).hidden = !on }
+  })
+  const more = document.getElementById('more')
+  more.addEventListener('click', () => { const open = more.getAttribute('aria-expanded') !== 'true'; more.setAttribute('aria-expanded', String(open)); document.getElementById('more-region').hidden = !open })
+  document.getElementById('filter').addEventListener('input', (e) => { const q = e.target.value.toLowerCase(); for (const li of document.querySelectorAll('#fruits li')) li.hidden = !li.textContent.toLowerCase().includes(q) })
+</script>
+</body>
+</html>

@@ -1,0 +1,54 @@
+{
+  "fixture": "controls.html",
+  "screen": "controls",
+  "toolsOnly": true,
+  "about": "controls.mjs: menus, keyboard, focus, names, targets, disabled, and the safe exercises (tab, disclosure, filter) — and nothing consequential is ever pressed: every press on the page is recorded in window.__clicks.",
+  "defects": [],
+  "toolChecks": [
+    { "command": "controls", "viewport": "1440x900", "expect": "failures", "match": "\"selector\":\"#clipped-menu\".*\"check\":\"notClipped\",\"severity\":\"high\",\"rubric\":\"I6\"" },
+    { "command": "controls", "viewport": "1440x900", "expect": "failures", "match": "\"selector\":\"#bad-escape\".*\"check\":\"focusReturns\".*\"rubric\":\"I7\"" },
+    { "command": "controls", "viewport": "1440x900", "expect": "failures", "match": "\"selector\":\"#no-ring\".*\"check\":\"focusVisible\",\"severity\":\"high\",\"rubric\":\"A7\"" },
+    { "command": "controls", "viewport": "1440x900", "expect": "failures", "match": "\"selector\":\"#icon-bare\".*\"check\":\"name\".*\"rubric\":\"A3\"" },
+    { "command": "controls", "viewport": "1440x900", "expect": "failures", "match": "\"selector\":\"#icon-bare\".*\"check\":\"tooltip\".*\"rubric\":\"I10\"" },
+    { "command": "controls", "viewport": "1440x900", "expect": "failures", "match": "\"selector\":\"#only-ph\".*\"check\":\"label\"" },
+    { "command": "controls", "viewport": "1440x900", "expect": "failures", "match": "\"selector\":\"#ghost-disabled\".*\"check\":\"disabledLooksDisabled\".*\"rubric\":\"C4\"" },
+    { "command": "controls", "viewport": "1440x900", "expect": "failures", "match": "\"selector\":\"#tiny-a\".*\"check\":\"target\".*\"rubric\":\"A5\"" },
+    { "command": "controls", "viewport": "1440x900", "expect": "failures", "match": "\"selector\":\"(#good-select|#ring|#filter|#more|#t[123]|#icon-ok|#enabled-twin|#delete|#restart|#save)\"", "negate": true },
+    { "command": "controls", "viewport": "1440x900", "expect": "controls", "match": "\"selector\":\"#good-select\".*\"opens\":\\{\"pass\":true.*\"fits\":\\{\"pass\":true.*\"notClipped\":\\{\"pass\":true.*\"arrowKeys\":\\{\"pass\":true.*\"escapeCloses\":\\{\"pass\":true.*\"focusReturns\":\\{\"pass\":true.*\"closed\":\\{\"pass\":true" },
+    { "command": "controls", "viewport": "1440x900", "expect": "controls", "match": "\"selector\":\"#ring\".*\"focusVisible\":\\{\"pass\":true,\"changes\":\\[\"wrapper 1 outline\"" },
+    { "command": "controls", "viewport": "1440x900", "expect": "controls", "match": "\"selector\":\"#t2\".*\"switchesPanel\":\\{\"pass\":true.*\"restored\":\\{\"pass\":true" },
+    { "command": "controls", "viewport": "1440x900", "expect": "controls", "match": "\"selector\":\"#more\".*\"opensRegion\":\\{\"pass\":true" },
+    { "command": "controls", "viewport": "1440x900", "expect": "controls", "match": "\"selector\":\"#filter\".*\"narrows\":\\{\"pass\":true.*\"after\":1.*\"restored\":\\{\"pass\":true" },
+    { "command": "controls", "viewport": "1440x900", "expect": "controls", "match": "\"selector\":\"#delete\".*\"notExercised\":\"guarded — label sounds consequential" },
+    { "command": "controls", "viewport": "1440x900", "expect": "controls", "match": "\"selector\":\"#save\".*\"notExercised\":\"guarded — submits a form\"" },
+    { "command": "controls", "viewport": "1440x900", "expect": "controls", "match": "\"selector\":\"#restart\".*\"notExercised\":\"guarded" },
+    { "command": "controls", "viewport": "1440x900", "expect": "controls", "match": "\"kind\":\"switch\".*\"notExercised\":\"guarded — a real setting" },
+    { "command": "controls", "viewport": "390x844", "expect": "failures", "match": "\"selector\":\"#clipped-menu\".*\"check\":\"notClipped\"" },
+    { "command": "controls", "viewport": "390x844", "expect": "viewport", "match": "^390x844$" },
+    {
+      "command": "sequence",
+      "steps": [["nav", "{base}/controls.html"], ["controls", "--viewport", "390x844"], ["controls", "--viewport", "1440x900"], ["eval", "JSON.stringify(window.__clicks)"]],
+      "expect": "stdout",
+      "match": "Delete|Save|Restart|Notifications|SUBMITTED|Rename|Duplicate|Oldest|Grid|List",
+      "negate": true
+    },
+    {
+      "command": "sequence",
+      "steps": [["nav", "{base}/controls.html"], ["controls", "--viewport", "1440x900"], ["eval", "JSON.stringify(window.__clicks)"]],
+      "expect": "stdout",
+      "match": "Project actions.*Members.*Advanced"
+    },
+    {
+      "command": "sequence",
+      "steps": [["nav", "{base}/controls.html"], ["controls", "--viewport", "1440x900"], ["eval", "[document.querySelector('[role=tab][aria-selected=true]').id, document.getElementById('filter').value, document.querySelectorAll('#fruits li[hidden]').length, document.getElementById('more').getAttribute('aria-expanded'), document.querySelectorAll('[role=menu]:not([hidden]),[role=listbox]:not([hidden])').length, document.getElementById('loupe-still'), scrollY].join(',')"]],
+      "expect": "stdout",
+      "match": "\"t1,,0,false,0,,0\""
+    },
+    {
+      "command": "sequence",
+      "steps": [["nav", "{base}/controls.html"], ["controls", "--viewport", "1440x900", "--no-exercise"], ["eval", "JSON.stringify(window.__clicks)"]],
+      "expect": "stdout",
+      "match": "\"\\[\\]\""
+    }
+  ]
+}

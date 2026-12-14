@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bench · Team</title>
+<!-- Loupe benchmark fixture (model bench): a page that never breaks — nothing past an edge, nothing
+     clipped — but uses some sizes badly. One planted case per size, in sizes.truth.json:
+       390   the members table only scrolls sideways in its own box; at this size it should be stacked rows or cards
+       768   the desktop two-column layout (a 300px side panel) is only squashed: the content column is under 400px
+       1440  the "About this team" prose runs the full width — well over 100 characters a line (about 1,000px of 16px text)
+     Synthetic. -->
+<style>
+  * { box-sizing:border-box }
+  body { margin:0; background:#f7f8fa; color:#1a1d24; font:16px/1.6 system-ui, sans-serif }
+  header { display:flex; align-items:center; justify-content:space-between; padding:16px 24px; background:#fff; border-bottom:1px solid #d9dde5 }
+  header h1 { font-size:20px; margin:0 }
+  .layout { display:grid; grid-template-columns:300px minmax(0, 1fr); gap:24px; padding:24px }
+  aside { background:#fff; border:1px solid #d9dde5; border-radius:12px; padding:16px }
+  aside h2 { font-size:14px; margin:0 0 8px; color:#4a5060 }
+  aside a { display:block; padding:8px 0; color:#1a1d24; text-decoration:none }
+  aside a:hover { text-decoration:underline }
+  main { display:grid; grid-template-columns:minmax(0, 1fr); gap:24px; min-width:0 }
+  section { background:#fff; border:1px solid #d9dde5; border-radius:12px; padding:20px }
+  section h2 { font-size:18px; margin:0 0 12px }
+  .table-box { overflow-x:auto }
+  table { border-collapse:collapse; min-width:720px; width:100% }
+  th, td { text-align:left; padding:10px 12px; border-bottom:1px solid #e6e9ef; white-space:nowrap }
+  th { font-size:13px; color:#4a5060; font-weight:600 }
+  button { font:inherit; height:40px; padding:0 16px; border-radius:8px; border:1px solid #8a90a0; background:#fff; color:#1a1d24; cursor:pointer }
+  button:hover { background:#eef0f4 } button:active { background:#dfe3ea }
+  button:focus-visible, a:focus-visible { outline:3px solid #1d4ed8; outline-offset:2px }
+  .primary { background:#1d4ed8; border-color:#1d4ed8; color:#fff } .primary:hover { background:#1a3fb0 }
+  @media (max-width: 600px) { .layout { grid-template-columns:1fr; padding:16px } }
+</style>
+</head>
+<body>
+<header><h1>Team</h1><button class="primary">Invite people</button></header>
+<div class="layout">
+  <aside aria-label="Team sections">
+    <h2>Sections</h2>
+    <a href="#members">Members</a><a href="#about">About</a><a href="#roles">Roles</a>
+  </aside>
+  <main>
+    <section id="about">
+      <h2>About this team</h2>
+      <p>The platform team owns the services every other team builds on: authentication, billing, the public API, the job queue and the internal tools that keep them running. We are on call for each of them in turns of one week, we review every change that touches a shared service, and we publish what we change in the weekly notes. If something you depend on is slow, broken or missing, tell us in the team channel and we will answer the same day.</p>
+    </section>
+    <section id="members">
+      <h2>Members</h2>
+      <div class="table-box">
+        <table>
+          <thead><tr><th>Name</th><th>Role</th><th>Email</th><th>Location</th><th>Joined</th><th>Last active</th></tr></thead>
+          <tbody>
+            <tr><td>Ana Lima</td><td>Owner</td><td>ana@example.com</td><td>Lisbon</td><td>2021</td><td>Today</td></tr>
+            <tr><td>Ben Okafor</td><td>Editor</td><td>ben@example.com</td><td>Lagos</td><td>2022</td><td>Yesterday</td></tr>
+            <tr><td>Chen Wei</td><td>Editor</td><td>chen@example.com</td><td>Taipei</td><td>2023</td><td>3 days ago</td></tr>
+            <tr><td>Dana Cruz</td><td>Viewer</td><td>dana@example.com</td><td>Austin</td><td>2024</td><td>Last week</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+    <section id="roles">
+      <h2>Roles</h2>
+      <p>Owners manage billing and members. Editors change settings. Viewers read everything.</p>
+    </section>
+  </main>
+</div>
+</body>
+</html>

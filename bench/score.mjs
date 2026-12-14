@@ -13,6 +13,8 @@
 //   F1                                            words and it cites the defect's rubric id —
 //                                                 or, in a second pass, one on the same axis)
 //   severity    matched findings with the right severity
+//   size        matched findings on a defect with a `viewport` that name its width
+//               in their own `viewport` (the per-size layout checks, L9–L13)
 //   cited       findings with a rubric id in evidence.rubric
 //   format      findings with every required field, a valid severity, the
 //               standard id shape and one of the nine axes (the same list as
@@ -52,7 +54,7 @@ const letter = (r) => String(r ?? '').trim().charAt(0).toUpperCase()
 
 const all = files.flatMap((f) => JSON.parse(readFileSync(f, 'utf8')).findings ?? [])
 const perScreen = {}
-let tp = 0, fp = 0, fn = 0, sevOk = 0, cited = 0, formatted = 0, controlNoise = 0
+let tp = 0, fp = 0, fn = 0, sevOk = 0, cited = 0, formatted = 0, controlNoise = 0, sized = 0, sizeOk = 0
 
 for (const [screen, truth] of Object.entries(truths)) {
   const mine = all.filter((f) => f.screen === screen)
@@ -74,6 +76,7 @@ for (const [screen, truth] of Object.entries(truths)) {
       left.splice(left.indexOf(f), 1)
       matched.push({ defect: d.id, finding: f.id, severityOk: d.severity === f.severity })
       if (d.severity === f.severity) sevOk++
+      if (d.viewport) { sized++; if (String(f.viewport ?? '').split('x')[0] === String(d.viewport).split('x')[0]) sizeOk++ }
     }
   }
   take((d, f) => String(d.rubric).toUpperCase() === String(rubOf(f) ?? '').trim().toUpperCase())
@@ -104,6 +107,7 @@ const card = {
   level: 'agent',
   recall, precision, f1,
   severity: pct(sevOk, tp),
+  size: pct(sizeOk, sized),
   cited: pct(cited, all.length),
   format: pct(formatted, all.length),
   controlNoise,
@@ -111,11 +115,11 @@ const card = {
   perScreen,
 }
 
-console.log(`recall ${recall}% · precision ${precision}% · F1 ${f1} · severity ${card.severity}% · cited ${card.cited}% · format ${card.format}% · control noise ${controlNoise}`)
+console.log(`recall ${recall}% · precision ${precision}% · F1 ${f1} · severity ${card.severity}%${card.size != null ? ` · size ${card.size}%` : ''} · cited ${card.cited}% · format ${card.format}% · control noise ${controlNoise}`)
 for (const [s, r] of Object.entries(perScreen)) {
   console.log(`\n${s}: ${r.found}/${r.planted} found`)
   if (r.missed.length) console.log('  missed: ' + r.missed.join(', '))
   if (r.extra.length) console.log('  unmatched: ' + r.extra.slice(0, 8).join(' | '))
 }
 if (jsonOut) writeFileSync(jsonOut, JSON.stringify(card, null, 2))
-if (history) appendFileSync(join(here, 'history.jsonl'), JSON.stringify({ at: card.at, level: 'agent', recall, precision, f1, severity: card.severity, cited: card.cited, format: card.format, controlNoise }) + '\n')
+if (history) appendFileSync(join(here, 'history.jsonl'), JSON.stringify({ at: card.at, level: 'agent', recall, precision, f1, severity: card.severity, size: card.size, cited: card.cited, format: card.format, controlNoise }) + '\n')

@@ -1,0 +1,376 @@
+{
+  "fixture": "fit.html",
+  "screen": "fit",
+  "toolsOnly": true,
+  "about": "fit.mjs and its tooltip mode on the bugs a real app had: an auto grid track, a table off its card, a tab strip that widens the page, content clipped sideways, truncation with and without a reveal, a fixed bar over the last row, an editor dialog taller than the window, tooltips off the top edge and a ~2,000-character tooltip. The decorative glow, the sr-only text and the scroller that scrolls on purpose must not be reported.",
+  "defects": [],
+  "toolChecks": [
+    {
+      "command": "fit",
+      "viewport": "390x844",
+      "expect": "findings",
+      "match": "\"kind\":\"past-edge\".*\"selector\":\"#grid-auto\".*grid track"
+    },
+    {
+      "command": "fit",
+      "viewport": "390x844",
+      "expect": "findings",
+      "match": "\"kind\":\"past-edge\".*\"selector\":\"[^\"]*table\".*a table wider"
+    },
+    {
+      "command": "fit",
+      "viewport": "390x844",
+      "expect": "findings",
+      "match": "\"kind\":\"page-widened\".*\"selector\":\"#wide-tabs\".*\"innerWidth\":(4[0-9]{2}|[5-9][0-9]{2})"
+    },
+    {
+      "command": "fit",
+      "viewport": "390x844",
+      "expect": "findings",
+      "match": "\"kind\":\"clipped\".*\"selector\":\"#chips\""
+    },
+    {
+      "command": "fit",
+      "viewport": "390x844",
+      "expect": "findings",
+      "match": "\"kind\":\"truncated\",\"severity\":\"medium\".*name-bare.*\"fullText\":\"none\""
+    },
+    {
+      "command": "fit",
+      "viewport": "390x844",
+      "expect": "findings",
+      "match": "\"kind\":\"truncated\",\"severity\":\"low\".*name-titled.*\"fullText\":\"title\""
+    },
+    {
+      "command": "fit",
+      "viewport": "390x844",
+      "expect": "findings",
+      "match": "glow|sr-only|#scroller|\"kind\":\"(past-edge|clipped)\"[^}]*\"selector\":\"[^\"]*h2",
+      "negate": true
+    },
+    {
+      "command": "fit",
+      "viewport": "390x844",
+      "expect": "viewport",
+      "match": "^390x844$"
+    },
+    {
+      "command": "fit",
+      "viewport": "1440x900",
+      "expect": "findings",
+      "match": "\"kind\":\"covered\",\"severity\":\"high\".*\"selector\":\"#last-export\""
+    },
+    {
+      "command": "fit",
+      "viewport": "1280x640",
+      "expect": "findings",
+      "match": "\"kind\":\"covered\".*#last-export"
+    },
+    {
+      "command": "fit",
+      "viewport": "1440x900",
+      "expect": "findings",
+      "match": "\"kind\":\"(past-edge|page-widened|clipped)\"",
+      "negate": true
+    },
+    {
+      "command": "fit",
+      "args": [
+        "--tooltips"
+      ],
+      "viewport": "1440x900",
+      "expect": "findings",
+      "match": "\"kind\":\"tooltip-off-screen\".*\"selector\":\"#tip-top\".*top edge"
+    },
+    {
+      "command": "fit",
+      "args": [
+        "--tooltips"
+      ],
+      "viewport": "1440x900",
+      "expect": "findings",
+      "match": "\"kind\":\"tooltip-clipped\".*\"selector\":\"#tip-long\""
+    },
+    {
+      "command": "fit",
+      "args": [
+        "--tooltips"
+      ],
+      "viewport": "1440x900",
+      "expect": "findings",
+      "match": "\"kind\":\"tooltip-long\",\"severity\":\"medium\".*\"selector\":\"#tip-long\""
+    },
+    {
+      "command": "fit",
+      "args": [
+        "--tooltips"
+      ],
+      "viewport": "1440x900",
+      "expect": "findings",
+      "match": "\"kind\":\"native-title\",\"severity\":\"info\".*\"selector\":\"abbr\""
+    },
+    {
+      "command": "fit",
+      "args": [
+        "--tooltips"
+      ],
+      "viewport": "1440x900",
+      "expect": "findings",
+      "match": "\"severity\":\"(high|medium)\"[^}]*\"selector\":\"#tip-(ok|aria)\"",
+      "negate": true
+    },
+    {
+      "command": "fit",
+      "args": [
+        "--tooltips"
+      ],
+      "viewport": "1440x900",
+      "expect": "opened",
+      "match": "^4$"
+    },
+    {
+      "command": "sequence",
+      "steps": [
+        [
+          "nav",
+          "{base}/fit.html"
+        ],
+        [
+          "fit",
+          "--tooltips",
+          "--viewport",
+          "1440x900"
+        ],
+        [
+          "eval",
+          "[document.querySelectorAll('[data-radix-popper-content-wrapper]').length, document.getElementById('tip-aria-text').hidden, document.getElementById('loupe-still'), scrollY].join(',')"
+        ]
+      ],
+      "expect": "stdout",
+      "match": "\"0,true,,0\""
+    },
+    {
+      "command": "validate",
+      "findings": [
+        {
+          "id": "F1",
+          "screen": "fit",
+          "viewport": "390x844",
+          "axis": "responsive",
+          "severity": "high",
+          "title": "The section tabs widen the page to 642px",
+          "fix": "Let the tab strip scroll",
+          "selector": "#wide-tabs",
+          "evidence": {
+            "rubric": "R7"
+          },
+          "status": "open"
+        },
+        {
+          "id": "F2",
+          "screen": "fit",
+          "viewport": "1440",
+          "axis": "layout",
+          "severity": "low",
+          "title": "Prose runs full width",
+          "fix": "max-width 70ch",
+          "evidence": {
+            "rubric": "L13"
+          },
+          "status": "open"
+        }
+      ],
+      "expect": "stdout",
+      "match": "^valid — 2 findings, 0 errors"
+    },
+    {
+      "command": "validate",
+      "findings": [
+        {
+          "id": "F1",
+          "screen": "fit",
+          "viewport": "phone",
+          "axis": "intent",
+          "severity": "high",
+          "title": "Menu cut off",
+          "fix": "Portal it",
+          "evidence": {
+            "rubric": "I6"
+          },
+          "status": "open"
+        },
+        {
+          "id": "F2",
+          "screen": "fit",
+          "axis": "layout",
+          "severity": "medium",
+          "title": "Table should be cards",
+          "fix": "Stack rows",
+          "evidence": {
+            "rubric": "L10"
+          },
+          "status": "open"
+        }
+      ],
+      "expect": "stdout",
+      "match": "F2: L10 is judged per size[\\s\\S]*F1: viewport \"phone\" must be a width"
+    },
+    {
+      "command": "fits",
+      "screens": [
+        {
+          "id": "settings",
+          "name": "Settings"
+        },
+        {
+          "id": "settings-keys",
+          "name": "Settings › Keys"
+        }
+      ],
+      "files": {
+        "fit-settings-390.json": {
+          "viewport": "390x844",
+          "findings": [
+            {
+              "kind": "page-widened",
+              "severity": "high"
+            },
+            {
+              "kind": "truncated",
+              "severity": "low"
+            }
+          ]
+        },
+        "controls-settings-390.json": {
+          "viewport": "390x844",
+          "failures": [
+            {
+              "check": "focusVisible",
+              "severity": "high"
+            },
+            {
+              "check": "mobileFontSize",
+              "severity": "info"
+            }
+          ]
+        },
+        "fit-settings-1440.json": {
+          "viewport": "1440x900",
+          "findings": []
+        },
+        "fit-settings-1280x640.json": {
+          "viewport": "1280x640",
+          "findings": [
+            {
+              "kind": "dialog-too-big",
+              "severity": "high"
+            }
+          ]
+        },
+        "fit-settings-keys-390.json": {
+          "viewport": "390x844",
+          "findings": []
+        }
+      },
+      "expect": "line",
+      "match": "^390 · 2 issues · 1280x640 · 1 issue · 1440 · clean$"
+    },
+    {
+      "command": "fits",
+      "screens": [
+        {
+          "id": "settings",
+          "name": "Settings"
+        },
+        {
+          "id": "settings-keys",
+          "name": "Settings › Keys"
+        }
+      ],
+      "files": {
+        "fit-settings-390.json": {
+          "viewport": "390x844",
+          "findings": [
+            {
+              "kind": "page-widened",
+              "severity": "high"
+            },
+            {
+              "kind": "truncated",
+              "severity": "low"
+            }
+          ]
+        },
+        "controls-settings-390.json": {
+          "viewport": "390x844",
+          "failures": [
+            {
+              "check": "focusVisible",
+              "severity": "high"
+            },
+            {
+              "check": "mobileFontSize",
+              "severity": "info"
+            }
+          ]
+        },
+        "fit-settings-1440.json": {
+          "viewport": "1440x900",
+          "findings": []
+        },
+        "fit-settings-1280x640.json": {
+          "viewport": "1280x640",
+          "findings": [
+            {
+              "kind": "dialog-too-big",
+              "severity": "high"
+            }
+          ]
+        },
+        "fit-settings-keys-390.json": {
+          "viewport": "390x844",
+          "findings": []
+        }
+      },
+      "expect": "html",
+      "match": "id=\"fits\"[\\s\\S]*Settings › Keys[\\s\\S]*class=\"ok\""
+    },
+    {
+      "command": "sequence",
+      "steps": [
+        [
+          "nav",
+          "{base}/fit.html?dialog"
+        ],
+        [
+          "fit",
+          "--viewport",
+          "390x844"
+        ]
+      ],
+      "expect": "stdout",
+      "match": "\"kind\": \"dialog-too-big\",\\s*\"severity\": \"high\"[\\s\\S]*\"kind\": \"dialog-footer-unreachable\"[\\s\\S]*\"selector\": \"#editor-save\""
+    },
+    {
+      "command": "sequence",
+      "steps": [
+        [
+          "nav",
+          "{base}/fit.html?dialog"
+        ],
+        [
+          "fit",
+          "--tooltips",
+          "--viewport",
+          "1440x900"
+        ],
+        [
+          "eval",
+          "!!document.getElementById('editor')"
+        ]
+      ],
+      "expect": "stdout",
+      "match": "^true"
+    }
+  ]
+}
