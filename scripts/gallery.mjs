@@ -10,7 +10,7 @@
 // findings, and draw their own marks on the screenshots.
 //
 //   /                        the newest run's report (marked shots + findings), live
-//   /runs                    every run, newest first
+//   /runs                    every run, newest first, with its per-size line (fit, controls, tooltips)
 //   /run/<id>/               a specific run's report
 //   /run/<id>/<file>         any file in the run (shots/, marked/, references…)
 //   GET  /run/<id>/feedback  the user's feedback for the run (feedback.json)
@@ -27,7 +27,7 @@ import { createServer } from 'node:http'
 import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, statSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { extname, isAbsolute, join, normalize, relative, resolve, sep } from 'node:path'
-import { esc, openInBrowser, pngSize, progress, renderReport, shell, stepper } from './report.mjs'
+import { esc, fitsOf, openInBrowser, pngSize, progress, renderReport, shell, stepper } from './report.mjs'
 
 const args = process.argv.slice(2)
 const usage = 'usage: gallery.mjs [.loupe] [--port 4477] [--no-open]'
@@ -154,7 +154,8 @@ const runsHtml = () => {
       const data = readJson(join(runsDir, r, 'findings.json'))
       const p = progress(run, data)
       const sev = ['high', 'medium', 'low'].map((s) => [s, (data?.findings ?? []).filter((f) => f.severity === s).length])
-      return `<li><a href="/run/${encodeURIComponent(r)}/"><span class="t">${esc(run.request ?? data?.request ?? r)}</span><span class="m"><span class="mono">${esc(r)}</span> · ${esc(run.mode ?? data?.mode ?? 'run')} · ${esc(p.finished ? 'done' : p.now.label)}</span><span class="c">${data ? sev.map(([s, c]) => `${c} ${s}`).join(' · ') : 'capturing'}</span></a></li>`
+      const fits = fitsOf(join(runsDir, r), (data?.screens ?? []).map((s) => s.id))
+      return `<li><a href="/run/${encodeURIComponent(r)}/"><span class="t">${esc(run.request ?? data?.request ?? r)}</span><span class="m"><span class="mono">${esc(r)}</span> · ${esc(run.mode ?? data?.mode ?? 'run')} · ${esc(p.finished ? 'done' : p.now.label)}${fits.line ? ` · ${esc(fits.line)}` : ''}</span><span class="c">${data ? sev.map(([s, c]) => `${c} ${s}`).join(' · ') : 'capturing'}</span></a></li>`
     })
     .join('')}</ul>`
 }

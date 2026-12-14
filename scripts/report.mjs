@@ -12,6 +12,9 @@
 //   - the counts by severity;
 //   - "Broken underneath": failed requests, sockets, exceptions and console
 //     errors from <run>/health-*.json, when there are any;
+//   - "Fits": a grid of screens by sizes from <run>/fit-, controls- and
+//     tooltips-<screen-id>-<w>.json — high and medium issues per cell, clean
+//     cells ticked — and one line of totals per size, when Review wrote them;
 //   - what Fix changed (changes.json): files, cycles, checks;
 //   - each screen: its marked screenshots — every viewport side by side at
 //     equal height (marked/<screen-id>-<width>.png, else the plain shot), the
@@ -200,6 +203,10 @@ figcaption{color:var(--faint);font-size:12px;margin-top:8px;font-variant-numeric
 .states .nm{font-size:14px;color:var(--fg2)}.states .nm small{display:block;font-family:var(--mono);font-size:11.5px;color:var(--faint);overflow-wrap:anywhere}
 .states .strip{margin:0;padding-top:0}.states .strip .shot,.states .strip .shot img{height:auto;max-height:56px;cursor:zoom-in}
 .states .note{grid-column:2;font-size:12.5px;color:var(--mute);margin:-6px 0 0}
+/* fits: screens by sizes */
+.fits table{width:auto}.fits td,.fits th{text-align:center;padding:8px 14px;min-width:64px;font-variant-numeric:tabular-nums}.fits th:last-child,.fits td:last-child{text-align:center;padding-right:14px}.fits th:first-child,.fits td:first-child{text-align:left;padding-left:0;min-width:160px}
+.fits td.ok{color:var(--faint)}.fits td.bad b{color:var(--high);font-weight:600}.fits td.none{color:var(--faint)}
+.fits .line{font-size:13.5px;color:var(--mute);margin:-6px 0 14px;font-variant-numeric:tabular-nums}
 /* table */
 .tw{overflow-x:auto;border-top:1px solid var(--line)}
 table{width:100%;border-collapse:collapse;font-size:13.5px}
@@ -485,6 +492,38 @@ export function healthOf(dir) {
 }
 
 /**
+ * The per-size checks Review wrote: <run>/fit-, controls- and tooltips-<screen-id>-<w>.json.
+ * Returns { sizes: [key…] widest-first per width, cells: { <screen-id>: { <key>: { fit, controls, tooltips, notes } } }, line }
+ * where each count is the high and medium issues in that file (null when the file is missing).
+ */
+export function fitsOf(dir, screenIds = []) {
+  let files = []
+  try { files = readdirSync(dir).filter((f) => /^(fit|controls|tooltips)-.+-\d+(x\d+)?\.json$/.test(f)) } catch {}
+  const cells = {}
+  const sizes = new Map()
+  // The longest screen id that prefixes the name wins, so "settings-keys" isn't read as "settings".
+  const ids = [...screenIds].sort((a, b) => String(b).length - String(a).length)
+  for (const f of files) {
+    const m = /^(fit|controls|tooltips)-(.+)-(\d+(?:x\d+)?)\.json$/.exec(f)
+    const known = ids.find((id) => f.startsWith(`${m[1]}-${id}-`) && /^\d+(x\d+)?\.json$/.test(f.slice(`${m[1]}-${id}-`.length)))
+    const screen = known ?? m[2]
+    const sizeKey = known ? f.slice(`${m[1]}-${known}-`.length, -5) : m[3]
+    const j = readJson(join(dir, f))
+    if (!j) continue
+    const list = m[1] === 'controls' ? j.failures ?? [] : j.findings ?? []
+    const serious = list.filter((x) => x.severity === 'high' || x.severity === 'medium')
+    const cell = ((cells[screen] ??= {})[sizeKey] ??= { fit: null, controls: null, tooltips: null, notes: [] })
+    cell[m[1]] = serious.length
+    for (const x of serious.slice(0, 6)) cell.notes.push(`${m[1]}: ${x.check ?? x.kind} ${x.name ? `· ${String(x.name).slice(0, 40)}` : ''}`.trim())
+    sizes.set(sizeKey, j.viewport ?? sizeKey)
+  }
+  const order = [...sizes.keys()].sort((a, b) => parseInt(a) - parseInt(b) || (b.includes('x') ? -1 : 1))
+  const total = (k) => Object.values(cells).reduce((n, c) => n + (c[k] ? (c[k].fit ?? 0) + (c[k].controls ?? 0) + (c[k].tooltips ?? 0) : 0), 0)
+  const line = order.map((k) => { const n = total(k); return `${k} · ${n ? `${n} issue${n === 1 ? '' : 's'}` : 'clean'}` }).join(' · ')
+  return { sizes: order, viewports: Object.fromEntries(sizes), cells, line }
+}
+
+/**
  * The report for a findings file, as HTML.
  *   out   where the page will live (image paths are made relative to it)
  *   live  add the gallery's auto-refresh
@@ -634,6 +673,7 @@ export function renderReport(file, { out, live = false, url, data, nav = '', fee
       `<span>${esc(f.severity ?? 'unrated')}</span>`,
       ev.rubric ? `<span class="mono">${esc(ev.rubric)}</span>` : '',
       f.axis ? `<span>${esc(f.axis)}</span>` : '',
+      f.viewport ? `<span class="mono">at ${esc(String(f.viewport))}</span>` : '',
       c && (c.name || c.file) ? `<span class="comp" title="${esc(c.file ?? '')}">${c.name ? `<b>&lt;${esc(c.name)}&gt;</b>` : ''}${c.file ? ` ${esc(shortFile(c.file))}` : ''}</span>` : '',
       f.needsDecision ? '<span class="flag">needs your decision</span>' : '',
       f.regression ? '<span class="flag reg">regression</span>' : '',
@@ -734,6 +774,22 @@ export function renderReport(file, { out, live = false, url, data, nav = '', fee
         .join('')}</ul></section>`
     : ''
 
+  const fits = fitsOf(dir, screens.map((s) => s.id))
+  const fitRows = Object.keys(fits.cells).sort((a, b) => screens.findIndex((s) => s.id === a) - screens.findIndex((s) => s.id === b))
+  const fitsHtml = fits.sizes.length
+    ? `<section class="block fits" id="fits"><h3>Fits</h3><p class="line">${esc(fits.line)}</p><div class="tw"><table><thead><tr><th>Screen</th>${fits.sizes.map((k) => `<th title="${esc(fits.viewports[k])}">${esc(k)}</th>`).join('')}</tr></thead><tbody>${fitRows
+        .map((id) => `<tr><td>${screenName[id] ? `<a href="#screen-${esc(id)}">${esc(screenName[id])}</a>` : esc(id)}</td>${fits.sizes
+          .map((k) => {
+            const c = fits.cells[id][k]
+            if (!c) return '<td class="none">–</td>'
+            const n = (c.fit ?? 0) + (c.controls ?? 0) + (c.tooltips ?? 0)
+            const what = ['fit', 'controls', 'tooltips'].filter((t) => c[t] != null).map((t) => `${t} ${c[t]}`).join(' · ')
+            return n ? `<td class="bad" title="${esc([what, ...c.notes].join('\n'))}"><b>${n}</b></td>` : `<td class="ok" title="${esc(what)}">✓</td>`
+          })
+          .join('')}</tr>`)
+        .join('')}</tbody></table></div></section>`
+    : ''
+
   const checks = changes?.checks && typeof changes.checks === 'object' ? Object.entries(changes.checks) : []
   const cycles = Array.isArray(changes?.cycles) ? changes.cycles : []
   const changesHtml = changes && (changes.files?.length || checks.length || cycles.length)
@@ -752,6 +808,7 @@ export function renderReport(file, { out, live = false, url, data, nav = '', fee
   ${SEV.map((s) => `<li><b>${count((f) => f.severity === s)}</b><span><i class="dot ${s}"></i>${s}</span></li>`).join('')}
   ${fixed ? `<li><b>${fixed}</b><span>fixed</span></li>` : ''}
   ${failures ? `<li><b>${failures}</b><span><a href="#broken">broken underneath</a></span></li>` : ''}
+  ${fits.sizes.length ? `<li><b>${fits.sizes.length}</b><span><a href="#fits">sizes checked</a></span></li>` : ''}
 </ul>`
   const index = screens.length
     ? `<nav class="index" aria-label="Screens">${screens.map((s) => `<a href="#screen-${esc(s.id)}">${esc(s.name ?? s.id)}<span>${findings.filter((f) => f.screen === s.id).length}</span></a>`).join('')}${findings.length ? '<a href="#all" class="mute">All findings</a>' : ''}</nav>`
@@ -765,8 +822,9 @@ export function renderReport(file, { out, live = false, url, data, nav = '', fee
 ${stepper(run, data, decideLine)}
 <section class="block" aria-label="Summary">${counts}${index}</section>
 ${brokenHtml}
+${fitsHtml}
 ${changesHtml}
-${screens.map((s, i) => section(s, i === 0 && !brokenHtml && !changesHtml)).join('')}
+${screens.map((s, i) => section(s, i === 0 && !brokenHtml && !changesHtml && !fitsHtml)).join('')}
 ${table}
 <footer>Generated by Loupe · ${new Date().toISOString().slice(0, 16).replace('T', ' ')} UTC</footer>`
   const fbData = readJson(join(dir, 'feedback.json')) ?? {}

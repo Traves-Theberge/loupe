@@ -17,6 +17,9 @@
 // verdicts for unknown findings are warned about. A `run.json` beside it is
 // checked too (warnings): `steps` entries are { name, status, note } with a
 // stage name and a known status — `id` in place of `name` is called out.
+// A finding's `viewport` is a width ("390") or a size ("390x844"); a size
+// outside run.json's viewports is a warning, and a finding on a per-size check
+// (R6–R10, I6–I10, L9–L13) without one is a warning — those hold at one size.
 // Exit 1 on errors; warnings don't fail.
 import { existsSync, readFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
@@ -42,6 +45,8 @@ const RUBRIC_IDS = new Set([...rubric.matchAll(/^\|\s*([LTCRIXDSA]\d+)\s*\|/gm)]
 
 const errors = []
 const warnings = []
+// Checks judged one size at a time: their findings say which size.
+const PER_SIZE = new Set(['R6', 'R7', 'R8', 'R9', 'R10', 'I6', 'I7', 'I8', 'I9', 'I10', 'L9', 'L10', 'L11', 'L12', 'L13'])
 let data
 try {
   data = JSON.parse(readFileSync(file, 'utf8'))
@@ -65,6 +70,13 @@ for (const s of data.screens ?? []) {
     }
   }
 }
+// The run's sizes, when run.json lists them — capture sizes and every checked size.
+const runSizes = (() => {
+  try {
+    const v = JSON.parse(readFileSync(join(dir, 'run.json'), 'utf8')).viewports ?? {}
+    return [v.desktop, v.mobile, ...(Array.isArray(v.sizes) ? v.sizes : [])].filter((x) => typeof x === 'string' && /^\d+x\d+$/.test(x))
+  } catch { return [] }
+})()
 const ids = new Set()
 for (const [i, f] of (data.findings ?? []).entries()) {
   const at = f.id ? f.id : `finding #${i + 1}`
@@ -89,6 +101,11 @@ for (const [i, f] of (data.findings ?? []).entries()) {
   if (f.source != null && !['loupe', 'user'].includes(f.source)) errors.push(`${at}: source must be "loupe" or "user"`)
   if (f.userMark != null && !(typeof f.userMark === 'string' && /^U\d+$/.test(f.userMark))) errors.push(`${at}: userMark must look like U1, U2…`)
   if (f.userMark != null && f.source !== 'user') warnings.push(`${at}: has userMark ${f.userMark} but source is not "user"`)
+  if (f.viewport != null) {
+    const v = String(f.viewport)
+    if (!(typeof f.viewport === 'string' || typeof f.viewport === 'number') || !/^\d+(x\d+)?$/.test(v)) errors.push(`${at}: viewport ${JSON.stringify(f.viewport)} must be a width ("390") or WxH ("390x844")`)
+    else if (runSizes.length && !runSizes.some((s) => s === v || s.split('x')[0] === v)) warnings.push(`${at}: viewport ${v} is not one of run.json's sizes (${runSizes.join(', ')})`)
+  } else if (PER_SIZE.has(rub)) warnings.push(`${at}: ${rub} is judged per size — give the finding a viewport ("390x844")`)
   if (f.status && !['open', 'approved', 'declined', 'fixed', 'wontfix'].includes(f.status)) errors.push(`${at}: unknown status "${f.status}"`)
 }
 // feedback.json — optional; the gallery writes it.
