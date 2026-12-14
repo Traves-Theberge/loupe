@@ -1,22 +1,72 @@
-# Loupe
+<div align="center">
 
-**Autonomous visual QA and UI polish for Claude Code.** Loupe looks at your running app the way a designer would — through real screenshots — then fixes what it sees, and looks again.
+# 🔍 Loupe
 
-```
-render → screenshot (desktop + mobile) → critique → fix → reload → screenshot … until clean
-```
+### Look closely. Critique honestly. Fix what you agree on.
 
-Each cycle it captures the live UI through the Chrome DevTools Protocol, reads every screenshot, and critiques it on seven axes:
+**Loupe is a design partner for Claude Code.** It opens your running app, takes real screenshots at desktop and phone sizes, marks every problem on them, tells you what it found — then asks what you want before it touches your UI.
 
-1. **Layout & alignment** — grids, overlaps, stray horizontal scroll, spacing rhythm, dead space
-2. **Typography & hierarchy** — sizes, truncation, whether the primary action stands out
-3. **Colour, contrast & polish** — WCAG AA, token consistency, radii, shadows, breathing room
-4. **Responsiveness & clipping** — cut-off, cramped or squashed elements
-5. **Intent & completeness** — against your request and earlier feedback
+<sub>Screens, forms, editors, settings pages, dashboards — any web UI: React · Vue · Svelte · plain HTML · Electron</sub>
+
+</div>
+
+<br>
+
+<p align="center">
+  <img src="assets/pipeline.svg" alt="Loupe's pipeline: your request is classified into a mode, then Discovery, Review, Critique, Summary and Elicit run, you decide what to fix, and Fix loops back to Review until the screens are clean" width="100%">
+</p>
+
+## Why
+
+Code review can't see a UI. A component can pass every test and still have a button that does nothing, a field that's 4px off the grid, a label in shouting caps, and three lines of helper text saying the same thing twice. You find these by **looking** — so Loupe looks:
+
+- 📸 **It works from the real thing.** Live screenshots through Chrome DevTools, at `1440 × 900` and `390 × 844`, every state and the full scroll.
+- 🎯 **It shows, not tells.** Each finding is a numbered mark on the screenshot, with a severity and a fix you could ship today.
+- 🧭 **You stay in charge.** It summarises, then asks — which findings, which direction — and remembers what you said no to.
+- 🔁 **It checks its own work.** After fixing, it re-captures and re-critiques, and loops until the screen is clean.
+
+<br>
+
+<p align="center">
+  <img src="assets/example.svg" alt="Example Loupe summary: a profile settings screen with four numbered marks, beside the four findings with severity and fixes" width="100%">
+</p>
+
+## How it works
+
+Every request starts with **intent classification** — Loupe works out what you're actually asking for and runs only the stages that need to happen.
+
+| Mode | When you say… | What runs |
+| --- | --- | --- |
+| 🗺️ **discover** | "what screens are there?", "set up loupe" | Discovery → Summary |
+| 🔎 **audit** | "review the settings page", "what's wrong with this?" | Discovery → Review → Critique → Summary → Elicit |
+| ✨ **polish** | "make it clean and polished" | … → Elicit → **Fix ⟲** |
+| 🎨 **redesign** | "redesign the editor" | … → Elicit **directions** → **Fix ⟲** |
+| 🔧 **fix** | "the save button overflows on mobile" | Review → Fix → Review → Summary |
+| ✅ **verify** | "did my change break anything?" | Review → Critique (diff vs last run) → Summary |
+| ♿ **a11y** | "check accessibility" | audit, with contrast, focus and semantics weighted first |
+
+Say *"just do it"* and Loupe runs autonomously: no questions, every high and medium finding fixed within the cycle cap, a full report at the end.
+
+### The stages
+
+| | Stage | What happens |
+| --- | --- | --- |
+| **1** | **Discovery** | Reads your project profile and past decisions, your design system and tokens, your routes — and connects to the live app. |
+| **2** | **Review** | Screenshots every screen in scope, in every meaningful state, desktop and mobile. Measures what looks off. Checks the console. |
+| **3** | **Critique** | Judges each shot on seven axes and writes `findings.json` — severity, the element, and a concrete fix. |
+| **4** | **Summary** | Draws numbered marks on the screenshots, builds `report.html`, and leads with what matters most. |
+| **5** | **Elicit** | Asks you, with options tied to the marks: fix which findings? which direction? the judgement calls? |
+| **6** | **Fix** | Applies what you approved, rebuilds, re-captures, re-critiques — and loops until clean. Then runs your typecheck, tests and build. |
+
+### The seven axes
+
+1. **Layout & alignment** — grids, edges, spacing rhythm, stray horizontal scroll, dead space
+2. **Typography & hierarchy** — scale, casing, truncation; does the primary action win?
+3. **Colour, contrast & polish** — WCAG AA, tokens, radii, shadows, one loud thing at a time
+4. **Responsiveness & clipping** — what breaks at 390px
+5. **Intent & completeness** — your request, your feedback, your standing decisions
 6. **Over-complexity** — more controls, boxes, lines or helper text than the job needs
-7. **Dead behaviour** — buttons that do nothing, wrong counts, unreachable states
-
-Then it plans concrete fixes, applies them, checks the console for new errors, and goes again — 3 to 5 cycles — before reporting per iteration with before/after findings and the final screenshots.
+7. **Dead behaviour** — buttons that do nothing, links to nowhere, wrong counts, impossible states
 
 ## Install
 
@@ -25,77 +75,95 @@ Then it plans concrete fixes, applies them, checks the console for new errors, a
 /plugin install loupe@loupe
 ```
 
-(The repo is private: your GitHub credentials must be able to read it.)
+> The repository is private — your GitHub credentials need read access.
+
+**Needs:** Node 22+ (no npm dependencies) and a Chromium-based target with a DevTools port — your dev server plus Loupe's own `launch`, Electron started with `--remote-debugging-port=9222`, or a Chrome started the same way.
 
 ## Use
 
 ```text
-/loupe:init                         # write .claude/loupe.json for this project (optional)
-/loupe:review settings page         # run the loop on some screens
-/loupe:review make the checkout form cleaner and simpler
+/loupe:init                                   # write .claude/loupe.json for this project
+/loupe:review audit the settings page
+/loupe:review polish every editor dialog — clean and consistent
+/loupe:review redesign the onboarding flow
+/loupe:review did the last change break the dashboard on mobile?
 ```
 
-Or ask for it in conversation — "use the loupe agent on the onboarding flow".
+Or just ask in conversation — *"have Loupe look at the checkout form"*. Every run lands in `.loupe/runs/<when>-<what>/`:
 
-## Requirements
+```
+shots/          raw screenshots, desktop and mobile
+marked/         the same, with numbered findings drawn on
+findings.json   every finding: axis, severity, element, fix, status
+decisions.json  what you approved, declined and chose
+report.html     the whole run, browsable — open it in any browser
+```
 
-- Node 22+ (the helper uses built-in `fetch` and `WebSocket`; no dependencies).
-- A Chromium-based target with a DevTools port:
-  - **Web apps:** run your dev server; Loupe can open a browser for you with `cdp.mjs launch <url>`.
-  - **Electron:** start it with `--remote-debugging-port=9222`.
-  - **An existing Chrome:** start it with `--remote-debugging-port=9222`.
+## Teach it your project — `.claude/loupe.json`
 
-## Project profile — `.claude/loupe.json`
+Optional, but it makes Loupe faster and safer. `/loupe:init` writes it for you; the full template is [`templates/loupe.json`](templates/loupe.json).
 
-Optional, but it makes Loupe faster and safer. See [`templates/loupe.json`](templates/loupe.json):
+```jsonc
+{
+  "url": "http://localhost:5173",
+  "cdp": { "port": 9222, "page": "My App" },
+  "start": { "command": "npm run dev", "allowed": false },   // Loupe asks before starting anything
+  "build": "npm run build",
+  "verify": ["npx tsc --noEmit", "npm test", "npm run build"],
+  "designDoc": "DESIGN.md",
+  "components": "src/components/ui",
+  "routes": [{ "name": "Settings", "path": "#/settings" }],
+  "safety": { "never": ["Save", "Delete", "Send", "Pay"], "protectedPaths": [".env", "server/"] }
+}
+```
 
-| Field | What it's for |
-| --- | --- |
-| `url`, `cdp.port`, `cdp.page` | Where the app is and which DevTools page to drive |
-| `start.command`, `start.allowed` | How to start the app — and whether Loupe may (default: it asks you) |
-| `build`, `reload` | How changes reach the screen (`reload` after a build, or hot reload) |
-| `verify` | Typecheck / test / build commands to run before finishing |
-| `designDoc`, `components` | The design rules and shared components it must follow and extend |
-| `viewports` | Desktop and mobile sizes (default `1440x900`, `390x844`) |
-| `routes` | Screens and how to reach them |
-| `safety.never`, `safety.protectedPaths` | Actions it must never trigger, files it must never touch |
-| `cycles` | Min / max loop iterations |
+Standing preferences — *"never use red for off"*, *"keep the delete confirmation"* — are kept in `.loupe/decisions.json`, and Loupe won't propose them again.
 
-## Safety
+## Safe on live apps
 
-Loupe works against live apps, often with real data. By default it never presses Save / Submit / Delete / Send / Pay, never toggles real settings, never types into live message boxes, never starts or restarts your app unless the profile allows it, and never commits or pushes. It fills forms only in unsaved create dialogs and cancels them, and deletes screenshots that capture secrets.
+Loupe is built to run against real apps with real data:
 
-## The helper — `scripts/cdp.mjs`
+- 🚫 never presses **Save / Submit / Delete / Send / Pay**, never toggles a real setting, never types into a live message box
+- 🧪 fills forms only in **unsaved** create dialogs, then cancels
+- 🔌 never starts or restarts your app unless the profile says it may
+- 🔒 never commits, pushes or deploys; never edits protected paths
+- 🙈 never copies on-screen data into code or reports; deletes screenshots that show secrets
 
-Usable on its own:
+## What's inside
+
+```
+.claude-plugin/       plugin + marketplace manifests
+skills/loupe/         the front door: identity, intent classification, routing
+skills/discovery/     1 · learn the project, reach the app
+skills/review/        2 · capture protocol
+skills/critique/      3 · the seven-axis rubric and findings.json
+skills/summary/       4 · marks, report, the chat summary
+skills/elicit/        5 · asking for direction
+skills/fix/           6 · apply, re-capture, loop, verify
+agents/loupe.md       the worker for heavy review / critique / fix runs
+commands/             /loupe:review, /loupe:init
+scripts/cdp.mjs       DevTools helper — launch, nav, shot, mark, eval, errors, overflow
+scripts/report.mjs    findings.json → report.html
+templates/loupe.json  project profile template
+```
+
+### The DevTools helper, on its own
 
 ```text
 node scripts/cdp.mjs [--port 9222] [--page TEXT] <command>
-  launch <url> [--headless]        open a browser with DevTools on --port
-  pages                            list debuggable pages
-  nav <url | #hash>                navigate
-  wait "<js condition>" [ms]       poll until truthy
-  reload                           reload and wait for load
-  shot <file.png> [WxH] [--full]   screenshot at an emulated viewport
-  eval "<js>"                      evaluate in the page
-  errors [seconds] [--reload]      console errors and exceptions (exit 1 on error)
-  overflow                         elements past the viewport or clipped
+
+  launch <url> [--headless]                    open a browser with DevTools on --port
+  pages                                        list debuggable pages
+  nav <url | #hash>   ·   reload   ·   wait "<js>" [ms]
+  shot <file.png> [WxH] [--full]               screenshot at an emulated viewport
+  mark <findings.json> <screen> <out.png> [WxH] draw numbered findings, then capture
+  eval "<js>"                                  run JavaScript in the page
+  errors [seconds] [--reload]                  console errors and exceptions
+  overflow                                     elements past the viewport or clipped
 ```
 
 `LOUPE_PORT`, `LOUPE_PAGE` and `LOUPE_BROWSER` set the defaults.
 
-## Layout
-
-```
-.claude-plugin/plugin.json        plugin manifest
-.claude-plugin/marketplace.json   lets this repo be added as a marketplace
-agents/loupe.md                   the agent: the loop, the critique, the report
-commands/review.md                /loupe:review
-commands/init.md                  /loupe:init
-scripts/cdp.mjs                   DevTools helper
-templates/loupe.json              project profile template
-```
-
 ## License
 
-MIT
+MIT © Traves Theberge

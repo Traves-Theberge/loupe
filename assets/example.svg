@@ -1,0 +1,127 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 640" width="1280" height="640" font-family="ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#0b0f17"/><stop offset="1" stop-color="#0a0b10"/></linearGradient>
+    <radialGradient id="glow" cx="0.2" cy="0" r="0.7"><stop offset="0" stop-color="#22d3ee" stop-opacity="0.12"/><stop offset="1" stop-color="#22d3ee" stop-opacity="0"/></radialGradient>
+    <linearGradient id="brand" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#22d3ee"/><stop offset="1" stop-color="#a78bfa"/></linearGradient>
+    <filter id="soft" x="-10%" y="-10%" width="120%" height="130%"><feDropShadow dx="0" dy="10" stdDeviation="12" flood-color="#000" flood-opacity="0.5"/></filter>
+    <style>
+      .t{fill:#e8ebf2}.m{fill:#8b93a7}.h{font-weight:700}
+      .ui{fill:#f6f7fb}.uit{fill:#1f2433}.uim{fill:#6b7385}
+      .badge{font-weight:800;font-size:11px;fill:#fff}
+    </style>
+  </defs>
+  <rect width="1280" height="640" rx="28" fill="url(#bg)"/>
+  <rect width="1280" height="640" rx="28" fill="url(#glow)"/>
+  <rect x="0.5" y="0.5" width="1279" height="639" rx="27.5" fill="none" stroke="#1e2433"/>
+
+  <text x="48" y="58" class="t h" font-size="20">What a Loupe summary looks like</text>
+  <text x="48" y="82" class="m" font-size="13">The live screen, with every finding marked and numbered — beside the findings, each with a concrete fix.</text>
+
+  <!-- Mock browser window with a synthetic settings form -->
+  <g transform="translate(48 108)" filter="url(#soft)">
+    <rect width="680" height="488" rx="14" fill="#e9ebf2"/>
+    <rect width="680" height="34" rx="14" fill="#d9dce6"/>
+    <rect y="20" width="680" height="14" fill="#d9dce6"/>
+    <circle cx="20" cy="17" r="5" fill="#ff5f57"/><circle cx="38" cy="17" r="5" fill="#febc2e"/><circle cx="56" cy="17" r="5" fill="#28c840"/>
+    <rect x="200" y="9" width="280" height="16" rx="8" fill="#eef0f5"/><text x="340" y="21" text-anchor="middle" class="uim" font-size="10">acme.app/settings/profile</text>
+
+    <!-- app -->
+    <rect x="0" y="34" width="150" height="454" fill="#f0f2f7"/>
+    <text x="20" y="66" class="uit h" font-size="13">Acme</text>
+    <g font-size="12" class="uim">
+      <text x="20" y="100">General</text>
+      <rect x="10" y="112" width="130" height="26" rx="7" fill="#e2e6f0"/><text x="20" y="129" class="uit">Profile</text>
+      <text x="20" y="160">Billing</text><text x="20" y="188">Team</text><text x="20" y="216">Danger zone</text>
+    </g>
+
+    <rect x="150" y="34" width="530" height="454" fill="#f6f7fb"/>
+    <text x="180" y="76" class="uit h" font-size="18">Profile settings</text>
+    <text x="180" y="96" class="uim" font-size="11">Manage how others see you on Acme.</text>
+
+    <!-- fields -->
+    <text x="180" y="132" class="uit" font-size="11" font-weight="600">DISPLAY NAME</text>
+    <rect x="180" y="140" width="470" height="34" rx="6" fill="#fff" stroke="#d5d9e3"/><text x="192" y="162" class="uit" font-size="12">Sam Rivers</text>
+    <text x="180" y="190" class="uim" font-size="10">The name shown on your profile. This is the name shown to people.</text>
+
+    <text x="180" y="222" class="uit" font-size="12" font-weight="600">Email</text>
+    <rect x="180" y="230" width="300" height="34" rx="10" fill="#fff" stroke="#d5d9e3"/><text x="192" y="252" class="uit" font-size="12">sam@example.com</text>
+
+    <text x="180" y="296" class="uit" font-size="12" font-weight="600">Bio</text>
+    <rect x="180" y="304" width="470" height="70" rx="6" fill="#fff" stroke="#d5d9e3"/>
+    <text x="192" y="326" fill="#b9bfcc" font-size="12">Tell people about yourself…</text>
+
+    <!-- buttons -->
+    <rect x="420" y="410" width="110" height="34" rx="8" fill="#4f46e5"/><text x="475" y="432" text-anchor="middle" fill="#fff" font-size="12" font-weight="600">Save changes</text>
+    <rect x="540" y="410" width="110" height="34" rx="8" fill="#ef4444"/><text x="595" y="432" text-anchor="middle" fill="#fff" font-size="12" font-weight="600">Reset</text>
+    <text x="180" y="432" fill="#4f46e5" font-size="12" text-decoration="underline">Learn more</text>
+
+    <!-- Loupe marks -->
+    <g fill="none" stroke-width="2.5">
+      <rect x="176" y="126" width="478" height="70" rx="7" stroke="#f59e0b"/>
+      <rect x="176" y="226" width="308" height="42" rx="9" stroke="#3b82f6"/>
+      <rect x="536" y="406" width="118" height="42" rx="10" stroke="#ef4444"/>
+      <rect x="176" y="418" width="74" height="22" rx="6" stroke="#ef4444"/>
+    </g>
+    <g>
+      <circle cx="176" cy="126" r="12" fill="#f59e0b"/><text x="176" y="130" text-anchor="middle" class="badge">F1</text>
+      <circle cx="176" cy="226" r="12" fill="#3b82f6"/><text x="176" y="230" text-anchor="middle" class="badge">F2</text>
+      <circle cx="536" cy="406" r="12" fill="#ef4444"/><text x="536" y="410" text-anchor="middle" class="badge">F3</text>
+      <circle cx="176" cy="418" r="12" fill="#ef4444"/><text x="176" y="422" text-anchor="middle" class="badge">F4</text>
+    </g>
+  </g>
+
+  <!-- Findings panel -->
+  <g transform="translate(760 108)">
+    <rect width="472" height="488" rx="18" fill="#12151d" stroke="#232837" filter="url(#soft)"/>
+    <g transform="translate(22 30)">
+      <text class="t h" font-size="15">Profile settings</text>
+      <text x="0" y="20" class="m" font-size="12">audit · 1440 × 900 · 4 findings</text>
+
+      <g transform="translate(0 44)">
+        <rect width="428" height="44" rx="10" fill="#0f1a14" stroke="#1d3326"/>
+        <text x="14" y="18" fill="#22c55e" font-size="11" font-weight="700">WORKS</text>
+        <text x="14" y="34" fill="#b9c7bd" font-size="12">Clear page title · one obvious primary action</text>
+      </g>
+
+      <!-- F3 high -->
+      <g transform="translate(0 102)">
+        <rect width="428" height="78" rx="12" fill="#0f121a" stroke="#232837"/><rect width="3" height="78" rx="1.5" fill="#ef4444"/>
+        <circle cx="26" cy="20" r="11" fill="#ef4444"/><text x="26" y="24" text-anchor="middle" class="badge">F3</text>
+        <text x="46" y="24" class="t h" font-size="13">Destructive Reset styled as a primary</text>
+        <text x="368" y="24" fill="#fca5a5" font-size="10.5">high · dead</text>
+        <text x="16" y="46" fill="#c2c8d6" font-size="12">Same weight as Save, one click from it, no confirm.</text>
+        <text x="16" y="64" fill="#a5f3fc" font-size="12"><tspan fill="#22d3ee" font-weight="700">Fix </tspan>Quiet text button, move left, confirm.</text>
+      </g>
+
+      <!-- F4 high -->
+      <g transform="translate(0 190)">
+        <rect width="428" height="78" rx="12" fill="#0f121a" stroke="#232837"/><rect width="3" height="78" rx="1.5" fill="#ef4444"/>
+        <circle cx="26" cy="20" r="11" fill="#ef4444"/><text x="26" y="24" text-anchor="middle" class="badge">F4</text>
+        <text x="46" y="24" class="t h" font-size="13">“Learn more” links nowhere</text>
+        <text x="340" y="24" fill="#fca5a5" font-size="10.5">high · dead</text>
+        <text x="16" y="46" fill="#c2c8d6" font-size="12">href="#" — clicking does nothing.</text>
+        <text x="16" y="64" fill="#a5f3fc" font-size="12"><tspan fill="#22d3ee" font-weight="700">Fix </tspan>Link the help article, or remove it.</text>
+      </g>
+
+      <!-- F1 medium -->
+      <g transform="translate(0 278)">
+        <rect width="428" height="78" rx="12" fill="#0f121a" stroke="#232837"/><rect width="3" height="78" rx="1.5" fill="#f59e0b"/>
+        <circle cx="26" cy="20" r="11" fill="#f59e0b"/><text x="26" y="24" text-anchor="middle" class="badge">F1</text>
+        <text x="46" y="24" class="t h" font-size="13">Caps label + a hint that repeats it</text>
+        <text x="322" y="24" fill="#fcd34d" font-size="10.5">medium · complexity</text>
+        <text x="16" y="46" fill="#c2c8d6" font-size="12">Only label in caps; the hint says the same twice.</text>
+        <text x="16" y="64" fill="#a5f3fc" font-size="12"><tspan fill="#22d3ee" font-weight="700">Fix </tspan>Sentence case; drop the hint.</text>
+      </g>
+
+      <!-- F2 low -->
+      <g transform="translate(0 366)">
+        <rect width="428" height="78" rx="12" fill="#0f121a" stroke="#232837"/><rect width="3" height="78" rx="1.5" fill="#3b82f6"/>
+        <circle cx="26" cy="20" r="11" fill="#3b82f6"/><text x="26" y="24" text-anchor="middle" class="badge">F2</text>
+        <text x="46" y="24" class="t h" font-size="13">Email field off the grid</text>
+        <text x="350" y="24" fill="#93c5fd" font-size="10.5">low · layout</text>
+        <text x="16" y="46" fill="#c2c8d6" font-size="12">300px wide, 10px radius — others are full, 6px.</text>
+        <text x="16" y="64" fill="#a5f3fc" font-size="12"><tspan fill="#22d3ee" font-weight="700">Fix </tspan>Full width, the shared 6px radius.</text>
+      </g>
+    </g>
+  </g>
+</svg>

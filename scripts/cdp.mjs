@@ -26,8 +26,14 @@
 //                               over a window; exit 1 if any error.
 //   overflow                    Elements past the viewport, or clipped sideways.
 //   reload                      Reload and wait for the load to complete.
+//   mark <findings.json> <screen-id> <out.png> [WxH]
+//       Draw each finding of that screen on the live page — an outline round
+//       its `selector` element and a numbered badge, coloured by severity —
+//       capture, then remove the overlay. Findings without a selector (or
+//       whose selector matches nothing) go in a legend in the corner.
+//       `selector` may be CSS or `text=<exact text>` (smallest element with it).
 import { spawn } from 'node:child_process'
-import { existsSync, mkdtempSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
@@ -59,7 +65,8 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms))
 const usage = `usage: cdp.mjs [--port N] [--page TEXT] <command>
   launch <url> [--headless] [--width W --height H]
   pages | nav <url|#hash> | reload | wait "<js>" [ms]
-  shot <file> [WxH] [--full] | eval "<js>" | errors [s] [--reload] | overflow`
+  shot <file> [WxH] [--full] | eval "<js>" | errors [s] [--reload] | overflow
+  mark <findings.json> <screen-id> <out.png> [WxH]`
 
 if (!mode || mode === 'help' || mode === '--help') {
   console.log(usage)
@@ -170,7 +177,30 @@ const loaded = async (ms = 15000) => {
 }
 
 try {
-  if (mode === 'eval') {
+  if (mode === 'mark') {
+    const [file, screen, out] = rest
+    if (!file || !screen || !out) throw new Error('mark needs <findings.json> <screen-id> <out.png>')
+    const data = JSON.parse(readFileSync(file, 'utf8'))
+    const size = rest.find((a) => /^\d+x\d+$/.test(a))
+    const vw = size ? size.split('x')[0] : null
+    const items = (data.findings ?? [])
+      .filter((f) => f.screen === screen && (!vw || !f.viewport || String(f.viewport) === vw))
+      .map((f) => ({ id: f.id, severity: f.severity, title: f.title, selector: f.selector ?? '' }))
+    if (size) {
+      const [w, h] = size.split('x').map(Number)
+      await call('Emulation.setDeviceMetricsOverride', { width: w, height: h, deviceScaleFactor: 1, mobile: w < 600 })
+      await wait(400)
+    }
+    await loaded()
+    await evaluate('document.fonts ? document.fonts.ready.then(() => true) : true')
+    const placed = await evaluate(`(${overlay.toString()})(${JSON.stringify(items)})`)
+    await wait(150)
+    const r = await call('Page.captureScreenshot', { format: 'png' })
+    await evaluate("document.getElementById('loupe-overlay')?.remove()")
+    if (size) await call('Emulation.clearDeviceMetricsOverride')
+    writeFileSync(out, Buffer.from(r.data, 'base64'))
+    console.log('saved', out, '—', (placed ?? []).join(', ') || 'no findings for this screen')
+  } else if (mode === 'eval') {
     const r = await call('Runtime.evaluate', { expression: rest[0], awaitPromise: true, returnByValue: true })
     console.log(JSON.stringify(r.result?.value ?? r.exceptionDetails ?? r, null, 1).slice(0, 8000))
   } else if (mode === 'nav') {
@@ -201,6 +231,7 @@ try {
       const [w, h] = size.split('x').map(Number)
       await call('Emulation.setDeviceMetricsOverride', { width: w, height: h, deviceScaleFactor: 1, mobile: w < 600 })
     }
+    await loaded()
     await evaluate('document.fonts ? document.fonts.ready.then(() => true) : true')
     await wait(600)
     let clip
@@ -253,4 +284,69 @@ try {
   process.exitCode = 1
 } finally {
   ws.close()
+}
+
+// Runs in the page: outline each finding's element with a numbered badge;
+// findings with no visible element go into a legend. Returns what it placed.
+function overlay(items) {
+  const colour = { high: '#ef4444', medium: '#f59e0b', low: '#3b82f6' }
+  const find = (sel) => {
+    if (!sel) return null
+    try {
+      if (sel.startsWith('text=')) {
+        const want = sel.slice(5).trim()
+        let best = null
+        for (const el of document.querySelectorAll('body *')) {
+          if (el.closest('#loupe-overlay')) continue
+          if ((el.textContent || '').trim() === want && (!best || best.contains(el))) best = el
+        }
+        return best
+      }
+      return document.querySelector(sel)
+    } catch {
+      return null
+    }
+  }
+  document.getElementById('loupe-overlay')?.remove()
+  const layer = document.createElement('div')
+  layer.id = 'loupe-overlay'
+  layer.style.cssText = 'position:fixed;inset:0;pointer-events:none;z-index:2147483647;font:600 12px/1 system-ui,sans-serif'
+  const legend = []
+  const report = []
+  items.forEach((it, i) => {
+    const c = colour[it.severity] || '#a855f7'
+    const n = it.id || String(i + 1)
+    const el = find(it.selector)
+    const r = el && el.getBoundingClientRect()
+    if (!r || !r.width || !r.height || r.bottom < 0 || r.top > innerHeight || r.right < 0 || r.left > innerWidth) {
+      legend.push({ n, c, t: it.title })
+      report.push(`${n}: legend`)
+      return
+    }
+    const box = document.createElement('div')
+    box.style.cssText = `position:fixed;left:${r.left - 3}px;top:${r.top - 3}px;width:${r.width + 6}px;height:${r.height + 6}px;border:2px solid ${c};border-radius:6px;box-shadow:0 0 0 2px rgba(0,0,0,.35)`
+    const tag = document.createElement('div')
+    tag.textContent = n
+    tag.style.cssText = `position:fixed;left:${Math.max(2, r.left - 12)}px;top:${Math.max(2, r.top - 12)}px;min-width:22px;height:22px;padding:0 6px;border-radius:11px;background:${c};color:#fff;display:flex;align-items:center;justify-content:center;box-shadow:0 1px 4px rgba(0,0,0,.5)`
+    layer.append(box, tag)
+    report.push(`${n}: marked`)
+  })
+  if (legend.length) {
+    const l = document.createElement('div')
+    l.style.cssText = 'position:fixed;right:12px;bottom:12px;max-width:340px;background:rgba(10,10,12,.92);color:#fff;border-radius:10px;padding:10px 12px;display:grid;gap:6px;font-weight:500'
+    for (const x of legend) {
+      const row = document.createElement('div')
+      row.style.cssText = 'display:flex;gap:8px;align-items:flex-start'
+      const badge = document.createElement('span')
+      badge.textContent = x.n
+      badge.style.cssText = `flex:none;min-width:22px;height:18px;border-radius:9px;background:${x.c};display:flex;align-items:center;justify-content:center;font-weight:700;font-size:11px`
+      const t = document.createElement('span')
+      t.textContent = x.t
+      row.append(badge, t)
+      l.append(row)
+    }
+    layer.append(l)
+  }
+  document.body.append(layer)
+  return report
 }

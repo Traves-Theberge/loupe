@@ -1,15 +1,12 @@
 ---
-description: Run the loupe loop (screenshot → critique → fix) on part of this app's UI
-argument-hint: <screens or request, e.g. "settings page" or "make the checkout form cleaner">
+description: Look at part of this app's UI with Loupe — classify the request, then Discovery → Review → Critique → Summary → Elicit (→ Fix)
+argument-hint: <screens or request, e.g. "audit settings" or "polish the checkout form">
 ---
 
-Run the `loupe` agent (from the loupe plugin) on this request:
+Use the `loupe:loupe` skill for this request:
 
 $ARGUMENTS
 
-Hand it:
-- the request above, verbatim;
-- any feedback the user gave earlier in this conversation about these screens;
-- whether `.claude/loupe.json` exists here (if not, say so — it will infer, and suggest `/loupe:init`).
+Follow it from the top: classify the intent into a mode, name the scope, then run that mode's stages — showing the user the marked screenshots in Summary and asking for direction in Elicit before fixing anything they haven't approved.
 
-If the request is empty, ask the user which screens to look at before starting. When the agent reports, relay its summary: what changed, the final screenshots, what is left, and any decisions it needs from the user.
+If the request is empty, ask the user which screens to look at and what they want (an audit, a polish, a redesign, a specific fix, or a check after a change).

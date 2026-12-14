@@ -1,0 +1,248 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 760" width="1280" height="760" font-family="ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#0b0f17"/>
+      <stop offset="1" stop-color="#0a0b10"/>
+    </linearGradient>
+    <radialGradient id="glowA" cx="0.15" cy="0.05" r="0.6">
+      <stop offset="0" stop-color="#22d3ee" stop-opacity="0.16"/>
+      <stop offset="1" stop-color="#22d3ee" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="glowB" cx="0.9" cy="0.95" r="0.55">
+      <stop offset="0" stop-color="#a78bfa" stop-opacity="0.14"/>
+      <stop offset="1" stop-color="#a78bfa" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="brand" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#22d3ee"/>
+      <stop offset="1" stop-color="#a78bfa"/>
+    </linearGradient>
+    <linearGradient id="card" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#161b26"/>
+      <stop offset="1" stop-color="#11151e"/>
+    </linearGradient>
+    <linearGradient id="flow" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#22d3ee"/>
+      <stop offset="1" stop-color="#a78bfa"/>
+    </linearGradient>
+    <marker id="arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0 0 L10 5 L0 10 z" fill="#7dd3fc"/>
+    </marker>
+    <marker id="arrowV" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0 0 L10 5 L0 10 z" fill="#c4b5fd"/>
+    </marker>
+    <marker id="arrowA" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0 0 L10 5 L0 10 z" fill="#fbbf24"/>
+    </marker>
+    <filter id="soft" x="-20%" y="-20%" width="140%" height="140%">
+      <feDropShadow dx="0" dy="8" stdDeviation="10" flood-color="#000" flood-opacity="0.45"/>
+    </filter>
+    <style>
+      .t { fill: #e8ebf2; }
+      .m { fill: #8b93a7; }
+      .h { font-weight: 700; }
+      .card { fill: url(#card); stroke: #262c3b; stroke-width: 1; }
+      .num { font-weight: 800; font-size: 11px; fill: #0b0f17; }
+      .chip { fill: #1b2130; stroke: #2b3245; }
+      .dash { stroke-dasharray: 5 6; }
+    </style>
+  </defs>
+
+  <rect width="1280" height="760" rx="28" fill="url(#bg)"/>
+  <rect width="1280" height="760" rx="28" fill="url(#glowA)"/>
+  <rect width="1280" height="760" rx="28" fill="url(#glowB)"/>
+  <rect x="0.5" y="0.5" width="1279" height="759" rx="27.5" fill="none" stroke="#1e2433"/>
+
+  <!-- Title -->
+  <g transform="translate(56 54)">
+    <circle cx="18" cy="18" r="13" fill="none" stroke="url(#brand)" stroke-width="4"/>
+    <circle cx="18" cy="18" r="5" fill="url(#brand)" opacity="0.65"/>
+    <path d="M28 28 L39 39" stroke="url(#brand)" stroke-width="5" stroke-linecap="round"/>
+    <text x="56" y="25" class="t h" font-size="26" letter-spacing="-0.4">Loupe</text>
+    <text x="146" y="25" class="m" font-size="15">look closely · critique honestly · fix what you agree on</text>
+  </g>
+
+  <!-- Request + classifier -->
+  <g transform="translate(56 132)">
+    <rect width="220" height="96" rx="16" class="card" filter="url(#soft)"/>
+    <text x="18" y="30" class="m" font-size="11" letter-spacing="1.2">YOUR REQUEST</text>
+    <text x="18" y="56" class="t" font-size="14">“Make the settings page</text>
+    <text x="18" y="76" class="t" font-size="14">clean and polished”</text>
+  </g>
+  <path d="M276 180 H318" stroke="#7dd3fc" stroke-width="2" marker-end="url(#arrow)"/>
+  <g transform="translate(324 120)">
+    <rect width="300" height="120" rx="16" class="card" filter="url(#soft)"/>
+    <text x="18" y="30" class="m" font-size="11" letter-spacing="1.2">CLASSIFY INTENT → MODE</text>
+    <g font-size="12">
+      <rect x="18" y="44" width="70" height="24" rx="12" class="chip"/><text x="53" y="60" text-anchor="middle" class="m">discover</text>
+      <rect x="94" y="44" width="56" height="24" rx="12" class="chip"/><text x="122" y="60" text-anchor="middle" class="m">audit</text>
+      <rect x="156" y="44" width="64" height="24" rx="12" fill="#0e2a33" stroke="#22d3ee"/><text x="188" y="60" text-anchor="middle" fill="#67e8f9" font-weight="700">polish</text>
+      <rect x="226" y="44" width="58" height="24" rx="12" class="chip"/><text x="255" y="60" text-anchor="middle" class="m">a11y</text>
+      <rect x="18" y="76" width="82" height="24" rx="12" class="chip"/><text x="59" y="92" text-anchor="middle" class="m">redesign</text>
+      <rect x="106" y="76" width="44" height="24" rx="12" class="chip"/><text x="128" y="92" text-anchor="middle" class="m">fix</text>
+      <rect x="156" y="76" width="64" height="24" rx="12" class="chip"/><text x="188" y="92" text-anchor="middle" class="m">verify</text>
+    </g>
+  </g>
+  <path d="M380 240 C 380 268, 200 262, 156 286" fill="none" stroke="#7dd3fc" stroke-width="2" marker-end="url(#arrow)"/>
+
+  <!-- You (feedback) -->
+  <g transform="translate(980 118)">
+    <rect width="244" height="124" rx="16" fill="#1a1530" stroke="#4c3d85" filter="url(#soft)"/>
+    <circle cx="36" cy="40" r="16" fill="url(#brand)" opacity="0.9"/>
+    <text x="36" y="45" text-anchor="middle" font-size="14" font-weight="800" fill="#0b0f17">you</text>
+    <text x="62" y="36" class="t h" font-size="14">You decide</text>
+    <text x="62" y="54" class="m" font-size="12">which findings · which direction</text>
+    <text x="18" y="86" fill="#c4b5fd" font-size="12">✓ F1–F4 spacing   ✓ F7 dead button</text>
+    <text x="18" y="106" fill="#c4b5fd" font-size="12">✗ F9 keep the delete checkbox</text>
+  </g>
+
+  <!-- Pipeline row -->
+  <g transform="translate(56 292)">
+    <!-- connectors -->
+    <g stroke="url(#flow)" stroke-width="2.5" fill="none">
+      <path d="M176 70 H196" marker-end="url(#arrow)"/>
+      <path d="M372 70 H392" marker-end="url(#arrow)"/>
+      <path d="M568 70 H588" marker-end="url(#arrow)"/>
+      <path d="M764 70 H784" marker-end="url(#arrow)"/>
+      <path d="M960 70 H980" marker-end="url(#arrow)"/>
+    </g>
+
+    <!-- 1 Discovery -->
+    <g>
+      <rect width="176" height="168" rx="18" class="card" filter="url(#soft)"/>
+      <circle cx="26" cy="26" r="11" fill="#22d3ee"/><text x="26" y="30" text-anchor="middle" class="num">1</text>
+      <g transform="translate(130 12)" fill="none" stroke="#67e8f9" stroke-width="2" stroke-linecap="round">
+        <circle cx="12" cy="12" r="9"/><path d="M12 3 V7 M12 17 V21 M3 12 H7 M17 12 H21"/><circle cx="12" cy="12" r="2.5" fill="#67e8f9"/>
+      </g>
+      <text x="18" y="70" class="t h" font-size="16">Discovery</text>
+      <text x="18" y="94" class="m" font-size="12">profile &amp; past decisions</text>
+      <text x="18" y="112" class="m" font-size="12">design system, tokens</text>
+      <text x="18" y="130" class="m" font-size="12">routes &amp; states</text>
+      <text x="18" y="148" class="m" font-size="12">reach the live app</text>
+    </g>
+
+    <!-- 2 Review -->
+    <g transform="translate(196 0)">
+      <rect width="176" height="168" rx="18" class="card" filter="url(#soft)"/>
+      <circle cx="26" cy="26" r="11" fill="#38bdf8"/><text x="26" y="30" text-anchor="middle" class="num">2</text>
+      <g transform="translate(128 12)" fill="none" stroke="#7dd3fc" stroke-width="2" stroke-linejoin="round">
+        <rect x="2" y="6" width="22" height="15" rx="3"/><circle cx="13" cy="13.5" r="4"/><path d="M8 6 L10 3 H16 L18 6"/>
+      </g>
+      <text x="18" y="70" class="t h" font-size="16">Review</text>
+      <text x="18" y="94" class="m" font-size="12">screenshots via DevTools</text>
+      <text x="18" y="112" class="m" font-size="12">1440 × 900 · 390 × 844</text>
+      <text x="18" y="130" class="m" font-size="12">every state &amp; scroll</text>
+      <text x="18" y="148" class="m" font-size="12">measure, console errors</text>
+    </g>
+
+    <!-- 3 Critique -->
+    <g transform="translate(392 0)">
+      <rect width="176" height="168" rx="18" class="card" filter="url(#soft)"/>
+      <circle cx="26" cy="26" r="11" fill="#818cf8"/><text x="26" y="30" text-anchor="middle" class="num">3</text>
+      <g transform="translate(130 12)" fill="none" stroke="#a5b4fc" stroke-width="2" stroke-linecap="round">
+        <path d="M4 6 H20 M4 12 H16 M4 18 H12"/><path d="M15 17 L18 20 L23 13"/>
+      </g>
+      <text x="18" y="70" class="t h" font-size="16">Critique</text>
+      <text x="18" y="94" class="m" font-size="12">7 axes · high/med/low</text>
+      <text x="18" y="112" class="m" font-size="12">over-complexity</text>
+      <text x="18" y="130" class="m" font-size="12">dead behaviour</text>
+      <text x="18" y="148" class="m" font-size="12">→ findings.json</text>
+    </g>
+
+    <!-- 4 Summary -->
+    <g transform="translate(588 0)">
+      <rect width="176" height="168" rx="18" class="card" filter="url(#soft)"/>
+      <circle cx="26" cy="26" r="11" fill="#a78bfa"/><text x="26" y="30" text-anchor="middle" class="num">4</text>
+      <g transform="translate(128 12)" fill="none" stroke="#c4b5fd" stroke-width="2">
+        <rect x="2" y="3" width="22" height="18" rx="3"/><rect x="6" y="8" width="7" height="6" rx="1.5" stroke="#ef4444"/><circle cx="18" cy="15" r="3" fill="#f59e0b" stroke="none"/>
+      </g>
+      <text x="18" y="70" class="t h" font-size="16">Summary</text>
+      <text x="18" y="94" class="m" font-size="12">numbered marks on shots</text>
+      <text x="18" y="112" class="m" font-size="12">report.html</text>
+      <text x="18" y="130" class="m" font-size="12">top findings in chat</text>
+      <text x="18" y="148" class="m" font-size="12">before → after</text>
+    </g>
+
+    <!-- 5 Elicit -->
+    <g transform="translate(784 0)">
+      <rect width="176" height="168" rx="18" fill="#171329" stroke="#3b2f6b" filter="url(#soft)"/>
+      <circle cx="26" cy="26" r="11" fill="#c084fc"/><text x="26" y="30" text-anchor="middle" class="num">5</text>
+      <g transform="translate(128 12)" fill="none" stroke="#d8b4fe" stroke-width="2" stroke-linejoin="round">
+        <path d="M3 5 H23 V17 H12 L7 21 V17 H3 Z"/><path d="M11 9.5 a2.5 2.5 0 1 1 3 2.4 V13"/><circle cx="14" cy="15" r="0.6" fill="#d8b4fe"/>
+      </g>
+      <text x="18" y="70" class="t h" font-size="16">Elicit</text>
+      <text x="18" y="94" class="m" font-size="12">fix which findings?</text>
+      <text x="18" y="112" class="m" font-size="12">which direction?</text>
+      <text x="18" y="130" class="m" font-size="12">judgement calls</text>
+      <text x="18" y="148" class="m" font-size="12">remember preferences</text>
+    </g>
+
+    <!-- 6 Fix -->
+    <g transform="translate(980 0)">
+      <rect width="188" height="168" rx="18" class="card" filter="url(#soft)"/>
+      <circle cx="26" cy="26" r="11" fill="#34d399"/><text x="26" y="30" text-anchor="middle" class="num">6</text>
+      <g transform="translate(140 12)" fill="none" stroke="#6ee7b7" stroke-width="2" stroke-linecap="round">
+        <path d="M14 4 a6 6 0 0 0-6 8 L3 17 L7 21 L12 16 a6 6 0 0 0 8-6 L17 13 L14 10 L17 7 Z"/>
+      </g>
+      <text x="18" y="70" class="t h" font-size="16">Fix</text>
+      <text x="18" y="94" class="m" font-size="12">apply what you approved</text>
+      <text x="18" y="112" class="m" font-size="12">rebuild · reload</text>
+      <text x="18" y="130" class="m" font-size="12">re-capture · re-critique</text>
+      <text x="18" y="148" class="m" font-size="12">typecheck, tests, build</text>
+    </g>
+
+    <!-- loop back -->
+    <path d="M1074 168 C1074 240, 1000 250, 760 250 L380 250 C300 250, 284 222, 284 176" fill="none" stroke="#34d399" stroke-width="2" class="dash" marker-end="url(#arrowA)" stroke-opacity="0.9"/>
+    <rect x="584" y="236" width="196" height="28" rx="14" fill="#0e1f19" stroke="#1f4d3b"/>
+    <text x="682" y="255" text-anchor="middle" fill="#6ee7b7" font-size="12" font-weight="600">⟲ loop 3–5× until clean</text>
+  </g>
+
+  <!-- elicit ↔ you -->
+  <path d="M928 292 C 940 262, 980 250, 1010 242" fill="none" stroke="#c4b5fd" stroke-width="2" marker-end="url(#arrowV)"/>
+  <path d="M1102 242 C 1100 262, 1080 280, 1060 292" fill="none" stroke="#c4b5fd" stroke-width="2" class="dash" marker-end="url(#arrowV)"/>
+  <text x="1110" y="276" fill="#a78bfa" font-size="11">your answers</text>
+
+  <!-- Mode matrix -->
+  <g transform="translate(56 566)">
+    <text x="0" y="0" class="m" font-size="11" letter-spacing="1.2">WHICH STAGES EACH MODE RUNS</text>
+    <circle cx="260" cy="26" r="9" fill="#22d3ee"/><text x="260" y="30" text-anchor="middle" class="num" font-size="10">1</text><text x="274" y="30" class="m" font-size="11">Discovery</text>
+    <circle cx="410" cy="26" r="9" fill="#38bdf8"/><text x="410" y="30" text-anchor="middle" class="num" font-size="10">2</text><text x="424" y="30" class="m" font-size="11">Review</text>
+    <circle cx="560" cy="26" r="9" fill="#818cf8"/><text x="560" y="30" text-anchor="middle" class="num" font-size="10">3</text><text x="574" y="30" class="m" font-size="11">Critique</text>
+    <circle cx="710" cy="26" r="9" fill="#a78bfa"/><text x="710" y="30" text-anchor="middle" class="num" font-size="10">4</text><text x="724" y="30" class="m" font-size="11">Summary</text>
+    <circle cx="860" cy="26" r="9" fill="#c084fc"/><text x="860" y="30" text-anchor="middle" class="num" font-size="10">5</text><text x="874" y="30" class="m" font-size="11">Elicit</text>
+    <circle cx="1010" cy="26" r="9" fill="#34d399"/><text x="1010" y="30" text-anchor="middle" class="num" font-size="10">6</text><text x="1024" y="30" class="m" font-size="11">Fix</text>
+    <text x="0" y="62" class="t" font-size="12.5">discover</text>
+    <path d="M190 58 H1070" stroke="#202636" stroke-width="1"/>
+    <circle cx="260" cy="58" r="6" fill="#22d3ee"/>
+    <circle cx="410" cy="58" r="3" fill="#2a3142"/>
+    <circle cx="560" cy="58" r="3" fill="#2a3142"/>
+    <circle cx="710" cy="58" r="6" fill="#a78bfa"/>
+    <circle cx="860" cy="58" r="3" fill="#2a3142"/>
+    <circle cx="1010" cy="58" r="3" fill="#2a3142"/>
+    <text x="0" y="88" class="t" font-size="12.5">audit · a11y</text>
+    <path d="M190 84 H1070" stroke="#202636" stroke-width="1"/>
+    <circle cx="260" cy="84" r="6" fill="#22d3ee"/>
+    <circle cx="410" cy="84" r="6" fill="#38bdf8"/>
+    <circle cx="560" cy="84" r="6" fill="#818cf8"/>
+    <circle cx="710" cy="84" r="6" fill="#a78bfa"/>
+    <circle cx="860" cy="84" r="6" fill="#c084fc"/>
+    <circle cx="1010" cy="84" r="3" fill="#2a3142"/>
+    <text x="0" y="114" class="t" font-size="12.5">polish · redesign</text>
+    <path d="M190 110 H1070" stroke="#202636" stroke-width="1"/>
+    <circle cx="260" cy="110" r="6" fill="#22d3ee"/>
+    <circle cx="410" cy="110" r="6" fill="#38bdf8"/>
+    <circle cx="560" cy="110" r="6" fill="#818cf8"/>
+    <circle cx="710" cy="110" r="6" fill="#a78bfa"/>
+    <circle cx="860" cy="110" r="6" fill="#c084fc"/>
+    <circle cx="1010" cy="110" r="6" fill="#34d399"/>
+    <text x="0" y="140" class="t" font-size="12.5">fix · verify</text>
+    <path d="M190 136 H1070" stroke="#202636" stroke-width="1"/>
+    <circle cx="260" cy="136" r="3" fill="#2a3142"/>
+    <circle cx="410" cy="136" r="6" fill="#38bdf8"/>
+    <circle cx="560" cy="136" r="6" fill="#818cf8"/>
+    <circle cx="710" cy="136" r="6" fill="#a78bfa"/>
+    <circle cx="860" cy="136" r="3" fill="#2a3142"/>
+    <circle cx="1010" cy="136" r="6" fill="#34d399"/>
+  </g>
+
+  <text x="1224" y="742" text-anchor="end" class="m" font-size="11">autonomous runs skip Elicit and fix every high &amp; medium finding</text>
+</svg>

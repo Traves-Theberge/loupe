@@ -1,0 +1,55 @@
+---
+name: critique
+description: Loupe stage 3. Judge each captured screen on seven axes (layout, typography/hierarchy, colour/contrast/polish, responsiveness, intent, over-complexity, dead behaviour), rate every finding, tie it to an element selector and a concrete fix, and write findings.json.
+---
+
+# Critique
+
+Judge against the project's own rules (from Discovery) first, then general craft. Be harsh and specific; also name what works, briefly.
+
+## The seven axes
+
+1. **Layout & alignment** — broken grids, overlaps, stray horizontal scroll, edges that don't line up, inconsistent padding/margins/gaps, poor balance, dead space.
+2. **Typography & hierarchy** — type scale, line height, truncation and wrapping, casing; does the primary action and the heading win, does secondary copy recede.
+3. **Colour, contrast & polish** — WCAG AA (4.5:1 body, 3:1 large/UI), token consistency, radius harmony, shadow depth, breathing room, more than one loud element.
+4. **Responsiveness & clipping** — at mobile and desktop: cut-off content, cramped flex/grid items, squashed media, unreachable controls.
+5. **Intent & completeness** — the user's request and earlier feedback; standing decisions honoured.
+6. **Over-complexity** — more controls, fields, boxes, borders, rules or helper sentences than the job needs; the same choice in two places; nested boxes and double headers; rarely-used options always open.
+7. **Dead behaviour** — controls that do nothing, links to nowhere, wrong counts, unreachable or contradictory states, hover affordances on inert things, copy that describes UI that doesn't exist. Verify by (safe) clicking.
+
+## Severity
+
+- **high** — broken, misleading, inaccessible, or blocks the task.
+- **medium** — clearly wrong or unpolished; a user would notice.
+- **low** — refinement.
+
+## Writing findings
+
+Each finding: one defect, observable on a screenshot, with a fix you could implement now. Bad: "spacing is inconsistent". Good: "28px above *Network* vs 16px above *Shell*; use the 28px section gap for both (`FormSection` in form.tsx)."
+
+Write `<run>/findings.json`:
+
+```json
+{
+  "run": "20261214-0130-settings",
+  "mode": "audit",
+  "request": "the user's words",
+  "screens": [
+    { "id": "settings-safety", "name": "Settings · Safety", "route": "#/settings", "state": "default",
+      "shots": { "1440": "shots/settings-safety-1440.png", "390": "shots/settings-safety-390.png" },
+      "works": ["Clear section rail", "Rows read in one line each"] }
+  ],
+  "findings": [
+    { "id": "F1", "screen": "settings-safety", "viewport": "1440", "axis": "layout", "severity": "medium",
+      "title": "Uneven gap between groups",
+      "detail": "28px above Network, 16px above Shell.",
+      "selector": "section:has(h3:contains('Network'))",
+      "fix": "Use the 28px section gap for both.",
+      "status": "open" }
+  ]
+}
+```
+
+`selector` is a CSS selector the `mark` command can resolve (no `:contains` — use an id, a data attribute, a class chain, or `text=<exact text>` which `mark` resolves to the smallest element containing that text). Omit it for whole-screen findings. `status`: `open` → `approved` / `declined` (Elicit) → `fixed` / `wontfix` (Fix).
+
+In **verify** mode, compare with the previous run's findings: mark each old finding `fixed` or still `open`, and add regressions as new findings flagged `"regression": true`.
