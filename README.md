@@ -110,8 +110,8 @@ Then **Summary** runs again with before → after; **Handoff** (`loupe:stage-han
 | 🔎 **audit** | "review the settings page", "what's wrong with this?" | 1 → 2 → 3 → 4 → 5 |
 | ✨ **polish** | "make it clean and polished" | 1 → 5, then 6 ⟲ |
 | 🎨 **redesign** | "redesign the editor" | 1 → 5 with **directions**, then 6 ⟲ |
-| 🔧 **fix** | "the save button overflows on mobile" | 2 → 6 → 2 → 4 |
-| ✅ **verify** | "did my change break anything?" | 2 → 3 (diffed against the last run) → 4 |
+| 🔧 **fix** | "the save button overflows on mobile" | 1 → 2 → 6 ⟲ → 7 |
+| ✅ **verify** | "did my change break anything?" | 1 → 2 → 3 (diffed against the last run) → 4 |
 | ♿ **a11y** | "check accessibility" | as audit, with `cdp a11y` on every screen and the A-checks first |
 | 📐 **ground** | "use our design system", "learn from Linear" | System and/or References → 4 |
 | ✉️ **handoff** | "tell the team", "write it up for the owners" | Handoff on the last run |

@@ -175,11 +175,11 @@
   <circle cx="392" cy="700" r="5" fill="#c9ced8"/>
   <circle cx="484" cy="700" r="5" fill="#c9ced8"/>
   <circle cx="576" cy="700" r="2.5" fill="#2a303d"/>
-  <circle cx="668" cy="700" r="5" fill="#c9ced8"/>
+  <circle cx="668" cy="700" r="2.5" fill="#2a303d"/>
   <circle cx="760" cy="700" r="2.5" fill="#2a303d"/>
   <circle cx="852" cy="700" r="5" fill="#67d4e6"/>
-  <circle cx="944" cy="700" r="2.5" fill="#2a303d"/>
-  <text x="1224" y="704" font-size="11.5" fill="#8b93a7" text-anchor="end" font-family="ui-monospace, SFMono-Regular, Consolas, monospace">2 → 6 → 2 → 4</text>
+  <circle cx="944" cy="700" r="5" fill="#c9ced8"/>
+  <text x="1224" y="704" font-size="11.5" fill="#8b93a7" text-anchor="end" font-family="ui-monospace, SFMono-Regular, Consolas, monospace">1 → 2 → 6 → 7</text>
   <text x="56" y="734" font-size="12.5" fill="#e6e8ee">verify</text>
   <line x1="270" y1="730" x2="974" y2="730" stroke="#1a1e28"/>
   <circle cx="300" cy="730" r="4.5" fill="#0b0d12" stroke="#5d6578" stroke-dasharray="2 2"/>
@@ -190,7 +190,7 @@
   <circle cx="760" cy="730" r="2.5" fill="#2a303d"/>
   <circle cx="852" cy="730" r="2.5" fill="#2a303d"/>
   <circle cx="944" cy="730" r="2.5" fill="#2a303d"/>
-  <text x="1224" y="734" font-size="11.5" fill="#8b93a7" text-anchor="end" font-family="ui-monospace, SFMono-Regular, Consolas, monospace">2 → 3 → 4</text>
+  <text x="1224" y="734" font-size="11.5" fill="#8b93a7" text-anchor="end" font-family="ui-monospace, SFMono-Regular, Consolas, monospace">1 → 2 → 3 → 4</text>
   <text x="56" y="764" font-size="12.5" fill="#e6e8ee">handoff</text>
   <line x1="270" y1="760" x2="974" y2="760" stroke="#1a1e28"/>
   <circle cx="300" cy="760" r="4.5" fill="#0b0d12" stroke="#5d6578" stroke-dasharray="2 2"/>
