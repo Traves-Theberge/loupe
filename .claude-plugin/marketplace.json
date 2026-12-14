@@ -1,0 +1,14 @@
+{
+  "$schema": "https://anthropic.com/claude-code/marketplace.schema.json",
+  "name": "loupe",
+  "description": "loupe — autonomous visual QA and UI polish for Claude Code.",
+  "owner": { "name": "Traves Theberge" },
+  "plugins": [
+    {
+      "name": "loupe",
+      "description": "Screenshot → critique → fix loop for web UIs, through Chrome DevTools.",
+      "source": "./",
+      "category": "design"
+    }
+  ]
+}

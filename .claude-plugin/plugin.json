@@ -1,0 +1,10 @@
+{
+  "name": "loupe",
+  "version": "0.1.0",
+  "description": "Autonomous visual QA for web UIs: screenshots the live app through Chrome DevTools at desktop and mobile sizes, critiques every shot (layout, hierarchy, contrast, responsiveness, over-complexity, dead behaviour), fixes the code, and loops until it's clean.",
+  "author": { "name": "Traves Theberge" },
+  "homepage": "https://github.com/Traves-Theberge/loupe",
+  "repository": "https://github.com/Traves-Theberge/loupe",
+  "license": "MIT",
+  "keywords": ["ui", "ux", "design", "visual-qa", "screenshots", "chrome-devtools", "polish"]
+}

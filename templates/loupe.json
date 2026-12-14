@@ -1,0 +1,28 @@
+{
+  "$comment": "loupe project profile. Copy to .claude/loupe.json in your project and fill in. Every field is optional; loupe infers what it can and asks for the rest.",
+  "app": "My App",
+  "url": "http://localhost:5173",
+  "cdp": { "port": 9222, "page": "My App" },
+  "start": {
+    "command": "npm run dev",
+    "allowed": false,
+    "$comment": "If allowed is false, loupe never starts or restarts the app — it asks you to."
+  },
+  "build": "npm run build",
+  "reload": "reload",
+  "verify": ["npx tsc --noEmit", "npm test", "npm run build"],
+  "designDoc": "DESIGN.md",
+  "components": "src/components/ui",
+  "viewports": { "desktop": "1440x900", "mobile": "390x844" },
+  "shots": ".loupe/shots",
+  "routes": [
+    { "name": "Home", "path": "/" },
+    { "name": "Settings", "path": "#/settings", "how": "tabs along the left" }
+  ],
+  "safety": {
+    "never": ["Save", "Delete", "Send", "Pay", "Submit"],
+    "protectedPaths": [".env", "server/"],
+    "notes": "Real user data is shown — do not copy it into code, tests or reports."
+  },
+  "cycles": { "min": 3, "max": 5 }
+}
