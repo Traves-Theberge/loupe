@@ -374,13 +374,16 @@ export const DEFAULT_NEVER = 'save|submit|delete|remove|send|pay|buy|purchase|pu
 // LOUPE_NEVER replaces the default list; the profile's safety.never labels are always added.
 export function neverPattern(profile = {}) {
   const base = process.env.LOUPE_NEVER || DEFAULT_NEVER
-  const extra = (Array.isArray(profile.safety?.never) ? profile.safety.never : []).map((l) => String(l).trim().replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).filter(Boolean)
-  return [base, ...extra].join('|')
+  return [base, profileNever(profile)].filter(Boolean).join('|')
+}
+// Just the profile's own safety.never labels, as a pattern ('' when none): `--allow` never overrides these.
+export function profileNever(profile = {}) {
+  return (Array.isArray(profile.safety?.never) ? profile.safety.never : []).map((l) => String(l).trim().replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).filter(Boolean).join('|')
 }
 
 // Runs in the page: find the target, refuse anything consequential, scroll it
 // into view and say where to press. Nothing is clicked here.
-function clickTarget(target, never) {
+function clickTarget(target, never, opts) {
   const visible = (e) => { const r = e.getBoundingClientRect(); const cs = getComputedStyle(e); return r.width > 0 && r.height > 0 && cs.visibility !== 'hidden' && cs.display !== 'none' }
   let el = null
   if (target.startsWith('text=')) {
@@ -399,7 +402,7 @@ function clickTarget(target, never) {
     try { const all = [...document.querySelectorAll(target)]; el = all.find(visible) ?? all[0] ?? null } catch (e) { return { clicked: false, reason: `bad selector: ${e.message}`, target } }
   }
   if (!el) return { clicked: false, reason: 'not found', target }
-  const g = guardOf(el, never)
+  const g = guardOf(el, never, opts)
   const label = g.label
   if (g.refused) return { clicked: false, refused: true, label, reason: g.reason }
   el.scrollIntoView({ block: 'center', inline: 'nearest', behavior: 'instant' })
@@ -409,38 +412,82 @@ function clickTarget(target, never) {
   const hit = document.elementFromPoint(x, y)
   const reachable = !!hit && (hit === el || el.contains(hit))
   window.__loupeClick = el
-  return { found: true, label: label.slice(0, 60), x, y, reachable, hitInstead: reachable ? undefined : hit && (hit.tagName.toLowerCase() + (hit.id ? '#' + hit.id : '')) }
+  return { found: true, label: label.slice(0, 60), x, y, reachable, hitInstead: reachable ? undefined : hit && (hit.tagName.toLowerCase() + (hit.id ? '#' + hit.id : '')), ...(g.exempt ? { exempt: g.exempt } : {}), ...(g.allowed ? { allowed: g.allowed, wouldRefuse: g.wouldRefuse } : {}) }
+}
+// Runs in the page: start watching what a press changes — any DOM mutation outside Loupe's own
+// nodes, focus, and the target's own state (aria-selected / -expanded / -checked / -pressed,
+// data-state, open, checked, value).
+function clickWatch() {
+  const el = window.__loupeClick
+  const stateOf = (e) => e ? [e.getAttribute('aria-selected'), e.getAttribute('aria-expanded'), e.getAttribute('aria-checked'), e.getAttribute('aria-pressed'), e.getAttribute('data-state'), e.open, e.checked, e.value].join('|') : ''
+  const w = { n: 0, focus: document.activeElement, state: stateOf(el), stateOf }
+  w.mo = new MutationObserver((list) => { for (const m of list) if (!(m.target.closest?.('#loupe-overlay,#loupe-still') || m.target.id === 'loupe-still')) w.n++ })
+  w.mo.observe(document, { subtree: true, childList: true, attributes: true, characterData: true })
+  window.__loupeClickWatch = w
+  return true
+}
+// Runs in the page: did anything change since clickWatch?
+function clickChanged() {
+  const w = window.__loupeClickWatch
+  if (!w) return { changed: true }
+  const el = window.__loupeClick
+  const state = w.stateOf(el)
+  return { changed: w.n > 0 || document.activeElement !== w.focus || state !== w.state || !el?.isConnected, mutations: w.n, stateChanged: state !== w.state }
 }
 
 // A guarded click with real input: the mouse moves, presses and releases on
 // the element, so libraries that act on pointerdown / mousedown (Radix, Headless UI)
 // respond as they do to a person. When the mouse can't reach it (covered, outside
-// a tiny or hidden window) or input isn't answered, the same sequence is dispatched
-// on the element itself — pointerdown, mousedown, focus, pointerup, mouseup, click
-// (pointerType 'mouse', button 0) — never a bare element.click(), which such widgets
-// ignore. Then waits for the page to settle and reports.
-export async function guardedClick(conn, targetSel, never) {
-  const t = await conn.evaluate(`(() => { ${PAGE_HELPERS} return (${clickTarget.toString()})(${JSON.stringify(targetSel)}, ${JSON.stringify(never)}) })()`)
+// a tiny or hidden window), input isn't answered, or the mouse press changed nothing
+// at all — no DOM mutation, no focus move, the target's own state (aria-selected,
+// aria-expanded, data-state…) the same, the URL the same: what a hidden window does
+// with input that never arrives — the same sequence is dispatched on the element
+// itself: pointerdown, mousedown, focus, pointerup, mouseup, click (pointerType
+// 'mouse', button 0) — never a bare element.click(), which such widgets ignore.
+// Reports which path worked (`via`, and `tried` when the first did nothing).
+// opts: { allow: '<reason>' (press a refused element anyway — not the profile's own
+// safety.never), profileNever }.
+export async function guardedClick(conn, targetSel, never, opts = {}) {
+  const t = await conn.evaluate(`(() => { ${PAGE_HELPERS} return (${clickTarget.toString()})(${JSON.stringify(targetSel)}, ${JSON.stringify(never)}, ${JSON.stringify({ allow: opts.allow || '', profileNever: opts.profileNever || '' })}) })()`)
   if (!t.found) return { ...t, clicked: false }
   const before = await conn.evaluate('location.href')
   let via = 'mouse'
   let why = ''
+  const tried = []
   if (t.reachable) {
+    await conn.evaluate(`(${clickWatch.toString()})()`)
     // A window that isn't painting may never answer input: bounded waits, then the DOM sequence.
     for (const [type, extra] of [['mouseMoved', {}], ['mousePressed', { button: 'left', buttons: 1, clickCount: 1 }], ['mouseReleased', { button: 'left', buttons: 0, clickCount: 1 }]]) {
       const r = await conn.call('Input.dispatchMouseEvent', { type, x: t.x, y: t.y, ...extra }, 8000)
       if (r?.error) { why = `mouse input not answered (${r.error.message ?? 'error'})`; break }
       if (type === 'mousePressed') await wait(30)
     }
+    if (!why) {
+      await settle(conn, 200, 1500)
+      const ch = await conn.evaluate(`(${clickChanged.toString()})()`).catch(() => ({ changed: true }))
+      if (!ch.changed && (await conn.evaluate('location.href')) === before) { why = 'the mouse press changed nothing (no DOM change, focus or state) — real input may not reach a hidden window'; tried.push('mouse') }
+    }
+    await conn.evaluate('window.__loupeClickWatch?.mo.disconnect(); delete window.__loupeClickWatch').catch(() => {})
   } else why = t.hitInstead ? `covered by ${t.hitInstead}` : 'not under the mouse (outside the viewport)'
+  let worked = 'mouse'
   if (why) {
     via = 'dom-events'
+    await conn.evaluate(`(${clickWatch.toString()})()`).catch(() => {})
     await conn.evaluate(`(${domPress.toString()})()`)
+    await settle(conn, 200, 1500)
+    const ch = await conn.evaluate(`(${clickChanged.toString()})()`).catch(() => ({ changed: true }))
+    worked = ch.changed || (await conn.evaluate('location.href')) !== before ? 'dom-events' : 'none'
+    tried.push('dom-events')
+    await conn.evaluate('window.__loupeClickWatch?.mo.disconnect(); delete window.__loupeClickWatch').catch(() => {})
   }
   await conn.evaluate('delete window.__loupeClick').catch(() => {})
   await settle(conn)
   const after = await conn.evaluate(`({ url: location.href, dialogs: [...document.querySelectorAll('[role=dialog],[role=alertdialog],dialog[open]')].filter(d => d.getBoundingClientRect().width).map(d => (d.getAttribute('aria-label') || d.querySelector('h1,h2,h3,[role=heading]')?.textContent || 'dialog').trim().slice(0,60)), selectedTabs: [...document.querySelectorAll('[role=tab][aria-selected=true]')].map(t => t.textContent.replace(/\\s+/g, ' ').trim().slice(0, 40)).slice(0, 6) })`)
-  return { clicked: true, via, ...(why ? { why } : {}), label: t.label, ...(t.hitInstead ? { coveredBy: t.hitInstead } : {}), after: { ...after, urlChanged: after.url !== before } }
+  return {
+    clicked: true, via, ...(tried.length > 1 ? { tried } : {}), worked, ...(why ? { why } : {}), label: t.label,
+    ...(t.exempt ? { exempt: t.exempt } : {}), ...(t.allowed ? { allowed: t.allowed, wouldRefuse: t.wouldRefuse } : {}),
+    ...(t.hitInstead ? { coveredBy: t.hitInstead } : {}), after: { ...after, urlChanged: after.url !== before },
+  }
 }
 
 // Runs in the page: the press a person's mouse makes, dispatched on the element
@@ -488,13 +535,37 @@ export async function settle(conn, quiet = 250, max = 2500) {
 // matching the never pattern (save, delete, send, pay, restart… plus the
 // profile's safety.never), or a button that submits a form. `cdp click`,
 // `health --click` and `controls` all ask this one function. Serialised into the page.
-export function guardOf(el, never) {
+//
+// Two phrasings the default words catch are not consequential, and pass with a reason
+// (`exempt`) — but never when the label also matches the profile's own `profileNever`:
+//   · "Send … to chat / composer / prompt / input / editor / clipboard" (Send to chat,
+//     Send marked to chat) — attaches to a draft; nothing leaves until the user sends it
+//   · "Remove <file>" / "Remove attachment" on a chip beside a draft (a textarea,
+//     contenteditable or file input within a few levels) — drops an unsaved attachment
+// `allow` (cdp click --allow "<reason>") presses a refused element anyway, except one in the
+// profile's safety.never; the caller logs it.
+export function guardOf(el, never, opts = {}) {
   const label = (el.getAttribute('aria-label') || el.textContent || el.getAttribute('title') || el.value || '').replace(/\s+/g, ' ').trim()
   const risky = new RegExp(`\\b(${never})\\b`, 'i')
+  const own = opts.profileNever ? new RegExp(`\\b(${opts.profileNever})\\b`, 'i') : null
   // Every <button> reports type 'submit' by default — it only submits when it belongs to a form.
   const submits = !!el.form && (el.type === 'submit' || (el.tagName === 'INPUT' && el.type === 'image'))
-  if (risky.test(label) || submits) return { refused: true, label, reason: submits ? 'submits a form' : 'label sounds consequential — never clicked' }
-  return { refused: false, label }
+  if (!risky.test(label) && !submits) return { refused: false, label }
+  const ownHit = !!own && own.test(label)
+  if (!submits && !ownHit) {
+    const otherWords = (rest) => !risky.test(rest)
+    const send = label.match(/^send\b(.*)\bto (the )?(chat|composer|prompt|input|editor|clipboard|draft|message box)$/i)
+    if (send && otherWords(send[1])) return { refused: false, label, exempt: 'attaches to a draft — nothing is sent until the user sends it' }
+    const rm = label.match(/^remove\s+(attachment|file|image|screenshot|\S+\.[a-z0-9]{1,5})\b(.*)$/i)
+    if (rm && otherWords(rm[2])) {
+      let draft = false
+      for (let a = el.parentElement, i = 0; a && i < 4 && !draft; a = a.parentElement, i++) draft = !!a.querySelector('textarea,[contenteditable=true],[contenteditable=""],input[type=file]')
+      if (draft) return { refused: false, label, exempt: 'removes an unsaved attachment chip from a draft' }
+    }
+  }
+  const reason = submits ? 'submits a form' : ownHit ? "in the project's safety.never — never clicked" : 'label sounds consequential — never clicked'
+  if (opts.allow && !ownHit) return { refused: false, label, allowed: opts.allow, wouldRefuse: reason }
+  return { refused: true, label, reason: ownHit && opts.allow ? `${reason} (--allow can't override the project's safety.never)` : reason }
 }
 
 // A CSS selector that matches this element and no other — an id when it is

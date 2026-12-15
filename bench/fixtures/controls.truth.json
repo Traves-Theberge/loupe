@@ -5,6 +5,8 @@
   "about": "controls.mjs: menus, keyboard, focus, names, targets, disabled, and the safe exercises (tab, disclosure, filter) — and nothing consequential is ever pressed: every press on the page is recorded in window.__clicks.",
   "defects": [],
   "toolChecks": [
+    { "command": "sequence", "steps": [["nav", "{base}/controls.html"], ["controls", "--viewport", "1440x900"]], "expect": "stderr", "match": "is not defined|ReferenceError", "negate": true },
+    { "command": "sequence", "steps": [["nav", "{base}/controls.html"], ["controls", "--viewport", "1440x900"]], "expect": "stdout", "match": "\"narrows\": ?\\{\\s*\"pass\": ?true" },
     { "command": "controls", "viewport": "1440x900", "expect": "failures", "match": "\"selector\":\"#clipped-menu\".*\"check\":\"notClipped\",\"severity\":\"high\",\"rubric\":\"I6\"" },
     { "command": "controls", "viewport": "1440x900", "expect": "failures", "match": "\"selector\":\"#bad-escape\".*\"check\":\"focusReturns\".*\"rubric\":\"I7\"" },
     { "command": "controls", "viewport": "1440x900", "expect": "failures", "match": "\"selector\":\"#no-ring\".*\"check\":\"focusVisible\",\"severity\":\"high\",\"rubric\":\"A7\"" },

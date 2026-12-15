@@ -41,19 +41,44 @@
 //       fonts and lets transitions settle (600 ms). --full captures the whole
 //       scrollable document; --clip crops to one element (+16px); --scroll
 //       scrolls the document (or brings <sel> into view) first.
-//   eval "<js>"                 Evaluate in the page (awaits promises), print JSON
-//                               (a DOM node prints as its description).
-//                               A thrown exception is printed and exits 1.
+//   eval "<js>" [--out <file>] [--max N]
+//                               Evaluate in the page (awaits promises), print JSON
+//                               (a DOM node prints as its description). A thrown
+//                               exception is printed and exits 1. Long output: see below.
 //   inventory [--json out]      Map of the page: headings, landmarks, every control (role,
 //                               name, size, state), forms, dialogs, tabs, and suspicious
 //                               things (dead links, unnamed or duplicated controls).
 //   measure <sel> [<sel> …]     Box, padding, margin, gap, font, colours, radius per element,
 //                               and the gaps / left-edge deltas between consecutive ones.
-//   click <sel | text=…>        Guarded click with real mouse input: refuses consequential
-//                               labels (save, delete, send, pay, reset… — LOUPE_NEVER replaces
-//                               the default list, the profile's safety.never adds to it) and
-//                               submit buttons; waits for the page to settle and reports the
-//                               URL, dialogs and selected tabs after. Exit 3 when refused.
+//   click <sel | text=…> [--allow "<reason>"]
+//       Guarded click with real mouse input: refuses consequential labels (save,
+//       delete, send, pay, reset… — LOUPE_NEVER replaces the default list, the
+//       profile's safety.never adds to it) and submit buttons; exit 3 when refused.
+//       Two phrasings pass with a reason (`exempt`): "Send … to chat/composer/
+//       prompt/clipboard" (attaches to a draft, sends nothing) and "Remove <file>" /
+//       "Remove attachment" on a chip beside a draft (a textarea, contenteditable or
+//       file input nearby). --allow "<reason>" presses a refused element anyway —
+//       never one in the profile's safety.never — and is logged (stderr, the
+//       output's `allowed`, and $TMP/loupe/allowed.jsonl). If the mouse press
+//       changed nothing (no DOM change, focus or state — input a hidden window never
+//       received), the pointer/mouse/click sequence and focus are dispatched on the
+//       element instead; `via` and `worked` say which path did it. Waits for the
+//       page to settle and reports the URL, dialogs and selected tabs after.
+//   drag <from> <to> [--steps N] [--touch] [--within <sel>] [--allow "<reason>"]
+//   draw "<x,y> <x,y> …" [--steps N] [--touch] [--within <sel>] [--allow "<reason>"]
+//       Raw pointer input for canvases, drawing surfaces, sliders and drag-and-drop:
+//       Input.dispatchMouseEvent (press, moves, release with the left button held)
+//       or, with --touch, Input.dispatchTouchEvent (touchStart, touchMove, touchEnd).
+//       A point is "x,y" in viewport pixels, a selector (its centre), or with
+//       --within <sel> "x,y" from that element's top-left or "50%,50%" of its box
+//       (it is scrolled into view first). --steps sets the moves between two points
+//       (default: one per ~10px, 4–40). Refuses (exit 3) when the press lands on a
+//       control the click guard refuses. If the page saw none of the input (a hidden
+//       window), the same pointer (and mouse / touch) events are dispatched in the
+//       page; reports `via`, the points and what the page received.
+//   eval "<js>" [--out <file>] [--max N]
+//       --out writes the whole result to a file (a string as-is, anything else as
+//       JSON); stdout is cut at --max characters (default 12000) with a note.
 //   errors [seconds] [--reload] Console errors/warnings and uncaught exceptions
 //                               over a window; exit 1 if any error.
 //   overflow                    Elements past the viewport, or clipped sideways (fit.mjs does
@@ -94,13 +119,13 @@
 //       screen is marked, the output says how many matched, and the sidecar
 //       entry carries `ambiguous: <n>`.
 import { spawn } from 'node:child_process'
-import { existsSync, mkdtempSync, readFileSync } from 'node:fs'
+import { appendFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import {
   LoupeError, NEXT_FRAME, PAGE_HELPERS, args, capture, connect, decodePng, emulate, isHidden, restoreScrolled, scrolledNow, fontsReady, guardedClick, heldSize, helpOrUsage, holdViewport, jsonOut, launchedOn,
-  loadProfile, loaded, main, neverPattern, parseSize, readHolders, releaseHolders, rememberLaunched, forgetLaunched, requireNode22, settle,
+  loadProfile, loaded, main, neverPattern, profileNever, guardOf, parseSize, readHolders, releaseHolders, rememberLaunched, forgetLaunched, requireNode22, settle,
   target, unmangleMsys, usageError, wait, writeFile, writeJson,
 } from './lib/cdp-connect.mjs'
 
@@ -112,10 +137,11 @@ const usage = `usage: cdp.mjs [--port N] [--page TEXT] [--viewport WxH] <command
   nav <url|#hash|/path|hash:route> [--hash route] | reload | wait "<js>" [ms]
   viewport [WxH|off] [--for <minutes>]
   shot <file.png> [WxH] [--full] [--clip <sel>] [--scroll top|bottom|<px>|<sel>]
-  eval "<js>" | errors [s] [--reload] | overflow [--json out]
+  eval "<js>" [--out file] [--max N] | errors [s] [--reload] | overflow [--json out]
+  drag <from> <to> | draw "<x,y> <x,y> …"   [--touch] [--steps N] [--within <sel>]
   mark <findings.json> <screen-id> <out.png> [WxH] [--scroll …]
   styles [--json out] [--tokens system.json] | a11y [--json out] [tabs]
-  inventory [--json out] | measure <sel>… [--json out] | click <sel|text=…>`
+  inventory [--json out] | measure <sel>… [--json out] | click <sel|text=…> [--allow "<reason>"]`
 
 // The holder process behind `viewport`: keeps one session open with the override.
 if (process.argv[2] === '__hold') {
@@ -148,21 +174,43 @@ async function run() {
   const width = Number(a.flag('width', 1440))
   const height = Number(a.flag('height', 900))
   const scale = a.flag('scale', '')
-  const COMMANDS = ['launch', 'close', 'pages', 'nav', 'viewport', 'reload', 'wait', 'shot', 'eval', 'errors', 'overflow', 'mark', 'styles', 'a11y', 'inventory', 'measure', 'click']
+  const allow = a.flag('allow', null)
+  const fileOut = a.flag('out', '')
+  const maxOut = a.flag('max', '12000')
+  const steps = a.flag('steps', '')
+  const within = a.flag('within', '')
+  const touch = a.has('touch')
+  const COMMANDS = ['launch', 'close', 'pages', 'nav', 'viewport', 'reload', 'wait', 'shot', 'eval', 'errors', 'overflow', 'mark', 'styles', 'a11y', 'inventory', 'measure', 'click', 'drag', 'draw']
   const mode = a.argv[0]
   if (!mode || !COMMANDS.includes(mode)) usageError(usage, mode ? `unknown command "${mode}"` : '')
   // mark's findings file is an input, not an output — read --json only for the others.
   const outFile = mode === 'mark' ? '' : jsonOut(a)
   const rest = a.argv.slice(1)
   // Commands that need an argument say so before anything connects.
-  const needs = { nav: 'nav needs a URL, a #hash, /path or hash:route', eval: 'eval needs a JavaScript expression', wait: 'wait needs a JavaScript condition, e.g. wait "document.querySelector(\'main\')"', shot: 'shot needs a file name', click: 'click needs a selector or text=…', measure: 'measure needs one or more selectors (CSS or text=…)', mark: 'mark needs <findings.json> <screen-id> <out.png>' }
+  const needs = { nav: 'nav needs a URL, a #hash, /path or hash:route', eval: 'eval needs a JavaScript expression', wait: 'wait needs a JavaScript condition, e.g. wait "document.querySelector(\'main\')"', shot: 'shot needs a file name', click: 'click needs a selector or text=…', measure: 'measure needs one or more selectors (CSS or text=…)', mark: 'mark needs <findings.json> <screen-id> <out.png>', drag: 'drag needs <from> <to> — each "x,y" or a selector', draw: 'draw needs a path of points, e.g. draw "10,10 80,40 150,10" --within canvas' }
   if (needs[mode] && !rest[0] && !(mode === 'nav' && hashFlag)) usageError(usage, needs[mode])
   if (mode === 'mark' && (!rest[1] || !rest[2])) usageError(usage, needs.mark)
   if (viewportFlag && !parseSize(viewportFlag)) usageError(usage, `--viewport must be WxH, e.g. 390x844`)
+  if (allow !== null && !String(allow).trim()) usageError(usage, '--allow needs a reason, e.g. --allow "only attaches the file to the draft"')
+  if (!/^\d+$/.test(maxOut)) usageError(usage, '--max must be a whole number of characters')
+  if (steps && !/^\d+$/.test(steps)) usageError(usage, '--steps must be a whole number')
+  if (mode === 'drag' && !rest[1]) usageError(usage, 'drag needs <from> <to> — each "x,y" or a selector')
+  // Whole result to --json / --out; stdout cut at --max characters, with a note saying where the rest is.
   const print = (value, brief) => {
     if (outFile) writeJson(outFile, value)
-    console.log(JSON.stringify(outFile && brief ? brief : value, null, 1).slice(0, 12000))
+    if (fileOut) writeFile(fileOut, typeof value === 'string' ? value : JSON.stringify(value, null, 2) + '\n')
+    const text = JSON.stringify(outFile && brief ? brief : value, null, 1) ?? 'null'
+    const max = Number(maxOut)
+    console.log(text.length > max ? text.slice(0, max) : text)
+    if (text.length > max) console.error(`note: output cut at ${max} of ${text.length} characters — ${fileOut || outFile ? `the whole result is in ${fileOut || outFile}` : 'add --out <file> for all of it, or --max <N>'}`)
   }
+  // An --allow override, said out loud and kept: stderr, and a line in $TMP/loupe/allowed.jsonl.
+  const logAllowed = (r, what) => {
+    if (!r?.allowed) return
+    console.error(`allowed by --allow: ${what} "${r.label}" — would have been refused (${r.wouldRefuse}); reason: ${r.allowed}`)
+    try { mkdirSync(join(tmpdir(), 'loupe'), { recursive: true }); appendFileSync(join(tmpdir(), 'loupe', 'allowed.jsonl'), JSON.stringify({ at: new Date().toISOString(), port, command: what, label: r.label, refusedFor: r.wouldRefuse, reason: r.allowed, url: r.after?.url ?? r.url ?? '' }) + '\n') } catch {}
+  }
+  const guardOpts = { allow: allow ? String(allow).trim() : '', profileNever: profileNever(profile) }
 
   if (scale && !(Number(scale) > 0)) usageError(usage, '--scale must be a number, e.g. 1.25')
   if (mode === 'launch') return launch(rest[0] ?? 'about:blank', { port, headless, width, height, scale })
@@ -214,7 +262,8 @@ async function run() {
       // Box, spacing, type and colour for each selector, and the gaps between them in order.
       print(await conn.evaluate(`(() => { ${PAGE_HELPERS} return (${measureElements.toString()})(${JSON.stringify(rest)}) })()`))
     } else if (mode === 'click') {
-      const r = await guardedClick(conn, rest[0], neverPattern(profile))
+      const r = await guardedClick(conn, rest[0], neverPattern(profile), guardOpts)
+      logAllowed(r, 'click')
       print(r)
       if (r.refused) process.exitCode = 3
       else if (!r.clicked) process.exitCode = 1
@@ -350,10 +399,144 @@ async function run() {
       if (found.some((f) => !f.startsWith('warning'))) process.exitCode = 1
     } else if (mode === 'overflow') {
       print(await conn.evaluate(`(() => { ${PAGE_HELPERS} return (${overflowPage.toString()})() })()`))
+    } else if (mode === 'drag' || mode === 'draw') {
+      const specs = mode === 'drag' ? rest.slice(0, 2) : rest.join(' ').split(/[\s;]+/).filter(Boolean)
+      if (specs.length < 2) usageError(usage, `${mode} needs at least two points`)
+      const r = await pointerPath(conn, mode, specs, { touch, steps: steps ? Number(steps) : 0, within, never: neverPattern(profile), guard: guardOpts })
+      logAllowed(r, mode)
+      print(r)
+      if (r.refused) process.exitCode = 3
+      else if (!r[mode === 'drag' ? 'dragged' : 'drawn']) process.exitCode = 1
     }
   } finally {
     if (emu) await emu.release().catch(() => {})
     conn.close()
+  }
+}
+
+// ------------------------------------------------------------------ drag / draw
+// Runs in the page: turn the point specs into viewport pixels — "x,y", "x%,y%" (of --within's
+// box), or a selector's centre — and ask the click guard about the control under the first one.
+function pathPoints(specs, within, never, opts) {
+  let box = null
+  if (within) {
+    const w = findElement(within)
+    if (!w) return { error: `--within: nothing matches ${within}` }
+    w.scrollIntoView({ block: 'center', inline: 'nearest', behavior: 'instant' })
+    box = w.getBoundingClientRect()
+  }
+  const pts = []
+  for (const spec of specs) {
+    const m = spec.match(/^(-?[\d.]+)(%?),(-?[\d.]+)(%?)$/)
+    if (m) {
+      const x = Number(m[1]), y = Number(m[3])
+      if (m[2] || m[4]) { if (!box) return { error: `"${spec}": a percentage needs --within <sel>` } }
+      pts.push(box ? [box.left + (m[2] ? (box.width * x) / 100 : x), box.top + (m[4] ? (box.height * y) / 100 : y)] : [x, y])
+      continue
+    }
+    const el = findElement(spec)
+    if (!el) return { error: `no element matches ${spec}` }
+    if (!pts.length && !box) el.scrollIntoView({ block: 'center', inline: 'nearest', behavior: 'instant' })
+    const r = el.getBoundingClientRect()
+    pts.push([r.left + r.width / 2, r.top + r.height / 2])
+  }
+  const [x0, y0] = pts[0]
+  const hit = document.elementFromPoint(x0, y0)
+  if (!hit) return { error: `the first point (${Math.round(x0)}, ${Math.round(y0)}) is outside the window (${innerWidth}×${innerHeight})` }
+  const ctl = hit.closest('a[href],button,[role=button],[role=link],[role=menuitem],[role=option],[role=switch],[role=checkbox],input[type=submit],input[type=button]')
+  const g = ctl ? guardOf(ctl, never, opts) : { refused: false, label: '' }
+  // What the page receives, counted on window in the capture phase.
+  const seen = { pointerdown: 0, pointermove: 0, pointerup: 0, mousedown: 0, mousemove: 0, mouseup: 0, touchstart: 0, touchmove: 0, touchend: 0, pointerType: '' }
+  const count = (e) => { seen[e.type]++; if (e.pointerType) seen.pointerType = e.pointerType }
+  for (const t of Object.keys(seen).filter((k) => k !== 'pointerType')) window.addEventListener(t, count, true)
+  window.__loupePath = { seen, count, start: hit }
+  return { points: pts, start: selectorFor(hit), label: g.label, refused: g.refused, reason: g.reason, ...(g.exempt ? { exempt: g.exempt } : {}), ...(g.allowed ? { allowed: g.allowed, wouldRefuse: g.wouldRefuse } : {}) }
+}
+// Runs in the page: what arrived, and stop counting.
+function pathSeen(stop) {
+  const p = window.__loupePath
+  if (!p) return null
+  const out = { ...p.seen }
+  if (stop) { for (const t of Object.keys(p.seen).filter((k) => k !== 'pointerType')) window.removeEventListener(t, p.count, true); delete window.__loupePath }
+  return out
+}
+// Runs in the page: the same path as events, for a window that never delivered the real input.
+// Moves and the release go to the element holding pointer capture (setPointerCapture), else the
+// one under the pointer; touch events always go to where the touch began, as a browser does.
+function pathEvents(pts, touch) {
+  const start = window.__loupePath?.start || document.elementFromPoint(pts[0][0], pts[0][1])
+  if (!start) return false
+  const base = { bubbles: true, cancelable: true, composed: true, view: window, pointerId: touch ? 2 : 1, pointerType: touch ? 'touch' : 'mouse', isPrimary: true, width: 1, height: 1 }
+  const at = (x, y, extra) => ({ ...base, clientX: x, clientY: y, screenX: x, screenY: y, ...extra })
+  const touchAt = (type, x, y, target) => {
+    const t = new Touch({ identifier: 1, target, clientX: x, clientY: y, screenX: x, screenY: y, radiusX: 1, radiusY: 1, force: 1 })
+    target.dispatchEvent(new TouchEvent(type, { bubbles: true, cancelable: true, composed: true, touches: type === 'touchend' ? [] : [t], targetTouches: type === 'touchend' ? [] : [t], changedTouches: [t] }))
+  }
+  const [x0, y0] = pts[0]
+  start.dispatchEvent(new PointerEvent('pointerdown', at(x0, y0, { button: 0, buttons: 1, pressure: 0.5 })))
+  if (touch) touchAt('touchstart', x0, y0, start)
+  else start.dispatchEvent(new MouseEvent('mousedown', at(x0, y0, { button: 0, buttons: 1, detail: 1 })))
+  const targetAt = (x, y) => (start.hasPointerCapture?.(base.pointerId) ? start : document.elementFromPoint(x, y) || start)
+  for (const [x, y] of pts.slice(1)) {
+    const t = targetAt(x, y)
+    t.dispatchEvent(new PointerEvent('pointermove', at(x, y, { button: -1, buttons: 1, pressure: 0.5 })))
+    if (touch) touchAt('touchmove', x, y, start)
+    else t.dispatchEvent(new MouseEvent('mousemove', at(x, y, { button: 0, buttons: 1 })))
+  }
+  const [xn, yn] = pts[pts.length - 1]
+  const end = targetAt(xn, yn)
+  end.dispatchEvent(new PointerEvent('pointerup', at(xn, yn, { button: 0, buttons: 0, pressure: 0 })))
+  if (touch) touchAt('touchend', xn, yn, start)
+  else end.dispatchEvent(new MouseEvent('mouseup', at(xn, yn, { button: 0, buttons: 0, detail: 1 })))
+  return true
+}
+// drag / draw: raw input along a path — the mouse with its left button held, or one finger.
+async function pointerPath(conn, mode, specs, { touch, steps, within, never, guard }) {
+  const p = await conn.evaluate(`(() => { ${PAGE_HELPERS} return (${pathPoints.toString()})(${JSON.stringify(specs)}, ${JSON.stringify(within)}, ${JSON.stringify(never)}, ${JSON.stringify(guard)}) })()`)
+  if (p.error) throw new LoupeError(`${mode}: ${p.error}`, 1)
+  const done = mode === 'drag' ? 'dragged' : 'drawn'
+  if (p.refused) { await conn.evaluate(`(${pathSeen.toString()})(true)`); return { [done]: false, refused: true, label: p.label, reason: p.reason, start: p.start } }
+  // Every point, with moves in between: --steps per segment, else one per ~10px (4–40).
+  const path = [p.points[0]]
+  for (let i = 1; i < p.points.length; i++) {
+    const [ax, ay] = p.points[i - 1], [bx, by] = p.points[i]
+    const n = steps || Math.min(40, Math.max(4, Math.ceil(Math.hypot(bx - ax, by - ay) / 10)))
+    for (let k = 1; k <= n; k++) path.push([ax + ((bx - ax) * k) / n, ay + ((by - ay) * k) / n])
+  }
+  let via = touch ? 'touch' : 'mouse'
+  let failed = ''
+  const send = async (method, params) => { if (failed) return; const r = await conn.call(method, params, 4000); if (r?.error) failed = r.error.message ?? 'error' }
+  const [x0, y0] = path[0], [xn, yn] = path[path.length - 1]
+  if (touch) {
+    const pt = (x, y) => [{ x, y, id: 1, radiusX: 1, radiusY: 1, force: 1 }]
+    await send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: pt(x0, y0) })
+    for (const [x, y] of path.slice(1)) { await send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: pt(x, y) }); await wait(8) }
+    await send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
+  } else {
+    await send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: x0, y: y0, buttons: 0 })
+    await send('Input.dispatchMouseEvent', { type: 'mousePressed', x: x0, y: y0, button: 'left', buttons: 1, clickCount: 1 })
+    await wait(30)
+    for (const [x, y] of path.slice(1)) { await send('Input.dispatchMouseEvent', { type: 'mouseMoved', x, y, button: 'left', buttons: 1 }); await wait(8) }
+    await send('Input.dispatchMouseEvent', { type: 'mouseReleased', x: xn, y: yn, button: 'left', buttons: 0, clickCount: 1 })
+  }
+  await wait(60)
+  let seen = await conn.evaluate(`(${pathSeen.toString()})(false)`)
+  const arrived = (s) => s && (s.pointerdown || s.mousedown || s.touchstart)
+  let why = ''
+  if (failed || !arrived(seen)) {
+    why = failed ? `input not answered (${failed})` : 'the page received none of the input — real input may not reach a hidden window'
+    via = 'dom-events'
+    await conn.evaluate(`(${pathEvents.toString()})(${JSON.stringify(path)}, ${touch})`)
+    seen = await conn.evaluate(`(${pathSeen.toString()})(false)`)
+  }
+  await conn.evaluate(`(${pathSeen.toString()})(true)`).catch(() => {})
+  await settle(conn, 200, 1500)
+  const r = (n) => Math.round(n)
+  return {
+    [done]: !!arrived(seen), via, ...(why ? { why } : {}), label: p.label, start: p.start, points: p.points.map(([x, y]) => [r(x), r(y)]), moves: path.length - 1,
+    received: Object.fromEntries(Object.entries(seen ?? {}).filter(([, v]) => v)),
+    ...(p.exempt ? { exempt: p.exempt } : {}), ...(p.allowed ? { allowed: p.allowed, wouldRefuse: p.wouldRefuse } : {}),
+    url: await conn.evaluate('location.href'),
   }
 }
 

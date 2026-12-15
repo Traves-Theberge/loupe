@@ -39,7 +39,7 @@
       "command": "fit",
       "viewport": "390x844",
       "expect": "findings",
-      "match": "\"kind\":\"truncated\",\"severity\":\"low\".*name-titled.*\"fullText\":\"title\""
+      "match": "\"kind\":\"truncated\",\"severity\":\"info\".*name-titled.*\"fullText\":\"title\""
     },
     {
       "command": "fit",

@@ -15,11 +15,17 @@
 //         dialog-too-big    a dialog or sheet taller or wider than the window
 //         dialog-footer-unreachable  a footer button that stays off screen even after
 //                           scrolling it into view (its Save is out of reach)
-//         truncated         text cut with an ellipsis or line clamp, and whether the
-//                           full text is available (title, tooltip, aria-label) or not
+//         truncated         text cut with an ellipsis or line clamp (sub-pixel too), and
+//                           whether the rest can be read: a title, tooltip or aria-label,
+//                           a control it sits in that opens (aria-expanded / aria-haspopup)
+//                           or a link, or a control in its own row that shows it (About,
+//                           details, eye, expand…) — those are info; nothing is medium.
+//                           All are counted (`truncated.total`); up to 30 listed, the
+//                           unrevealed first
 //         covered           a control or text under a fixed or sticky bar at the end
 //                           of the scroll where it can't be scrolled out from under
-//       Skips aria-hidden and decorative elements and sr-only text.
+//       Skips aria-hidden and decorative elements and sr-only text, and tooltips
+//       (role=tooltip, [data-slot*=tooltip], their popper wrappers) — never a bar.
 //   node scripts/fit.mjs --tooltips [--max 24] [--viewport WxH] [--json out.json]
 //       Hovers each tooltip trigger with the mouse (real input, then a pointermove of
 //       pointerType mouse), the ones nearest the edges first: Radix
@@ -28,7 +34,10 @@
 //       outside the window (tooltip-off-screen), clipped inside its own box
 //       (tooltip-clipped), over 300 characters (tooltip-long), or that never opened;
 //       native `title` attributes are listed as info (native-title). Only moves the
-//       pointer, and presses Escape only while a tooltip it opened is still up.
+//       pointer, and presses Escape only while a tooltip it opened is still up. Each
+//       tooltip is closed after its probe — the mouse leaves, pointerleave and blur on
+//       the trigger, then Escape — and one still mounted for an exit animation a hidden
+//       window never plays gets the animationend it waits for (`closed` counts them).
 //   node scripts/fit.mjs sweep <run-dir> <screen-id> [--sizes 390x844,…] [--skip tooltips,controls] [--max N]
 //       Every check at every size, for the screen as it is now: fit, tooltips and
 //       controls at each of the profile's viewports.sizes (run.json's first; default
@@ -36,6 +45,12 @@
 //       <run>/fit-<screen-id>-<w>.json, tooltips-… and controls-… (<w> is the width;
 //       a second size at a width already used is named WxH, e.g. 1280x640). A size held
 //       by `cdp viewport` is released for the sweep and held again after.
+//       Reload: at each size, after the viewport is set, the page is reloaded and left to
+//       settle before anything is measured — so JavaScript that reads the width once or
+//       on a matchMedia change (a hidden window fires none) lays out for that size — then
+//       reloaded once more at the window's own size, with its URL and scroll put back.
+//       On by default when the window is hidden (and no dialog is open, which a reload
+//       would close); --reload forces it, --no-reload turns it off. The summary says which.
 //   Output: JSON on stdout (sweep: one summary); --json also writes it. Every finding
 //   is { kind, severity (high|medium|low|info), rubric, selector, name, detail,
 //   measured } — the selector resolves with `cdp mark`. Exit 0 always (a check that
@@ -44,7 +59,7 @@ import { existsSync, readFileSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import {
-  LoupeError, NEXT_FRAME, PAGE_HELPERS, args, connect, emulate, heldSize, helpOrUsage, holderFor, holdViewport, jsonOut, loadProfile, main, neverPattern,
+  LoupeError, NEXT_FRAME, PAGE_HELPERS, args, connect, emulate, fontsReady, heldSize, helpOrUsage, holderFor, holdViewport, isHidden, jsonOut, loadProfile, loaded, main, neverPattern,
   parseSize, profileSizes, releaseHolders, requireNode22, restoreScrolled, scrolledNow, settle, sizeKey, target, usageError, wait, writeJson,
 } from './lib/cdp-connect.mjs'
 import { runControls } from './controls.mjs'
@@ -52,7 +67,7 @@ import { runControls } from './controls.mjs'
 const here = dirname(fileURLToPath(import.meta.url))
 const usage = `usage: fit.mjs [--viewport WxH] [--json out.json]
        fit.mjs --tooltips [--max 24] [--viewport WxH] [--json out.json]
-       fit.mjs sweep <run-dir> <screen-id> [--sizes 390x844,…] [--skip tooltips,controls] [--max N]
+       fit.mjs sweep <run-dir> <screen-id> [--sizes 390x844,…] [--skip tooltips,controls] [--max N] [--reload | --no-reload]
        [--port N] [--page TEXT]   (--help for details)`
 
 // Transitions and animations off while measuring, so a box is read at its end state.
@@ -79,11 +94,15 @@ export function fitPage(W, H) {
   const px = Math.round
   const srOnly = (el, cs) => /^rect\(0(px)?,? ?0(px)?,? ?0(px)?,? ?0(px)?\)$/.test(cs.clip) || cs.clipPath === 'inset(50%)' || ((cs.position === 'absolute' || cs.position === 'fixed') && el.offsetWidth <= 1 && el.offsetHeight <= 1) || el.classList.contains('sr-only') || el.classList.contains('visually-hidden')
   const DIALOG = '[role=dialog],[role=alertdialog],dialog[open],[aria-modal=true],[data-slot=sheet-content],[data-slot=drawer-content],[data-slot=dialog-content]'
+  const TIP = '[role=tooltip],[data-slot*=tooltip]:not([data-slot*=trigger]),[data-radix-tooltip-content],[data-radix-popper-content-wrapper]:has(> [role=tooltip],> [data-slot*=tooltip-content])'
+  const POPPER = '[data-radix-popper-content-wrapper]'
   // Every rendered element worth judging, in document order; hidden subtrees skipped whole.
   const els = []
   const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_ELEMENT, {
     acceptNode(el) {
       if (el.id === 'loupe-overlay' || el.id === 'loupe-still') return NodeFilter.FILTER_REJECT
+      // Tooltips are popups, not layout: one a probe left mounted (its exit animation never ends on a hidden window) is not a bar or content.
+      if (el.matches(TIP)) return NodeFilter.FILTER_REJECT
       if (el.ownerSVGElement || ['SCRIPT', 'STYLE', 'TEMPLATE', 'NOSCRIPT', 'LINK', 'META'].includes(el.tagName)) return NodeFilter.FILTER_REJECT
       if (el.getAttribute('aria-hidden') === 'true' || el.hasAttribute('hidden') || el.inert) return NodeFilter.FILTER_REJECT
       const cs = getComputedStyle(el)
@@ -172,22 +191,62 @@ export function fitPage(W, H) {
   }
 
   // ---- truncated text, and whether the rest can be read
-  let truncated = 0
+  // Every truncation is found (no early cap, which made counts differ by size as rows moved in
+  // and out of the first 30), nested ones once, a sub-pixel overflow that still shows an ellipsis
+  // included; the ones nothing reveals are listed first, up to 30.
+  const CLICK = 'a[href],button,[role=button],[role=link],[role=tab],[role=menuitem],summary,[aria-expanded],[aria-haspopup]'
+  const REVEALS = /\b(about|details?|info|more|expand|show|view|open|read|full|preview|eye|peek|see)\b/i
+  const tagOf = (b) => (b.getAttribute('aria-label') || b.getAttribute('title') || b.textContent || '').replace(/\s+/g, ' ').trim()
+  // The row a truncated label sits in: a list item, table row, option or card — or the nearest
+  // few ancestors that are still row-sized.
+  const rowOf = (el) => {
+    const er = el.getBoundingClientRect()
+    const known = el.closest('li,tr,[role=row],[role=listitem],[role=option],[role=treeitem],[role=gridcell],[role=article]')
+    if (known && known.getBoundingClientRect().height <= Math.max(160, er.height * 4)) return known
+    let row = el
+    for (let a = el.parentElement, i = 0; a && a !== document.body && i < 4; a = a.parentElement, i++) {
+      if (a.getBoundingClientRect().height > Math.max(72, er.height * 3)) break
+      row = a
+    }
+    return row
+  }
+  const cutEls = []
   for (const el of els) {
     const c = cs(el)
-    const ell = c.textOverflow === 'ellipsis' && c.overflowX !== 'visible' && el.scrollWidth > el.clientWidth + 1
+    let ell = c.textOverflow === 'ellipsis' && c.overflowX !== 'visible' && el.scrollWidth > el.clientWidth + 1
+    if (!ell && c.textOverflow === 'ellipsis' && c.overflowX !== 'visible' && el.clientWidth > 0 && el.firstChild) {
+      // scrollWidth is whole pixels: text half a pixel too wide is cut with an ellipsis but reads as fitting.
+      const range = document.createRange(); range.selectNodeContents(el)
+      const inner = el.clientWidth - (parseFloat(c.paddingLeft) || 0) - (parseFloat(c.paddingRight) || 0)
+      ell = range.getBoundingClientRect().width > inner + 0.5
+    }
     const clamp = c.webkitLineClamp && c.webkitLineClamp !== 'none' && el.scrollHeight > el.clientHeight + 1
     if (!ell && !clamp) continue
-    if (++truncated > 30) break
+    if (cutEls.some((o) => o.el.contains(el))) continue
+    cutEls.push({ el, ell })
+  }
+  const cuts = cutEls.map(({ el, ell }) => {
     const full = (el.textContent || '').replace(/\s+/g, ' ').trim()
-    const titled = [el, el.parentElement, el.parentElement?.parentElement].find((a) => a?.getAttribute?.('title'))
+    const row = rowOf(el)
+    const within = (a) => a && (a === row || row.contains(a))
+    const ups = []
+    for (let a = el; a && within(a); a = a.parentElement) ups.push(a)
+    const titled = ups.find((a) => (a.getAttribute('title') || '').trim())
     const tip = el.closest('[data-slot=tooltip-trigger],[data-radix-tooltip-trigger],[data-tooltip],[data-tip],[aria-describedby]')
     const label = el.closest('[aria-label]')?.getAttribute('aria-label') ?? ''
-    const fullText = titled ? 'title' : tip ? 'tooltip' : label.length >= full.length ? 'aria-label' : 'none'
-    out.push({ kind: 'truncated', severity: fullText === 'none' ? 'medium' : 'low', rubric: 'T7', selector: selectorFor(el), name: full.slice(0, 60),
-      detail: fullText === 'none' ? `cut with ${ell ? 'an ellipsis' : 'a line clamp'} and nothing shows the rest — add a title or tooltip, or let it wrap` : `cut with ${ell ? 'an ellipsis' : 'a line clamp'}; the full text is in its ${fullText}`,
-      measured: { chars: full.length, shown: ell ? el.clientWidth : el.clientHeight, needs: ell ? el.scrollWidth : el.scrollHeight, fullText } })
-  }
+    // The label itself (or what it sits in, inside the row) opens something: a disclosure, a popup, a link.
+    const opener = ups.find((a) => a.matches('[aria-expanded],[aria-haspopup]') || (a.matches('a[href],[role=link]')))
+    // Its own row has a control that shows the rest: an About / details / eye / expand button.
+    const rowControl = opener ? null : [...row.querySelectorAll(CLICK)].find((b) => !b.contains(el) && !el.contains(b) && b.getBoundingClientRect().width > 0 && (b.matches('[aria-expanded],[aria-haspopup],[aria-controls]') || REVEALS.test(tagOf(b))))
+    const fullText = titled ? 'title' : tip ? 'tooltip' : label && label.length >= full.length ? 'aria-label' : opener ? (opener.matches('[aria-expanded],[aria-haspopup]') ? 'expands' : 'link') : rowControl ? 'row-control' : 'none'
+    const how = { title: 'its title', tooltip: 'its tooltip', 'aria-label': 'its aria-label', expands: `the control it sits in, which opens (${opener?.matches('[aria-haspopup]') ? 'aria-haspopup' : 'aria-expanded'})`, link: 'the link it sits in', 'row-control': `its row's "${rowControl ? tagOf(rowControl).slice(0, 30) || selectorFor(rowControl) : ''}" control` }[fullText]
+    return { kind: 'truncated', severity: fullText === 'none' ? 'medium' : 'info', rubric: 'T7', selector: selectorFor(el), name: full.slice(0, 60),
+      detail: fullText === 'none' ? `cut with ${ell ? 'an ellipsis' : 'a line clamp'} and nothing shows the rest — add a title or tooltip, or let it wrap` : `cut with ${ell ? 'an ellipsis' : 'a line clamp'}; the rest can be read through ${how}`,
+      measured: { chars: full.length, shown: ell ? el.clientWidth : el.clientHeight, needs: ell ? el.scrollWidth : el.scrollHeight, fullText, ...(rowControl ? { control: selectorFor(rowControl) } : {}) } }
+  })
+  cuts.sort((a, b) => (a.measured.fullText === 'none' ? 0 : 1) - (b.measured.fullText === 'none' ? 0 : 1))
+  out.push(...cuts.slice(0, 30))
+  const truncated = { total: cuts.length, unrevealed: cuts.filter((f) => f.measured.fullText === 'none').length, listed: Math.min(30, cuts.length) }
 
   // ---- dialogs and sheets: do they fit, and can their footer be reached?
   const vis = (el) => { const r = el.getBoundingClientRect(); const c = getComputedStyle(el); return r.width > 2 && r.height > 2 && c.visibility !== 'hidden' && c.display !== 'none' }
@@ -219,7 +278,7 @@ export function fitPage(W, H) {
   }
 
   // ---- fixed and sticky bars covering content where it can't be scrolled out from under
-  const bars = els.filter((el) => { const p = cs(el).position; if (p !== 'fixed' && p !== 'sticky') return false; if (el.matches(DIALOG) || el.closest(DIALOG)) return false; const r = el.getBoundingClientRect(); return r.width > 2 && r.height > 2 && r.width * r.height < W * H * 0.5 })
+  const bars = els.filter((el) => { const p = cs(el).position; if (p !== 'fixed' && p !== 'sticky') return false; if (el.matches(DIALOG) || el.closest(DIALOG) || el.closest(TIP) || el.closest(POPPER)) return false; const r = el.getBoundingClientRect(); return r.width > 2 && r.height > 2 && r.width * r.height < W * H * 0.5 })
   if (bars.length && !dialogs.length) {
     const doc = document.scrollingElement || de
     // Bars live in the layout viewport, which a widened page makes bigger than the emulated one.
@@ -227,7 +286,7 @@ export function fitPage(W, H) {
     const saved = scrolledNow()
     const maxY = Math.max(0, doc.scrollHeight - doc.clientHeight)
     const CONTROL = 'a[href],button,input,select,textarea,summary,[role=button],[role=link],[role=tab],[role=switch],[role=checkbox],[role=menuitem]'
-    const content = els.filter((el) => !bars.some((b) => b.contains(el) || el.contains(b)) && (el.matches(CONTROL) || [...el.childNodes].some((n) => n.nodeType === 3 && n.textContent.trim())))
+    const content = els.filter((el) => !el.closest(POPPER) && !bars.some((b) => b.contains(el) || el.contains(b)) && (el.matches(CONTROL) || [...el.childNodes].some((n) => n.nodeType === 3 && n.textContent.trim())))
     const seen = new Set()
     for (const [at, y] of [['top', 0], ['bottom', maxY]]) {
       doc.scrollTo({ top: y, behavior: 'instant' })
@@ -257,7 +316,7 @@ export function fitPage(W, H) {
 
   const counts = {}
   for (const f of out) counts[f.kind] = (counts[f.kind] ?? 0) + 1
-  return { url: location.href, viewport: `${W}x${H}`, innerWidth, findings: out, counts }
+  return { url: location.href, viewport: `${W}x${H}`, innerWidth, findings: out, counts, truncated }
 }
 
 export async function runFit(conn, size) {
@@ -321,7 +380,8 @@ function tipHoverEvents(i) {
 // Runs in the page: is trigger i's tooltip up, and how does it sit?
 function tipNow(i, W, H) {
   const el = window.__loupeTips[i]
-  const vis = (t) => { if (!t || !t.isConnected) return false; const r = t.getBoundingClientRect(); const c = getComputedStyle(t); return r.width > 2 && r.height > 2 && c.visibility !== 'hidden' && c.display !== 'none' && Number(c.opacity) > 0.05 }
+  // A tooltip on its way out (data-state=closed, its exit animation still to finish) is not open.
+  const vis = (t) => { if (!t || !t.isConnected || t.closest('[data-state=closed]')) return false; const r = t.getBoundingClientRect(); const c = getComputedStyle(t); return r.width > 2 && r.height > 2 && c.visibility !== 'hidden' && c.display !== 'none' && Number(c.opacity) > 0.05 }
   const before = window.__loupeTipBefore || []
   let tip = [...document.querySelectorAll('[data-radix-popper-content-wrapper] > *,[data-slot=tooltip-content]')].find((t) => vis(t) && !before.includes(t))
   if (!tip) for (const id of (el.getAttribute('aria-describedby') || '').split(/\s+/).filter(Boolean)) { const t = document.getElementById(id); if (vis(t)) { tip = t; break } }
@@ -333,8 +393,9 @@ function tipNow(i, W, H) {
   const text = (tip.textContent || '').replace(/\s+/g, ' ').trim()
   return { open: true, selector: selectorFor(tip), box: [r.left, r.top, r.right, r.bottom].map(Math.round), off, clipped: cut, chars: text.length, text: text.slice(0, 80), maxHeight: getComputedStyle(tip).maxHeight }
 }
-// Runs in the page: let the tooltip go — the pointer leaves; Escape only when asked, because the
-// tooltip is still up (sent with nothing open, it would close the dialog being reviewed).
+// Runs in the page: let the tooltip go — the pointer leaves and the trigger loses focus; Escape
+// only when asked, because the tooltip is still up (sent with nothing open, it would close the
+// dialog being reviewed).
 function tipLeave(i, escape) {
   const el = window.__loupeTips[i]
   if (!el) return
@@ -346,6 +407,24 @@ function tipLeave(i, escape) {
   const o = { bubbles: true, cancelable: true, composed: true, pointerType: 'mouse', pointerId: 1, isPrimary: true, clientX: 0, clientY: 0 }
   for (const t of ['pointerout', 'pointerleave']) el.dispatchEvent(new PointerEvent(t, { ...o, bubbles: t !== 'pointerleave' }))
   for (const t of ['mouseout', 'mouseleave']) el.dispatchEvent(new MouseEvent(t, { ...o, bubbles: t !== 'mouseleave' }))
+  if (el.contains(document.activeElement)) document.activeElement.blur()
+}
+// Runs in the page: tooltips that were told to close but are still mounted — on a hidden window
+// animations never run, so the animationend a library (Radix Presence) waits for to unmount never
+// comes. Send it ourselves, with the element's own animation name, and report what was left.
+function tipFinish() {
+  const before = window.__loupeTipBefore || []
+  const SEL = '[data-radix-popper-content-wrapper] > *,[data-slot=tooltip-content],[role=tooltip]'
+  const shown = (t) => { const r = t.getBoundingClientRect(); const c = getComputedStyle(t); return r.width > 2 && r.height > 2 && c.display !== 'none' && c.visibility !== 'hidden' }
+  const stuck = [...document.querySelectorAll(SEL)].filter((t) => !before.includes(t) && t.isConnected && shown(t))
+  for (const t of stuck) {
+    for (const n of [t, ...t.querySelectorAll('*')]) {
+      const name = getComputedStyle(n).animationName
+      for (const a of (name && name !== 'none' ? name.split(',').map((x) => x.trim()) : [''])) n.dispatchEvent(new AnimationEvent('animationend', { animationName: a, bubbles: true }))
+      n.dispatchEvent(new TransitionEvent('transitionend', { propertyName: 'opacity', bubbles: true }))
+    }
+  }
+  return { finished: stuck.length, left: [...document.querySelectorAll(SEL)].filter((t) => !before.includes(t) && t.isConnected && shown(t)).length }
 }
 
 export async function runTooltips(conn, size, { max = 24 } = {}) {
@@ -354,6 +433,7 @@ export async function runTooltips(conn, size, { max = 24 } = {}) {
   await conn.evaluate(NO_MOTION)
   await conn.evaluate(`window.__loupeTipScroll = (${scrolledNow.toString()})()`)
   const findings = []
+  const closed = []
   let opened = 0
   let list
   try {
@@ -390,40 +470,92 @@ export async function runTooltips(conn, size, { max = 24 } = {}) {
       const stillOpen = () => conn.evaluate(`(() => { ${helpers} return (${tipNow.toString()})(${t.i}, ${W}, ${H}).open })()`)
       const gone = async () => { for (let k = 0; k < 8; k++) { if (!(await stillOpen())) return true; await wait(60) } return false }
       if (now.open) {
+        // The real pointer leaves first (to the corner), then the pointer events and a blur on the trigger.
+        await conn.call('Input.dispatchMouseEvent', { type: 'mouseMoved', x: 0, y: 0 }, 2000)
         await conn.evaluate(`(${tipLeave.toString()})(${t.i}, false)`)
-        if (!(await gone())) { await conn.evaluate(`(${tipLeave.toString()})(${t.i}, true)`); await gone() }
+        let closedBy = 'pointer-leave'
+        if (!(await gone())) { await conn.evaluate(`(${tipLeave.toString()})(${t.i}, true)`); closedBy = (await gone()) ? 'escape' : 'still-open' }
+        // Closed, but still mounted while an exit animation waits for a frame that never comes?
+        const fin = await conn.evaluate(`(${tipFinish.toString()})()`)
+        if (fin.finished) { closedBy += fin.left ? ' (still mounted)' : ' + animationend'; await wait(60) }
+        const last = findings.length && findings[findings.length - 1].selector === t.selector ? findings[findings.length - 1] : null
+        if (last) last.measured.closed = closedBy
+        closed.push(closedBy)
       }
     }
     for (const t of list.titles) findings.push({ kind: 'native-title', severity: 'info', rubric: t.iconOnly ? 'I10' : null, selector: t.selector, name: t.name, detail: `a native title tooltip ("${t.title}") — it never shows on touch or keyboard focus${t.iconOnly ? '; this icon-only control needs a real tooltip' : ''}`, measured: {} })
   } finally {
     await conn.call('Input.dispatchMouseEvent', { type: 'mouseMoved', x: 0, y: 0 }, 2000).catch(() => {})
+    await conn.evaluate(`(${tipFinish.toString()})()`).catch(() => {})
     await conn.evaluate(`(${restoreScrolled.toString()})(window.__loupeTipScroll || []); delete window.__loupeTipScroll; delete window.__loupeTips; delete window.__loupeTipBefore`).catch(() => {})
     await conn.evaluate(MOTION_BACK).catch(() => {})
   }
   const counts = {}
   for (const f of findings) counts[f.kind] = (counts[f.kind] ?? 0) + 1
-  return finish({ url: await conn.evaluate('location.href'), viewport: `${W}x${H}`, triggers: list?.total ?? 0, hovered: list?.triggers.length ?? 0, opened, titles: list?.titleCount ?? 0, findings, counts })
+  const stuck = closed.filter((c) => /still/.test(c)).length
+  return finish({ url: await conn.evaluate('location.href'), viewport: `${W}x${H}`, triggers: list?.total ?? 0, hovered: list?.triggers.length ?? 0, opened, closed: { clean: closed.length - stuck, stuck }, titles: list?.titleCount ?? 0, findings, counts })
 }
 
 // ------------------------------------------------------------------ sweep
+// Runs in the page: where the reviewer left it — the URL, and every scrolled element by selector
+// (element references don't survive a reload).
+function placeNow() {
+  const doc = document.scrollingElement || document.documentElement
+  const scrolled = []
+  for (const el of [doc, ...document.querySelectorAll('body *')]) if (el.scrollTop || el.scrollLeft) scrolled.push([el === doc ? '' : selectorFor(el), el.scrollTop, el.scrollLeft])
+  const shown = (d) => { const r = d.getBoundingClientRect(); return r.width > 2 && r.height > 2 }
+  const dialog = [...document.querySelectorAll('[role=dialog],[role=alertdialog],dialog[open],[aria-modal=true]')].some(shown)
+  return { href: location.href, scrolled: scrolled.slice(0, 40), dialog }
+}
+function placeBack(scrolled) {
+  const doc = document.scrollingElement || document.documentElement
+  let n = 0
+  for (const [sel, top, left] of scrolled) { const el = sel ? document.querySelector(sel) : doc; if (el) { el.scrollTo({ top, left, behavior: 'instant' }); n++ } }
+  return n
+}
+// Reload at the size being measured, so JavaScript that reads the width once, or on a matchMedia
+// change event (which a hidden window never fires), lays the page out for this size; then put
+// the URL back if the app's router moved it.
+async function reloadHere(conn, href) {
+  await conn.call('Page.reload', {})
+  await wait(300)
+  await loaded(conn)
+  if ((await conn.evaluate('location.href')) !== href) {
+    const [a, b] = [href, await conn.evaluate('location.href')].map((u) => u.split('#')[0])
+    if (a === b) await conn.evaluate(`location.hash = ${JSON.stringify(href.includes('#') ? href.slice(href.indexOf('#')) : '')}`)
+    else { await conn.call('Page.navigate', { url: href }); await wait(300); await loaded(conn) }
+  }
+  await fontsReady(conn)
+  await settle(conn, 300, 3000)
+}
+
 // Every check at every size for one screen; the files the Review stage keeps.
-async function sweep(conn, runDir, screen, { sizes, skip, max, never }) {
+// reload: true (--reload), false (--no-reload) or null — on when the window is hidden.
+async function sweep(conn, runDir, screen, { sizes, skip, max, never, reload = null }) {
   const run = (() => { try { return JSON.parse(readFileSync(join(runDir, 'run.json'), 'utf8')) } catch { return {} } })()
   const list = sizes ?? profileSizes(loadProfile(), run)
   const held = holderFor(conn.port, conn.page.id)
   if (held) releaseHolders(conn.port, conn.page.id)
-  const summary = { screen, url: await conn.evaluate('location.href'), sizes: [] }
+  const place = await conn.evaluate(`(() => { ${PAGE_HELPERS} return (${placeNow.toString()})() })()`)
+  const hidden = await isHidden(conn)
+  // A reload loses state a click reached (an open dialog): only on request then.
+  const doReload = reload === true || (reload === null && hidden && !place.dialog)
+  const why = reload === true ? 'asked (--reload)' : reload === false ? 'off (--no-reload)' : !hidden ? 'off — the window is visible, so the page sees each resize' : place.dialog ? 'off — a dialog is open and a reload would close it; pass --reload to force' : 'on — the window is hidden, so matchMedia and resize-driven state would be stale'
+  const summary = { screen, url: place.href, reload: { on: doReload, why }, sizes: [] }
+  if (!doReload && hidden) console.error(`note: the window is hidden and the sweep does not reload (${why}) — width-dependent JavaScript state may be stale at each size`)
   try {
     for (const size of list) {
       const key = sizeKey(size, list)
       const emu = await emulate(conn, size)
       const row = { size, key, files: [] }
       try {
-        await settle(conn, 200, 1500)
+        if (doReload) { await reloadHere(conn, place.href); row.reloaded = true }
+        else await settle(conn, 200, 1500)
         const fit = await runFit(conn, size)
         writeJson(join(runDir, `fit-${screen}-${key}.json`), fit)
         row.files.push(`fit-${screen}-${key}.json`)
         row.fit = issues(fit)
+        row.kinds = fit.counts
         if (!skip.includes('tooltips')) {
           const tips = await runTooltips(conn, size, { max: max ?? 24 })
           writeJson(join(runDir, `tooltips-${screen}-${key}.json`), tips)
@@ -440,9 +572,14 @@ async function sweep(conn, runDir, screen, { sizes, skip, max, never }) {
         await emu.release().catch(() => {})
       }
       summary.sizes.push(row)
-      console.error(`${size.padEnd(9)} fit ${row.fit}${row.tooltips != null ? ` · tooltips ${row.tooltips}` : ''}${row.controls != null ? ` · controls ${row.controls}` : ''}`)
+      console.error(`${size.padEnd(9)} fit ${row.fit}${row.tooltips != null ? ` · tooltips ${row.tooltips}` : ''}${row.controls != null ? ` · controls ${row.controls}` : ''}${row.reloaded ? ' (reloaded)' : ''}`)
     }
   } finally {
+    // Back to the window's own size: reloaded once more there, at the URL and scroll it had.
+    if (doReload) {
+      await reloadHere(conn, place.href).catch(() => {})
+      summary.restored = await conn.evaluate(`(${placeBack.toString()})(${JSON.stringify(place.scrolled)})`).catch(() => 0)
+    }
     if (held) await holdViewport(conn, held.size, Math.max(1, Math.round((Date.parse(held.until) - Date.now()) / 60000)), join(here, 'cdp.mjs'))
   }
   summary.line = summary.sizes.map((r) => { const n = (r.fit ?? 0) + (r.tooltips ?? 0) + (r.controls ?? 0); return `${r.key} · ${n ? `${n} issue${n === 1 ? '' : 's'}` : 'clean'}` }).join(' · ')
@@ -463,6 +600,7 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
   const max = a.flag('max', '')
   const sizesFlag = a.flag('sizes', '')
   const skip = a.flag('skip', '').split(',').map((s) => s.trim()).filter(Boolean)
+  const reload = a.has('no-reload') ? false : a.has('reload') ? true : null
   const out = jsonOut(a)
   const [cmd, ...rest] = a.argv
   if (viewport && !parseSize(viewport)) usageError(usage, '--viewport must be WxH, e.g. 390x844')
@@ -478,7 +616,7 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
       let result
       if (cmd === 'sweep') {
         if (viewport) throw new LoupeError('sweep runs at every profile size — use --sizes, not --viewport', 2)
-        result = await sweep(conn, rest[0], rest[1], { sizes, skip, max: max ? Number(max) : null, never: neverPattern(profile) })
+        result = await sweep(conn, rest[0], rest[1], { sizes, skip, max: max ? Number(max) : null, never: neverPattern(profile), reload })
       } else {
         const emu = viewport ? await emulate(conn, viewport) : null
         try {

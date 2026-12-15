@@ -287,8 +287,12 @@ function discState(i) {
 // A filter input: the list it filters may be anywhere near it, not only beside it. Count the
 // visible items of every list-like region in the closest main (or section), nearest the input
 // first, and pick up to three words — each from a different region — that should narrow one.
-const NO_RESULTS = /\b(no (results?|matches|matching|settings?|items?|entries)|nothing (found|matches)|0 results)\b/i
+// filterPrep and filterCount run in the page from their source text, so nothing outside them
+// exists there: the pattern lives inside filterPrep and rides along on window.__loupeFilter.
+// (A module-level constant once had to be injected beside them; an evaluation without it threw
+// "NO_RESULTS is not defined".)
 function filterPrep(i) {
+  const NO_RESULTS = /\b(no (results?|matches|matching|settings?|items?|entries)|nothing (found|matches)|0 results)\b/i
   const el = window.__loupeCtl[i]
   const shown = (e) => { const r = e.getBoundingClientRect(); return r.width > 0 && r.height > 0 && getComputedStyle(e).visibility !== 'hidden' }
   const root = el.closest('main,[role=main]') || el.closest('section,[role=region],article') || document.body
@@ -313,7 +317,7 @@ function filterPrep(i) {
   }
   regions.sort((a, b) => a.dist - b.dist || b.before - a.before)
   regions.splice(80)
-  window.__loupeFilter = { el, root, regions: regions.map(({ its, ...r }) => r), noResults: NO_RESULTS.test(root.innerText || '') }
+  window.__loupeFilter = { el, root, re: NO_RESULTS, regions: regions.map(({ its, ...r }) => r), noResults: NO_RESULTS.test(root.innerText || '') }
   const words = (e) => (e.textContent || '').toLowerCase().match(/[\p{L}\p{N}]{3,}/gu) || []
   const tried = []
   for (const r of regions) {
@@ -340,7 +344,7 @@ function filterCount() {
     if (after !== r.before) same = false
     if (after < r.before) changed.push({ list: selectorFor(r.group), before: r.before, after, ...(r.group.isConnected ? {} : { replaced: true }) })
   }
-  const noResults = !f.noResults && NO_RESULTS.test(f.root.innerText || '')
+  const noResults = !f.noResults && f.re.test(f.root.innerText || '')
   return { changed, noResults, same: same && !noResults }
 }
 // Put an input's value back the way a person's edit would (React and friends listen for input).
@@ -579,7 +583,7 @@ export async function runControls(conn, size, { never = neverPattern(loadProfile
       } else if (c.input?.filter) {
         if (filters++ >= 4) entry.notExercised = 'over the limit of 4 filters per screen'
         else {
-          const inPage = (fn, a = '') => conn.evaluate(`(() => { ${PAGE_HELPERS} const NO_RESULTS = ${NO_RESULTS.toString()}; return (${fn.toString()})(${a}) })()`)
+          const inPage = (fn, a = '') => conn.evaluate(`(() => { ${PAGE_HELPERS} return (${fn.toString()})(${a}) })()`)
           const f = await inPage(filterPrep, c.i)
           if (!f.list || !f.words.length) entry.notExercised = 'no list near it to filter'
           else {

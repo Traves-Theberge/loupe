@@ -50,7 +50,7 @@ Judge each size on its own. For every high or medium entry in the per-size files
 | `fit` → `page-widened` | R7 — name the culprit selector |
 | `fit` → `dialog-too-big`, `dialog-footer-unreachable` | R8 |
 | `fit` → `covered` | R10 |
-| `fit` → `truncated` with `fullText: "none"` | T7 |
+| `fit` → `truncated` with `fullText: "none"` | T7 — the others (`title`, `tooltip`, `aria-label`, `expands`, `link`, `row-control`) are `info`: the rest can be read, not a finding |
 | `tooltips` → `tooltip-off-screen`, `tooltip-clipped`, `tooltip-long` | R9; `native-title` on an icon-only control → I10 |
 | `controls` → `opens`, `fits`, `notClipped`, `readable` | I6 |
 | `controls` → `arrowKeys`, `escapeCloses`, `focusReturns`, `closed` | I7 |

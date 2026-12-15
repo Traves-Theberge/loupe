@@ -1,0 +1,581 @@
+{
+  "fixture": "hidden.html",
+  "screen": "hidden",
+  "toolsOnly": true,
+  "about": "Gaps found reviewing an Electron app whose window was hidden: the fit sweep reloads at each size so width-dependent JavaScript lays out for it (and puts the URL and scroll back); tooltips the probe opened are closed and unmounted, and a lingering one is never a 'covered' bar; truncated text an About button, disclosure or link reveals is info; cdp drag / draw send raw mouse and touch input (dispatched in the page when none arrives); the click guard lets attach-only 'Send … to chat' and unsaved-attachment 'Remove <file>' through, refuses real Send and Remove, and --allow overrides with a log; cdp click falls back to dispatched events when the mouse changed nothing; cdp eval output past --max is cut with a note and --out keeps all of it.",
+  "defects": [],
+  "toolChecks": [
+    {
+      "command": "fit",
+      "viewport": "390x844",
+      "expect": "findings",
+      "match": "\"kind\":\"truncated\",\"severity\":\"info\".*\"selector\":\"#trunc-about\".*\"fullText\":\"row-control\""
+    },
+    {
+      "command": "fit",
+      "viewport": "390x844",
+      "expect": "findings",
+      "match": "\"kind\":\"truncated\",\"severity\":\"info\".*\"selector\":\"#trunc-expand\".*\"fullText\":\"expands\""
+    },
+    {
+      "command": "fit",
+      "viewport": "390x844",
+      "expect": "findings",
+      "match": "\"kind\":\"truncated\",\"severity\":\"info\".*\"selector\":\"#trunc-link\".*\"fullText\":\"link\""
+    },
+    {
+      "command": "fit",
+      "viewport": "390x844",
+      "expect": "findings",
+      "match": "\"kind\":\"truncated\",\"severity\":\"medium\".*\"selector\":\"#trunc-bare\".*\"fullText\":\"none\""
+    },
+    {
+      "command": "fit",
+      "viewport": "390x844",
+      "expect": "findings",
+      "match": "\"selector\":\"#trunc-nested > ",
+      "negate": true
+    },
+    {
+      "command": "fit",
+      "viewport": "390x844",
+      "expect": "truncated.total",
+      "match": "^5$"
+    },
+    {
+      "command": "fit",
+      "viewport": "1440x900",
+      "expect": "truncated.total",
+      "match": "^5$"
+    },
+    {
+      "command": "sequence",
+      "steps": [
+        [
+          "nav",
+          "{base}/hidden.html"
+        ],
+        [
+          "__window",
+          "minimized"
+        ],
+        [
+          "fit",
+          "sweep",
+          "{tmp}",
+          "hidden",
+          "--sizes",
+          "390x844",
+          "--skip",
+          "tooltips,controls"
+        ],
+        [
+          "__window",
+          "normal"
+        ]
+      ],
+      "expect": "stdout",
+      "match": "\"why\": \"on — the window is hidden[\\s\\S]*\"reloaded\": true"
+    },
+    {
+      "command": "sequence",
+      "steps": [
+        [
+          "nav",
+          "{base}/hidden.html"
+        ],
+        [
+          "__window",
+          "minimized"
+        ],
+        [
+          "fit",
+          "sweep",
+          "{tmp}",
+          "hidden",
+          "--sizes",
+          "390x844",
+          "--skip",
+          "tooltips,controls"
+        ],
+        [
+          "__window",
+          "normal"
+        ]
+      ],
+      "expect": "stdout",
+      "match": "past-edge|page-widened",
+      "negate": true
+    },
+    {
+      "command": "sequence",
+      "steps": [
+        [
+          "nav",
+          "{base}/hidden.html#files"
+        ],
+        [
+          "eval",
+          "scrollTo(0, 300)"
+        ],
+        [
+          "__window",
+          "minimized"
+        ],
+        [
+          "fit",
+          "sweep",
+          "{tmp}",
+          "hidden",
+          "--sizes",
+          "390x844",
+          "--skip",
+          "tooltips,controls"
+        ],
+        [
+          "__window",
+          "normal"
+        ],
+        [
+          "eval",
+          "location.hash + ',' + Math.round(scrollY) + ',' + document.documentElement.dataset.layout"
+        ]
+      ],
+      "expect": "stdout",
+      "match": "\"#files,300,wide\""
+    },
+    {
+      "command": "sequence",
+      "steps": [
+        [
+          "nav",
+          "{base}/hidden.html"
+        ],
+        [
+          "fit",
+          "sweep",
+          "{tmp}",
+          "hidden-stale",
+          "--sizes",
+          "390x844",
+          "--skip",
+          "tooltips,controls",
+          "--no-reload"
+        ]
+      ],
+      "expect": "stdout",
+      "match": "\"page-widened\": 1"
+    },
+    {
+      "command": "sequence",
+      "steps": [
+        [
+          "nav",
+          "{base}/hidden.html"
+        ],
+        [
+          "fit",
+          "sweep",
+          "{tmp}",
+          "hidden-forced",
+          "--sizes",
+          "390x844",
+          "--skip",
+          "tooltips,controls",
+          "--reload"
+        ]
+      ],
+      "expect": "stdout",
+      "match": "\"why\": \"asked \\(--reload\\)\"[\\s\\S]*\"reloaded\": true"
+    },
+    {
+      "command": "sequence",
+      "steps": [
+        [
+          "nav",
+          "{base}/hidden.html"
+        ],
+        [
+          "fit",
+          "sweep",
+          "{tmp}",
+          "hidden-forced",
+          "--sizes",
+          "390x844",
+          "--skip",
+          "tooltips,controls",
+          "--reload"
+        ]
+      ],
+      "expect": "stdout",
+      "match": "past-edge|page-widened",
+      "negate": true
+    },
+    {
+      "command": "sequence",
+      "steps": [
+        [
+          "nav",
+          "{base}/hidden.html"
+        ],
+        [
+          "__window",
+          "minimized"
+        ],
+        [
+          "fit",
+          "--tooltips",
+          "--viewport",
+          "1440x900"
+        ],
+        [
+          "__window",
+          "normal"
+        ]
+      ],
+      "expect": "stdout",
+      "match": "\"opened\": 1,\\s*\"closed\": \\{\\s*\"clean\": 1,\\s*\"stuck\": 0"
+    },
+    {
+      "command": "sequence",
+      "steps": [
+        [
+          "nav",
+          "{base}/hidden.html"
+        ],
+        [
+          "__window",
+          "minimized"
+        ],
+        [
+          "fit",
+          "--tooltips",
+          "--viewport",
+          "1440x900"
+        ],
+        [
+          "__window",
+          "normal"
+        ],
+        [
+          "eval",
+          "document.querySelectorAll('[data-radix-popper-content-wrapper]').length"
+        ]
+      ],
+      "expect": "stdout",
+      "match": "^0\\s*$"
+    },
+    {
+      "command": "sequence",
+      "steps": [
+        [
+          "nav",
+          "{base}/hidden.html"
+        ],
+        [
+          "eval",
+          "openStuck()"
+        ],
+        [
+          "fit",
+          "--viewport",
+          "1440x900"
+        ]
+      ],
+      "expect": "stdout",
+      "match": "\"covered\"|tooltip-content",
+      "negate": true
+    },
+    {
+      "command": "sequence",
+      "steps": [
+        [
+          "nav",
+          "{base}/hidden.html"
+        ],
+        [
+          "draw",
+          "10,10 150,10 150,120",
+          "--within",
+          "#pad"
+        ],
+        [
+          "eval",
+          "__strokes.map((s) => s.type + ':' + s.n).join(',')"
+        ]
+      ],
+      "expect": "stdout",
+      "match": "\"mouse:\\d{2}\""
+    },
+    {
+      "command": "sequence",
+      "steps": [
+        [
+          "nav",
+          "{base}/hidden.html"
+        ],
+        [
+          "draw",
+          "20,20 200,100",
+          "--within",
+          "#pad",
+          "--touch"
+        ]
+      ],
+      "expect": "stdout",
+      "match": "\"drawn\": true,\\s*\"via\": \"touch\"[\\s\\S]*\"pointerType\": \"touch\""
+    },
+    {
+      "command": "sequence",
+      "steps": [
+        [
+          "nav",
+          "{base}/hidden.html"
+        ],
+        [
+          "drag",
+          "#knob",
+          "90%,50%",
+          "--within",
+          "#track"
+        ],
+        [
+          "eval",
+          "knob.getAttribute('aria-valuenow')"
+        ]
+      ],
+      "expect": "stdout",
+      "match": "\"9\\d\""
+    },
+    {
+      "command": "sequence",
+      "steps": [
+        [
+          "nav",
+          "{base}/hidden.html?lost"
+        ],
+        [
+          "draw",
+          "10,10 150,10",
+          "--within",
+          "#pad"
+        ],
+        [
+          "eval",
+          "__strokes.map((s) => s.type + ':' + s.n).join(',')"
+        ]
+      ],
+      "expect": "stdout",
+      "match": "\"mouse:\\d{2}\""
+    },
+    {
+      "command": "sequence",
+      "steps": [
+        [
+          "nav",
+          "{base}/hidden.html?lost"
+        ],
+        [
+          "draw",
+          "10,10 150,10",
+          "--within",
+          "#pad"
+        ]
+      ],
+      "expect": "stdout",
+      "match": "\"drawn\": true,\\s*\"via\": \"dom-events\""
+    },
+    {
+      "command": "sequence",
+      "steps": [
+        [
+          "nav",
+          "{base}/hidden.html"
+        ],
+        [
+          "click",
+          "#send-marked"
+        ]
+      ],
+      "expect": "stdout",
+      "match": "\"clicked\": true[\\s\\S]*\"exempt\": \"attaches to a draft"
+    },
+    {
+      "command": "sequence",
+      "steps": [
+        [
+          "nav",
+          "{base}/hidden.html"
+        ],
+        [
+          "click",
+          "text=Send to chat"
+        ]
+      ],
+      "expect": "stdout",
+      "match": "\"clicked\": true[\\s\\S]*\"exempt\": \"attaches to a draft"
+    },
+    {
+      "command": "sequence",
+      "steps": [
+        [
+          "nav",
+          "{base}/hidden.html"
+        ],
+        [
+          "click",
+          "#rm-chip"
+        ]
+      ],
+      "expect": "stdout",
+      "match": "\"clicked\": true[\\s\\S]*\"exempt\": \"removes an unsaved attachment"
+    },
+    {
+      "command": "sequence",
+      "steps": [
+        [
+          "nav",
+          "{base}/hidden.html"
+        ],
+        [
+          "click",
+          "#rm-member"
+        ]
+      ],
+      "expect": "stdout",
+      "match": "\"refused\": true"
+    },
+    {
+      "command": "sequence",
+      "steps": [
+        [
+          "nav",
+          "{base}/hidden.html"
+        ],
+        [
+          "click",
+          "#send"
+        ]
+      ],
+      "expect": "stdout",
+      "match": "\"refused\": true"
+    },
+    {
+      "command": "sequence",
+      "steps": [
+        [
+          "nav",
+          "{base}/hidden.html"
+        ],
+        [
+          "click",
+          "#send",
+          "--allow",
+          "bench: the fixture Send only records the press"
+        ]
+      ],
+      "expect": "stderr",
+      "match": "allowed by --allow: click \"Send\" — would have been refused"
+    },
+    {
+      "command": "sequence",
+      "steps": [
+        [
+          "nav",
+          "{base}/hidden.html"
+        ],
+        [
+          "click",
+          "#send",
+          "--allow",
+          "bench: the fixture Send only records the press"
+        ],
+        [
+          "eval",
+          "document.body.dataset.last"
+        ]
+      ],
+      "expect": "stdout",
+      "match": "\"send\""
+    },
+    {
+      "command": "sequence",
+      "steps": [
+        [
+          "nav",
+          "{base}/hidden.html?lost"
+        ],
+        [
+          "click",
+          "#tab-2"
+        ]
+      ],
+      "expect": "stdout",
+      "match": "\"via\": \"dom-events\",\\s*\"tried\": \\[\\s*\"mouse\",\\s*\"dom-events\"\\s*\\],\\s*\"worked\": \"dom-events\"[\\s\\S]*\"selectedTabs\": \\[\\s*\"Second tab\""
+    },
+    {
+      "command": "sequence",
+      "steps": [
+        [
+          "nav",
+          "{base}/hidden.html"
+        ],
+        [
+          "click",
+          "#tab-2"
+        ]
+      ],
+      "expect": "stdout",
+      "match": "\"via\": \"mouse\",\\s*\"worked\": \"mouse\"[\\s\\S]*\"Second tab\""
+    },
+    {
+      "command": "sequence",
+      "steps": [
+        [
+          "nav",
+          "{base}/hidden.html"
+        ],
+        [
+          "eval",
+          "'x'.repeat(20000)"
+        ]
+      ],
+      "expect": "stderr",
+      "match": "output cut at 12000 of 20002 characters — add --out"
+    },
+    {
+      "command": "sequence",
+      "steps": [
+        [
+          "nav",
+          "{base}/hidden.html"
+        ],
+        [
+          "eval",
+          "'x'.repeat(20000)",
+          "--max",
+          "30000"
+        ]
+      ],
+      "expect": "stdout",
+      "match": "x{20000}"
+    },
+    {
+      "command": "sequence",
+      "steps": [
+        [
+          "nav",
+          "{base}/hidden.html"
+        ],
+        [
+          "eval",
+          "'x'.repeat(20000)",
+          "--out",
+          "{tmp}/big.txt"
+        ]
+      ],
+      "expect": "stderr",
+      "match": "the whole result is in .*big\\.txt"
+    }
+  ]
+}

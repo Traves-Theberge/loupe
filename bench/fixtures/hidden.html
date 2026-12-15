@@ -1,0 +1,169 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bench · Hidden window</title>
+<!-- Loupe benchmark fixture (hidden.truth.json, toolsOnly). Synthetic. Each part stands in for a
+     gap found reviewing an Electron app whose window was hidden (document.visibilityState 'hidden':
+     no frames, no matchMedia change events, exit animations that never finish):
+       header nav     labels or icon-only, decided ONCE from matchMedia at load (no change listener)
+                      — what a hidden window's never-fired change event leaves behind; resized to
+                      390 without a reload, the labelled row runs off the edge (a false finding)
+       #tip-stuck     a Radix-style tooltip that, told to close, waits for animationend to unmount;
+                      window.openStuck() leaves one mounted in its closed state over the header
+       #files         truncated names whose rest CAN be read — an About button in the row, a
+                      disclosure, a link — plus one that can't (#trunc-bare) and a nested pair
+       #pad, #knob    a drawing canvas and a slider knob dragged with pointer events
+       #composer      "Send marked to chat", "Send to chat", a "Remove shot.png" chip — safe —
+                      beside a real "Send" and a member's "Remove"
+       [role=tablist] tabs that activate on mousedown / focus, like Radix
+       ?lost          trusted pointer, mouse and touch input is swallowed at the window — real
+                      input that never reaches a hidden window; only dispatched events get through -->
+<style>
+  * { box-sizing:border-box }
+  body { margin:0; background:#0f1115; color:#e8eaf0; font:15px/1.5 system-ui, sans-serif }
+  button { font:inherit; color:#e8eaf0; background:#2a2f3a; border:1px solid #3b4250; border-radius:8px; padding:6px 12px; cursor:pointer }
+  header { display:flex; flex-wrap:nowrap; gap:8px; padding:8px 16px; border-bottom:1px solid #2a2f3a }
+  header button { flex:none; white-space:nowrap; height:36px }
+  main { padding:16px; max-width:900px; margin:0 auto }
+  section { margin:0 0 24px; padding:16px; background:#171a21; border:1px solid #2a2f3a; border-radius:12px }
+  h2 { font-size:16px; margin:0 0 12px }
+  ul { list-style:none; margin:0; padding:0 }
+  #files li { display:flex; align-items:center; gap:8px; padding:6px 0; border-bottom:1px solid #2a2f3a }
+  .t { display:block; max-width:160px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap }
+  .t2 { display:inline-block; max-width:220px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; vertical-align:top }
+  #files a { color:#9ab8ff }
+  [data-radix-popper-content-wrapper] { position:fixed; left:0; top:0; z-index:50 }
+  .tipc { background:#e8eaf0; color:#0f1115; padding:8px 12px; border-radius:6px; font-size:13px; width:240px; animation:tip-in 150ms }
+  .tipc[data-state=closed] { animation:tip-out 150ms forwards }
+  @keyframes tip-in { from { transform:scale(.96) } to { transform:none } }
+  @keyframes tip-out { from { transform:none } to { transform:scale(.96) } }
+  #pad { display:block; background:#0c0e12; border:1px solid #3b4250; border-radius:8px; touch-action:none }
+  #track { position:relative; width:300px; height:24px; margin-top:16px; background:#2a2f3a; border-radius:12px; touch-action:none }
+  #knob { position:absolute; left:0; top:0; width:24px; height:24px; border-radius:50%; background:#8ab4ff }
+  .chip { display:inline-flex; align-items:center; gap:6px; padding:2px 4px 2px 10px; border:1px solid #3b4250; border-radius:999px }
+  .chip button { padding:0 6px }
+  textarea { display:block; width:100%; font:inherit; background:#0c0e12; color:#e8eaf0; border:1px solid #3b4250; border-radius:8px; padding:8px; margin-bottom:8px }
+  [role=tab][aria-selected=true] { background:#3b4250; border-color:#8ab4ff }
+  #spacer { height:1600px }
+</style>
+</head>
+<body>
+<header id="nav"></header>
+<main>
+  <section id="files">
+    <h2>Files</h2>
+    <ul>
+      <li><span class="t" id="trunc-about">Quarterly planning notes for the platform team, draft three.md</span><button aria-label="About this file">ⓘ</button></li>
+      <li><button aria-expanded="false" id="expander"><span class="t" id="trunc-expand">Retrospective from the incident on the twelfth of March.md</span></button></li>
+      <li><a href="#doc-1"><span class="t" id="trunc-link">Onboarding checklist for new engineers in the Lisbon office.md</span></a></li>
+      <li><span class="t" id="trunc-bare">Archive of the design critique sessions held during autumn.md</span><button>Copy</button></li>
+      <li><div class="t" id="trunc-nested"><span class="t2">Budget forecast with every regional breakdown for next year.xlsx</span> tail</div></li>
+    </ul>
+    <p>Pinned: <button id="tip-stuck" data-slot="tooltip-trigger">📌</button></p>
+  </section>
+  <section>
+    <h2>Draw</h2>
+    <canvas id="pad" width="300" height="150"></canvas>
+    <div id="track"><div id="knob" role="slider" aria-label="Volume" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" tabindex="0"></div></div>
+  </section>
+  <section id="composer">
+    <h2>Composer</h2>
+    <textarea aria-label="Message" rows="2"></textarea>
+    <span class="chip">shot.png <button id="rm-chip" aria-label="Remove shot.png">×</button></span>
+    <button id="send-marked">Send marked to chat</button>
+    <button id="send-chat">Send to chat</button>
+    <button id="send">Send</button>
+  </section>
+  <section>
+    <h2>Members</h2>
+    <ul><li>Ada <button id="rm-member" aria-label="Remove Ada">Remove</button></li></ul>
+  </section>
+  <section>
+    <div role="tablist" aria-label="Views">
+      <button role="tab" id="tab-1" aria-selected="true" data-state="active" aria-controls="panel">First tab</button>
+      <button role="tab" id="tab-2" aria-selected="false" data-state="inactive" aria-controls="panel" tabindex="-1">Second tab</button>
+    </div>
+    <div role="tabpanel" id="panel">First panel</div>
+  </section>
+  <div id="spacer"></div>
+</main>
+<script>
+  // ?lost: trusted input never gets past the window (a hidden window that receives none).
+  if (location.search.includes('lost')) for (const t of ['pointerdown', 'pointermove', 'pointerup', 'mousedown', 'mousemove', 'mouseup', 'click', 'touchstart', 'touchmove', 'touchend'])
+    window.addEventListener(t, (e) => { if (e.isTrusted) { e.preventDefault(); e.stopImmediatePropagation() } }, { capture: true, passive: false })
+
+  // The header: decided once, at load, from matchMedia — no change listener.
+  const narrow = matchMedia('(max-width: 600px)').matches
+  const nav = document.getElementById('nav')
+  for (const [label, icon] of [['Overview', '◎'], ['Activity', '⚡'], ['Members', '👥'], ['Billing', '💳'], ['Integrations', '🔌'], ['Settings', '⚙']]) {
+    const b = document.createElement('button')
+    b.textContent = narrow ? icon : label
+    if (narrow) b.setAttribute('aria-label', label)
+    nav.append(b)
+  }
+  document.documentElement.dataset.layout = narrow ? 'narrow' : 'wide'
+
+  // A Radix-style tooltip: closing sets data-state=closed and waits for animationend to unmount.
+  const trig = document.getElementById('tip-stuck')
+  let wrap = null
+  function openTip() {
+    if (wrap) return
+    wrap = document.createElement('div')
+    wrap.setAttribute('data-radix-popper-content-wrapper', '')
+    const c = document.createElement('div')
+    c.className = 'tipc'; c.setAttribute('data-slot', 'tooltip-content'); c.setAttribute('role', 'tooltip'); c.dataset.state = 'delayed-open'
+    c.textContent = 'Pinned files stay at the top of the list'
+    wrap.append(c); document.body.append(wrap)
+  }
+  function closeTip() {
+    if (!wrap) return
+    const w = wrap, c = w.firstChild
+    if (c.dataset.state === 'closed') return
+    c.dataset.state = 'closed'
+    c.addEventListener('animationend', () => { w.remove(); if (wrap === w) wrap = null }, { once: true })
+  }
+  trig.addEventListener('pointermove', (e) => { if (e.pointerType === 'mouse') openTip() })
+  trig.addEventListener('pointerleave', closeTip)
+  trig.addEventListener('blur', closeTip)
+  window.openStuck = () => { openTip(); wrap.firstChild.dataset.state = 'closed'; return true }
+
+  // The drawing pad: one stroke per press, its pointer type and the points it got.
+  const pad = document.getElementById('pad'), ctx = pad.getContext('2d')
+  window.__strokes = []; window.__touches = 0
+  let cur = null
+  const xy = (e) => { const r = pad.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top] }
+  pad.addEventListener('pointerdown', (e) => { cur = { type: e.pointerType, n: 1 }; try { pad.setPointerCapture(e.pointerId) } catch {} ; ctx.strokeStyle = '#8ab4ff'; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(...xy(e)) })
+  pad.addEventListener('pointermove', (e) => { if (!cur) return; cur.n++; ctx.lineTo(...xy(e)); ctx.stroke() })
+  const end = () => { if (cur) window.__strokes.push(cur); cur = null }
+  pad.addEventListener('pointerup', end)
+  window.addEventListener('pointerup', end)
+  pad.addEventListener('touchstart', () => window.__touches++, { passive: true })
+
+  // The slider knob: dragged along its track with pointer events.
+  const track = document.getElementById('track'), knob = document.getElementById('knob')
+  let dragging = false
+  knob.addEventListener('pointerdown', (e) => { dragging = true; try { knob.setPointerCapture(e.pointerId) } catch {} })
+  window.addEventListener('pointermove', (e) => {
+    if (!dragging) return
+    const r = track.getBoundingClientRect()
+    const left = Math.max(0, Math.min(r.width - 24, e.clientX - r.left - 12))
+    knob.style.left = left + 'px'
+    knob.setAttribute('aria-valuenow', String(Math.round((left / (r.width - 24)) * 100)))
+  })
+  window.addEventListener('pointerup', () => { dragging = false })
+
+  // Buttons record what pressed them.
+  for (const b of document.querySelectorAll('#composer button, #rm-member')) b.addEventListener('click', () => { document.body.dataset.last = b.id })
+
+  // Tabs that activate on mousedown and on focus, like Radix.
+  const tabs = [...document.querySelectorAll('[role=tab]')]
+  const activate = (t) => { for (const o of tabs) { const on = o === t; o.setAttribute('aria-selected', String(on)); o.dataset.state = on ? 'active' : 'inactive'; o.tabIndex = on ? 0 : -1 } document.getElementById('panel').textContent = t.textContent.replace('tab', 'panel') }
+  for (const t of tabs) {
+    t.addEventListener('mousedown', (e) => { if (e.button === 0 && !e.ctrlKey) activate(t) })
+    t.addEventListener('focus', () => activate(t))
+  }
+</script>
+</body>
+</html>
