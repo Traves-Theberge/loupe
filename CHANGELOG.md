@@ -2,6 +2,17 @@
 
 From `git log --oneline`, newest first.
 
+## 0.12.1 — 2026-12-14
+
+Two false positives from `scripts/controls.mjs` on a real Settings page, fixed at the source.
+
+- **Selected options aren't hover failures.** A control that is selected or checked (`aria-checked`, `aria-selected` or `aria-pressed` true, `data-state` on / checked / active, `data-active`) whose hover or active look doesn't change is now `info` — "selected — no hover change is expected" — not a C7 failure. Plain buttons are unchanged.
+- **Switches look past the track.** A switch's hover and active count a change on its track, its thumb (child elements, `::before` / `::after`), or the label or row around it, with `:hover` forced there too.
+- **Filters find the list they filter.** `narrows` counts the visible items of every list-like region in the closest main (or section), nearest the input first, and types up to three words; any region that lost items, or a new "no results" message, passes. Nothing changing anywhere is severity `unknown` — "could not find the list it filters — check by hand" — never high. The text is still cleared and the lists checked restored.
+- `failures` can carry severity `unknown` (a check that couldn't be decided); critique treats it as not a finding.
+- `controls.mjs` printed JSON cut off at 20,000 characters when no `--json` was given, which can't be parsed; long output is now printed compact and whole.
+- **Bench** — the `controls` fixture gains a segmented control whose selected option has no hover change, a switch whose hover is on its row, a "Find a setting" input that filters a list further down the page (beside a link strip that doesn't change), and a search box that filters nothing. `node bench/tools.mjs`: 141 checks (was 130).
+
 ## 0.12.0 — 2026-12-14
 
 Every screen is checked at every size, every control is tried, and the critique says how the layout should use each size. Default in Review — not an extra.

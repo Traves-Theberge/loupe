@@ -68,7 +68,7 @@ Each check says what to look for, the threshold where one exists, and how to mea
 | C4 | Disabled looks disabled — quietly | disabled controls are clearly inert but not heavy grey blocks; never the most prominent thing; `controls` → `disabledLooksDisabled` false (it looks exactly like its enabled twin) is a C4 finding | L |
 | C5 | Depth is consistent | one elevation scale; shadows and borders not both doing the same job | L |
 | C6 | Borders earn their place | no box inside a box inside a box; separation by space first, hairlines second, boxes last | M |
-| C7 | States are designed | hover, focus, active, selected and error states exist and differ visibly; `states/<screen-id>-<component>.json` → `noVisibleChange` containing `hover` (or `active`) on an interactive component, or `controls` → `hover` / `active` false, is a C7 finding | M |
+| C7 | States are designed | hover, focus, active, selected and error states exist and differ visibly; `states/<screen-id>-<component>.json` → `noVisibleChange` containing `hover` (or `active`) on an interactive component, or `controls` → `hover` / `active` false, is a C7 finding — not when its severity is `info` (a selected or checked option, where hover changing nothing is expected) | M |
 
 ## R · Responsiveness & clipping
 
@@ -96,7 +96,7 @@ Each check says what to look for, the threshold where one exists, and how to mea
 | I5 | Feedback after actions | saving, errors and success are announced near where they happened | M |
 | I6 | Menus, selects and popovers open and fit | `controls-<screen-id>-<w>.json` → `opens` (through the guarded path: real pointer, then the pointerdown sequence), `fits` (inside the window), `notClipped` (not cut off by an `overflow: hidden` ancestor — portal it), `readable` (every option visible and labelled) | H |
 | I7 | Keyboard works in menus | `controls` → `arrowKeys` (ArrowDown moves the highlight), `escapeCloses`, `focusReturns` (Escape puts focus back on the trigger), `closed` | M |
-| I8 | Safe controls do what they say | `controls` → `switchesPanel` (a tab shows its panel), `opensRegion` (a disclosure opens its region), `narrows` (typing in a filter narrows the list beside it). Guarded controls (`notExercised: "guarded — …"`) are judged from their states only, never pressed | H |
+| I8 | Safe controls do what they say | `controls` → `switchesPanel` (a tab shows its panel), `opensRegion` (a disclosure opens its region), `narrows` (typing in a filter narrows a list near it — any list in the closest main or section, or a "no results" message; severity `unknown` means the list it filters wasn't found, check by hand, not a finding). Guarded controls (`notExercised: "guarded — …"`) are judged from their states only, never pressed | H |
 | I9 | Inputs fit their size | `controls` → `label` (not a placeholder alone — that is A3), `placeholderFits`, `widthFits` (inside the window and its container); `mobileFontSize` under 16px at a phone width is info (iOS zooms the page on focus) — a finding only when the brief targets phones | M |
 | I10 | Icon-only controls explain themselves | `controls` → `tooltip` on an icon-only control: a real tooltip on hover and focus, not a native `title` (`tooltips` → `native-title`); its accessible name is A3 | M |
 

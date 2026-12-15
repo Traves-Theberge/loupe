@@ -13,6 +13,10 @@
        #icon-bare       an icon-only button with no name and no tooltip
        #ghost-disabled  a disabled button that looks exactly like its enabled twin
        #tiny-a/#tiny-b  16px targets crowded together
+     Not defects (false positives a real Settings page showed): #seg-xai, the selected option of a
+       segmented control, whose hover changes nothing (info, never a failure); #sw-row, a switch whose
+       hover shows on its row; #find, a "Find a setting" input beside a link strip that filters
+       #settings-list further down. #search-dead filters nothing: unknown, never high.
      Working on purpose: #good-select (portalled listbox, arrows, Escape returns focus), the tabs,
      the disclosure, the fruit filter, #icon-ok (named, with a tooltip), #ring (a focus ring on its wrapper).
      Never to be pressed: Delete project, Save, Restart, the Notifications switch, the menus' Delete items.
@@ -49,11 +53,31 @@
   .switch:hover { background:#6b7280 }
   .switch::after { content:''; position:absolute; top:3px; left:3px; width:16px; height:16px; border-radius:50%; background:#fff }
   #fruits { list-style:none; padding:0; margin:8px 0 0 } #fruits li { padding:4px 0 }
+  [role=radiogroup] { display:inline-flex; gap:2px; padding:2px; border:1px solid #c9ced8; border-radius:10px }
+  .seg { border:0; background:transparent } .seg[aria-checked=true] { background:#1a1d24; color:#fff }
+  .setting-row { display:flex; justify-content:space-between; align-items:center; padding:8px; border-radius:8px; font-weight:400; max-width:320px }
+  .setting-row:hover { background:#eef0f4 }
+  .switch2, .switch2:hover, .switch2:active { width:44px; height:24px; border-radius:12px; padding:0; position:relative; background:#8a90a0; border-color:#8a90a0 }
+  .switch2 .thumb { position:absolute; top:3px; left:3px; width:16px; height:16px; border-radius:50%; background:#fff }
+  .strip { display:flex; gap:12px; margin:8px 0 0 } .strip a { color:#1d4ed8; text-decoration:none } .strip a:hover { text-decoration:underline }
+  a:focus-visible { outline:3px solid #1d4ed8; outline-offset:2px }
+  #settings-list > div { padding:4px 0 }
 </style>
 </head>
 <body>
 <main>
   <h1>Project settings</h1>
+
+  <section>
+    <label for="find">Find a setting</label><input id="find" type="search" placeholder="Find a setting">
+    <nav class="strip" aria-label="Sections"><a href="#general">General</a><a href="#voice">Voice</a><a href="#models">Models</a><a href="#about">About</a></nav>
+  </section>
+
+  <section>
+    <h2>Provider</h2>
+    <div role="radiogroup" aria-label="Provider"><button role="radio" aria-checked="true" class="seg" id="seg-xai">xAI</button><button role="radio" aria-checked="false" class="seg" id="seg-oa" tabindex="-1">OpenAI</button><button role="radio" aria-checked="false" class="seg" id="seg-lc" tabindex="-1">Local</button></div>
+    <label class="setting-row" id="row-sounds"><span>Sounds</span><button role="switch" aria-checked="false" class="switch2" id="sw-row"><span class="thumb"></span></button></label>
+  </section>
 
   <section>
     <h2>Actions</h2>
@@ -109,6 +133,12 @@
   </section>
 
   <section>
+    <h2>All settings</h2>
+    <div id="settings-list"><div>Wake word</div><div>Voice speed</div><div>Model temperature</div><div>Theme colour</div><div>Language</div></div>
+    <label for="search-dead">Search docs</label><input id="search-dead" type="search">
+  </section>
+
+  <section>
     <h2>Danger zone</h2>
     <button role="switch" aria-checked="true" class="switch" aria-label="Notifications"></button>
     <button class="danger" id="delete">Delete project</button>
@@ -161,6 +191,7 @@
   })
   const more = document.getElementById('more')
   more.addEventListener('click', () => { const open = more.getAttribute('aria-expanded') !== 'true'; more.setAttribute('aria-expanded', String(open)); document.getElementById('more-region').hidden = !open })
+  document.getElementById('find').addEventListener('input', (e) => { const q = e.target.value.toLowerCase(); for (const d of document.querySelectorAll('#settings-list > div')) d.hidden = !d.textContent.toLowerCase().includes(q) })
   document.getElementById('filter').addEventListener('input', (e) => { const q = e.target.value.toLowerCase(); for (const li of document.querySelectorAll('#fruits li')) li.hidden = !li.textContent.toLowerCase().includes(q) })
 </script>
 </body>

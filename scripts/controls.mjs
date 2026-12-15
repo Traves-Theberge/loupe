@@ -23,8 +23,17 @@
 //                      option is ever picked. A native <select> is judged without opening.
 //   tabs               switch their panel, then the first tab is selected again (I8)
 //   disclosures        open their region, then close again (I8)
-//   filter inputs      (search / filter / find) typing narrows the list next to them,
-//                      then the text is cleared (I8). Nothing else is typed into.
+//   filter inputs      (search / filter / find) typing narrows a list: every list-like
+//                      region in the closest main (or section) is counted before and
+//                      after, nearest the input first, up to three words; a region that
+//                      lost visible items or a new "no results" message passes, nothing
+//                      changing anywhere is `unknown` — then the text is cleared (I8).
+//                      Nothing else is typed into.
+// Selected or checked controls (aria-checked / aria-selected / aria-pressed true,
+// data-state on|checked|active, data-active) with no hover or active change are info,
+// not failures — hover on the chosen option changes nothing by design. A switch's
+// hover counts on its track, its thumb (child or ::before / ::after), or the label or
+// row around it (:hover forced there too).
 // Anything consequential is guarded exactly like `cdp click` — Save, Submit, Delete,
 // Send, Pay, Connect, Restart, Wake… (LOUPE_NEVER replaces the list, the profile's
 // safety.never adds to it), buttons that submit a form — and so are real switches,
@@ -36,6 +45,7 @@
 // Output: JSON — { url, viewport, controls: [{ selector, kind, name, checks: { <check>:
 // { pass: true|false|null, … } }, notExercised? }], failures: [{ selector, kind, name,
 // check, severity, rubric, detail }], counts } on stdout; --json also writes it.
+// A check that couldn't be decided (`unknown: true`) is listed with severity "unknown".
 // Exit 0 (findings are not errors); 1 on errors, 2 on usage.
 import { resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -121,6 +131,8 @@ function ctlList(scope, never, W, H, max) {
     const disabled = !!(el.disabled || el.getAttribute('aria-disabled') === 'true' || el.closest('fieldset[disabled]'))
     const g = guardOf(el, never)
     const realSetting = ['switch', 'checkbox', 'segment', 'slider'].includes(kind)
+    const da = el.getAttribute('data-active')
+    const selected = ['aria-checked', 'aria-selected', 'aria-pressed'].some((a) => el.getAttribute(a) === 'true') || /^(on|checked|active)$/.test(el.getAttribute('data-state') || '') || (da != null && da !== 'false') || (tag === 'input' && el.checked === true)
     const r = rects[i]
     // Target size (WCAG 2.5.8): 24×24, or a 24px circle on its centre clear of every other target; a link inside a sentence is exempt.
     const inline = kind === 'link' && [...(el.parentElement?.childNodes ?? [])].some((n) => n.nodeType === 3 && n.textContent.trim())
@@ -130,8 +142,8 @@ function ctlList(scope, never, W, H, max) {
       const near = rects.findIndex((o, j) => { if (j === i || list[j].contains(el) || el.contains(list[j])) return false; const dx = Math.max(o.left - cx, 0, cx - o.right), dy = Math.max(o.top - cy, 0, cy - o.bottom); return Math.hypot(dx, dy) < 12 })
       target = { pass: near < 0, w: Math.round(r.width), h: Math.round(r.height), spaced: near < 0, ...(near >= 0 ? { crowdedBy: selectorFor(list[near]) } : {}) }
     } else if (inline) target.inline = true
-    const d = { i, selector: selectorFor(el), cls: el.getAttribute('class') || '', kind, name: nm.name.slice(0, 80), nameVia: nm.via, tag, role, iconOnly, tip, disabled, box: [r.left, r.top, r.width, r.height].map(Math.round), target,
-      signature: [tag, kind, el.getAttribute('class') || '', role, el.id, ...['aria-selected', 'aria-pressed', 'aria-checked', 'aria-current', 'data-state'].map((a) => el.getAttribute(a) ?? '')].join('|'), guard: g.refused ? `guarded — ${g.reason}` : realSetting ? 'guarded — a real setting, never toggled' : '',
+    const d = { i, selector: selectorFor(el), cls: el.getAttribute('class') || '', kind, name: nm.name.slice(0, 80), nameVia: nm.via, tag, role, iconOnly, tip, disabled, isSelected: selected, box: [r.left, r.top, r.width, r.height].map(Math.round), target,
+      signature: [tag, kind, el.getAttribute('class') || '', role, el.id, String(!!el.checked), ...['aria-selected', 'aria-pressed', 'aria-checked', 'aria-current', 'data-state', 'data-active'].map((a) => el.getAttribute(a) ?? '')].join('|'), guard: g.refused ? `guarded — ${g.reason}` : realSetting ? 'guarded — a real setting, never toggled' : '',
       expanded: el.getAttribute('aria-expanded'), controls: el.getAttribute('aria-controls') || '', selected: el.getAttribute('aria-selected'), opacity: Number(c.opacity), cursor: c.cursor, color: c.color, background: c.backgroundColor, border: c.borderTopColor, filter: c.filter }
     if (field) {
       const ph = el.getAttribute('placeholder') || ''
@@ -153,10 +165,26 @@ function ctlList(scope, never, W, H, max) {
 }
 
 // The computed look of a control and the two boxes around it (a ring may sit on a wrapper).
-function ctlLook(i) {
+// With `parts` (a switch): its thumb — child elements and ::before / ::after — and the label or row around it.
+function ctlLook(i, parts) {
   const el = window.__loupeCtl[i]
-  const pick = (e) => { if (!e) return null; const c = getComputedStyle(e); return { color: c.color, background: c.backgroundColor, backgroundImage: c.backgroundImage, border: [c.borderTopColor, c.borderRightColor, c.borderBottomColor, c.borderLeftColor].join(' '), borderWidth: c.borderTopWidth, outline: c.outlineStyle === 'none' || parseFloat(c.outlineWidth) === 0 ? 'none' : `${c.outlineStyle} ${c.outlineWidth} ${c.outlineColor}`, shadow: c.boxShadow, textDecoration: c.textDecorationLine, opacity: c.opacity, transform: c.transform, filter: c.filter } }
-  return { el: pick(el), up: [pick(el.parentElement), pick(el.parentElement?.parentElement)] }
+  const pick = (e, pseudo) => { if (!e) return null; const c = getComputedStyle(e, pseudo); if (pseudo && (c.content === 'none' || c.content === 'normal')) return null; return { color: c.color, background: c.backgroundColor, backgroundImage: c.backgroundImage, border: [c.borderTopColor, c.borderRightColor, c.borderBottomColor, c.borderLeftColor].join(' '), borderWidth: c.borderTopWidth, outline: c.outlineStyle === 'none' || parseFloat(c.outlineWidth) === 0 ? 'none' : `${c.outlineStyle} ${c.outlineWidth} ${c.outlineColor}`, shadow: c.boxShadow, textDecoration: c.textDecorationLine, opacity: c.opacity, transform: c.transform, filter: c.filter } }
+  const out = { el: pick(el), up: [pick(el.parentElement), pick(el.parentElement?.parentElement)] }
+  if (parts) {
+    out.thumb = [...[...el.querySelectorAll(':scope > *, :scope > * > *')].slice(0, 3).map((k) => pick(k)), pick(el, '::before'), pick(el, '::after')]
+    out.row = pick(rowOf(el))
+  }
+  return out
+}
+// The label or row a control sits in — hovering it may be what shows (a whole settings row lights up).
+function rowOf(el) {
+  const lab = el.closest('label')
+  if (lab) return lab
+  const row = el.parentElement?.closest('[role=row],[role=listitem],li,tr,[class*=row],[class*=Row],[data-slot*=row],[data-slot=field]')
+  if (row && !row.matches('html,body,main,[role=main]')) return row
+  const own = (el.textContent || '').trim().length
+  for (let a = el.parentElement, d = 0; a && d < 3 && !a.matches('html,body,main,[role=main]'); a = a.parentElement, d++) if ((a.textContent || '').trim().length > own) return a
+  return null
 }
 
 // Aim at control i for a guarded press: refuse what `cdp click` refuses, bring it into view.
@@ -256,38 +284,64 @@ function discState(i) {
   if (el.tagName === 'SUMMARY') return { open: !!el.parentElement?.open, region: !!el.parentElement?.open }
   return { open: el.getAttribute('aria-expanded') === 'true', region: shown(region), hasRegion: !!region }
 }
-// A filter input: find the list next to it, count what's shown, and pick a word that should narrow it.
+// A filter input: the list it filters may be anywhere near it, not only beside it. Count the
+// visible items of every list-like region in the closest main (or section), nearest the input
+// first, and pick up to three words — each from a different region — that should narrow one.
+const NO_RESULTS = /\b(no (results?|matches|matching|settings?|items?|entries)|nothing (found|matches)|0 results)\b/i
 function filterPrep(i) {
   const el = window.__loupeCtl[i]
   const shown = (e) => { const r = e.getBoundingClientRect(); return r.width > 0 && r.height > 0 && getComputedStyle(e).visibility !== 'hidden' }
-  let best = null
-  for (let a = el.parentElement, d = 0; a && d < 6 && !best; a = a.parentElement, d++) {
-    for (const group of [a, ...a.querySelectorAll('*')]) {
-      if (group.contains(el) && group !== a) continue
-      const kids = [...group.children].filter((k) => !k.contains(el))
-      if (kids.length < 3) continue
-      const sig = (k) => k.tagName + '|' + (k.getAttribute('role') || '')
-      const same = kids.filter((k) => sig(k) === sig(kids[0]) && (k.textContent || '').trim())
-      if (same.length >= 3 && (!best || same.length > best.n)) best = { group, n: same.length, sig: sig(kids[0]) }
-    }
+  const root = el.closest('main,[role=main]') || el.closest('section,[role=region],article') || document.body
+  const sig = (k) => k.tagName + '|' + (k.getAttribute('role') || '')
+  const depth = (n) => { let d = 0; for (let a = n; a; a = a.parentElement) d++; return d }
+  const elDepth = depth(el)
+  const regions = []
+  for (const group of [root, ...root.querySelectorAll('*')]) {
+    if (group.children.length < 3 || group.closest('#loupe-overlay,[aria-hidden=true],svg,select')) continue
+    const kids = [...group.children].filter((k) => !k.contains(el) && (k.textContent || '').trim())
+    if (kids.length < 3 || !shown(group)) continue
+    const counts = {}
+    for (const k of kids) counts[sig(k)] = (counts[sig(k)] ?? 0) + 1
+    const [s, n] = Object.entries(counts).sort((a, b) => b[1] - a[1])[0]
+    if (n < 3) continue
+    const its = kids.filter((k) => sig(k) === s && shown(k))
+    if (its.length < 3) continue
+    // Distance: steps from the input up to the closest ancestor the region shares with it.
+    let common = group
+    while (common && !common.contains(el)) common = common.parentElement
+    regions.push({ group, sig: s, before: its.length, dist: elDepth - depth(common), its })
   }
-  if (!best) return { list: false }
-  window.__loupeFilterList = best
-  const items = () => [...best.group.children].filter((k) => k.tagName + '|' + (k.getAttribute('role') || '') === best.sig && shown(k))
-  const its = items()
-  if (its.length < 3) return { list: false }
+  regions.sort((a, b) => a.dist - b.dist || b.before - a.before)
+  regions.splice(80)
+  window.__loupeFilter = { el, root, regions: regions.map(({ its, ...r }) => r), noResults: NO_RESULTS.test(root.innerText || '') }
   const words = (e) => (e.textContent || '').toLowerCase().match(/[\p{L}\p{N}]{3,}/gu) || []
-  const first = new Set(words(its[0]))
-  const word = words(its[its.length - 1]).find((w) => !first.has(w)) || words(its[its.length - 1])[0] || ''
+  const tried = []
+  for (const r of regions) {
+    const first = new Set(words(r.its[0]))
+    const last = words(r.its[r.its.length - 1])
+    const w = last.find((x) => !first.has(x)) || last[0]
+    if (w && !tried.includes(w)) tried.push(w)
+    if (tried.length >= 3) break
+  }
   el.scrollIntoView({ block: 'center', behavior: 'instant' })
   el.focus({ preventScroll: true })
-  return { list: true, listSelector: selectorFor(best.group), before: its.length, word, value: el.value }
+  return { list: regions.length > 0, regions: regions.length, scope: selectorFor(root), words: tried, value: el.value }
 }
+// Which regions lost visible items since filterPrep, and whether a "no results" message appeared.
 function filterCount() {
-  const best = window.__loupeFilterList
-  if (!best || !best.group.isConnected) return -1
+  const f = window.__loupeFilter
+  if (!f) return { changed: [], noResults: false, same: true }
   const shown = (e) => { const r = e.getBoundingClientRect(); return r.width > 0 && r.height > 0 && getComputedStyle(e).visibility !== 'hidden' }
-  return [...best.group.children].filter((k) => k.tagName + '|' + (k.getAttribute('role') || '') === best.sig && shown(k)).length
+  const sig = (k) => k.tagName + '|' + (k.getAttribute('role') || '')
+  const changed = []
+  let same = true
+  for (const r of f.regions) {
+    const after = r.group.isConnected && shown(r.group) ? [...r.group.children].filter((k) => sig(k) === r.sig && !k.contains(f.el) && (k.textContent || '').trim() && shown(k)).length : 0
+    if (after !== r.before) same = false
+    if (after < r.before) changed.push({ list: selectorFor(r.group), before: r.before, after, ...(r.group.isConnected ? {} : { replaced: true }) })
+  }
+  const noResults = !f.noResults && NO_RESULTS.test(f.root.innerText || '')
+  return { changed, noResults, same: same && !noResults }
 }
 // Put an input's value back the way a person's edit would (React and friends listen for input).
 function setValue(i, v) {
@@ -346,11 +400,12 @@ async function nodeOf(conn, expr) {
 }
 
 // Force hover, active and focus-visible (with :focus-within on the two boxes around it) and compare with the default.
-async function looks(conn, i) {
+// A switch (`parts`) also counts a change on its thumb, and on the label or row around it with :hover forced there.
+async function looks(conn, i, parts = false) {
   const el = await nodeOf(conn, `window.__loupeCtl[${i}]`)
   if (!el) return null
   const ups = [await nodeOf(conn, `window.__loupeCtl[${i}].parentElement`), await nodeOf(conn, `window.__loupeCtl[${i}].parentElement?.parentElement`)].filter(Boolean)
-  const read = () => conn.evaluate(`(${ctlLook.toString()})(${i})`)
+  const read = () => conn.evaluate(`(() => { const rowOf = ${rowOf.toString()}; return (${ctlLook.toString()})(${i}, ${parts}) })()`)
   const force = async (classes, within) => {
     await conn.call('CSS.forcePseudoState', { nodeId: el, forcedPseudoClasses: classes })
     for (const u of ups) await conn.call('CSS.forcePseudoState', { nodeId: u, forcedPseudoClasses: within ? ['focus-within'] : [] })
@@ -366,7 +421,25 @@ async function looks(conn, i) {
     await force([], false).catch(() => {})
   }
   const ring = [...diff(base.el, res.focus.el, RING_KEYS).map((k) => k), ...base.up.flatMap((u, n) => diff(u, res.focus.up[n], RING_KEYS).map((k) => `wrapper ${n + 1} ${k}`))]
-  return { hover: diff(base.el, res.hover.el), active: diff(base.el, res.active.el), focusVisible: ring, base: base.el }
+  // Track and thumb: the control itself, its thumb children and pseudo-elements.
+  const own = (a, b) => [...diff(a.el, b.el), ...(a.thumb ?? []).flatMap((t, n) => diff(t, b.thumb?.[n]).map((k) => `thumb ${k}`))]
+  const out = { hover: own(base, res.hover), active: own(base, res.active), focusVisible: ring, base: base.el }
+  if (parts && (!out.hover.length || !out.active.length)) {
+    // Hovering the switch hovers its row too: force :hover on the closest label or row and look again.
+    const row = await nodeOf(conn, `(() => { const rowOf = ${rowOf.toString()}; return rowOf(window.__loupeCtl[${i}]) })()`)
+    if (row) {
+      const viaRow = (a, b) => [...own(a, b), ...diff(a.row, b.row).map((k) => `row ${k}`)]
+      try {
+        await conn.call('CSS.forcePseudoState', { nodeId: row, forcedPseudoClasses: ['hover'] })
+        if (!out.hover.length) { await conn.call('CSS.forcePseudoState', { nodeId: el, forcedPseudoClasses: ['hover'] }); await wait(40); out.hover = viaRow(base, await read()) }
+        if (!out.active.length) { await conn.call('CSS.forcePseudoState', { nodeId: el, forcedPseudoClasses: ['active', 'hover'] }); await wait(40); out.active = viaRow(base, await read()) }
+      } finally {
+        await conn.call('CSS.forcePseudoState', { nodeId: row, forcedPseudoClasses: [] }).catch(() => {})
+        await conn.call('CSS.forcePseudoState', { nodeId: el, forcedPseudoClasses: [] }).catch(() => {})
+      }
+    }
+  }
+  return out
 }
 
 export async function runControls(conn, size, { never = neverPattern(loadProfile()), scope = '', max = 150, exercise = true } = {}) {
@@ -386,7 +459,7 @@ export async function runControls(conn, size, { never = neverPattern(loadProfile
     const bySig = new Map()
     for (const c of list.controls) {
       if (c.disabled) continue
-      if (!bySig.has(c.signature)) bySig.set(c.signature, await looks(conn, c.i))
+      if (!bySig.has(c.signature)) bySig.set(c.signature, await looks(conn, c.i, c.kind === 'switch'))
     }
     const twinKey = (c) => [c.tag, c.kind, c.cls, c.role].join('|')
     const enabledTwin = (c) => list.controls.find((o) => !o.disabled && twinKey(o) === twinKey(c))
@@ -403,9 +476,11 @@ export async function runControls(conn, size, { never = neverPattern(loadProfile
       // states
       const lk = bySig.get(c.signature)
       if (lk && !c.disabled) {
-        if (!['input', 'textarea', 'select'].includes(c.kind)) checks.hover = { pass: lk.hover.length > 0, changes: lk.hover, ...(lk.hover.length ? {} : { detail: 'hover looks exactly like the default' }) }
+        // A selected or checked option: hover changing nothing is by design — info, not a failure.
+        const unchanged = (plain) => (c.isSelected ? { info: true, selected: true, detail: 'selected — no hover change is expected' } : { detail: plain })
+        if (!['input', 'textarea', 'select'].includes(c.kind)) checks.hover = { pass: lk.hover.length > 0, changes: lk.hover, ...(lk.hover.length ? {} : unchanged('hover looks exactly like the default')) }
         checks.focusVisible = { pass: lk.focusVisible.length > 0, changes: lk.focusVisible, ...(lk.focusVisible.length ? {} : { detail: 'keyboard focus shows no ring or change — on the control or the two boxes around it' }) }
-        if (!['input', 'textarea', 'select', 'link'].includes(c.kind)) checks.active = { pass: lk.active.length > 0, changes: lk.active, ...(lk.active.length ? {} : { detail: 'pressed looks exactly like the default' }) }
+        if (!['input', 'textarea', 'select', 'link'].includes(c.kind)) checks.active = { pass: lk.active.length > 0, changes: lk.active, ...(lk.active.length ? {} : unchanged('pressed looks exactly like the default')) }
       }
       if (c.disabled) {
         const twin = enabledTwin(c)
@@ -504,17 +579,28 @@ export async function runControls(conn, size, { never = neverPattern(loadProfile
       } else if (c.input?.filter) {
         if (filters++ >= 4) entry.notExercised = 'over the limit of 4 filters per screen'
         else {
-          const f = await conn.evaluate(`(() => { ${PAGE_HELPERS} return (${filterPrep.toString()})(${c.i}) })()`)
-          if (!f.list || !f.word) entry.notExercised = 'no list beside it to filter'
+          const inPage = (fn, a = '') => conn.evaluate(`(() => { ${PAGE_HELPERS} const NO_RESULTS = ${NO_RESULTS.toString()}; return (${fn.toString()})(${a}) })()`)
+          const f = await inPage(filterPrep, c.i)
+          if (!f.list || !f.words.length) entry.notExercised = 'no list near it to filter'
           else {
-            await conn.call('Input.insertText', { text: f.word }, 4000)
-            await settle(conn, 250, 1500)
-            const after = await conn.evaluate(`(${filterCount.toString()})()`)
-            const ok = after >= 0 && after < f.before
-            checks.narrows = { pass: ok, typed: f.word, list: f.listSelector, before: f.before, after, ...(ok ? {} : { detail: `typing "${f.word}" left ${after} of ${f.before} rows in ${f.listSelector}` }) }
+            // Up to three words, each from a different region: pass on the first that narrows any region or brings up "no results".
+            let hit = null
+            for (const word of f.words) {
+              await conn.evaluate(`window.__loupeCtl[${c.i}].focus({ preventScroll: true })`)
+              await conn.call('Input.insertText', { text: word }, 4000)
+              await settle(conn, 250, 1500)
+              const now = await inPage(filterCount)
+              if (now.changed.length || now.noResults) { hit = { word, ...now }; break }
+              await conn.evaluate(`(${setValue.toString()})(${c.i}, ${JSON.stringify(f.value)})`)
+              await settle(conn, 150, 1000)
+            }
+            if (hit) {
+              const first = hit.changed[0]
+              checks.narrows = { pass: true, typed: hit.word, ...(first ? { list: first.list, before: first.before, after: first.after } : {}), ...(hit.noResults ? { noResults: true } : {}), regions: hit.changed.length }
+            } else checks.narrows = { pass: null, unknown: true, typed: f.words, regions: f.regions, scope: f.scope, detail: 'could not find the list it filters — check by hand' }
             await conn.evaluate(`(${setValue.toString()})(${c.i}, ${JSON.stringify(f.value)})`)
             await settle(conn, 250, 1500)
-            checks.restored = { pass: (await conn.evaluate(`(${filterCount.toString()})()`)) === f.before, info: true }
+            checks.restored = { pass: (await inPage(filterCount)).same, info: true }
             await conn.evaluate('document.activeElement?.blur?.()')
           }
         }
@@ -523,14 +609,14 @@ export async function runControls(conn, size, { never = neverPattern(loadProfile
       result.controls.push(entry)
     }
   } finally {
-    await conn.evaluate(`(() => { document.activeElement?.blur?.(); (${restoreScrolled.toString()})(window.__loupeCtlScroll || []); for (const k of ['__loupeCtlScroll', '__loupeCtl', '__loupePop', '__loupePopBefore', '__loupeCtlTrigger', '__loupeFilterList']) delete window[k]; document.getElementById('loupe-still')?.remove() })()`).catch(() => {})
+    await conn.evaluate(`(() => { document.activeElement?.blur?.(); (${restoreScrolled.toString()})(window.__loupeCtlScroll || []); for (const k of ['__loupeCtlScroll', '__loupeCtl', '__loupePop', '__loupePopBefore', '__loupeCtlTrigger', '__loupeFilter']) delete window[k]; document.getElementById('loupe-still')?.remove() })()`).catch(() => {})
     await conn.call('Runtime.releaseObjectGroup', { objectGroup: 'loupe-ctl' }).catch(() => {})
   }
   for (const c of result.controls) {
     for (const [check, v] of Object.entries(c.checks)) {
-      if (v.pass !== false) continue
+      if (v.pass !== false && !v.unknown) continue
       const [rubric, sev] = RUBRIC[check] ?? [null, 'low']
-      result.failures.push({ selector: c.selector, kind: c.kind, name: c.name, check, severity: v.info ? 'info' : sev, rubric, detail: v.detail ?? '' })
+      result.failures.push({ selector: c.selector, kind: c.kind, name: c.name, check, severity: v.unknown ? 'unknown' : v.info ? 'info' : sev, rubric, detail: v.detail ?? '' })
     }
   }
   for (const f of result.failures) result.counts[f.check] = (result.counts[f.check] ?? 0) + 1
@@ -567,7 +653,10 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
         if (emu) await emu.release().catch(() => {})
       }
       if (out) writeJson(out, r)
-      console.log(JSON.stringify(out ? { url: r.url, viewport: r.viewport, total: r.total, exercised: r.exercised, guarded: r.guarded, failures: r.failures, counts: r.counts, clean: r.clean } : r, null, 1).slice(0, 20000))
+      // Whole JSON always (a cut-off one can't be parsed): indented when short, compact when long.
+      const shown = out ? { url: r.url, viewport: r.viewport, total: r.total, exercised: r.exercised, guarded: r.guarded, failures: r.failures, counts: r.counts, clean: r.clean } : r
+      const text = JSON.stringify(shown, null, 1)
+      console.log(text.length > 20000 ? JSON.stringify(shown) : text)
     } finally {
       conn.close()
     }
