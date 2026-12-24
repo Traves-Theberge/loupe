@@ -63,16 +63,15 @@ Antigravity does not set `CLAUDE_PLUGIN_ROOT`. Substitute `<plugin_root>` = the 
 
 ---
 
-## 4. Native Sidecar Extension & Bidirectional Feedback Loop
+## 4. Native Antigravity MCP App & Bidirectional Feedback Loop
 
-Loupe ships a native Antigravity sidecar UI extension (`sidecars/gallery/`, Architectural Monochrome Inspector):
+Loupe ships a native Antigravity **MCP App** (`mcp_config.json` → `scripts/mcp-server.mjs` → `ui://loupe/app.html`, plus fallback sidecar `sidecars/gallery/`):
 
-- Running `node "<plugin_root>/scripts/gallery.mjs" .loupe` automatically switches the running sidecar to the current workspace's `.loupe/` folder and prints `pane: [Loupe](sidecar://loupe/gallery/)`. Do not pass `--standalone` unless explicitly asked for an external browser.
-- Surface the one-click pill `[Loupe](sidecar://loupe/gallery/)` whenever the sidecar is running.
-- **Bidirectional feedback:** Users approve/deny findings, draw `U1`..`Un` annotation boxes (`A`), add a general note, and click **Send feedback**.
+- **Auto-open Loupe side-by-side with chat:** Call the `loupe_open` MCP tool (server `loupe_loupe`) with `{ root: "<abs-path-to-.loupe>", run: "<run-id>" }` (or `{}` for the latest run). It declares both `aux_pane` (auto-opens next to chat) and `global` (adds **Loupe** directly to Antigravity's left sidebar).
+- **Direct bidirectional feedback (`app.sendMessage`):** Users approve/deny findings, draw `U1`..`Un` annotation boxes (`A`), add a general note, and click **Send feedback** — the MCP App saves `<run>/feedback.json` via `loupe_save_feedback` AND calls `app.sendMessage()` to send the feedback straight back into the active conversation automatically.
+- **CLI feedback helpers (both providers):**
   - **Read:** `node "<plugin_root>/scripts/feedback.mjs" read <run>`
-  - **Live wake-up during Elicit:** Run `node "<plugin_root>/scripts/feedback.mjs" wait <run>` in the background (`WaitMsBeforeAsync: 500`) — it completes and wakes you the instant the user clicks **Send feedback**.
-  - **Acknowledge:** After recording verdicts/marks/note into `findings.json` / `decisions.json`, run `node "<plugin_root>/scripts/feedback.mjs" ack <run>` so the sidecar updates to **"applied by Loupe"**.
+  - **Acknowledge:** After recording verdicts/marks/note into `findings.json` / `decisions.json`, run `node "<plugin_root>/scripts/feedback.mjs" ack <run>`.
 
 ---
 
