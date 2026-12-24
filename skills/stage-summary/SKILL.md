@@ -2,6 +2,7 @@
 name: stage-summary
 description: Loupe stage 4 — Summary. Put the result where the user can see it — the HTML report, the live gallery following the run, and a short chat summary in the standard format that leads with the most important problems, lists what is broken underneath, and gives the marked images as paths.
 user-invocable: false
+disable-slash-command: true
 ---
 
 # Summary
@@ -24,13 +25,14 @@ writes `<run>/report.html`: every finding, the marked images, a *Fits* grid of s
 
 ## 3. Show it where images render
 
-The user cannot see images in a terminal; the screenshots you Read are visible to you, not to them. Never write "see the screenshot above".
-
-1. **The live gallery** — once per session, in the background: `node "${CLAUDE_PLUGIN_ROOT}/scripts/gallery.mjs" .loupe`. It opens `http://127.0.0.1:4477/` and follows the run — shots, marks, findings, and the stepper from `run.json` → `stage` / `steps`. If it says "already running", it is. Where no browser can open (remote, CI), skip it and say so.
-2. **The report file** — the link from §2; add `--open` when there is no gallery.
-3. **Clickable paths** — each marked image as an absolute path in backticks.
-
-If the client renders Markdown images, you may also embed them — alongside the gallery and paths, never instead.
+- **In Antigravity (rich chat + side pane):**
+  1. Connect the sidecar: run `node "${CLAUDE_PLUGIN_ROOT}/scripts/gallery.mjs" .loupe` and include the `[Loupe](sidecar://loupe/gallery/)` pill in your response for interactive Approve / Deny / Annotate controls.
+  2. **Embed the marked screenshots directly in chat** (`![Screen (width)](file:///abs/path/to/marked/<screen>-<w>.png)`) wrapped inside a clean, structured per-screen report (severity table, findings with fixes, what works, and before → after images after Fix — see `rules/AGENTS.md` §5).
+  3. Include a clickable link to `[report.html](file:///...)`.
+- **In Claude Code (terminal):** The user cannot see images in a terminal; never write "see the screenshot above".
+  1. **The live gallery** — once per session, in the background: `node "${CLAUDE_PLUGIN_ROOT}/scripts/gallery.mjs" .loupe`. It opens `http://127.0.0.1:4477/` and follows the run. Where no browser can open (remote, CI), skip it and say so.
+  2. **The report file** — the link from §2; add `--open` when there is no gallery.
+  3. **Clickable paths** — each marked image as an absolute path in backticks.
 
 ## 4. Tell the user — in the standard format
 

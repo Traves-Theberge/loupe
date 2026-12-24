@@ -1,0 +1,107 @@
+# Loupe — Antigravity Runtime Rules & Complete Tool Matrix
+
+Loupe is dual-targeted for **Google Antigravity** and **Claude Code**. This file is always active when the Loupe plugin is enabled in Antigravity. Follow it across all Loupe skills (`skills/*/SKILL.md`), docs (`docs/*.md`), and [`agents/worker.md`](../agents/worker.md).
+
+---
+
+## 1. The 5-Step Public Workflow & Native Intent Routing
+
+Loupe surfaces **5 numbered slash commands** in exact lifecycle order (all other 22 skills are hidden from `/` via `user-invocable: false` + `disable-slash-command: true` and invoked automatically by the agent):
+
+| Step / Command | User Intent | Routes To | Primary Output in Antigravity Chat |
+| --- | --- | --- | --- |
+| **`/loupe:1-setup`** | Set up Loupe, brief, screens, design system, tokens | `loupe:stage-onboard` + `loupe:ground-system` | Brief recap + design-system digest + `[Loupe](sidecar://loupe/gallery/)` |
+| **`/loupe:2-research`** | Research award-winning apps, gather UI references, make a redesign plan | `loupe:research` (`scripts/research.mjs`) | Detected library docs + embedded reference screenshots across **all target sizes** + Borrow/Avoid table + concrete plan (no code edits) |
+| **`/loupe:3-inspect`** | Audit, critique, review, or check WCAG 2.2 AA accessibility | `loupe:look` (`audit` / `a11y`) | Embedded marked screenshots + per-screen findings table + `[Loupe](sidecar://loupe/gallery/)` pill (read-only) |
+| **`/loupe:4-improve`** | Polish, fix defects, or redesign a screen | `loupe:look` (`polish` / `redesign` / `fix`) | Reads `feedback.json` first → screenshot-checked fix loop → embedded before → after screenshots + checks |
+| **`/loupe:5-verify`** | Verify changes for regressions against the last run | `loupe:look` (`verify`) | Embedded before → after diff + fixed / open / regression summary |
+
+**Hidden natural-language utilities** (invoke automatically when asked in plain English):
+- `loupe:a11y` (WCAG 2.2 AA audit) · `loupe:fix` (single defect) · `loupe:gallery` (open side pane) · `loupe:explain` (explain component or `F3`) · `loupe:add-reference` (capture one URL/image) · `loupe:learn-system` (refresh `.loupe/system.json`) · `loupe:handoff` (draft owner note) · `loupe:clean` (close browsers, prune runs).
+
+---
+
+## 2. Complete Loupe Tool Matrix (All 15 Scripts)
+
+Always use Loupe's built-in zero-dependency Node 22+ scripts (`node "<plugin_root>/scripts/<tool>.mjs" ...`) rather than improvising ad-hoc scripts.
+
+| Stage | Script | Exact Invocation | Purpose / Output |
+| --- | --- | --- | --- |
+| **Discover** | `discover.mjs` | `node "<root>/scripts/discover.mjs" . --json <run>/discover.json` | Maps frameworks, routes, token files, components, design docs, Storybook |
+| **Discover** | `patterns.mjs` | `node "<root>/scripts/patterns.mjs" conventions . --json <run>/conventions.json` | Extracts house style (imports, naming, exports, comment voice) |
+| **Discover** | `owners.mjs` | `node "<root>/scripts/owners.mjs" <files...> --repo . --json <run>/owners.json` | Finds prime developers from `CODEOWNERS` + git history |
+| **Research / System** | `research.mjs` | `node "<root>/scripts/research.mjs" --detect-stack .` | Detects 18 UI libraries/design systems (shadcn, Radix, Tailwind, MUI, Angular Material, etc.) and prints official docs/theming URLs |
+| **Research** | `research.mjs` | `node "<root>/scripts/research.mjs" <url1> <url2> --viewports 390x844,768x1024,1440x900 --for "<screens>"` | Captures live screenshots + per-viewport `styles-<vp>.json` + `ref.json` in an isolated browser (port `9333`); use `--target sidebar` for `420x900,1440x900` |
+| **Review / Fix** | `cdp.mjs` | `node "<root>/scripts/cdp.mjs" <launch\|pages\|nav\|reload\|wait\|viewport\|shot\|inventory\|click\|measure\|eval\|styles\|a11y\|mark\|close>` | Core Chrome DevTools driver (use `"hash:/route"` on Windows/Git Bash; `mark` draws numbered badges + `.json` sidecars) |
+| **Review** | `scroll.mjs` | `node "<root>/scripts/scroll.mjs" <list\|capture> ...` | Captures every scroll position of the page and scrollable inner panels |
+| **Review** | `components.mjs` | `node "<root>/scripts/components.mjs" <map\|states\|usage> ...` | Maps DOM elements to source components, forces hover/focus/active states, and inspects props/variants/call sites |
+| **Review / Fix** | `health.mjs` | `node "<root>/scripts/health.mjs" <run>/health-<id>.json --reload --seconds 6` | Watches failed network requests, sockets, console errors, and uncaught exceptions (D6 / D8) |
+| **Review** | `fit.mjs` | `node "<root>/scripts/fit.mjs" sweep <run> <screen-id>` (or `--viewport 420x900`) | Runs fit, tooltip, and control sweeps across every size in `viewports.sizes` (R6–R10, I6–I10, T7) |
+| **Review** | `controls.mjs` | `node "<root>/scripts/controls.mjs" ...` | Safely exercises menus, tabs, disclosures, and filter inputs (never presses guarded actions) |
+| **Critique / Elicit / Fix** | `validate.mjs` | `node "<root>/scripts/validate.mjs" <run>/findings.json` | Validates schema, rubric IDs, axes, and selectors — **must print `valid` before marking or reporting** |
+| **Summary / Fix** | `report.mjs` | `node "<root>/scripts/report.mjs" <run>/findings.json` | Generates `<run>/report.html` (marked images, Fits grid, Before/After wipe slider, References) |
+| **Summary / Gallery** | `gallery.mjs` | `node "<root>/scripts/gallery.mjs" .loupe` | Connects the running Antigravity sidecar to `.loupe/` and prints `[Loupe](sidecar://loupe/gallery/)` (or launches standalone browser on port `4477`) |
+| **Elicit / Fix** | `feedback.mjs` | `node "<root>/scripts/feedback.mjs" <read\|wait\|ack> <run>` | Reads verdicts/marks/note (`read`), wakes automatically when the user clicks **Send feedback** (`wait`), and marks `appliedAt` (`ack`) |
+| **Fix** | `patterns.mjs` | `node "<root>/scripts/patterns.mjs" examples "<what>" .` | Finds existing repo files to mirror before editing (prevents S6 regressions) |
+| **Cleanup** | `clean.mjs` | `node "<root>/scripts/clean.mjs" .loupe --keep-gallery` | Closes Loupe-launched browsers and prunes old runs while keeping the gallery/sidecar up |
+
+---
+
+## 3. Plugin Root (`${CLAUDE_PLUGIN_ROOT}`) & Antigravity Tool Mapping
+
+Antigravity does not set `CLAUDE_PLUGIN_ROOT`. Substitute `<plugin_root>` = the absolute path two levels up from any Loupe `skills/<name>/SKILL.md` path in your `<skills>` list.
+
+| Loupe skill reference | Antigravity tool |
+| --- | --- |
+| `Read` (including PNG/JPEG/WebP shots) | `read_file` |
+| `Bash` | `run_command` (PowerShell syntax on Windows; never use `&&` in Windows PowerShell 5.1) |
+| `Edit` / `Write` | `edit_file` / `write_file` |
+| `Glob` / `Grep` | file/text search tools or `run_command` |
+| `AskUserQuestion` | `ask_question` |
+| `Skill` (`loupe:<name>`) | `read_file` on `<plugin_root>/skills/<name>/SKILL.md` |
+| `Agent` (`loupe:worker`) | `invoke_subagent` with `TypeName: "self"`, `Role: "Loupe Worker"` (passing `<plugin_root>/agents/worker.md`, mode, run folder, user words, `autonomous`, decisions, and `<plugin_root>`) |
+
+---
+
+## 4. Native Sidecar Extension & Bidirectional Feedback Loop
+
+Loupe ships a native Antigravity sidecar UI extension (`sidecars/gallery/`, Architectural Monochrome Inspector):
+
+- Running `node "<plugin_root>/scripts/gallery.mjs" .loupe` automatically switches the running sidecar to the current workspace's `.loupe/` folder and prints `pane: [Loupe](sidecar://loupe/gallery/)`. Do not pass `--standalone` unless explicitly asked for an external browser.
+- Surface the one-click pill `[Loupe](sidecar://loupe/gallery/)` whenever the sidecar is running.
+- **Bidirectional feedback:** Users approve/deny findings, draw `U1`..`Un` annotation boxes (`A`), add a general note, and click **Send feedback**.
+  - **Read:** `node "<plugin_root>/scripts/feedback.mjs" read <run>`
+  - **Live wake-up during Elicit:** Run `node "<plugin_root>/scripts/feedback.mjs" wait <run>` in the background (`WaitMsBeforeAsync: 500`) — it completes and wakes you the instant the user clicks **Send feedback**.
+  - **Acknowledge:** After recording verdicts/marks/note into `findings.json` / `decisions.json`, run `node "<plugin_root>/scripts/feedback.mjs" ack <run>` so the sidecar updates to **"applied by Loupe"**.
+
+---
+
+## 5. Research & Design-System Grounding Rules
+
+When executing `/loupe:2-research` (or grounding any redesign):
+1. **Detect the stack first:** Run `node "<plugin_root>/scripts/research.mjs" --detect-stack .`. If a UI library or design system is detected, pull in its official documentation, component primitives, and theming/token guides so recommendations use native library components instead of custom CSS hacks.
+2. **Never regress to default presets:** Actively search the web for fresh, domain-matched award-winning applications fitting the user's screen type and aesthetic constraints (presets are strictly an offline/explicit fallback).
+3. **Capture all relevant screen sizes:** Capture every reference across the project's target breakpoints (`390x844,768x1024,1440x900`, `--target sidebar`, or `.claude/loupe.json` → `viewports.sizes`) and visually inspect every captured PNG before writing `ref.json` borrow/avoid rules or a plan.
+
+---
+
+## 6. Returning Screenshots & Structured Reports Directly in Antigravity Chat
+
+Antigravity renders Markdown images, tables, and artifact carousels natively. Whenever Loupe completes **Research**, **Summary**, **Verify**, **Fix**, or **Onboard**:
+
+1. **Header & quick links:** Run title, mode, severity counts, `[Loupe](sidecar://loupe/gallery/)` pill (when running), and clickable `[report.html](file:///...)` link.
+2. **Embed screenshots directly in chat:** Use standard Markdown image syntax with forward-slash `file:///` URIs (`![Settings › Workspace — 1440](file:///C:/path/to/.loupe/runs/<run>/marked/settings-1440.png)`), wrapped with:
+   - What works (1–2 bullets)
+   - Structured findings or reference comparison table (`ID | Severity | Rubric | Finding | Recommended Fix` or `Reference | Screen Sizes & Tokens | Borrow | Avoid`)
+   - Per-size fit/control status when a sweep ran
+3. **Before → After proof (Fix / Verify):** Embed both before (`marked/<screen>-<w>.png`) and after (`shots/<screen>-c<N>-<w>.png`) screenshots right under the fixed findings.
+4. **Large runs (3+ screens) or redesign plans:** Also write a Markdown artifact (copying PNGs into `<artifactDir>/loupe-<run>/` or `<artifactDir>/refs/` first so `carousel` slides render natively).
+5. **Human-first output:** Never dump raw JSON/CLI logs or hide screenshots behind plain backticked paths.
+
+---
+
+## 7. Safety & Verification Guardrails
+
+- Never press **Save / Submit / Delete / Send / Pay / Connect / Restart / Wake** (or `safety.never` labels), never toggle real settings, never type into live message boxes, never commit/push/deploy, and never edit `protectedPaths`.
+- Never mark a finding `fixed` from code edits alone — always re-capture and visually verify on a fresh screenshot.
+- Never report an invalid `findings.json` — `validate.mjs` must pass first.

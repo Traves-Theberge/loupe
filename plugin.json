@@ -1,0 +1,17 @@
+{
+  "name": "loupe",
+  "displayName": "Loupe",
+  "version": "0.13.0",
+  "description": "Visual design and UI QA partner: captures live screenshots through Chrome DevTools, marks findings on them, shows them in the Loupe side pane, and fixes what you approve in a screenshot-checked loop.",
+  "logo": "assets/logo.png",
+  "suggestedPrompts": [
+    "Audit our main screen and show marked screenshots in chat",
+    "Research award-winning UI references for this screen and propose a redesign plan",
+    "Polish the UI and fix what I approve in a screenshot-checked loop"
+  ],
+  "author": {
+    "name": "Traves Theberge"
+  },
+  "homepage": "https://github.com/Traves-Theberge/loupe",
+  "repository": "https://github.com/Traves-Theberge/loupe"
+}

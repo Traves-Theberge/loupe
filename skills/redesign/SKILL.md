@@ -1,7 +1,9 @@
 ---
 name: redesign
-description: Redesign a screen with Loupe — critique it, offer two or three directions anchored in your references, then build the one you choose and loop until clean. Use when the user wants a screen rethought rather than tidied. Triggers — "redesign the onboarding", "rethink this screen", "give me a new layout".
-argument-hint: "[screen and goal — e.g. the onboarding flow, friendlier]"
+user-invocable: false
+disable-slash-command: true
+description: Redesign a screen — propose reference-anchored directions, then build the one you choose and verify with screenshots.
+argument-hint: "[screen and goal — e.g. onboarding flow, cleaner layout]"
 ---
 
 Use the `loupe:look` skill in **redesign** mode — the mode is decided, so skip classification — on:

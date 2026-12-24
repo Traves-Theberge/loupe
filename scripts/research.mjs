@@ -1,0 +1,317 @@
+#!/usr/bin/env node
+// Loupe — capture live screenshots and computed CSS tokens of researched UI references
+// across ALL target screen sizes, and detect the project's design system / UI library docs.
+//
+//   node scripts/research.mjs <url...> [--viewports 390x844,768x1024,1440x900] [--target all|responsive|sidebar|mobile|tablet|desktop] [--slugs a,b] [--for screens] [--dir .loupe/references] [--port 9333] [--json out.json]
+//   node scripts/research.mjs --detect-stack [project-dir] [--json out.json]
+//   node scripts/research.mjs --preset <inspector|settings|dashboard|forms|landing> [options]   # explicit fallback only
+//   node scripts/research.mjs --list-presets
+//
+// Captures each public URL in an isolated headless Chromium instance (separate
+// from the user's app) across every target viewport (from --viewports, --target,
+// or .claude/loupe.json -> viewports.sizes, defaulting to phone + tablet + desktop:
+// 390x844, 768x1024, 1440x900), extracts computed CSS tokens per viewport, writes
+// ref.json, and prints absolute screenshot paths so Antigravity can embed them in chat.
+import { execFileSync } from 'node:child_process'
+import { copyFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { dirname, join, resolve } from 'node:path'
+import { fileURLToPath } from 'node:url'
+
+const here = dirname(fileURLToPath(import.meta.url))
+const cdpScript = join(here, 'cdp.mjs')
+
+const TARGET_VIEWPORTS = {
+  all: ['390x844', '768x1024', '1280x800', '1440x900'],
+  responsive: ['390x844', '768x1024', '1440x900'],
+  sidebar: ['420x900', '1440x900'],
+  mobile: ['390x844'],
+  tablet: ['768x1024'],
+  desktop: ['1440x900'],
+}
+
+// Known UI libraries & design systems -> official documentation & token/theming references
+const LIBRARY_DOCS = [
+  { id: 'shadcn-ui', name: 'shadcn/ui', match: (deps, root) => existsSync(join(root, 'components.json')) || hasDep(deps, /^@radix-ui\//) && hasDep(deps, /^class-variance-authority$|^tailwind-merge$/), docs: 'https://ui.shadcn.com/docs', theming: 'https://ui.shadcn.com/docs/theming', components: 'https://ui.shadcn.com/docs/components' },
+  { id: 'radix-ui', name: 'Radix UI Primitives', match: (deps) => hasDep(deps, /^@radix-ui\/react-|^radix-ui$/), docs: 'https://www.radix-ui.com/primitives/docs/overview/introduction', theming: 'https://www.radix-ui.com/themes/docs/theme/overview' },
+  { id: 'tailwindcss', name: 'Tailwind CSS', match: (deps) => hasDep(deps, /^tailwindcss$/), docs: 'https://tailwindcss.com/docs', theming: 'https://tailwindcss.com/docs/theme' },
+  { id: 'mui', name: 'Material UI (MUI)', match: (deps) => hasDep(deps, /^@mui\/material$/), docs: 'https://mui.com/material-ui/getting-started/', theming: 'https://mui.com/material-ui/customization/theming/' },
+  { id: 'angular-material', name: 'Angular Material', match: (deps) => hasDep(deps, /^@angular\/material$/), docs: 'https://material.angular.io/components/categories', theming: 'https://material.angular.io/guide/theming' },
+  { id: 'chakra-ui', name: 'Chakra UI', match: (deps) => hasDep(deps, /^@chakra-ui\/react$/), docs: 'https://chakra-ui.com/docs/get-started/installation', theming: 'https://chakra-ui.com/docs/theming/overview' },
+  { id: 'mantine', name: 'Mantine', match: (deps) => hasDep(deps, /^@mantine\/core$/), docs: 'https://mantine.dev/getting-started/', theming: 'https://mantine.dev/theming/theme-object/' },
+  { id: 'antd', name: 'Ant Design', match: (deps) => hasDep(deps, /^antd$/), docs: 'https://ant.design/components/overview/', theming: 'https://ant.design/docs/react/customize-theme' },
+  { id: 'headlessui', name: 'Headless UI', match: (deps) => hasDep(deps, /^@headlessui\//), docs: 'https://headlessui.com/' },
+  { id: 'daisyui', name: 'daisyUI', match: (deps) => hasDep(deps, /^daisyui$/), docs: 'https://daisyui.com/components/', theming: 'https://daisyui.com/docs/themes/' },
+  { id: 'vuetify', name: 'Vuetify', match: (deps) => hasDep(deps, /^vuetify$/), docs: 'https://vuetifyjs.com/en/components/all/', theming: 'https://vuetifyjs.com/en/features/theme/' },
+  { id: 'polaris', name: 'Shopify Polaris', match: (deps) => hasDep(deps, /^@shopify\/polaris$/), docs: 'https://polaris.shopify.com/components', theming: 'https://polaris.shopify.com/tokens/color' },
+  { id: 'carbon', name: 'IBM Carbon Design System', match: (deps) => hasDep(deps, /^@carbon\/react$|^@carbon\/styles$/), docs: 'https://carbondesignsystem.com/components/overview/', theming: 'https://carbondesignsystem.com/elements/color/tokens/' },
+  { id: 'fluentui', name: 'Microsoft Fluent UI', match: (deps) => hasDep(deps, /^@fluentui\/react/), docs: 'https://react.fluentui.dev/', theming: 'https://fluent2.microsoft.design/design-tokens' },
+  { id: 'prime', name: 'PrimeReact / PrimeNG / PrimeVue', match: (deps) => hasDep(deps, /^prime(react|ng|vue)$/), docs: 'https://primefaces.org/' },
+  { id: 'ark-ui', name: 'Ark UI', match: (deps) => hasDep(deps, /^@ark-ui\//), docs: 'https://ark-ui.com/docs/overview/introduction' },
+  { id: 'bootstrap', name: 'Bootstrap', match: (deps) => hasDep(deps, /^bootstrap$|^react-bootstrap$/), docs: 'https://getbootstrap.com/docs/' },
+  { id: 'ionic', name: 'Ionic Framework', match: (deps) => hasDep(deps, /^@ionic\//), docs: 'https://ionicframework.com/docs/components', theming: 'https://ionicframework.com/docs/theming/basics' },
+]
+
+function hasDep(deps, re) {
+  return Object.keys(deps).some((k) => re.test(k))
+}
+
+export function detectDesignStack(projectDir = '.') {
+  const root = resolve(projectDir)
+  let pkg = {}
+  try { pkg = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8')) } catch {}
+  const deps = { ...(pkg.dependencies ?? {}), ...(pkg.devDependencies ?? {}), ...(pkg.peerDependencies ?? {}) }
+  const libraries = LIBRARY_DOCS
+    .filter((lib) => lib.match(deps, root))
+    .map(({ id, name, docs, theming, components }) => ({
+      id,
+      name,
+      docs,
+      ...(theming ? { theming } : {}),
+      ...(components ? { components } : {}),
+    }))
+  const hasComponentsJson = existsSync(join(root, 'components.json'))
+  const hasTokensFile = ['tokens.json', 'design-tokens.json', 'src/styles/tokens.css', 'tailwind.config.js', 'tailwind.config.ts', 'tailwind.config.mjs']
+    .filter((f) => existsSync(join(root, f)))
+  return { root, libraries, hasComponentsJson, tokenFiles: hasTokensFile }
+}
+
+// Explicit fallback presets only — normal research discovers fresh exemplars for the user's domain via web search.
+const PRESETS = {
+  inspector: [
+    { slug: 'linear', name: 'Linear — Workspace & Issue UI', url: 'https://linear.app', for: ['sidecar', 'inspector', 'triage'] },
+    { slug: 'vercel-geist', name: 'Vercel Geist Design System', url: 'https://vercel.com/geist/introduction', for: ['sidecar', 'tokens', 'components'] },
+    { slug: 'raycast', name: 'Raycast — Command & Utility UI', url: 'https://www.raycast.com', for: ['sidecar', 'dock', 'cmdk'] },
+  ],
+  settings: [
+    { slug: 'linear-features', name: 'Linear — Product UI', url: 'https://linear.app/features', for: ['settings', 'forms'] },
+    { slug: 'vercel-geist', name: 'Vercel Geist Design System', url: 'https://vercel.com/geist/introduction', for: ['settings', 'tokens'] },
+    { slug: 'stripe-docs', name: 'Stripe Documentation', url: 'https://docs.stripe.com', for: ['settings', 'navigation'] },
+  ],
+  dashboard: [
+    { slug: 'vercel-geist', name: 'Vercel Geist Design System', url: 'https://vercel.com/geist/introduction', for: ['dashboard', 'data'] },
+    { slug: 'linear', name: 'Linear — Workspace', url: 'https://linear.app', for: ['dashboard', 'lists'] },
+    { slug: 'stripe', name: 'Stripe', url: 'https://stripe.com', for: ['dashboard', 'cards'] },
+  ],
+  forms: [
+    { slug: 'stripe', name: 'Stripe', url: 'https://stripe.com', for: ['forms', 'checkout'] },
+    { slug: 'vercel-geist', name: 'Vercel Geist Design System', url: 'https://vercel.com/geist/introduction', for: ['forms', 'inputs'] },
+    { slug: 'linear', name: 'Linear', url: 'https://linear.app', for: ['forms', 'editors'] },
+  ],
+  landing: [
+    { slug: 'linear', name: 'Linear', url: 'https://linear.app', for: ['landing', 'hero'] },
+    { slug: 'stripe', name: 'Stripe', url: 'https://stripe.com', for: ['landing', 'typography'] },
+    { slug: 'raycast', name: 'Raycast', url: 'https://www.raycast.com', for: ['landing', 'cta'] },
+  ],
+}
+
+const usage = `usage: research.mjs <url...> [--viewports 390x844,768x1024,1440x900] [--target ${Object.keys(TARGET_VIEWPORTS).join('|')}] [--slugs a,b] [--for screens] [--dir .loupe/references] [--port 9333] [--json out.json]
+       research.mjs --detect-stack [project-dir] [--json out.json]
+       research.mjs --preset <${Object.keys(PRESETS).join('|')}> [options]
+       research.mjs --list-presets`
+
+const isMain = process.argv[1] && resolve(process.argv[1]) === resolve(fileURLToPath(import.meta.url))
+if (isMain) {
+  const args = process.argv.slice(2)
+  if (!args.length || args.includes('--help')) {
+    console.log(usage)
+    process.exit(0)
+  }
+  if (args.includes('--list-presets')) {
+    for (const [k, list] of Object.entries(PRESETS)) {
+      console.log(`${k}: ${list.map((x) => `${x.slug} (${x.url})`).join(', ')}`)
+    }
+    process.exit(0)
+  }
+
+  const valueFlags = new Set(['--preset', '--slugs', '--for', '--dir', '--viewports', '--target', '--port', '--json'])
+  const opt = (flag, fallback) => {
+    const i = args.indexOf(flag)
+    return i >= 0 ? args[i + 1] : fallback
+  }
+  const jsonOut = opt('--json', '')
+
+  if (args.includes('--detect-stack')) {
+    const dirArg = args.find((a, i) => !a.startsWith('--') && !valueFlags.has(args[i - 1])) ?? '.'
+    const stack = detectDesignStack(dirArg)
+    if (jsonOut) {
+      const out = resolve(jsonOut)
+      mkdirSync(dirname(out), { recursive: true })
+      writeFileSync(out, JSON.stringify(stack, null, 2) + '\n')
+    }
+    if (!stack.libraries.length) {
+      console.log(`design stack (${stack.root}): custom CSS / no third-party UI library detected`)
+    } else {
+      console.log(`design stack (${stack.root}): ${stack.libraries.map((l) => l.name).join(', ')}`)
+      for (const lib of stack.libraries) {
+        console.log(`  - ${lib.name}: ${lib.docs}${lib.theming ? `  (theming: ${lib.theming})` : ''}${lib.components ? `  (components: ${lib.components})` : ''}`)
+      }
+    }
+    if (stack.tokenFiles.length) console.log(`  token/config files: ${stack.tokenFiles.join(', ')}`)
+    process.exit(0)
+  }
+
+  const readProfileViewports = () => {
+    try {
+      const p = JSON.parse(readFileSync(resolve('.claude/loupe.json'), 'utf8'))
+      const v = p?.viewports
+      if (!v) return null
+      if (Array.isArray(v.sizes) && v.sizes.length) {
+        const sizes = v.sizes.filter((x) => typeof x === 'string' && /^\d+x\d+$/.test(x))
+        if (sizes.length) return sizes
+      }
+      const list = [v.mobile, v.desktop].filter((x) => typeof x === 'string' && /^\d+x\d+$/.test(x))
+      return list.length ? list : null
+    } catch {
+      return null
+    }
+  }
+
+  const presetName = opt('--preset', '')
+  const outDir = resolve(opt('--dir', '.loupe/references'))
+  const targetName = opt('--target', '')
+  const vpArg = opt('--viewports', '')
+  const port = String(opt('--port', '9333'))
+  const forList = opt('--for', '').split(',').map((s) => s.trim()).filter(Boolean)
+  const slugOverrides = opt('--slugs', '').split(',').map((s) => s.trim()).filter(Boolean)
+
+  let viewports = []
+  if (vpArg) {
+    viewports = vpArg.split(',').map((s) => s.trim()).filter(Boolean)
+  } else if (targetName) {
+    if (!TARGET_VIEWPORTS[targetName]) {
+      console.error(`unknown --target "${targetName}" — use: ${Object.keys(TARGET_VIEWPORTS).join(', ')}`)
+      process.exit(2)
+    }
+    viewports = TARGET_VIEWPORTS[targetName]
+  } else {
+    // Default to full responsive coverage (phone + tablet + desktop) or the project profile's viewports.sizes
+    viewports = readProfileViewports() ?? TARGET_VIEWPORTS.responsive
+  }
+
+  if (!viewports.length || !viewports.every((v) => /^\d+x\d+$/.test(v))) {
+    console.error(`invalid viewport(s): ${viewports.join(', ')} — expected WxH (e.g. 390x844,768x1024,1440x900)`)
+    process.exit(2)
+  }
+
+  const positionalUrls = args.filter((a, i) => !a.startsWith('--') && !valueFlags.has(args[i - 1]))
+
+  const slugFromUrl = (raw) => {
+    try {
+      const u = new URL(raw)
+      const host = u.hostname.replace(/^www\./, '').split('.')[0]
+      const seg = u.pathname.split('/').filter(Boolean)[0]
+      return (seg ? `${host}-${seg}` : host).toLowerCase().replace(/[^a-z0-9-]+/g, '-').replace(/^-|-$/g, '') || 'ref'
+    } catch {
+      return 'ref'
+    }
+  }
+
+  let targets = []
+  if (presetName) {
+    if (!PRESETS[presetName]) {
+      console.error(`unknown preset "${presetName}" — available: ${Object.keys(PRESETS).join(', ')}`)
+      process.exit(2)
+    }
+    targets = PRESETS[presetName].map((t) => ({ ...t, for: forList.length ? forList : t.for }))
+  }
+  for (let i = 0; i < positionalUrls.length; i++) {
+    const url = positionalUrls[i]
+    if (!/^https?:\/\//i.test(url)) {
+      console.error(`not a valid http(s) URL: ${url}`)
+      process.exit(2)
+    }
+    const slug = slugOverrides[i] || slugFromUrl(url)
+    targets.push({ slug, name: slug, url, for: forList })
+  }
+  if (!targets.length) {
+    console.error(`provide one or more URLs (discovered for the user's domain) or --preset\n${usage}`)
+    process.exit(2)
+  }
+
+  const cdp = (...a) => execFileSync(process.execPath, [cdpScript, '--port', port, ...a], { encoding: 'utf8' })
+
+  const summarizeStyles = (file) => {
+    try {
+      const s = JSON.parse(readFileSync(file, 'utf8'))
+      const top = (arr, n = 5) => (Array.isArray(arr) ? arr.slice(0, n).map((x) => x.value) : [])
+      return {
+        background: top(s.background, 4),
+        text: top(s.color, 4),
+        border: top(s.border, 3),
+        fontSizes: top(s.fontSize, 6).map(Number).filter(Number.isFinite),
+        radii: top(s.borderRadius, 5).map(Number).filter(Number.isFinite),
+      }
+    } catch {
+      return {}
+    }
+  }
+
+  const detectedStack = detectDesignStack('.')
+  const results = []
+  try {
+    cdp('launch', 'about:blank', '--headless')
+    for (const t of targets) {
+      const dir = join(outDir, t.slug)
+      mkdirSync(dir, { recursive: true })
+      const stylesPath = join(dir, 'styles.json')
+      const refPath = join(dir, 'ref.json')
+      try {
+        cdp('nav', t.url)
+        try { cdp('wait', "document.readyState==='complete'", '8000') } catch {}
+        const shots = {}
+        const measuredByViewport = {}
+        for (const vp of viewports) {
+          const file = join(dir, `${vp}.png`)
+          cdp('shot', file, vp)
+          shots[vp] = file
+          const vpStyles = join(dir, `styles-${vp}.json`)
+          try {
+            cdp('styles', vpStyles, '--viewport', vp)
+            measuredByViewport[vp] = summarizeStyles(vpStyles)
+          } catch {}
+        }
+        // Keep desktop.png / mobile.png / styles.json aliases for report.mjs & gallery.mjs compatibility
+        const largest = [...viewports].sort((a, b) => parseInt(b, 10) - parseInt(a, 10))[0]
+        const smallest = [...viewports].sort((a, b) => parseInt(a, 10) - parseInt(b, 10))[0]
+        if (largest && shots[largest]) copyFileSync(shots[largest], join(dir, 'desktop.png'))
+        if (smallest && shots[smallest] && parseInt(smallest, 10) <= 500) copyFileSync(shots[smallest], join(dir, 'mobile.png'))
+        if (largest && existsSync(join(dir, `styles-${largest}.json`))) copyFileSync(join(dir, `styles-${largest}.json`), stylesPath)
+
+        const measured = measuredByViewport[largest] ?? Object.values(measuredByViewport)[0] ?? {}
+        const existing = existsSync(refPath) ? (() => { try { return JSON.parse(readFileSync(refPath, 'utf8')) } catch { return {} } })() : {}
+        const refDoc = {
+          name: existing.name || t.name,
+          source: t.url,
+          added: existing.added || new Date().toISOString().slice(0, 10),
+          viewports,
+          for: Array.isArray(existing.for) && existing.for.length ? existing.for : t.for,
+          borrow: Array.isArray(existing.borrow) ? existing.borrow : [],
+          avoid: Array.isArray(existing.avoid) ? existing.avoid : [],
+          measured,
+          measuredByViewport,
+        }
+        writeFileSync(refPath, JSON.stringify(refDoc, null, 2) + '\n')
+        results.push({ slug: t.slug, name: refDoc.name, url: t.url, ok: true, viewports, shots, styles: stylesPath, ref: refPath, measured })
+        console.log(`CAPTURED  ${t.slug}  ${t.url}  (${viewports.join(', ')})`)
+        for (const [vp, p] of Object.entries(shots)) console.log(`  ${vp}: ${p}`)
+        console.log(`  tokens:  bg=${(measured.background ?? []).join(',')} text=${(measured.text ?? []).join(',')}`)
+      } catch (e) {
+        results.push({ slug: t.slug, name: t.name, url: t.url, ok: false, error: String(e.message ?? e) })
+        console.error(`FAILED    ${t.slug}  ${t.url} — ${e.message}`)
+      }
+    }
+  } finally {
+    try { cdp('close') } catch {}
+  }
+
+  if (detectedStack.libraries.length) {
+    console.log(`DETECTED LIBRARIES: ${detectedStack.libraries.map((l) => `${l.name} (${l.docs})`).join(' · ')}`)
+  }
+
+  if (jsonOut) {
+    const out = resolve(jsonOut)
+    mkdirSync(dirname(out), { recursive: true })
+    writeFileSync(out, JSON.stringify({ capturedAt: new Date().toISOString(), viewports, detectedStack, results }, null, 2) + '\n')
+  }
+  process.exit(results.some((r) => r.ok) ? 0 : 1)
+}

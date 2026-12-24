@@ -2,6 +2,7 @@
 name: stage-fix
 description: Loupe stage 6 — Fix. Apply the approved findings and chosen direction to the code in the repo's own patterns, rebuild, re-capture and re-critique; stop as soon as a fresh capture shows no medium or high findings, loop again only while some remain (up to the cycle cap), with no new console errors or broken requests and the project's checks passing.
 user-invocable: false
+disable-slash-command: true
 ---
 
 # Fix
@@ -12,7 +13,7 @@ Contract: `${CLAUDE_PLUGIN_ROOT}/docs/pipeline.md` §6. Inputs: `findings.json` 
 
 **Fix mode** (one named defect, no Critique): first reproduce it on the Review screenshot, then write it to `findings.json` as `F1`, `approved`, with its rubric id, axis, selector and component — then the loop below.
 
-**User marks and verdicts.** At the start of every cycle re-read `<run>/feedback.json`: new verdicts change what's approved; new marks become approved findings (`source: "user"`, as in Elicit). Findings from the user's marks are fixed like any other and reported by their mark id too ("U1 → F12 fixed").
+**User marks and verdicts.** At the start of every cycle re-read `<run>/feedback.json` (`node "${CLAUDE_PLUGIN_ROOT}/scripts/feedback.mjs" read <run>`): new verdicts change what's approved; new marks become approved findings (`source: "user"`, as in Elicit); any new general `note` steers the cycle. After incorporating new feedback, run `node "${CLAUDE_PLUGIN_ROOT}/scripts/feedback.mjs" ack <run>` so the gallery / Antigravity side pane shows it was received. Findings from the user's marks are fixed like any other and reported by their mark id too ("U1 → F12 fixed").
 
 ## Loop — at least `cycles.min` (default 1), at most `cycles.max` (default 5)
 

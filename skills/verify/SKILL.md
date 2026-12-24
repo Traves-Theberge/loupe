@@ -1,7 +1,9 @@
 ---
 name: verify
-description: Check a web UI for regressions with Loupe — re-capture and compare with the last run — what got fixed, what is still open, what broke. Use after a change, or when asked whether something broke. Triggers — "did my change break anything", "compare with the last run", "check for regressions".
-argument-hint: "[screens — or blank for the last run's]"
+user-invocable: false
+disable-slash-command: true
+description: Verify UI changes for regressions — re-capture and compare with the last Loupe run (fixed, open, broken).
+argument-hint: "[screens — or blank to verify the last run]"
 ---
 
 Use the `loupe:look` skill in **verify** mode — the mode is decided, so skip classification — on:

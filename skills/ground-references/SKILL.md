@@ -2,6 +2,7 @@
 name: ground-references
 description: Loupe stage 1 — Ground references, part of Discover (also used by Onboard and /loupe:add-reference) — products, pages or images the user wants their UI to learn from ("make settings feel like Linear", a Figma export, a Dribbble shot, a competitor's checkout). Captures each reference at the same viewports, measures it, notes what to borrow and what to avoid, and keeps them in .loupe/references/ so critique and redesign can compare side by side.
 user-invocable: false
+disable-slash-command: true
 ---
 
 # References

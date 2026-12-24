@@ -1,0 +1,18 @@
+{
+  "command": "node",
+  "args": ["server.mjs"],
+  "restart_policy": "always",
+  "display_name": "Loupe",
+  "description": "Live visual QA gallery for Loupe: shows marked screenshots, per-size fit checks, findings, and interactive approve/deny/annotate feedback controls directly in Antigravity's side pane.",
+  "has_web_ui": true,
+  "ui_config": {
+    "display_name": "Loupe",
+    "views": [
+      {
+        "title": "Loupe",
+        "path": "/",
+        "entrypoint": "SIDECAR_UI_ENTRYPOINT_AUX_PANE"
+      }
+    ]
+  }
+}

@@ -1,0 +1,54 @@
+# CLAUDE.md — Loupe
+
+Loupe is a **dual-provider visual design & UI QA plugin** for **Claude Code** and **Google Antigravity** (Node 22+, zero npm dependencies).
+
+See [`AGENTS.md`](AGENTS.md) for the full repository layout and cross-provider rules, and [`docs/pipeline.md`](docs/pipeline.md) for the stage-by-stage file contract.
+
+---
+
+## 1. The 5-Step Public Slash Commands
+
+Only 5 numbered commands are surfaced in `/loupe:` (all other 22 skills have `user-invocable: false` + `disable-slash-command: true` and are invoked automatically by natural language):
+
+| Command | Step |
+| --- | --- |
+| `/loupe:1-setup` | Guided project brief, target screens, design system, profile |
+| `/loupe:2-research` | Detect project UI library docs (`research.mjs --detect-stack .`), search fresh award-winning apps online, capture all target screen sizes, write borrow/avoid + plan |
+| `/loupe:3-inspect` | Screenshots, 9-axis critique, WCAG 2.2 AA a11y, per-size fit/controls/health sweeps, numbered marks (read-only) |
+| `/loupe:4-improve` | Apply approved verdicts, `U1`..`Un` marks, or redesign directions in a screenshot-checked loop |
+| `/loupe:5-verify` | Re-capture after changes and diff against the last run (fixed, open, regressions) |
+
+---
+
+## 2. Complete Tool Matrix (`${CLAUDE_PLUGIN_ROOT}/scripts/`)
+
+Always call Loupe's built-in scripts rather than ad-hoc commands:
+
+| Stage | Script | Invocation |
+| --- | --- | --- |
+| Discover | `discover.mjs` | `node "${CLAUDE_PLUGIN_ROOT}/scripts/discover.mjs" . --json <run>/discover.json` |
+| Discover / Fix | `patterns.mjs` | `node "${CLAUDE_PLUGIN_ROOT}/scripts/patterns.mjs" <conventions\|examples> ...` |
+| Discover / Handoff | `owners.mjs` | `node "${CLAUDE_PLUGIN_ROOT}/scripts/owners.mjs" <files...> --repo . --json <run>/owners.json` |
+| Research / System | `research.mjs` | `node "${CLAUDE_PLUGIN_ROOT}/scripts/research.mjs" --detect-stack .` · `node "${CLAUDE_PLUGIN_ROOT}/scripts/research.mjs" <urls...> --viewports 390x844,768x1024,1440x900` |
+| Review / Fix | `cdp.mjs` | `node "${CLAUDE_PLUGIN_ROOT}/scripts/cdp.mjs" <launch\|pages\|nav\|reload\|wait\|viewport\|shot\|inventory\|click\|measure\|eval\|styles\|a11y\|mark\|close>` |
+| Review | `scroll.mjs` | `node "${CLAUDE_PLUGIN_ROOT}/scripts/scroll.mjs" <list\|capture> ...` |
+| Review / Explain | `components.mjs` | `node "${CLAUDE_PLUGIN_ROOT}/scripts/components.mjs" <map\|states\|usage> ...` |
+| Review / Fix | `health.mjs` | `node "${CLAUDE_PLUGIN_ROOT}/scripts/health.mjs" <run>/health-<id>.json --reload --seconds 6` |
+| Review | `fit.mjs` | `node "${CLAUDE_PLUGIN_ROOT}/scripts/fit.mjs" sweep <run> <screen-id>` |
+| Review | `controls.mjs` | `node "${CLAUDE_PLUGIN_ROOT}/scripts/controls.mjs" ...` |
+| Critique / Elicit / Fix | `validate.mjs` | `node "${CLAUDE_PLUGIN_ROOT}/scripts/validate.mjs" <run>/findings.json` |
+| Summary / Fix | `report.mjs` | `node "${CLAUDE_PLUGIN_ROOT}/scripts/report.mjs" <run>/findings.json` |
+| Summary / Gallery | `gallery.mjs` | `node "${CLAUDE_PLUGIN_ROOT}/scripts/gallery.mjs" .loupe` (opens `http://127.0.0.1:4477/` in Claude Code; routes to sidecar in Antigravity) |
+| Elicit / Fix | `feedback.mjs` | `node "${CLAUDE_PLUGIN_ROOT}/scripts/feedback.mjs" <read\|wait\|ack> <run>` |
+| Clean | `clean.mjs` | `node "${CLAUDE_PLUGIN_ROOT}/scripts/clean.mjs" .loupe --keep-gallery` |
+
+---
+
+## 3. Claude Code Specifics & Dual-Provider Maintenance
+
+- **Showing visuals in Claude Code:** Terminal chat cannot render images — always start `gallery.mjs .loupe` in the background (`http://127.0.0.1:4477/`), build `report.html`, and list absolute paths for marked PNGs per [`docs/summary-format.md`](docs/summary-format.md).
+- **Feedback loop:** Always run `feedback.mjs read <run>` at the start of Elicit and each Fix cycle, and `feedback.mjs ack <run>` after applying verdicts/marks/note so the gallery UI updates to **"applied by Loupe"**.
+- **Never break Antigravity when editing Loupe:**
+  - Keep root `plugin.json`, `rules/AGENTS.md`, and `sidecars/gallery/` in sync with `.claude-plugin/plugin.json`.
+  - Any hidden skill must set both `user-invocable: false` and `disable-slash-command: true`.
+  - Verify `node bench/feedback.mjs` passes **21/21** after any gallery/report/feedback change.

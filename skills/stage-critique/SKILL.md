@@ -2,6 +2,7 @@
 name: stage-critique
 description: Loupe stage 3 — Critique. Judge every captured screen, scroll position and component state on the nine axes (layout, typography, colour, responsive, intent, complexity, dead, system, a11y), including what is broken behind the UI; rate each finding, tie it to an element, its component and a concrete fix, cite the rubric; write and validate findings.json, then mark the findings on the screen while it is still in state.
 user-invocable: false
+disable-slash-command: true
 ---
 
 # Critique

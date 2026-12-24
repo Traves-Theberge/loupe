@@ -1,207 +1,143 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 840" width="1280" height="840" font-family="ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" role="img" aria-labelledby="t d">
-  <title id="t">Loupe's pipeline</title>
-  <desc id="d">Your request is classified into a mode and grounded in your design system, references and the rubric. Steps: 0 Onboard (first run only), 1 Discover, 2 Review and 3 Critique (done by the loupe:worker, which also marks the screenshots), 4 Summary, 5 Elicit (you approve or deny), 6 Fix (loops back to Review until clean), 7 Handoff, and Clean as a utility. A table shows which steps each mode runs.</desc>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 760" width="1280" height="760" font-family="ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" role="img" aria-labelledby="t d">
+  <title id="t">Loupe 0.13 — 5-Step Dual-Provider Workflow</title>
+  <desc id="d">Loupe's 5-step workflow for Google Antigravity and Claude Code: 1-setup, 2-research (multi-size references + UI library docs), 3-inspect (live screenshots, 9-axis critique, WCAG a11y, fit sweep, numbered marks), 4-improve (bidirectional sidecar/gallery feedback + screenshot-checked fix loop), and 5-verify (regression diff).</desc>
   <defs>
-    <linearGradient id="brand" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#22d3ee"/><stop offset="1" stop-color="#a78bfa"/></linearGradient>
-    <marker id="ah" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M1 1 L9 5 L1 9" fill="none" stroke="#5d6578" stroke-width="1.6"/></marker>
-    <marker id="aa" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M1 1 L9 5 L1 9" fill="none" stroke="#67d4e6" stroke-width="1.6"/></marker>
+    <marker id="ah" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M1 1 L9 5 L1 9" fill="none" stroke="#62666d" stroke-width="1.5"/></marker>
+    <marker id="ag" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M1 1 L9 5 L1 9" fill="none" stroke="#34d399" stroke-width="1.5"/></marker>
   </defs>
-  <rect width="1280" height="840" rx="24" fill="#0b0d12"/>
-  <rect x="0.5" y="0.5" width="1279" height="839" rx="23.5" fill="none" stroke="#1a1e28"/>
-  <g transform="translate(56 46)"><circle cx="14" cy="14" r="10" fill="none" stroke="url(#brand)" stroke-width="3.4"/><path d="M21.5 21.5 L30 30" stroke="url(#brand)" stroke-width="4" stroke-linecap="round"/></g>
-  <text x="100" y="69" font-size="22" fill="#e6e8ee" font-weight="600" letter-spacing="-0.3">Loupe</text>
-  <text x="176" y="69" font-size="14" fill="#8b93a7">look closely · critique honestly · fix only what you approve</text>
-  <rect x="56" y="116" width="236" height="104" rx="14" fill="#11141b" stroke="#262b37"/>
-  <text x="76" y="146" font-size="12" fill="#5d6578">Your request</text>
-  <text x="76" y="172" font-size="14" fill="#e6e8ee">“Make the settings page</text>
-  <text x="76" y="192" font-size="14" fill="#e6e8ee">clean and polished”</text>
-  <path d="M292 168 H316" stroke="#5d6578" stroke-width="1.5" marker-end="url(#ah)"/>
-  <rect x="322" y="116" width="318" height="104" rx="14" fill="#11141b" stroke="#262b37"/>
-  <text x="342" y="146" font-size="12" fill="#5d6578">Classified into a mode</text>
-  <rect x="342" y="164" width="78" height="22" rx="11" fill="none" stroke="#262b37"/>
-  <text x="381" y="179" font-size="11.5" fill="#8b93a7" text-anchor="middle">discover</text>
-  <rect x="426" y="164" width="57" height="22" rx="11" fill="none" stroke="#262b37"/>
-  <text x="454.5" y="179" font-size="11.5" fill="#8b93a7" text-anchor="middle">audit</text>
-  <rect x="489" y="164" width="64" height="22" rx="11" fill="none" stroke="#67d4e6"/>
-  <text x="521" y="179" font-size="11.5" fill="#67d4e6" font-weight="600" text-anchor="middle">polish</text>
-  <rect x="559" y="164" width="50" height="22" rx="11" fill="none" stroke="#262b37"/>
-  <text x="584" y="179" font-size="11.5" fill="#8b93a7" text-anchor="middle">a11y</text>
-  <rect x="342" y="194" width="78" height="22" rx="11" fill="none" stroke="#262b37"/>
-  <text x="381" y="209" font-size="11.5" fill="#8b93a7" text-anchor="middle">redesign</text>
-  <rect x="426" y="194" width="43" height="22" rx="11" fill="none" stroke="#262b37"/>
-  <text x="447.5" y="209" font-size="11.5" fill="#8b93a7" text-anchor="middle">fix</text>
-  <rect x="475" y="194" width="64" height="22" rx="11" fill="none" stroke="#262b37"/>
-  <text x="507" y="209" font-size="11.5" fill="#8b93a7" text-anchor="middle">verify</text>
-  <rect x="545" y="194" width="71" height="22" rx="11" fill="none" stroke="#262b37"/>
-  <text x="580.5" y="209" font-size="11.5" fill="#8b93a7" text-anchor="middle">handoff</text>
-  <rect x="664" y="116" width="286" height="104" rx="14" fill="#11141b" stroke="#262b37"/>
-  <text x="684" y="146" font-size="12" fill="#5d6578">Grounded in</text>
-  <text x="684" y="172" font-size="13" fill="#e6e8ee" font-weight="600">Your design system</text>
-  <text x="684" y="189" font-size="11.5" fill="#8b93a7">tokens · components</text>
-  <text x="830" y="172" font-size="13" fill="#e6e8ee" font-weight="600">References</text>
-  <text x="830" y="189" font-size="11.5" fill="#8b93a7">borrow · avoid</text>
-  <text x="684" y="209" font-size="11.5" fill="#5d6578">plus the rubric — every finding cites a check</text>
-  <rect x="974" y="116" width="250" height="104" rx="14" fill="#11141b" stroke="#262b37" stroke-dasharray="0"/>
-  <text x="994" y="146" font-size="12" fill="#5d6578">You decide</text>
-  <text x="994" y="170" font-size="13" fill="#e6e8ee">Approve F1–F4 · deny F7</text>
-  <text x="994" y="189" font-size="13" fill="#e6e8ee">Mark up a shot: “keep this row”</text>
-  <text x="994" y="209" font-size="11.5" fill="#8b93a7">in chat, or in the live gallery</text>
-  <rect x="56" y="300" width="120" height="150" rx="14" fill="#11141b" stroke="#262b37"/>
-  <text x="70" y="324" font-size="11" fill="#5d6578" font-family="ui-monospace, SFMono-Regular, Consolas, monospace">0</text>
-  <text x="70" y="350" font-size="15" fill="#e6e8ee" font-weight="600">Onboard</text>
-  <text x="70" y="376" font-size="11.5" fill="#8b93a7">first run only</text>
-  <text x="70" y="395" font-size="11.5" fill="#8b93a7">task, feel, refs</text>
-  <text x="70" y="414" font-size="11.5" fill="#8b93a7">system model</text>
-  <path d="M177 345 H185" stroke="#5d6578" stroke-width="1.5" marker-end="url(#ah)"/>
-  <rect x="187" y="300" width="120" height="150" rx="14" fill="#11141b" stroke="#262b37"/>
-  <text x="201" y="324" font-size="11" fill="#5d6578" font-family="ui-monospace, SFMono-Regular, Consolas, monospace">1</text>
-  <text x="201" y="350" font-size="15" fill="#e6e8ee" font-weight="600">Discover</text>
-  <text x="201" y="376" font-size="11.5" fill="#8b93a7">brief &amp; decisions</text>
-  <text x="201" y="395" font-size="11.5" fill="#8b93a7">routes &amp; states</text>
-  <text x="201" y="414" font-size="11.5" fill="#8b93a7">reach the live app</text>
-  <path d="M308 345 H316" stroke="#5d6578" stroke-width="1.5" marker-end="url(#ah)"/>
-  <rect x="318" y="300" width="120" height="150" rx="14" fill="#11141b" stroke="#262b37"/>
-  <text x="332" y="324" font-size="11" fill="#5d6578" font-family="ui-monospace, SFMono-Regular, Consolas, monospace">2</text>
-  <text x="332" y="350" font-size="15" fill="#e6e8ee" font-weight="600">Review</text>
-  <text x="332" y="376" font-size="11.5" fill="#8b93a7">1440 · 390 shots</text>
-  <text x="332" y="395" font-size="11.5" fill="#8b93a7">every state, scroll</text>
-  <text x="332" y="414" font-size="11.5" fill="#8b93a7">health · a11y · styles</text>
-  <path d="M439 345 H447" stroke="#5d6578" stroke-width="1.5" marker-end="url(#ah)"/>
-  <rect x="449" y="300" width="120" height="150" rx="14" fill="#11141b" stroke="#262b37"/>
-  <text x="463" y="324" font-size="11" fill="#5d6578" font-family="ui-monospace, SFMono-Regular, Consolas, monospace">3</text>
-  <text x="463" y="350" font-size="15" fill="#e6e8ee" font-weight="600">Critique</text>
-  <text x="463" y="376" font-size="11.5" fill="#8b93a7">nine axes, 9th: a11y</text>
-  <text x="463" y="395" font-size="11.5" fill="#8b93a7">rubric id per finding</text>
-  <text x="463" y="414" font-size="11.5" fill="#8b93a7">marks on the shots</text>
-  <path d="M570 345 H578" stroke="#5d6578" stroke-width="1.5" marker-end="url(#ah)"/>
-  <rect x="580" y="300" width="120" height="150" rx="14" fill="#11141b" stroke="#262b37"/>
-  <text x="594" y="324" font-size="11" fill="#5d6578" font-family="ui-monospace, SFMono-Regular, Consolas, monospace">4</text>
-  <text x="594" y="350" font-size="15" fill="#e6e8ee" font-weight="600">Summary</text>
-  <text x="594" y="376" font-size="11.5" fill="#8b93a7">report.html</text>
-  <text x="594" y="395" font-size="11.5" fill="#8b93a7">live gallery</text>
-  <text x="594" y="414" font-size="11.5" fill="#8b93a7">top findings in chat</text>
-  <path d="M701 345 H709" stroke="#5d6578" stroke-width="1.5" marker-end="url(#ah)"/>
-  <rect x="711" y="300" width="120" height="150" rx="14" fill="#11141b" stroke="#262b37"/>
-  <text x="725" y="324" font-size="11" fill="#5d6578" font-family="ui-monospace, SFMono-Regular, Consolas, monospace">5</text>
-  <text x="725" y="350" font-size="15" fill="#e6e8ee" font-weight="600">Elicit</text>
-  <text x="725" y="376" font-size="11.5" fill="#8b93a7">approve or deny</text>
-  <text x="725" y="395" font-size="11.5" fill="#8b93a7">which direction</text>
-  <text x="725" y="414" font-size="11.5" fill="#8b93a7">remembers rules</text>
-  <path d="M832 345 H840" stroke="#5d6578" stroke-width="1.5" marker-end="url(#ah)"/>
-  <rect x="842" y="300" width="120" height="150" rx="14" fill="#11141b" stroke="#262b37"/>
-  <text x="856" y="324" font-size="11" fill="#5d6578" font-family="ui-monospace, SFMono-Regular, Consolas, monospace">6</text>
-  <text x="856" y="350" font-size="15" fill="#e6e8ee" font-weight="600">Fix</text>
-  <text x="856" y="376" font-size="11.5" fill="#8b93a7">apply your choices</text>
-  <text x="856" y="395" font-size="11.5" fill="#8b93a7">re-capture, re-judge</text>
-  <text x="856" y="414" font-size="11.5" fill="#8b93a7">checks must pass</text>
-  <path d="M963 345 H971" stroke="#5d6578" stroke-width="1.5" marker-end="url(#ah)"/>
-  <rect x="973" y="300" width="120" height="150" rx="14" fill="#11141b" stroke="#262b37"/>
-  <text x="987" y="324" font-size="11" fill="#5d6578" font-family="ui-monospace, SFMono-Regular, Consolas, monospace">7</text>
-  <text x="987" y="350" font-size="15" fill="#e6e8ee" font-weight="600">Handoff</text>
-  <text x="987" y="376" font-size="11.5" fill="#8b93a7">owners of the files</text>
-  <text x="987" y="395" font-size="11.5" fill="#8b93a7">handoff.md</text>
-  <text x="987" y="414" font-size="11.5" fill="#8b93a7">pointed questions</text>
-  <rect x="1104" y="300" width="120" height="150" rx="14" fill="none" stroke="#323847" stroke-dasharray="4 4"/>
-  <text x="1118" y="324" font-size="11" fill="#5d6578">utility</text>
-  <text x="1118" y="350" font-size="15" fill="#e6e8ee" font-weight="600">Clean</text>
-  <text x="1118" y="376" font-size="11.5" fill="#8b93a7">closes browsers</text>
-  <text x="1118" y="395" font-size="11.5" fill="#8b93a7">prunes old runs</text>
-  <text x="1118" y="414" font-size="11.5" fill="#8b93a7">any time</text>
-  <path d="M324 292 V284 H563 V292" fill="none" stroke="#5d6578" stroke-width="1.2"/>
-  <text x="324" y="276" font-size="11.5" fill="#8b93a7">loupe:worker — captures, judges, marks</text>
-  <path d="M380 220 C380 254, 116 254, 116 296" fill="none" stroke="#5d6578" stroke-width="1.5" marker-end="url(#ah)"/>
-  <path d="M720 220 C720 250, 557 242, 557 296" fill="none" stroke="#5d6578" stroke-width="1.5" stroke-dasharray="4 4" marker-end="url(#ah)"/>
-  <path d="M771 296 C771 250, 1040 260, 1040 224" fill="none" stroke="#5d6578" stroke-width="1.5" marker-end="url(#ah)"/>
-  <path d="M1150 224 C1150 266, 801 256, 801 296" fill="none" stroke="#67d4e6" stroke-width="1.5" stroke-dasharray="4 4" marker-end="url(#aa)"/>
-  <text x="1100" y="270" font-size="11.5" fill="#67d4e6">your answers</text>
-  <path d="M902 452 V474 Q902 484, 892 484 H388 Q378 484, 378 474 V456" fill="none" stroke="#67d4e6" stroke-width="1.5" stroke-dasharray="4 4" marker-end="url(#aa)"/>
-  <rect x="548" y="472" width="184" height="24" rx="12" fill="#0b0d12" stroke="#1f3a40"/>
-  <text x="640" y="488" font-size="11.5" fill="#67d4e6" text-anchor="middle">loop 1–5 cycles until clean</text>
-  <line x1="56" y1="532" x2="1224" y2="532" stroke="#262b37"/>
-  <text x="56" y="560" font-size="13" fill="#e6e8ee" font-weight="600">Which steps each mode runs</text>
-  <text x="300" y="560" font-size="11" fill="#5d6578" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Consolas, monospace">0</text>
-  <text x="300" y="578" font-size="11.5" fill="#8b93a7" text-anchor="middle">Onboard</text>
-  <text x="392" y="560" font-size="11" fill="#5d6578" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Consolas, monospace">1</text>
-  <text x="392" y="578" font-size="11.5" fill="#8b93a7" text-anchor="middle">Discover</text>
-  <text x="484" y="560" font-size="11" fill="#5d6578" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Consolas, monospace">2</text>
-  <text x="484" y="578" font-size="11.5" fill="#8b93a7" text-anchor="middle">Review</text>
-  <text x="576" y="560" font-size="11" fill="#5d6578" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Consolas, monospace">3</text>
-  <text x="576" y="578" font-size="11.5" fill="#8b93a7" text-anchor="middle">Critique</text>
-  <text x="668" y="560" font-size="11" fill="#5d6578" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Consolas, monospace">4</text>
-  <text x="668" y="578" font-size="11.5" fill="#8b93a7" text-anchor="middle">Summary</text>
-  <text x="760" y="560" font-size="11" fill="#5d6578" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Consolas, monospace">5</text>
-  <text x="760" y="578" font-size="11.5" fill="#8b93a7" text-anchor="middle">Elicit</text>
-  <text x="852" y="560" font-size="11" fill="#5d6578" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Consolas, monospace">6</text>
-  <text x="852" y="578" font-size="11.5" fill="#8b93a7" text-anchor="middle">Fix</text>
-  <text x="944" y="560" font-size="11" fill="#5d6578" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Consolas, monospace">7</text>
-  <text x="944" y="578" font-size="11.5" fill="#8b93a7" text-anchor="middle">Handoff</text>
-  <text x="1224" y="578" font-size="11.5" fill="#5d6578" text-anchor="end">order</text>
-  <text x="56" y="614" font-size="12.5" fill="#e6e8ee">discover</text>
-  <line x1="270" y1="610" x2="974" y2="610" stroke="#1a1e28"/>
-  <circle cx="300" cy="610" r="4.5" fill="#0b0d12" stroke="#5d6578" stroke-dasharray="2 2"/>
-  <circle cx="392" cy="610" r="5" fill="#c9ced8"/>
-  <circle cx="484" cy="610" r="2.5" fill="#2a303d"/>
-  <circle cx="576" cy="610" r="2.5" fill="#2a303d"/>
-  <circle cx="668" cy="610" r="5" fill="#c9ced8"/>
-  <circle cx="760" cy="610" r="2.5" fill="#2a303d"/>
-  <circle cx="852" cy="610" r="2.5" fill="#2a303d"/>
-  <circle cx="944" cy="610" r="2.5" fill="#2a303d"/>
-  <text x="1224" y="614" font-size="11.5" fill="#8b93a7" text-anchor="end" font-family="ui-monospace, SFMono-Regular, Consolas, monospace">1 → 4</text>
-  <text x="56" y="644" font-size="12.5" fill="#e6e8ee">audit · a11y</text>
-  <line x1="270" y1="640" x2="974" y2="640" stroke="#1a1e28"/>
-  <circle cx="300" cy="640" r="4.5" fill="#0b0d12" stroke="#5d6578" stroke-dasharray="2 2"/>
-  <circle cx="392" cy="640" r="5" fill="#c9ced8"/>
-  <circle cx="484" cy="640" r="5" fill="#c9ced8"/>
-  <circle cx="576" cy="640" r="5" fill="#c9ced8"/>
-  <circle cx="668" cy="640" r="5" fill="#c9ced8"/>
-  <circle cx="760" cy="640" r="5" fill="#c9ced8"/>
-  <circle cx="852" cy="640" r="2.5" fill="#2a303d"/>
-  <circle cx="944" cy="640" r="2.5" fill="#2a303d"/>
-  <text x="1224" y="644" font-size="11.5" fill="#8b93a7" text-anchor="end" font-family="ui-monospace, SFMono-Regular, Consolas, monospace">1 → 5</text>
-  <text x="56" y="674" font-size="12.5" fill="#e6e8ee">polish · redesign</text>
-  <line x1="270" y1="670" x2="974" y2="670" stroke="#1a1e28"/>
-  <circle cx="300" cy="670" r="4.5" fill="#0b0d12" stroke="#5d6578" stroke-dasharray="2 2"/>
-  <circle cx="392" cy="670" r="5" fill="#c9ced8"/>
-  <circle cx="484" cy="670" r="5" fill="#c9ced8"/>
-  <circle cx="576" cy="670" r="5" fill="#c9ced8"/>
-  <circle cx="668" cy="670" r="5" fill="#c9ced8"/>
-  <circle cx="760" cy="670" r="5" fill="#c9ced8"/>
-  <circle cx="852" cy="670" r="5" fill="#c9ced8"/>
-  <circle cx="944" cy="670" r="5" fill="#c9ced8"/>
-  <text x="1224" y="674" font-size="11.5" fill="#8b93a7" text-anchor="end" font-family="ui-monospace, SFMono-Regular, Consolas, monospace">1 → 7</text>
-  <text x="56" y="704" font-size="12.5" fill="#e6e8ee">fix</text>
-  <line x1="270" y1="700" x2="974" y2="700" stroke="#1a1e28"/>
-  <circle cx="300" cy="700" r="4.5" fill="#0b0d12" stroke="#5d6578" stroke-dasharray="2 2"/>
-  <circle cx="392" cy="700" r="5" fill="#c9ced8"/>
-  <circle cx="484" cy="700" r="5" fill="#c9ced8"/>
-  <circle cx="576" cy="700" r="2.5" fill="#2a303d"/>
-  <circle cx="668" cy="700" r="2.5" fill="#2a303d"/>
-  <circle cx="760" cy="700" r="2.5" fill="#2a303d"/>
-  <circle cx="852" cy="700" r="5" fill="#67d4e6"/>
-  <circle cx="944" cy="700" r="5" fill="#c9ced8"/>
-  <text x="1224" y="704" font-size="11.5" fill="#8b93a7" text-anchor="end" font-family="ui-monospace, SFMono-Regular, Consolas, monospace">1 → 2 → 6 → 7</text>
-  <text x="56" y="734" font-size="12.5" fill="#e6e8ee">verify</text>
-  <line x1="270" y1="730" x2="974" y2="730" stroke="#1a1e28"/>
-  <circle cx="300" cy="730" r="4.5" fill="#0b0d12" stroke="#5d6578" stroke-dasharray="2 2"/>
-  <circle cx="392" cy="730" r="5" fill="#c9ced8"/>
-  <circle cx="484" cy="730" r="5" fill="#c9ced8"/>
-  <circle cx="576" cy="730" r="5" fill="#c9ced8"/>
-  <circle cx="668" cy="730" r="5" fill="#c9ced8"/>
-  <circle cx="760" cy="730" r="2.5" fill="#2a303d"/>
-  <circle cx="852" cy="730" r="2.5" fill="#2a303d"/>
-  <circle cx="944" cy="730" r="2.5" fill="#2a303d"/>
-  <text x="1224" y="734" font-size="11.5" fill="#8b93a7" text-anchor="end" font-family="ui-monospace, SFMono-Regular, Consolas, monospace">1 → 2 → 3 → 4</text>
-  <text x="56" y="764" font-size="12.5" fill="#e6e8ee">handoff</text>
-  <line x1="270" y1="760" x2="974" y2="760" stroke="#1a1e28"/>
-  <circle cx="300" cy="760" r="4.5" fill="#0b0d12" stroke="#5d6578" stroke-dasharray="2 2"/>
-  <circle cx="392" cy="760" r="2.5" fill="#2a303d"/>
-  <circle cx="484" cy="760" r="2.5" fill="#2a303d"/>
-  <circle cx="576" cy="760" r="2.5" fill="#2a303d"/>
-  <circle cx="668" cy="760" r="2.5" fill="#2a303d"/>
-  <circle cx="760" cy="760" r="2.5" fill="#2a303d"/>
-  <circle cx="852" cy="760" r="2.5" fill="#2a303d"/>
-  <circle cx="944" cy="760" r="5" fill="#c9ced8"/>
-  <text x="1224" y="764" font-size="11.5" fill="#8b93a7" text-anchor="end" font-family="ui-monospace, SFMono-Regular, Consolas, monospace">7</text>
-  <circle cx="62" cy="798" r="4.5" fill="#0b0d12" stroke="#5d6578" stroke-dasharray="2 2"/>
-  <text x="74" y="802" font-size="11.5" fill="#5d6578">Onboard runs once, on the first run in a project. Autonomous runs skip Elicit and fix every high and medium finding.</text>
+
+  <!-- Canvas & 1px architectural frame -->
+  <rect width="1280" height="760" fill="#0a0b0d"/>
+  <rect x="0.5" y="0.5" width="1279" height="759" fill="none" stroke="#22242a"/>
+
+  <!-- Subtle architectural grid lines -->
+  <line x1="0" y1="92" x2="1280" y2="92" stroke="#1c1e24"/>
+  <line x1="0" y1="224" x2="1280" y2="224" stroke="#1c1e24"/>
+  <line x1="0" y1="528" x2="1280" y2="528" stroke="#1c1e24"/>
+
+  <!-- Top Header Band -->
+  <g transform="translate(48 30)">
+    <circle cx="15" cy="15" r="11" fill="none" stroke="#ededef" stroke-width="2.6"/>
+    <circle cx="9" cy="9" r="1.8" fill="#34d399"/>
+    <path d="M23 23 L31 31" stroke="#ededef" stroke-width="3.2" stroke-linecap="round"/>
+  </g>
+  <text x="94" y="51" font-size="20" fill="#ededef" font-weight="600" letter-spacing="-0.4">Loupe</text>
+  <text x="164" y="51" font-size="13.5" fill="#8a8f98">5-step visual design &amp; UI QA workflow · Google Antigravity + Claude Code</text>
+
+  <!-- Provider pills top right -->
+  <rect x="936" y="31" width="166" height="28" rx="6" fill="#111215" stroke="#26282e"/>
+  <circle cx="952" cy="45" r="3.5" fill="#34d399"/>
+  <text x="964" y="49" font-size="12" fill="#ededef" font-weight="500">Antigravity Sidecar</text>
+  <rect x="1112" y="31" width="120" height="28" rx="6" fill="#111215" stroke="#26282e"/>
+  <text x="1172" y="49" font-size="12" fill="#9ca3af" text-anchor="middle" font-weight="500">Claude Code</text>
+
+  <!-- Grounding & Input Band -->
+  <text x="48" y="124" font-size="11" fill="#62666d" font-family="ui-monospace, SFMono-Regular, Consolas, monospace" letter-spacing="0.8">GROUNDING &amp; INPUTS</text>
+
+  <rect x="48" y="138" width="376" height="66" rx="8" fill="#111215" stroke="#26282e"/>
+  <text x="64" y="162" font-size="13" fill="#ededef" font-weight="600">Design System &amp; UI Library Docs</text>
+  <text x="64" y="184" font-size="12" fill="#8a8f98">Auto-detects 18 libraries (shadcn, MUI, Tailwind, Radix…) + tokens</text>
+
+  <rect x="452" y="138" width="376" height="66" rx="8" fill="#111215" stroke="#26282e"/>
+  <text x="468" y="162" font-size="13" fill="#ededef" font-weight="600">Award-Winning References (All Screen Sizes)</text>
+  <text x="468" y="184" font-size="12" fill="#8a8f98">Live captures at 390 · 768 · 1440 (or 420 sidebar) + borrow / avoid</text>
+
+  <rect x="856" y="138" width="376" height="66" rx="8" fill="#111215" stroke="#26282e"/>
+  <text x="872" y="162" font-size="13" fill="#ededef" font-weight="600">Rubric &amp; Standing Decisions</text>
+  <text x="872" y="184" font-size="12" fill="#8a8f98">9 axes (WCAG 2.2 AA, fit, controls, health) · remembers your rules</text>
+
+  <!-- 5-Step Public Workflow Band -->
+  <text x="48" y="256" font-size="11" fill="#62666d" font-family="ui-monospace, SFMono-Regular, Consolas, monospace" letter-spacing="0.8">THE 5 PUBLIC SLASH COMMANDS</text>
+
+  <!-- Step 1 -->
+  <rect x="48" y="274" width="218" height="196" rx="10" fill="#111215" stroke="#26282e"/>
+  <rect x="64" y="290" width="76" height="22" rx="5" fill="#18191d" stroke="#2a2d34"/>
+  <text x="102" y="305" font-size="11.5" fill="#ededef" font-family="ui-monospace, SFMono-Regular, Consolas, monospace" text-anchor="middle">1-setup</text>
+  <text x="64" y="338" font-size="16" fill="#ededef" font-weight="600">Setup</text>
+  <text x="64" y="364" font-size="12.5" fill="#8a8f98">· Guided project brief</text>
+  <text x="64" y="384" font-size="12.5" fill="#8a8f98">· Target screens &amp; sizes</text>
+  <text x="64" y="404" font-size="12.5" fill="#8a8f98">· Design-system model</text>
+  <text x="64" y="424" font-size="12.5" fill="#8a8f98">· Profile (.claude/loupe)</text>
+  <text x="64" y="454" font-size="11" fill="#62666d" font-family="ui-monospace, SFMono-Regular, Consolas, monospace">discover · ground-system</text>
+
+  <path d="M266 372 H286" stroke="#62666d" stroke-width="1.5" marker-end="url(#ah)"/>
+
+  <!-- Step 2 -->
+  <rect x="290" y="274" width="218" height="196" rx="10" fill="#111215" stroke="#26282e"/>
+  <rect x="306" y="290" width="96" height="22" rx="5" fill="#18191d" stroke="#2a2d34"/>
+  <text x="354" y="305" font-size="11.5" fill="#ededef" font-family="ui-monospace, SFMono-Regular, Consolas, monospace" text-anchor="middle">2-research</text>
+  <text x="306" y="338" font-size="16" fill="#ededef" font-weight="600">Research</text>
+  <text x="306" y="364" font-size="12.5" fill="#8a8f98">· Detect UI library docs</text>
+  <text x="306" y="384" font-size="12.5" fill="#8a8f98">· Fresh online exemplars</text>
+  <text x="306" y="404" font-size="12.5" fill="#8a8f98">· Capture all viewports</text>
+  <text x="306" y="424" font-size="12.5" fill="#8a8f98">· Borrow / Avoid + plan</text>
+  <text x="306" y="454" font-size="11" fill="#62666d" font-family="ui-monospace, SFMono-Regular, Consolas, monospace">research.mjs · styles</text>
+
+  <path d="M508 372 H528" stroke="#62666d" stroke-width="1.5" marker-end="url(#ah)"/>
+
+  <!-- Step 3 -->
+  <rect x="532" y="274" width="218" height="196" rx="10" fill="#111215" stroke="#3a3d46"/>
+  <rect x="548" y="290" width="90" height="22" rx="5" fill="#18191d" stroke="#3a3d46"/>
+  <text x="593" y="305" font-size="11.5" fill="#ededef" font-family="ui-monospace, SFMono-Regular, Consolas, monospace" text-anchor="middle">3-inspect</text>
+  <text x="548" y="338" font-size="16" fill="#ededef" font-weight="600">Inspect</text>
+  <text x="548" y="364" font-size="12.5" fill="#8a8f98">· Live desktop &amp; mobile</text>
+  <text x="548" y="384" font-size="12.5" fill="#8a8f98">· Fit, controls &amp; health</text>
+  <text x="548" y="404" font-size="12.5" fill="#8a8f98">· WCAG 2.2 AA a11y</text>
+  <text x="548" y="424" font-size="12.5" fill="#8a8f98">· Numbered marks (F1…)</text>
+  <text x="548" y="454" font-size="11" fill="#62666d" font-family="ui-monospace, SFMono-Regular, Consolas, monospace">cdp · fit · health · mark</text>
+
+  <path d="M750 372 H770" stroke="#34d399" stroke-width="1.5" marker-end="url(#ag)"/>
+
+  <!-- Step 4 -->
+  <rect x="774" y="274" width="218" height="196" rx="10" fill="#111215" stroke="#34d399" stroke-opacity="0.55"/>
+  <rect x="790" y="290" width="90" height="22" rx="5" fill="#13221c" stroke="#34d399" stroke-opacity="0.5"/>
+  <text x="835" y="305" font-size="11.5" fill="#34d399" font-family="ui-monospace, SFMono-Regular, Consolas, monospace" text-anchor="middle">4-improve</text>
+  <text x="790" y="338" font-size="16" fill="#ededef" font-weight="600">Improve</text>
+  <text x="790" y="364" font-size="12.5" fill="#c8c8d0">· Read verdicts &amp; U1 marks</text>
+  <text x="790" y="384" font-size="12.5" fill="#c8c8d0">· Mirror house patterns</text>
+  <text x="790" y="404" font-size="12.5" fill="#c8c8d0">· Re-capture &amp; re-critique</text>
+  <text x="790" y="424" font-size="12.5" fill="#c8c8d0">· Loop until clean (1–5×)</text>
+  <text x="790" y="454" font-size="11" fill="#34d399" font-family="ui-monospace, SFMono-Regular, Consolas, monospace">feedback · patterns · fix</text>
+
+  <path d="M992 372 H1012" stroke="#62666d" stroke-width="1.5" marker-end="url(#ah)"/>
+
+  <!-- Step 5 -->
+  <rect x="1016" y="274" width="216" height="196" rx="10" fill="#111215" stroke="#26282e"/>
+  <rect x="1032" y="290" width="82" height="22" rx="5" fill="#18191d" stroke="#2a2d34"/>
+  <text x="1073" y="305" font-size="11.5" fill="#ededef" font-family="ui-monospace, SFMono-Regular, Consolas, monospace" text-anchor="middle">5-verify</text>
+  <text x="1032" y="338" font-size="16" fill="#ededef" font-weight="600">Verify</text>
+  <text x="1032" y="364" font-size="12.5" fill="#8a8f98">· Re-capture all screens</text>
+  <text x="1032" y="384" font-size="12.5" fill="#8a8f98">· Diff against last run</text>
+  <text x="1032" y="404" font-size="12.5" fill="#8a8f98">· Fixed / open / broken</text>
+  <text x="1032" y="424" font-size="12.5" fill="#8a8f98">· Before → After wipe</text>
+  <text x="1032" y="454" font-size="11" fill="#62666d" font-family="ui-monospace, SFMono-Regular, Consolas, monospace">report · validate · clean</text>
+
+  <!-- Screenshot-checked fix loop arc -->
+  <path d="M883 470 V498 H641 V474" fill="none" stroke="#34d399" stroke-opacity="0.7" stroke-width="1.4" stroke-dasharray="4 4" marker-end="url(#ag)"/>
+  <rect x="698" y="486" width="130" height="22" rx="11" fill="#0a0b0d" stroke="#26282e"/>
+  <text x="763" y="501" font-size="11" fill="#9ca3af" text-anchor="middle">verify on fresh shot</text>
+
+  <!-- Bottom Output & Feedback Band -->
+  <text x="48" y="560" font-size="11" fill="#62666d" font-family="ui-monospace, SFMono-Regular, Consolas, monospace" letter-spacing="0.8">INTERACTIVE SURFACES &amp; BIDIRECTIONAL FEEDBACK</text>
+
+  <rect x="48" y="576" width="376" height="140" rx="10" fill="#111215" stroke="#26282e"/>
+  <text x="68" y="604" font-size="14" fill="#ededef" font-weight="600">Antigravity Sidecar Pane</text>
+  <text x="68" y="628" font-size="12.5" fill="#8a8f98">Live Architectural Monochrome inspector</text>
+  <text x="68" y="648" font-size="12.5" fill="#8a8f98">Approve / Deny · Annotate (A) · ⌘K · Pin · Wipe</text>
+  <text x="68" y="672" font-size="12.5" fill="#34d399">Send feedback → wakes agent automatically</text>
+  <text x="68" y="698" font-size="11" fill="#62666d" font-family="ui-monospace, SFMono-Regular, Consolas, monospace">sidecar://loupe/gallery/</text>
+
+  <rect x="452" y="576" width="376" height="140" rx="10" fill="#111215" stroke="#26282e"/>
+  <text x="472" y="604" font-size="14" fill="#ededef" font-weight="600">Embedded Chat Reports</text>
+  <text x="472" y="628" font-size="12.5" fill="#8a8f98">Marked screenshots &amp; reference PNGs inline</text>
+  <text x="472" y="648" font-size="12.5" fill="#8a8f98">Structured severity tables + concrete fixes</text>
+  <text x="472" y="672" font-size="12.5" fill="#c8c8d0">Before → After visual proof in chat &amp; artifacts</text>
+  <text x="472" y="698" font-size="11" fill="#62666d" font-family="ui-monospace, SFMono-Regular, Consolas, monospace">Antigravity native Markdown + carousels</text>
+
+  <rect x="856" y="576" width="376" height="140" rx="10" fill="#111215" stroke="#26282e"/>
+  <text x="876" y="604" font-size="14" fill="#ededef" font-weight="600">Browser Gallery &amp; Standalone Report</text>
+  <text x="876" y="628" font-size="12.5" fill="#8a8f98">Live local gallery for Claude Code &amp; CLI</text>
+  <text x="876" y="648" font-size="12.5" fill="#8a8f98">Self-contained report.html with Fits grid</text>
+  <text x="876" y="672" font-size="12.5" fill="#c8c8d0">Zero npm dependencies · Node 22+ · CDP</text>
+  <text x="876" y="698" font-size="11" fill="#62666d" font-family="ui-monospace, SFMono-Regular, Consolas, monospace">http://127.0.0.1:4477/ · report.html</text>
 </svg>

@@ -1,13 +1,14 @@
 #!/usr/bin/env node
-// Loupe — a live gallery of the current run, in the user's browser.
+// Loupe — a live gallery of the current run, in the user's browser or Antigravity side pane.
 //
-//   node scripts/gallery.mjs [.loupe] [--port 4477] [--no-open]
+//   node scripts/gallery.mjs [.loupe] [--port 4477] [--no-open] [--standalone]
 //
 // Why it exists: the agent can read its screenshots, but in a terminal the
 // user cannot see them — Claude Code draws text, not images. So Loupe shows
-// its work where images do render: a browser tab, opened once per session,
-// that follows the run — and where the user can answer it: approve or deny
-// findings, and draw their own marks on the screenshots.
+// its work where images do render: a browser tab (or Antigravity's native
+// sidecar pane when running inside Antigravity) that follows the run — and
+// where the user can answer it: approve or deny findings, and draw their own
+// marks on the screenshots.
 //
 //   /                        the newest run's report (marked shots + findings), live
 //   /runs                    every run, newest first, with its per-size line (fit, controls, tooltips)
@@ -18,146 +19,32 @@
 //   /refs                    references (images, borrow / avoid)
 //   /refs/<slug>/...         reference files
 //   /__version               changes whenever anything in .loupe changes (pages poll it)
+//   /__status                sidecar status (root, port, pid, recent projects)
+//   POST /__root             (sidecar mode) switch the active .loupe root
 //
-// Run it in the background; it prints its URL and stays up. If a gallery is
-// already running on the port it says so, opens it again (unless --no-open)
-// and exits 0, so calling it again is safe. Serves only .loupe, only on
-// 127.0.0.1. LOUPE_GALLERY_PORT sets the default port.
+// Run it in the background; it prints its URL and stays up. If an Antigravity
+// Loupe sidecar is running (and neither --port nor --standalone was passed),
+// it points the sidecar at this workspace's .loupe and exits 0. If a standalone
+// gallery is already running on the port it says so, opens it again (unless
+// --no-open) and exits 0, so calling it again is safe. Serves only .loupe,
+// only on 127.0.0.1. LOUPE_GALLERY_PORT sets the default port.
 import { createServer } from 'node:http'
 import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, statSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { extname, isAbsolute, join, normalize, relative, resolve, sep } from 'node:path'
+import { basename, dirname, extname, isAbsolute, join, normalize, relative, resolve, sep } from 'node:path'
+import { fileURLToPath } from 'node:url'
 import { esc, fitsOf, openInBrowser, pngSize, progress, renderReport, shell, stepper } from './report.mjs'
-
-const args = process.argv.slice(2)
-const usage = 'usage: gallery.mjs [.loupe] [--port 4477] [--no-open]'
-if (args.includes('--help')) {
-  console.log(usage)
-  process.exit(0)
-}
-const unknown = args.filter((a) => a.startsWith('--') && !['--port', '--no-open'].includes(a))
-if (unknown.length) {
-  console.error(`unknown option ${unknown[0]}\n${usage}`)
-  process.exit(2)
-}
-const flag = (n, d) => {
-  const i = args.indexOf(`--${n}`)
-  return i >= 0 ? args[i + 1] : d
-}
-const root = resolve(args.find((a) => !a.startsWith('--') && args[args.indexOf(a) - 1] !== '--port') ?? '.loupe')
-const port = Number(flag('port', process.env.LOUPE_GALLERY_PORT ?? 4477))
-const shouldOpen = !args.includes('--no-open')
-const url = `http://127.0.0.1:${port}/`
 
 const TYPES = { '.html': 'text/html; charset=utf-8', '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.webp': 'image/webp', '.svg': 'image/svg+xml', '.json': 'application/json', '.md': 'text/plain; charset=utf-8', '.css': 'text/css' }
 const MAX_BODY = 256 * 1024
+const KINDS = ['issue', 'idea', 'keep']
+const DECISIONS = ['approve', 'deny']
 
-const runsDir = join(root, 'runs')
-const runs = () =>
-  existsSync(runsDir)
-    ? readdirSync(runsDir, { withFileTypes: true })
-        .filter((d) => d.isDirectory())
-        .map((d) => d.name)
-        .sort()
-        .reverse()
-    : []
+export const loupeTmpDir = join(tmpdir(), 'loupe')
+export const sidecarInfoFile = join(loupeTmpDir, 'sidecar.json')
+
 const readJson = (p) => {
   try { return JSON.parse(readFileSync(p, 'utf8')) } catch { return null }
-}
-
-/** Newest modification time anywhere under .loupe — cheap enough at this size. The user's own feedback doesn't count: saving it must not reload the page they are working in. */
-const version = () => {
-  let newest = 0
-  const walk = (dir, depth) => {
-    if (depth > 4 || !existsSync(dir)) return
-    for (const e of readdirSync(dir, { withFileTypes: true })) {
-      const p = join(dir, e.name)
-      if (e.isDirectory()) walk(p, depth + 1)
-      else if (!/^feedback\.json(\.\d+\.tmp)?$/.test(e.name)) newest = Math.max(newest, statSync(p).mtimeMs)
-    }
-  }
-  walk(root, 0)
-  return String(Math.round(newest))
-}
-
-const NAV = '<a href="/">Latest</a><a href="/runs">Runs</a><a href="/refs">References</a>'
-const page = (title, body, crumb = '') => shell(title, body, { live: true, crumb, nav: NAV })
-
-/** References as cards — what onboarding shows before any run exists. */
-const refsHtml = () => {
-  const dir = join(root, 'references')
-  if (!existsSync(dir)) return ''
-  const cards = readdirSync(dir, { withFileTypes: true })
-    .filter((d) => d.isDirectory())
-    .map((d) => {
-      const base = join(dir, d.name)
-      const ref = readJson(join(base, 'ref.json')) ?? {}
-      const img = readdirSync(base).find((f) => /^desktop\.(png|jpe?g|webp)$/.test(f)) ?? readdirSync(base).find((f) => /\.(png|jpe?g|webp)$/.test(f))
-      const size = img ? pngSize(join(base, img)) : null
-      const list = (xs, label) => (Array.isArray(xs) && xs.length ? `<p>${label}</p><ul>${xs.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>` : '')
-      const src = img ? `/refs/${encodeURIComponent(d.name)}/${encodeURIComponent(img)}` : ''
-      return `<section><header style="margin-bottom:16px"><h2>${esc(ref.name ?? d.name)}</h2>${ref.source ? `<p class="lede" style="font-size:13px">${esc(ref.source)}</p>` : ''}</header>
-<div class="ref" data-set><div class="row">${img ? `<figure${size ? ` style="max-width:${size.w}px"` : ''}><a class="shot" href="${src}" target="_blank" rel="noopener"><img src="${src}" alt="${esc(ref.name ?? d.name)}" loading="lazy"${size ? ` width="${size.w}" height="${size.h}"` : ''}></a></figure>` : '<p class="empty">No image.</p>'}</div><div>${list(ref.borrow, 'Borrow')}${list(ref.avoid, 'Avoid')}</div></div></section>`
-    })
-  return cards.length ? `<div class="refs">${cards.join('')}</div>` : ''
-}
-
-const waiting = () =>
-  page('Loupe', `<header><h1>Waiting for the first run</h1><p class="lede">This page fills in on its own as screenshots and findings arrive — leave it open.</p></header>${stepper({}, null)}${refsHtml() ? `<section class="block"><h3>References</h3>${refsHtml()}</section>` : ''}`)
-
-const send = (res, code, type, body) => {
-  res.writeHead(code, { 'content-type': type, 'cache-control': 'no-store', 'x-content-type-options': 'nosniff' })
-  res.end(body)
-}
-
-/** A run id from a URL segment, only if it names an existing run folder. */
-const runId = (seg) => {
-  let id
-  try { id = decodeURIComponent(seg) } catch { return null }
-  return /^[\w.-]+$/.test(id) && !/^\.+$/.test(id) && existsSync(join(runsDir, id)) && statSync(join(runsDir, id)).isDirectory() ? id : null
-}
-
-const reportFor = (id) => {
-  const runDir = join(runsDir, id)
-  const file = join(runDir, 'findings.json')
-  if (!existsSync(file)) {
-    const run = readJson(join(runDir, 'run.json')) ?? {}
-    const shots = existsSync(join(runDir, 'shots')) ? readdirSync(join(runDir, 'shots')).filter((f) => /\.(png|jpe?g|webp)$/.test(f)).sort() : []
-    return page(`Loupe — ${id}`, `<header><h1>${esc(run.request ?? id)}</h1><p class="lede">${esc(run.mode ?? 'run')} · ${shots.length} screenshot${shots.length === 1 ? '' : 's'} so far — findings appear here once the critique is written.</p></header>
-${stepper(run, null)}
-${shots.length ? `<section class="block" data-set><h3>Captured</h3><div class="thumbs">${shots
-      .map((f) => {
-        const src = `/run/${encodeURIComponent(id)}/shots/${encodeURIComponent(f)}`
-        const size = pngSize(join(runDir, 'shots', f))
-        return `<figure><a class="shot" href="${src}" target="_blank" rel="noopener" data-cap="${esc(f)}"><img src="${src}" alt="${esc(f)}" loading="lazy"${size ? ` width="${size.w}" height="${size.h}"` : ''}></a><figcaption>${esc(f.replace(/\.png$/, ''))}</figcaption></figure>`
-      })
-      .join('')}</div></section>` : ''}`, `<span class="run">${esc(id)}</span>`)
-  }
-  // Rendered fresh on every request; files map to the URLs this server serves them on.
-  const refsDir = join(root, 'references')
-  const under = (base, abs) => { const r = relative(base, abs); return r && !r.startsWith('..') && !isAbsolute(r) ? r : null }
-  const url = (abs) => {
-    const inRun = under(runDir, abs)
-    if (inRun) return `/run/${encodeURIComponent(id)}/${inRun.split(sep).map(encodeURIComponent).join('/')}`
-    const inRefs = under(refsDir, abs)
-    return inRefs ? `/refs/${inRefs.split(sep).map(encodeURIComponent).join('/')}` : null
-  }
-  return renderReport(file, { out: join(runDir, 'report.html'), live: true, url, nav: NAV, feedback: `/run/${encodeURIComponent(id)}/feedback` })
-}
-
-const runsHtml = () => {
-  const list = runs()
-  if (!list.length) return '<p class="empty">No runs yet.</p>'
-  return `<ul class="runs">${list
-    .map((r) => {
-      const run = readJson(join(runsDir, r, 'run.json')) ?? {}
-      const data = readJson(join(runsDir, r, 'findings.json'))
-      const p = progress(run, data)
-      const sev = ['high', 'medium', 'low'].map((s) => [s, (data?.findings ?? []).filter((f) => f.severity === s).length])
-      const fits = fitsOf(join(runsDir, r), (data?.screens ?? []).map((s) => s.id))
-      return `<li><a href="/run/${encodeURIComponent(r)}/"><span class="t">${esc(run.request ?? data?.request ?? r)}</span><span class="m"><span class="mono">${esc(r)}</span> · ${esc(run.mode ?? data?.mode ?? 'run')} · ${esc(p.finished ? 'done' : p.now.label)}${fits.line ? ` · ${esc(fits.line)}` : ''}</span><span class="c">${data ? sev.map(([s, c]) => `${c} ${s}`).join(' · ') : 'capturing'}</span></a></li>`
-    })
-    .join('')}</ul>`
 }
 
 const safeJoin = (base, rel) => {
@@ -166,10 +53,6 @@ const safeJoin = (base, rel) => {
   return p.startsWith(base + sep) || p === base ? p : null
 }
 
-// ---------------------------------------------------------------- the user's feedback
-
-const KINDS = ['issue', 'idea', 'keep']
-const DECISIONS = ['approve', 'deny']
 const text = (v, max) => (typeof v === 'string' ? v.slice(0, max) : '')
 const iso = (v) => (typeof v === 'string' && !Number.isNaN(Date.parse(v)) ? new Date(v).toISOString() : new Date().toISOString())
 
@@ -202,17 +85,15 @@ function cleanFeedback(body, runDir) {
     if (!v || !DECISIONS.includes(v.decision)) throw new Error(`${id}: decision is approve or deny`)
     outVerdicts[id] = { decision: v.decision, note: text(v.note, 2000), at: iso(v.at) }
   }
-  return { updated: new Date().toISOString(), marks: outMarks, verdicts: outVerdicts }
-}
-
-/** Only the gallery's own pages may write: Host must be this server, and Origin (when sent) too. */
-const sameOrigin = (req) => {
-  const hosts = [`127.0.0.1:${port}`, `localhost:${port}`]
-  if (!hosts.includes(String(req.headers.host ?? ''))) return false
-  const origin = req.headers.origin
-  if (origin && !hosts.some((h) => origin === `http://${h}`)) return false
-  const site = req.headers['sec-fetch-site']
-  return !site || site === 'same-origin'
+  const note = text(body.note, 4000).trim()
+  const submitted = body.submitted === true
+  const submittedAt = submitted ? iso(body.submittedAt) : (typeof body.submittedAt === 'string' && !Number.isNaN(Date.parse(body.submittedAt)) ? new Date(body.submittedAt).toISOString() : null)
+  const appliedAt = typeof body.appliedAt === 'string' && !Number.isNaN(Date.parse(body.appliedAt)) ? new Date(body.appliedAt).toISOString() : null
+  const out = { updated: new Date().toISOString(), marks: outMarks, verdicts: outVerdicts }
+  if (note) out.note = note
+  if (submittedAt) out.submittedAt = submittedAt
+  if (appliedAt) out.appliedAt = appliedAt
+  return out
 }
 
 const readBody = (req) =>
@@ -227,80 +108,376 @@ const readBody = (req) =>
     req.on('error', fail)
   })
 
-async function feedback(req, res, id) {
-  const runDir = join(runsDir, id)
-  const file = join(runDir, 'feedback.json')
-  if (req.method === 'GET') return send(res, 200, TYPES['.json'], existsSync(file) ? readFileSync(file) : JSON.stringify({ updated: null, marks: [], verdicts: {} }))
-  if (req.method !== 'POST') return send(res, 405, 'text/plain', 'GET or POST')
-  if (!sameOrigin(req)) return send(res, 403, 'text/plain', 'only the gallery page itself can save feedback')
-  if (!/^application\/json\b/.test(String(req.headers['content-type'] ?? ''))) return send(res, 415, 'text/plain', 'send application/json')
-  if (Number(req.headers['content-length'] ?? 0) > MAX_BODY) return send(res, 413, 'text/plain', 'feedback is larger than 256 kB')
-  let doc
-  try {
-    doc = cleanFeedback(JSON.parse(await readBody(req)), runDir)
-  } catch (e) {
-    return send(res, e.status ?? 400, 'text/plain', String(e.message ?? e))
-  }
-  const tmp = `${file}.${process.pid}.tmp`
-  writeFileSync(tmp, JSON.stringify(doc, null, 2))
-  renameSync(tmp, file)
-  send(res, 200, TYPES['.json'], JSON.stringify({ ok: true, marks: doc.marks.length, verdicts: Object.keys(doc.verdicts).length, updated: doc.updated }))
+const send = (res, code, type, body) => {
+  res.writeHead(code, { 'content-type': type, 'cache-control': 'no-store', 'x-content-type-options': 'nosniff' })
+  res.end(body)
 }
 
-// ---------------------------------------------------------------- routes
+const projectName = (rootPath) => {
+  if (!rootPath) return ''
+  const b = basename(rootPath)
+  return b === '.loupe' ? basename(dirname(rootPath)) || rootPath : b
+}
 
-const server = createServer(async (req, res) => {
-  let path
-  try { path = new URL(req.url, url).pathname } catch { return send(res, 400, 'text/plain', 'bad request') }
-  try {
-    let m = path.match(/^\/run\/([^/]+)\/feedback$/)
-    if (m) {
-      const id = runId(m[1])
-      return id ? await feedback(req, res, id) : send(res, 404, 'text/plain', 'no such run')
-    }
-    if (req.method !== 'GET' && req.method !== 'HEAD') return send(res, 405, 'text/plain', 'read-only')
-    if (path === '/__version') return send(res, 200, 'text/plain', version())
-    if (path === '/') {
-      const latest = runs()[0]
-      return send(res, 200, TYPES['.html'], latest ? reportFor(latest) : waiting())
-    }
-    if (path === '/refs' || path === '/refs/') return send(res, 200, TYPES['.html'], page('Loupe — references', `<header><h1>References</h1><p class="lede">What to borrow and what to avoid, from the sites and images you chose.</p></header><section class="block">${refsHtml() || '<p class="empty">No references yet. Add one with /loupe:add-reference &lt;url or image&gt;.</p>'}</section>`, 'references'))
-    if (path === '/runs' || path === '/runs/') return send(res, 200, TYPES['.html'], page('Loupe — runs', `<header><h1>Runs</h1><p class="lede">Newest first.</p></header><section class="block">${runsHtml()}</section>`, 'runs'))
-    m = path.match(/^\/run\/([^/]+)\/?$/)
-    if (m) {
-      const id = runId(m[1])
-      return id ? send(res, 200, TYPES['.html'], reportFor(id)) : send(res, 404, 'text/plain', 'no such run')
-    }
-    m = path.match(/^\/run\/([^/]+)\/(.+)$/) ?? path.match(/^\/(refs)\/(.+)$/)
-    if (m) {
-      const base = m[1] === 'refs' ? join(root, 'references') : runId(m[1]) && join(runsDir, runId(m[1]))
-      const file = base && safeJoin(base, m[2])
-      if (file && existsSync(file) && statSync(file).isFile()) return send(res, 200, TYPES[extname(file).toLowerCase()] ?? 'application/octet-stream', readFileSync(file))
-    }
-    send(res, 404, 'text/plain', 'not found')
-  } catch (err) {
-    send(res, 500, 'text/plain', String(err?.message ?? err))
+/**
+ * Create the Loupe gallery HTTP server.
+ * Used both by the standalone CLI and by the Antigravity sidecar extension.
+ */
+export function createGalleryServer({
+  root: initialRoot = null,
+  port = 4477,
+  sidecar = false,
+  getRoot = null,
+  setRoot = null,
+  getRecent = null,
+} = {}) {
+  let activeRoot = initialRoot ? resolve(initialRoot) : null
+  let generation = 0
+
+  const currentRoot = () => (getRoot ? getRoot() : activeRoot)
+  const updateRoot = (next) => {
+    const resolved = resolve(next)
+    if (setRoot) setRoot(resolved)
+    else activeRoot = resolved
+    generation += 1
+    return resolved
   }
-})
+  const recentRoots = () => (getRecent ? getRecent() : activeRoot ? [activeRoot] : [])
+  const currentPort = () => server.address()?.port ?? port
 
-server.on('error', async (err) => {
-  if (err.code === 'EADDRINUSE') {
+  const runsDir = () => {
+    const r = currentRoot()
+    return r ? join(r, 'runs') : null
+  }
+  const runs = () => {
+    const dir = runsDir()
+    return dir && existsSync(dir)
+      ? readdirSync(dir, { withFileTypes: true })
+          .filter((d) => d.isDirectory())
+          .map((d) => d.name)
+          .sort()
+          .reverse()
+      : []
+  }
+
+  /** Newest modification time anywhere under .loupe — cheap enough at this size. The user's own feedback doesn't count: saving it must not reload the page they are working in. */
+  const version = () => {
+    const r = currentRoot()
+    let newest = 0
+    const walk = (dir, depth) => {
+      if (!dir || depth > 4 || !existsSync(dir)) return
+      for (const e of readdirSync(dir, { withFileTypes: true })) {
+        const p = join(dir, e.name)
+        if (e.isDirectory()) walk(p, depth + 1)
+        else if (!/^feedback\.json(\.\d+\.tmp)?$/.test(e.name)) newest = Math.max(newest, statSync(p).mtimeMs)
+      }
+    }
+    walk(r, 0)
+    return sidecar ? `${generation}:${Math.round(newest)}` : String(Math.round(newest))
+  }
+
+  const navHtml = () => {
+    const base = sidecar
+      ? '<a href="/">Latest</a><a href="/runs">Runs</a><a href="/refs">Refs</a><a href="/projects">Projects</a>'
+      : '<a href="/">Latest</a><a href="/runs">Runs</a><a href="/refs">References</a>'
+    return base
+  }
+  const page = (title, body, crumb = '') => shell(title, body, { live: true, crumb, nav: navHtml(), sidecar })
+
+  /** References as cards — what onboarding shows before any run exists. */
+  const refsHtml = () => {
+    const r = currentRoot()
+    const dir = r ? join(r, 'references') : null
+    if (!dir || !existsSync(dir)) return ''
+    const cards = readdirSync(dir, { withFileTypes: true })
+      .filter((d) => d.isDirectory())
+      .map((d) => {
+        const base = join(dir, d.name)
+        const ref = readJson(join(base, 'ref.json')) ?? {}
+        const img = readdirSync(base).find((f) => /^desktop\.(png|jpe?g|webp)$/.test(f)) ?? readdirSync(base).find((f) => /\.(png|jpe?g|webp)$/.test(f))
+        const size = img ? pngSize(join(base, img)) : null
+        const list = (xs, label) => (Array.isArray(xs) && xs.length ? `<p>${label}</p><ul>${xs.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>` : '')
+        const src = img ? `/refs/${encodeURIComponent(d.name)}/${encodeURIComponent(img)}` : ''
+        return `<section><header style="margin-bottom:16px"><h2>${esc(ref.name ?? d.name)}</h2>${ref.source ? `<p class="lede" style="font-size:13px">${esc(ref.source)}</p>` : ''}</header>
+<div class="ref" data-set><div class="row">${img ? `<figure${size ? ` style="max-width:${size.w}px"` : ''}><a class="shot" href="${src}" target="_blank" rel="noopener"><img src="${src}" alt="${esc(ref.name ?? d.name)}" loading="lazy"${size ? ` width="${size.w}" height="${size.h}"` : ''}></a></figure>` : '<p class="empty">No image.</p>'}</div><div>${list(ref.borrow, 'Borrow')}${list(ref.avoid, 'Avoid')}</div></div></section>`
+      })
+    return cards.length ? `<div class="refs">${cards.join('')}</div>` : ''
+  }
+
+  const projectsHtml = () => {
+    const active = currentRoot()
+    const list = recentRoots()
+    if (!list.length) return '<p class="empty">No projects yet. Run Loupe in any workspace and this pane will connect automatically.</p>'
+    return `<ul class="runs">${list
+      .map((p) => {
+        const isCurrent = p === active
+        const runCount = existsSync(join(p, 'runs'))
+          ? readdirSync(join(p, 'runs'), { withFileTypes: true }).filter((d) => d.isDirectory()).length
+          : 0
+        return `<li><a href="#" data-switch-root="${esc(p)}"><span class="t">${esc(projectName(p))}${isCurrent ? ' (active)' : ''}</span><span class="m"><span class="mono">${esc(p)}</span></span><span class="c">${runCount} run${runCount === 1 ? '' : 's'}</span></a></li>`
+      })
+      .join('')}</ul><script>document.querySelectorAll('[data-switch-root]').forEach((a)=>{a.addEventListener('click',async(e)=>{e.preventDefault();const root=a.getAttribute('data-switch-root');const r=await fetch('/__root',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({root})});if(r.ok)location.href='/';});});</script>`
+  }
+
+  const waiting = () => {
+    const r = currentRoot()
+    const subtitle = sidecar && !r
+      ? 'Ask Antigravity to audit, polish, or check accessibility on your UI — this pane connects to your workspace automatically and updates live as screenshots and findings arrive.'
+      : 'This page fills in on its own as screenshots and findings arrive — leave it open.'
+    const recentBlock = sidecar && recentRoots().length ? `<section class="block"><h3>Recent projects</h3>${projectsHtml()}</section>` : ''
+    return page('Loupe', `<header><h1>${sidecar && !r ? 'Ready for Loupe' : 'Waiting for the first run'}</h1><p class="lede">${subtitle}</p></header>${stepper({}, null)}${refsHtml() ? `<section class="block"><h3>References</h3>${refsHtml()}</section>` : ''}${recentBlock}`, r ? esc(projectName(r)) : '')
+  }
+
+  /** A run id from a URL segment, only if it names an existing run folder. */
+  const runId = (seg) => {
+    const dir = runsDir()
+    if (!dir) return null
+    let id
+    try { id = decodeURIComponent(seg) } catch { return null }
+    return /^[\w.-]+$/.test(id) && !/^\.+$/.test(id) && existsSync(join(dir, id)) && statSync(join(dir, id)).isDirectory() ? id : null
+  }
+
+  const reportFor = (id) => {
+    const r = currentRoot()
+    const dir = runsDir()
+    const runDir = join(dir, id)
+    const file = join(runDir, 'findings.json')
+    if (!existsSync(file)) {
+      const run = readJson(join(runDir, 'run.json')) ?? {}
+      const shots = existsSync(join(runDir, 'shots')) ? readdirSync(join(runDir, 'shots')).filter((f) => /\.(png|jpe?g|webp)$/.test(f)).sort() : []
+      return page(`Loupe — ${id}`, `<header><h1>${esc(run.request ?? id)}</h1><p class="lede">${esc(run.mode ?? 'run')} · ${shots.length} screenshot${shots.length === 1 ? '' : 's'} so far — findings appear here once the critique is written.</p></header>
+${stepper(run, null)}
+${shots.length ? `<section class="block" data-set><h3>Captured</h3><div class="thumbs">${shots
+        .map((f) => {
+          const src = `/run/${encodeURIComponent(id)}/shots/${encodeURIComponent(f)}`
+          const size = pngSize(join(runDir, 'shots', f))
+          return `<figure><a class="shot" href="${src}" target="_blank" rel="noopener" data-cap="${esc(f)}"><img src="${src}" alt="${esc(f)}" loading="lazy"${size ? ` width="${size.w}" height="${size.h}"` : ''}></a><figcaption>${esc(f.replace(/\.png$/, ''))}</figcaption></figure>`
+        })
+        .join('')}</div></section>` : ''}`, `<span class="run">${esc(id)}</span>`)
+    }
+    // Rendered fresh on every request; files map to the URLs this server serves them on.
+    const refsDir = join(r, 'references')
+    const under = (base, abs) => { const rel = relative(base, abs); return rel && !rel.startsWith('..') && !isAbsolute(rel) ? rel : null }
+    const urlFor = (abs) => {
+      const inRun = under(runDir, abs)
+      if (inRun) return `/run/${encodeURIComponent(id)}/${inRun.split(sep).map(encodeURIComponent).join('/')}`
+      const inRefs = under(refsDir, abs)
+      return inRefs ? `/refs/${inRefs.split(sep).map(encodeURIComponent).join('/')}` : null
+    }
+    return renderReport(file, { out: join(runDir, 'report.html'), live: true, url: urlFor, nav: navHtml(), feedback: `/run/${encodeURIComponent(id)}/feedback`, sidecar })
+  }
+
+  const runsHtml = () => {
+    const dir = runsDir()
+    const list = runs()
+    if (!list.length) return '<p class="empty">No runs yet.</p>'
+    return `<ul class="runs">${list
+      .map((r) => {
+        const run = readJson(join(dir, r, 'run.json')) ?? {}
+        const data = readJson(join(dir, r, 'findings.json'))
+        const p = progress(run, data)
+        const sev = ['high', 'medium', 'low'].map((s) => [s, (data?.findings ?? []).filter((f) => f.severity === s).length])
+        const fits = fitsOf(join(dir, r), (data?.screens ?? []).map((s) => s.id))
+        return `<li><a href="/run/${encodeURIComponent(r)}/"><span class="t">${esc(run.request ?? data?.request ?? r)}</span><span class="m"><span class="mono">${esc(r)}</span> · ${esc(run.mode ?? data?.mode ?? 'run')} · ${esc(p.finished ? 'done' : p.now.label)}${fits.line ? ` · ${esc(fits.line)}` : ''}</span><span class="c">${data ? sev.map(([s, c]) => `${c} ${s}`).join(' · ') : 'capturing'}</span></a></li>`
+      })
+      .join('')}</ul>`
+  }
+
+  /**
+   * Only the gallery's own pages may write.
+   * In standalone browser mode, Host and Origin must match 127.0.0.1:<port> / localhost:<port>.
+   * In Antigravity sidecar mode, the pane may be loaded through a host proxy (e.g. plugin:// or
+   * vscode-webview://), so we still block external web origins and cross-site fetches while
+   * allowing loopback and Antigravity's own host-proxy origins.
+   */
+  const sameOrigin = (req) => {
+    const p = currentPort()
+    const hosts = [`127.0.0.1:${p}`, `localhost:${p}`]
+    const origin = req.headers.origin
+    const site = req.headers['sec-fetch-site']
+    if (sidecar) {
+      if (site && site === 'cross-site') return false
+      if (origin && /^https?:\/\//i.test(origin) && !/^https?:\/\/(127\.0\.0\.1|localhost)(:\d+)?$/i.test(origin)) return false
+      return true
+    }
+    if (!hosts.includes(String(req.headers.host ?? ''))) return false
+    if (origin && !hosts.some((h) => origin === `http://${h}`)) return false
+    return !site || site === 'same-origin'
+  }
+
+  async function feedback(req, res, id) {
+    const runDir = join(runsDir(), id)
+    const file = join(runDir, 'feedback.json')
+    if (req.method === 'GET') return send(res, 200, TYPES['.json'], existsSync(file) ? readFileSync(file) : JSON.stringify({ updated: null, marks: [], verdicts: {} }))
+    if (req.method !== 'POST') return send(res, 405, 'text/plain', 'GET or POST')
+    if (!sameOrigin(req)) return send(res, 403, 'text/plain', 'only the gallery page itself can save feedback')
+    if (!/^application\/json\b/.test(String(req.headers['content-type'] ?? ''))) return send(res, 415, 'text/plain', 'send application/json')
+    if (Number(req.headers['content-length'] ?? 0) > MAX_BODY) return send(res, 413, 'text/plain', 'feedback is larger than 256 kB')
+    let doc
     try {
-      await fetch(url + '__version')
-      console.log(`gallery already running: ${url}`)
-      if (shouldOpen) openInBrowser(url)
-      setTimeout(() => process.exit(0), 300)
-      return
-    } catch {
-      console.error(`port ${port} is taken by something else; pass --port`)
-      process.exit(2)
+      doc = cleanFeedback(JSON.parse(await readBody(req)), runDir)
+    } catch (e) {
+      return send(res, e.status ?? 400, 'text/plain', String(e.message ?? e))
+    }
+    const tmp = `${file}.${process.pid}.tmp`
+    writeFileSync(tmp, JSON.stringify(doc, null, 2))
+    renameSync(tmp, file)
+    send(res, 200, TYPES['.json'], JSON.stringify({
+      ok: true,
+      marks: doc.marks.length,
+      verdicts: Object.keys(doc.verdicts).length,
+      updated: doc.updated,
+      submittedAt: doc.submittedAt ?? null,
+      appliedAt: doc.appliedAt ?? null,
+    }))
+  }
+
+  const server = createServer(async (req, res) => {
+    const baseUrl = `http://127.0.0.1:${currentPort()}/`
+    let path
+    try { path = new URL(req.url, baseUrl).pathname } catch { return send(res, 400, 'text/plain', 'bad request') }
+    try {
+      if (path === '/__status' && (req.method === 'GET' || req.method === 'HEAD')) {
+        return send(res, 200, TYPES['.json'], JSON.stringify({
+          mode: sidecar ? 'sidecar' : 'standalone',
+          root: currentRoot(),
+          recent: recentRoots(),
+          port: currentPort(),
+          pid: process.pid,
+        }))
+      }
+      if (sidecar && path === '/__root') {
+        if (req.method !== 'POST') return send(res, 405, 'text/plain', 'POST')
+        if (!sameOrigin(req)) return send(res, 403, 'text/plain', 'forbidden origin')
+        if (!/^application\/json\b/.test(String(req.headers['content-type'] ?? ''))) return send(res, 415, 'text/plain', 'send application/json')
+        let body
+        try { body = JSON.parse(await readBody(req)) } catch (e) { return send(res, e.status ?? 400, 'text/plain', String(e.message ?? e)) }
+        const next = typeof body?.root === 'string' ? body.root.trim() : ''
+        if (!next || next.includes('\0')) return send(res, 400, 'text/plain', 'root must be a valid path')
+        const resolved = updateRoot(next)
+        return send(res, 200, TYPES['.json'], JSON.stringify({ ok: true, root: resolved, recent: recentRoots() }))
+      }
+      let m = path.match(/^\/run\/([^/]+)\/feedback$/)
+      if (m) {
+        const id = runId(m[1])
+        return id ? await feedback(req, res, id) : send(res, 404, 'text/plain', 'no such run')
+      }
+      if (req.method !== 'GET' && req.method !== 'HEAD') return send(res, 405, 'text/plain', 'read-only')
+      if (path === '/__version') return send(res, 200, 'text/plain', version())
+      if (path === '/') {
+        const latest = runs()[0]
+        return send(res, 200, TYPES['.html'], latest ? reportFor(latest) : waiting())
+      }
+      if (sidecar && (path === '/projects' || path === '/projects/')) {
+        return send(res, 200, TYPES['.html'], page('Loupe — projects', `<header><h1>Projects</h1><p class="lede">Switch between workspaces that Loupe has inspected.</p></header><section class="block">${projectsHtml()}</section>`, 'projects'))
+      }
+      if (path === '/refs' || path === '/refs/') return send(res, 200, TYPES['.html'], page('Loupe — references', `<header><h1>References</h1><p class="lede">What to borrow and what to avoid, from the sites and images you chose.</p></header><section class="block">${refsHtml() || '<p class="empty">No references yet. Add one with /loupe:add-reference &lt;url or image&gt;.</p>'}</section>`, 'references'))
+      if (path === '/runs' || path === '/runs/') return send(res, 200, TYPES['.html'], page('Loupe — runs', `<header><h1>Runs</h1><p class="lede">Newest first.</p></header><section class="block">${runsHtml()}</section>`, 'runs'))
+      m = path.match(/^\/run\/([^/]+)\/?$/)
+      if (m) {
+        const id = runId(m[1])
+        return id ? send(res, 200, TYPES['.html'], reportFor(id)) : send(res, 404, 'text/plain', 'no such run')
+      }
+      m = path.match(/^\/run\/([^/]+)\/(.+)$/) ?? path.match(/^\/(refs)\/(.+)$/)
+      if (m) {
+        const r = currentRoot()
+        const base = m[1] === 'refs' ? (r && join(r, 'references')) : runId(m[1]) && join(runsDir(), runId(m[1]))
+        const file = base && safeJoin(base, m[2])
+        if (file && existsSync(file) && statSync(file).isFile()) return send(res, 200, TYPES[extname(file).toLowerCase()] ?? 'application/octet-stream', readFileSync(file))
+      }
+      send(res, 404, 'text/plain', 'not found')
+    } catch (err) {
+      send(res, 500, 'text/plain', String(err?.message ?? err))
+    }
+  })
+
+  return server
+}
+
+/** Check whether an Antigravity Loupe sidecar is running; return its info or null. */
+export async function readLiveSidecar() {
+  const info = readJson(sidecarInfoFile)
+  if (!info?.port) return null
+  try {
+    const r = await fetch(`http://127.0.0.1:${info.port}/__status`, { signal: AbortSignal.timeout(1000) })
+    if (!r.ok) return null
+    const status = await r.json()
+    return status?.mode === 'sidecar' ? { ...info, port: status.port ?? info.port } : null
+  } catch {
+    return null
+  }
+}
+
+// ---------------------------------------------------------------- CLI entry point
+
+const isMain = process.argv[1] && resolve(process.argv[1]) === resolve(fileURLToPath(import.meta.url))
+if (isMain) {
+  const args = process.argv.slice(2)
+  const usage = 'usage: gallery.mjs [.loupe] [--port 4477] [--no-open] [--standalone]'
+  if (args.includes('--help')) {
+    console.log(usage)
+    process.exit(0)
+  }
+  const unknown = args.filter((a) => a.startsWith('--') && !['--port', '--no-open', '--standalone'].includes(a))
+  if (unknown.length) {
+    console.error(`unknown option ${unknown[0]}\n${usage}`)
+    process.exit(2)
+  }
+  const flag = (n, d) => {
+    const i = args.indexOf(`--${n}`)
+    return i >= 0 ? args[i + 1] : d
+  }
+  const hasExplicitPort = args.includes('--port')
+  const standalone = args.includes('--standalone')
+  const root = resolve(args.find((a) => !a.startsWith('--') && args[args.indexOf(a) - 1] !== '--port') ?? '.loupe')
+  const port = Number(flag('port', process.env.LOUPE_GALLERY_PORT ?? 4477))
+  const shouldOpen = !args.includes('--no-open')
+  const url = `http://127.0.0.1:${port}/`
+
+  // When an Antigravity Loupe sidecar is running and the caller didn't ask for a
+  // specific port or standalone server, point the sidecar at this workspace's .loupe.
+  let routedToSidecar = false
+  if (!standalone && !hasExplicitPort) {
+    const sidecar = await readLiveSidecar()
+    if (sidecar) {
+      const r = await fetch(`http://127.0.0.1:${sidecar.port}/__root`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ root }),
+      })
+      await r.text().catch(() => {})
+      if (r.ok) {
+        console.log(`loupe gallery (Antigravity sidecar): http://127.0.0.1:${sidecar.port}/  (serving ${root})`)
+        console.log('pane: [Loupe](sidecar://loupe/gallery/)')
+        routedToSidecar = true
+      }
     }
   }
-  throw err
-})
 
-server.listen(port, '127.0.0.1', () => {
-  try { mkdirSync(join(tmpdir(), 'loupe'), { recursive: true }); writeFileSync(join(tmpdir(), 'loupe', `gallery-${port}.pid`), String(process.pid)) /* per port: two galleries never overwrite each other's pid */ } catch {}
-  console.log(`loupe gallery: ${url}  (serving ${root})`)
-  if (shouldOpen) openInBrowser(url)
-})
+  if (!routedToSidecar) {
+    const server = createGalleryServer({ root, port, sidecar: false })
+
+    server.on('error', async (err) => {
+      if (err.code === 'EADDRINUSE') {
+        try {
+          const r = await fetch(url + '__version')
+          await r.text().catch(() => {})
+          console.log(`gallery already running: ${url}`)
+          if (shouldOpen) openInBrowser(url)
+          setTimeout(() => process.exit(0), 300)
+          return
+        } catch {
+          console.error(`port ${port} is taken by something else; pass --port`)
+          process.exit(2)
+        }
+      }
+      throw err
+    })
+
+    server.listen(port, '127.0.0.1', () => {
+      try { mkdirSync(loupeTmpDir, { recursive: true }); writeFileSync(join(loupeTmpDir, `gallery-${port}.pid`), String(process.pid)) /* per port: two galleries never overwrite each other's pid */ } catch {}
+      console.log(`loupe gallery: ${url}  (serving ${root})`)
+      if (shouldOpen) openInBrowser(url)
+    })
+  }
+}

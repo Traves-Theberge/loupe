@@ -2,6 +2,7 @@
 name: stage-onboard
 description: Loupe stage 0 — Onboard. First-run intake — when Loupe is used in a project for the first time (no .loupe/brief.json), or the user asks to set Loupe up, guide them to state the task and intent, pick and capture the right design references, name constraints, and build the design-system model — then write the brief and profile every later run starts from. Short, friendly, and skippable.
 user-invocable: false
+disable-slash-command: true
 ---
 
 # Onboarding
@@ -18,7 +19,7 @@ Spend a minute so the questions are informed: read the profile if any, `package.
 
 ## The intake (one round, max 4 questions)
 
-Use AskUserQuestion when available; each question must stand on its own.
+Use AskUserQuestion (Claude Code) or `ask_question` (Antigravity) when available; each question must stand on its own.
 
 1. **The task** — what they want from Loupe right now, as modes in plain words, multi-select:
    *Find what's wrong* (audit) · *Make it clean and polished* (polish) · *Rethink a screen* (redesign) · *Fix something specific* (fix) · *Check accessibility* (a11y).
@@ -26,7 +27,7 @@ Use AskUserQuestion when available; each question must stand on its own.
 3. **The feel** — the direction they're after, multi-select: *calm & minimal* · *dense & powerful* · *friendly & warm* · *bold & expressive* · *native-app polish* — and anything that bugs them today (free text via "Other").
 4. **References** — products whose UI they'd like this to learn from. Offer 3–4 well-known, public exemplars *suited to the screens they picked* (see the list below) plus "I'll paste a link or image" and "No references". Recommend the one closest to their stated feel.
 
-Then, for each reference chosen: capture and measure it with **`loupe:ground-references`** (separate headless browser, public pages only), and **show it to the user** — start the gallery (Summary §3; references appear at `http://127.0.0.1:4477/refs`) — then confirm **what to borrow / avoid** in one short follow-up, offering the traits you observed as options.
+Then, for each reference chosen: capture and measure it with **`loupe:ground-references`** (separate headless browser, public pages only), and **show it to the user** — start/connect the gallery (Summary §3; references appear in `[Loupe](sidecar://loupe/gallery/)` or `http://127.0.0.1:4477/refs`) — then confirm **what to borrow / avoid** in one short follow-up, offering the traits you observed as options.
 
 Optionally a last check, only if unclear from the code: **constraints** — "anything that must not change?" (brand colours, a layout the team loves, a component library), and whether Loupe may start the app itself.
 

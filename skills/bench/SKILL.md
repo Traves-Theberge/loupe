@@ -1,5 +1,7 @@
 ---
 name: bench
+user-invocable: false
+disable-slash-command: true
 description: Benchmark the Loupe plugin itself — run its tool tests against planted-defect fixture pages, optionally run real audits of those pages and score them (recall, precision, severity, citations, format, false positives on a clean page), and show the scorecard with the trend. Use when working on Loupe, before and after changing a skill, tool or rubric, or when asked how well Loupe performs. Triggers — "benchmark Loupe", "run the Loupe bench", "how well does Loupe score".
 argument-hint: "[tools | agent | all] [--fixtures settings,dashboard,clean-form,scroll-panel,states,broken-fetch]"
 ---

@@ -1,0 +1,69 @@
+# AGENTS.md — Loupe
+
+Loupe is a **dual-provider visual design & UI QA plugin** for **Google Antigravity** and **Claude Code** (Node 22+, zero npm dependencies, Chrome DevTools Protocol).
+
+For the complete Antigravity runtime rules, tool mappings, sidecar bridge, and rich chat output contract, see [`rules/AGENTS.md`](rules/AGENTS.md). For the full stage-by-stage file contract, see [`docs/pipeline.md`](docs/pipeline.md).
+
+---
+
+## 1. The 5-Step Public Workflow
+
+Both Claude Code and Antigravity expose the same **5 numbered slash commands** in exact workflow order (all other 22 skills carry `user-invocable: false` + `disable-slash-command: true` and are invoked automatically by the agent):
+
+1. `/loupe:1-setup` — Guided project brief, target screens, design-system model, profile (`skills/1-setup/SKILL.md`)
+2. `/loupe:2-research` — Detect project UI library/design system docs, search fresh award-winning apps online, capture all target screen sizes, write borrow/avoid + plan (`skills/2-research/SKILL.md`)
+3. `/loupe:3-inspect` — Live screenshots, 9-axis critique, WCAG 2.2 AA a11y, per-size fit/controls/health sweeps, numbered marks — read-only (`skills/3-inspect/SKILL.md`)
+4. `/loupe:4-improve` — Apply approved verdicts, `U1`..`Un` annotation marks, or redesign directions in a screenshot-checked fix loop (`skills/4-improve/SKILL.md`)
+5. `/loupe:5-verify` — Re-capture after changes and diff against the last run: fixed, still open, regressions (`skills/5-verify/SKILL.md`)
+
+---
+
+## 2. Complete Tool Matrix (`scripts/*.mjs`)
+
+Every script is standalone ESM Node 22+ with zero npm dependencies (`--help` prints usage):
+
+| Script | Stage(s) | Exact Usage | Role |
+| --- | --- | --- | --- |
+| `discover.mjs` | Discover | `node scripts/discover.mjs . --json <run>/discover.json` | Maps framework, routes, tokens, components, design docs, Storybook |
+| `research.mjs` | Research, System | `node scripts/research.mjs --detect-stack .` / `node scripts/research.mjs <urls...> --viewports 390x844,768x1024,1440x900` | Detects 18 UI libraries + official docs; batch-captures references across all target screen sizes with per-viewport CSS tokens |
+| `cdp.mjs` | All browser stages | `node scripts/cdp.mjs [--port 9222] <launch\|pages\|nav\|reload\|wait\|viewport\|shot\|inventory\|click\|measure\|eval\|styles\|a11y\|mark\|close>` | Core DevTools driver; `mark` draws numbered finding overlays + `.json` sidecars |
+| `scroll.mjs` | Review | `node scripts/scroll.mjs <list\|capture> ...` | Captures full-page and scrollable-panel positions |
+| `components.mjs` | Review, Explain | `node scripts/components.mjs <map\|states\|usage> ...` | Maps DOM → source components, forces hover/focus/active states, extracts props/variants/call sites |
+| `health.mjs` | Review, Fix | `node scripts/health.mjs <out.json> --reload --seconds 6` | Records failed network requests, sockets, console errors, and uncaught exceptions (D6/D8) |
+| `fit.mjs` | Review | `node scripts/fit.mjs sweep <run> <screen-id>` / `node scripts/fit.mjs --viewport <WxH>` | Sweeps fit, overflow, truncation, covered bars, tooltips, and controls across all sizes |
+| `controls.mjs` | Review | `node scripts/controls.mjs ...` | Safely exercises menus, tabs, disclosures, and filters (respects click guards) |
+| `validate.mjs` | Critique, Elicit, Fix | `node scripts/validate.mjs <run>/findings.json` | Validates schema, rubric IDs, axes, and selectors |
+| `report.mjs` | Summary, Fix | `node scripts/report.mjs <run>/findings.json` | Builds `<run>/report.html` + provides the shared Architectural Monochrome UI for the gallery & Antigravity sidecar |
+| `gallery.mjs` | Summary, Gallery | `node scripts/gallery.mjs .loupe [--port 4477] [--standalone]` | Auto-routes to running Antigravity sidecar (`POST /__root`) or launches standalone browser gallery on `127.0.0.1:4477` |
+| `feedback.mjs` | Elicit, Fix | `node scripts/feedback.mjs <read\|wait\|ack> <run>` | Bidirectional feedback CLI: reads verdicts/marks/note, waits for **Send feedback**, and records `appliedAt` |
+| `patterns.mjs` | Discover, Fix | `node scripts/patterns.mjs <conventions\|examples> ...` | Learns house style and retrieves matching repo examples before editing |
+| `owners.mjs` | Discover, Handoff | `node scripts/owners.mjs <files...> --repo . --json <run>/owners.json` | Resolves prime developers from `CODEOWNERS` + git history |
+| `clean.mjs` | Fix, Clean | `node scripts/clean.mjs .loupe [--keep 5] [--keep-gallery] [--dry-run]` | Closes Loupe-launched browsers, cleans temp profiles, prunes old runs |
+
+---
+
+## 3. Repository Layout & Dual-Provider Rules
+
+```text
+plugin.json                   # Antigravity native plugin manifest (keep synced with .claude-plugin/plugin.json)
+.claude-plugin/               # Claude Code plugin + marketplace manifests
+rules/AGENTS.md               # Antigravity always-on plugin runtime rules
+sidecars/gallery/             # Antigravity native auxiliary side-pane extension (sidecar.json + server.mjs)
+skills/                       # 5 public numbered commands (1-setup..5-verify) + 22 hidden internal/utility skills
+agents/worker.md              # Autonomous worker prompt (Review, Critique, Fix)
+scripts/                      # 15 zero-dependency Node 22+ CLI tools + lib/cdp-connect.mjs
+docs/                         # pipeline.md · rubric.md · references.md · frameworks.md · summary-format.md
+bench/                        # Deterministic fixtures, feedback.mjs (21 checks), tools.mjs, adherence.mjs
+```
+
+### When modifying Loupe itself
+
+- **Keep zero npm dependencies** and Node 22+ ESM compatibility across all `scripts/` and `sidecars/`.
+- **Preserve dual-provider compatibility:**
+  - Keep both `plugin.json` (Antigravity) and `.claude-plugin/plugin.json` (Claude Code) valid and in sync.
+  - Hide any non-public skill with **both** `user-invocable: false` (Claude Code) and `disable-slash-command: true` (Antigravity).
+  - Scope Antigravity side-pane CSS strictly under `body.sidecar` in `scripts/report.mjs` so standalone `report.html` and Claude Code's browser gallery stay untouched.
+- **Verify before finishing:**
+  - `node --check scripts/*.mjs` and `node --check sidecars/gallery/server.mjs`
+  - `node bench/feedback.mjs` (must pass **21/21**)
+  - `node scripts/fit.mjs --viewport 420x900` against the sidecar UI when changing `scripts/report.mjs` (must report `clean: true`)

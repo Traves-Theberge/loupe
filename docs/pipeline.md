@@ -17,7 +17,11 @@ Every stage reads exactly what the stage before it wrote, and writes exactly wha
 | `validate` | `node "${CLAUDE_PLUGIN_ROOT}/scripts/validate.mjs"` |
 | `report` | `node "${CLAUDE_PLUGIN_ROOT}/scripts/report.mjs"` |
 | `gallery` | `node "${CLAUDE_PLUGIN_ROOT}/scripts/gallery.mjs"` |
+| `feedback` | `node "${CLAUDE_PLUGIN_ROOT}/scripts/feedback.mjs"` |
+| `research` | `node "${CLAUDE_PLUGIN_ROOT}/scripts/research.mjs"` |
 | `clean` | `node "${CLAUDE_PLUGIN_ROOT}/scripts/clean.mjs"` |
+
+*(In Antigravity, `${CLAUDE_PLUGIN_ROOT}` is Loupe's plugin root directory; see `rules/AGENTS.md` for tool and sidecar mappings.)*
 
 **Exercising controls.** `controls` (and so the sweep) opens dropdowns, switches tabs, opens disclosures and types into filter inputs — only in the states `scope.md` lists, and it puts each back. It never picks an option, never saves, and never presses anything the click guard refuses (Save, Submit, Delete, Send, Pay, Connect, Restart, Wake…, the profile's `safety.never`, submit buttons) or a real switch.
 
@@ -241,20 +245,23 @@ The front door writes this list as `steps`, all `pending`. `onboard` is prepende
 - **Done when.** `report.html` exists; the gallery is up (or its absence stated); the chat message follows `summary-format.md` §2 (§4 in verify, §8 in discover).
 - **Shown to the user.** The progress line; the summary; at most one tip.
 
-## User feedback — `feedback.json` (written by the gallery, any time after Summary)
+## User feedback — `feedback.json` (written by the gallery or Antigravity sidecar, any time after Summary)
 
-The user can mark up screenshots and answer findings directly in the live gallery: drag a box on an image and write a note (kind `issue` / `idea` / `keep`), or **approve** / **deny** a finding (with an optional note) — one at a time, or in bulk ("approve all high" for a screen). The gallery's local server saves it:
+The user can mark up screenshots and answer findings directly in the live gallery (browser or Antigravity's `[Loupe](sidecar://loupe/gallery/)` side pane): drag a box on an image and write a note (kind `issue` / `idea` / `keep`), **approve** / **deny** findings (with optional notes, individually or in bulk), add an optional general note, and click **Send feedback to Loupe**. The gallery's local server saves it:
 
 ```json
 {
   "updated": "2026-12-14T09:10:00Z",
+  "submittedAt": "2026-12-14T09:11:00Z",
+  "appliedAt": "2026-12-14T09:11:05Z",
+  "note": "Fix spacing first; keep the header colour",
   "marks": [{ "id": "U1", "screen": "settings", "viewport": "1440", "image": "marked/settings-1440.png",
               "box": { "x": 380, "y": 186, "w": 680, "h": 52 }, "kind": "issue", "note": "Too much space here", "at": "…" }],
   "verdicts": { "F3": { "decision": "approve", "note": "", "at": "…" }, "F7": { "decision": "deny", "note": "intentional", "at": "…" } }
 }
 ```
 
-Box coordinates are image pixels of `image`. A verdict or mark is the user's own decision: it outranks Loupe's recommendation and is never re-asked.
+Box coordinates are image pixels of `image`. A verdict or mark is the user's own decision: it outranks Loupe's recommendation and is never re-asked. Use `feedback read <run>` to inspect it, `feedback wait <run>` to wake automatically when the user clicks **Send feedback to Loupe**, and `feedback ack <run>` to record `appliedAt` so the UI shows **"applied by Loupe"**.
 
 ## 5 · Elicit — `loupe:stage-elicit`
 
@@ -265,7 +272,7 @@ Box coordinates are image pixels of `image`. A verdict or mark is the user's own
   - `decisions.json` — `{ "approved": ["F1"], "declined": ["F7"], "direction": { "id": "A", "summary": "…" } | null, "answers": [{ "question": "…", "answer": "…" }] }`.
   - `.loupe/decisions.json` — appended `{ "rule", "why", "date" }` for rules the user wants kept.
 - **Feedback first.** Apply `feedback.json` before asking: each verdict sets that finding `approved` (approve) or `declined` (deny), with the note kept in `decisions.json` → `answers`. Each user mark becomes a finding — next free `F` id, `source: "user"`, `userMark: "U1"`, the user's note as the title, axis and rubric id chosen from the note and the marked area (`intent`/`I1` if unclear), severity `medium` for `issue`, `low` for `idea`; `keep` marks become standing rules in `.loupe/decisions.json` ("don't change <area>") instead of findings — and `approved` straight away. Only ask about what the user hasn't already answered.
-- **Tools.** AskUserQuestion (max 4 questions, 2–4 options, recommended first); `validate <run>/findings.json`.
+- **Tools.** AskUserQuestion (Claude Code) / `ask_question` (Antigravity) (max 4 questions, 2–4 options, recommended first); `feedback read|wait|ack <run>`; `validate <run>/findings.json`.
 - **Done when.** Every finding the user was asked about has a status; `decisions.json` written; `validate` passes.
 - **Shown to the user.** The progress line, then the questions (`summary-format.md` → Questions).
 

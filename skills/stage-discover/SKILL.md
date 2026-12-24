@@ -2,6 +2,7 @@
 name: stage-discover
 description: Loupe stage 1 — Discover. Stage a run — take this run's instructions and any references the user attaches, load the brief, design system and standing decisions, map the repo, its house style and owners, reach the live app, and write scope.md, the exact screens and states Review will capture.
 user-invocable: false
+disable-slash-command: true
 ---
 
 # Discover

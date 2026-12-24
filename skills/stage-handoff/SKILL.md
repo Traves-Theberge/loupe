@@ -2,6 +2,7 @@
 name: stage-handoff
 description: Loupe stage 7 — Handoff. Write a message to the prime developers of the code a run touched — who they are from CODEOWNERS and git history, what Loupe found and changed, where to see it, and pointed questions about the decisions only they can make (design intent, convention conflicts, trade-offs, anything flagged needsDecision). Writes handoff.md; never sends it.
 user-invocable: false
+disable-slash-command: true
 ---
 
 # Handoff

@@ -1,6 +1,13 @@
 ---
 name: gallery
-description: Open Loupe's live gallery in the browser — the newest run's marked screenshots and findings, every past run, and your references. Use when the user wants to see Loupe's screenshots, findings or report again. Triggers — "show me the screenshots", "open the Loupe gallery", "show the report again".
+user-invocable: false
+disable-slash-command: true
+description: Open Loupe's live gallery in Antigravity's side pane or the browser — the newest run's marked screenshots and findings, every past run, and your references. Use when the user wants to see Loupe's screenshots, findings or report again. Triggers — "show me the screenshots", "open the Loupe gallery", "show the report again".
 ---
 
-Start the gallery if it isn't running, in the background: `node "${CLAUDE_PLUGIN_ROOT}/scripts/gallery.mjs" .loupe` — it opens `http://127.0.0.1:4477/`, and says "already running" if it is. It shows the newest run's stepper (`run.json` → `stage`, `steps`) above its shots, marks and findings. Then tell the user, one line each: the gallery URL, `/runs` for every run, `/refs` for references, and the newest run's `report.html` path. If no browser can open here, give the report path and say why.
+Start or connect the gallery: `node "${CLAUDE_PLUGIN_ROOT}/scripts/gallery.mjs" .loupe` (in the background if starting standalone).
+
+- **In Antigravity** (when the Loupe sidecar is running): `gallery.mjs` automatically switches the sidecar to this workspace's `.loupe/` directory and prints `pane: [Loupe](sidecar://loupe/gallery/)`. Surface the `[Loupe](sidecar://loupe/gallery/)` pill so the user can open/toggle the live side pane in one click, and include the newest run's `report.html` path.
+- **In Claude Code / standalone browser**: `gallery.mjs` opens `http://127.0.0.1:4477/` (or says "already running" if it is). Tell the user, one line each: the gallery URL, `/runs` for every run, `/refs` for references, and the newest run's `report.html` path. If no browser can open here, give the report path and say why.
+
+In both environments, the gallery shows the newest run's stepper (`run.json` → `stage`, `steps`) above its shots, marks, findings, and interactive Approve / Deny / Annotate / **Send feedback to Loupe** controls.

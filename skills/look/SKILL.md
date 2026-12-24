@@ -1,7 +1,9 @@
 ---
 name: look
-description: Have Loupe look at your running app's UI and work out what you want — audit, polish, redesign, fix, verify or accessibility. Use when the user asks to look at, review, critique, improve, clean up, redesign or check a page, screen, form, editor, layout or component of a web UI, or attaches a design reference ("have a look at the checkout form", "something feels off on settings", "make this calmer"). Runs Loupe's pipeline (staging, screenshots at every scroll position and component state, critique, a marked summary in the browser, your decisions, fixes) and asks before changing anything you haven't approved.
-argument-hint: "[what to look at and what you want — e.g. the settings page, make it calmer]"
+user-invocable: false
+disable-slash-command: true
+description: Inspect, critique, polish, redesign, research, or verify any web UI in plain English — Loupe picks the right workflow automatically and shows marked screenshots in Antigravity or your browser.
+argument-hint: "[screen and goal — e.g. settings feels cramped, make it calmer]"
 ---
 
 # Loupe — look
@@ -28,6 +30,7 @@ Pick one **mode** from the request and recent conversation. If two fit, take the
 | **fix** | one defect: "the button is misaligned", "this overflows on mobile" | discover · review · fix · handoff |
 | **verify** | "did that break anything", "compare with before" | discover · review · critique · summary |
 | **handoff** | "tell the team", "write it up for the owners" | handoff, appended to the newest run |
+| **research** | "research award-winning apps", "find UI references", "get inspiration and make a plan" | `loupe:research` (`scripts/research.mjs`) → embed captured refs + borrow/avoid + redesign plan |
 | **ground** | "use our design system", "learn from Linear" | `loupe:ground-system` / `loupe:ground-references` — no run |
 
 **Autonomy.** "Just do it", "autonomously", "don't ask", or a non-interactive run: `autonomous: true`; Elicit is `skipped`, every high and medium is fixed within the cycle cap, and you report at the end. Otherwise Elicit is a real stop — wait for the answer.
@@ -45,26 +48,29 @@ The user should always know where they are, what is happening, and what they'll 
 - **Where and what** — every stage opens with one progress line: `Loupe · 2/5 Review — capturing 4 screens` (`summary-format.md` §0). Nothing more while work is under way.
 - **What's next** — the staging plan's `Steps:` line says when the user will be asked something; a progress line ends with ` · next: <the question>` only when the very next step asks one. The worker can't speak to the user, so before dispatching say what it will do (`Loupe · 2/5 Review — capturing 4 screens, then critique`) and that they can watch in the gallery.
 - **Tips** — at most one per stage, only when its condition holds, never repeated in a session, one italic line under the progress line (`summary-format.md` §0). None in autonomous runs.
-- **Seeing** — the user can't see what you Read. Screens reach them through the live gallery (`gallery.mjs`), `report.html` and absolute paths — never assume an image appeared in chat.
+- **Seeing** — in Claude Code (terminal), the user can't see what you Read, so screens reach them through the live gallery (`gallery.mjs`), `report.html`, and absolute paths. In **Antigravity**, ALWAYS embed every captured screenshot, marked image, before/after pair, and reference image directly in chat (`![caption](file:///...)`) wrapped in a scannable structured report (header, counts/comparison table, concrete fixes or directions, and `[Loupe](sidecar://loupe/gallery/)` pill when the sidecar is active — see `rules/AGENTS.md` §5–§6). Never dump raw JSON/CLI logs or hide screenshots behind plain file paths.
 
-## 4. The pipeline
+## 4. The pipeline & tool flow
 
-Each stage has its own skill. Load it when you reach the stage, follow it, and hand its outputs on — they are exactly the next stage's inputs.
+Each stage has its own skill and exact scripts — always use Loupe's built-in tools for each step rather than ad-hoc commands:
 
-0. **Onboard** — `loupe:stage-onboard` (no brief yet): task, screens, feel, references, constraints → brief, profile, system model. "Just do it" infers the brief silently.
-1. **Discover** — `loupe:stage-discover`: this run's instructions and references, the yardsticks (`loupe:ground-system`, `loupe:ground-references`), the repo map, house style and owners, the live app → `scope.md`.
-2. **Review** — `loupe:stage-review`: every screen in scope at both widths, every scroll position of the page and its panels, every state of every interactive component (forced hover / focus / focus-visible / active; disabled, loading, error, empty from Storybook or triggered safely), and a health watch of requests, sockets and exceptions.
-3. **Critique** — `loupe:stage-critique`: the nine axes (`layout`, `typography`, `colour`, `responsive`, `intent`, `complexity`, `dead`, `system`, `a11y`), each finding cited, tied to an element and its component, validated, then marked on the screen while it's in state.
-4. **Summary** — `loupe:stage-summary`: the report, the gallery, the chat summary — with *Broken underneath* when the health watch found failures.
-5. **Elicit** — `loupe:stage-elicit`: which findings, which direction, which trade-offs — pointing at the marks.
-6. **Fix** — `loupe:stage-fix`: apply what was approved; at least `cycles.min` (default 1) cycles, at most `cycles.max` (default 5) — stop as soon as a fresh capture shows no medium or high finding. Then the after-fix summary.
-7. **Handoff** — `loupe:stage-handoff`: a note to the code's owners when code changed or decisions are theirs.
+| Stage | Skill | Exact scripts to use |
+| --- | --- | --- |
+| **0 · Onboard** | `loupe:stage-onboard` | `cdp.mjs` (preview shot), `ground-system`, `ground-references`, `gallery.mjs` |
+| **1 · Discover** | `loupe:stage-discover` | `discover.mjs` → `patterns.mjs conventions` → `owners.mjs` → `cdp.mjs pages/launch` |
+| **2 · Review** | `loupe:stage-review` | `cdp.mjs` (nav/shot/inventory/styles/a11y) · `scroll.mjs` · `components.mjs` · `health.mjs` · `fit.mjs sweep` (fit + tooltips + controls) |
+| **3 · Critique** | `loupe:stage-critique` | `validate.mjs` → `cdp.mjs mark` (writes marked PNGs + `.json` sidecars) |
+| **4 · Summary** | `loupe:stage-summary` | `validate.mjs` → `report.mjs` → `gallery.mjs` (routes to Antigravity sidecar or browser) |
+| **5 · Elicit** | `loupe:stage-elicit` | `feedback.mjs read/wait/ack` · `AskUserQuestion` / `ask_question` → `validate.mjs` |
+| **6 · Fix** | `loupe:stage-fix` | `feedback.mjs read/ack` → `patterns.mjs examples` → edit → `cdp.mjs reload/shot` · `health.mjs` → `validate.mjs` → `report.mjs` → `clean.mjs --keep-gallery` |
+| **7 · Handoff** | `loupe:stage-handoff` | `owners.mjs` → `<run>/handoff.md` |
+| **Research** | `loupe:research` | Web search (fresh domain exemplars) → `research.mjs --viewports <WxH>` → inspect shots → `ref.json` + plan |
 
-`/loupe:explain <component | F-id | element>` answers "what is this, where does it live, how do I use it" at any point; suggest it (as the `summary.explain` tip) when findings carry a `component`.
+Natural-language utilities (also callable without slash commands): explain a component or finding (`loupe:explain`), check WCAG 2.2 AA (`loupe:a11y`), fix one named defect (`loupe:fix`), open the gallery (`loupe:gallery`), add one reference (`loupe:add-reference`), learn design tokens (`loupe:learn-system`), write owner handoff (`loupe:handoff`), or tidy up (`loupe:clean`).
 
 ## 5. Delegating
 
-Review, Critique and Fix are heavy. For more than a couple of screens, dispatch the **`loupe:worker` agent** with: the mode, the run folder (its `scope.md` is the screen list), the user's words, `autonomous`, and decisions so far. It updates `run.json` as it goes and returns the worker's report (`summary-format.md`, last section). Onboard, Discover, Summary, Elicit and Handoff stay with you — they talk to the user. Parallel workers may split `scope.md` if they touch different files; then only you write `run.json`, and no two agents edit the same file.
+Review, Critique and Fix are heavy. For more than a couple of screens, dispatch the **`loupe:worker` agent** (Claude Code: Agent tool with `loupe:worker`; Antigravity: `invoke_subagent` with `TypeName: "self"`, `Role: "Loupe Worker"`, passing `<plugin_root>/agents/worker.md` and `<plugin_root>`) with: the mode, the run folder (its `scope.md` is the screen list), the user's words, `autonomous`, and decisions so far. It updates `run.json` as it goes and returns the worker's report (`summary-format.md`, last section). Onboard, Discover, Summary, Elicit and Handoff stay with you — they talk to the user. Parallel workers may split `scope.md` if they touch different files; then only you write `run.json`, and no two agents edit the same file.
 
 ## 6. Runs and memory
 

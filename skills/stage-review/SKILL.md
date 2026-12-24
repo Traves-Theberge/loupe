@@ -2,6 +2,7 @@
 name: stage-review
 description: Loupe stage 2 — Review. Capture every in-scope screen of the live app through Chrome DevTools at desktop and mobile, with every scroll position of the page and its panels, every state of every interactive component, a health watch of the requests, sockets and exceptions behind each screen, and — at every profile size — whether it fits, whether its tooltips fit, and whether every control works and shows its states. Produces the evidence Critique judges, named exactly as docs/pipeline.md says.
 user-invocable: false
+disable-slash-command: true
 ---
 
 # Review

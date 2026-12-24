@@ -1,85 +1,103 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 640" width="1280" height="640" font-family="ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" role="img" aria-labelledby="t d">
   <title id="t">What a Loupe summary looks like</title>
-  <desc id="d">A synthetic profile settings screen with four numbered marks, beside four findings — one defect each, written in Loupe's standard finding line with severity and rubric id, and a fix.</desc>
-  <rect width="1280" height="640" rx="24" fill="#0b0d12"/>
-  <rect x="0.5" y="0.5" width="1279" height="639" rx="23.5" fill="none" stroke="#1a1e28"/>
-  <text x="48" y="58" font-size="20" fill="#e8ebf2" font-weight="700">What a Loupe summary looks like</text>
-  <text x="48" y="82" font-size="13" fill="#8b93a7">The live screen with every finding marked and numbered, beside the findings — one defect each, each with a fix.</text>
-  <g transform="translate(48 108)">
-  <defs><clipPath id="win"><rect width="680" height="488" rx="14"/></clipPath></defs>
-  <g clip-path="url(#win)">
-    <rect width="680" height="488" fill="#f6f7fb"/>
-    <rect width="680" height="34" fill="#e3e6ee"/>
-    <circle cx="20" cy="17" r="5" fill="#ff5f57"/><circle cx="38" cy="17" r="5" fill="#febc2e"/><circle cx="56" cy="17" r="5" fill="#28c840"/>
-    <rect x="200" y="9" width="280" height="16" rx="8" fill="#f3f4f8"/><text x="340" y="21" font-size="10" fill="#6b7385" text-anchor="middle">acme.app/settings/profile</text>
-    <rect x="0" y="34" width="150" height="454" fill="#eef0f5"/>
-    <text x="20" y="66" font-size="13" fill="#1f2433" font-weight="700">Acme</text>
-    <text x="20" y="100" font-size="12" fill="#6b7385">General</text>
-    <rect x="10" y="112" width="130" height="26" rx="7" fill="#e0e4ee"/><text x="20" y="129" font-size="12" fill="#1f2433">Profile</text>
-    <text x="20" y="160" font-size="12" fill="#6b7385">Billing</text><text x="20" y="188" font-size="12" fill="#6b7385">Team</text><text x="20" y="216" font-size="12" fill="#6b7385">Danger zone</text>
-    <text x="180" y="82" font-size="18" fill="#1f2433" font-weight="700">Profile settings</text>
-    <text x="180" y="102" font-size="11" fill="#6b7385">Manage how others see you on Acme.</text>
-    <text x="180" y="136" font-size="11" fill="#1f2433" font-weight="600">DISPLAY NAME</text>
-    <rect x="180" y="146" width="470" height="30" rx="6" fill="#fff" stroke="#d5d9e3"/><text x="192" y="165" font-size="12" fill="#1f2433">Sam Rivers</text>
-    <text x="180" y="192" font-size="10" fill="#6b7385">The name shown on your profile. This is the name people see.</text>
-    <text x="180" y="228" font-size="12" fill="#1f2433" font-weight="600">Email</text>
-    <rect x="180" y="238" width="300" height="30" rx="6" fill="#fff" stroke="#d5d9e3"/><text x="192" y="257" font-size="12" fill="#1f2433">sam@example.com</text>
-    <text x="180" y="298" font-size="12" fill="#1f2433" font-weight="600">Bio</text>
-    <rect x="180" y="308" width="470" height="70" rx="6" fill="#fff" stroke="#d5d9e3"/><text x="192" y="330" font-size="12" fill="#b2b8c6">Tell people about yourself…</text>
-    <rect x="420" y="410" width="110" height="34" rx="8" fill="#4f46e5"/><text x="475" y="432" font-size="12" fill="#fff" font-weight="600" text-anchor="middle">Save changes</text>
-    <rect x="540" y="410" width="110" height="34" rx="8" fill="#ef4444"/><text x="595" y="432" font-size="12" fill="#fff" font-weight="600" text-anchor="middle">Reset</text>
-    <text x="180" y="434" font-size="12" fill="#4f46e5" text-decoration="underline">Learn more</text>
-    <rect x="536" y="406" width="118" height="42" rx="5" fill="none" stroke="#ef4444" stroke-width="2"/>
-    <rect x="176" y="418" width="76" height="22" rx="5" fill="none" stroke="#ef4444" stroke-width="2"/>
-    <rect x="176" y="180" width="380" height="16" rx="5" fill="none" stroke="#f59e0b" stroke-width="2"/>
-    <rect x="176" y="124" width="92" height="16" rx="5" fill="none" stroke="#3b82f6" stroke-width="2"/>
-    <g transform="translate(509 387)"><rect width="26" height="18" rx="9" fill="#ef4444"/><text x="13" y="13" font-size="10.5" fill="#fff" font-weight="700" text-anchor="middle">F1</text></g>
-    <g transform="translate(149 399)"><rect width="26" height="18" rx="9" fill="#ef4444"/><text x="13" y="13" font-size="10.5" fill="#fff" font-weight="700" text-anchor="middle">F2</text></g>
-    <g transform="translate(149 161)"><rect width="26" height="18" rx="9" fill="#f59e0b"/><text x="13" y="13" font-size="10.5" fill="#fff" font-weight="700" text-anchor="middle">F3</text></g>
-    <g transform="translate(149 105)"><rect width="26" height="18" rx="9" fill="#3b82f6"/><text x="13" y="13" font-size="10.5" fill="#fff" font-weight="700" text-anchor="middle">F4</text></g>
+  <desc id="d">A synthetic profile settings screen with four numbered marks, beside Loupe's Architectural Monochrome inspector showing four findings with severity, rubric id, concrete fixes, and Approve/Deny triage controls.</desc>
+  <rect width="1280" height="640" fill="#0a0b0d"/>
+  <rect x="0.5" y="0.5" width="1279" height="639" fill="none" stroke="#22242a"/>
+  <text x="48" y="54" font-size="20" fill="#ededef" font-weight="600" letter-spacing="-0.3">What a Loupe inspection looks like</text>
+  <text x="48" y="78" font-size="13" fill="#8a8f98">The live screen with every defect marked and numbered, beside Loupe's monochrome inspector — one defect each, each with a fix.</text>
+
+  <!-- Left: Marked App Screenshot -->
+  <g transform="translate(48 104)">
+    <defs><clipPath id="win"><rect width="680" height="492" rx="12"/></clipPath></defs>
+    <g clip-path="url(#win)">
+      <rect width="680" height="492" fill="#fafafa"/>
+      <rect width="680" height="34" fill="#ededf0"/>
+      <circle cx="20" cy="17" r="5" fill="#ff5f57"/><circle cx="38" cy="17" r="5" fill="#febc2e"/><circle cx="56" cy="17" r="5" fill="#28c840"/>
+      <rect x="200" y="9" width="280" height="16" rx="8" fill="#ffffff"/><text x="340" y="21" font-size="10" fill="#63636e" text-anchor="middle">acme.app/settings/profile</text>
+      <rect x="0" y="34" width="150" height="458" fill="#f3f3f5"/>
+      <text x="20" y="66" font-size="13" fill="#09090b" font-weight="700">Acme</text>
+      <text x="20" y="100" font-size="12" fill="#63636e">General</text>
+      <rect x="10" y="112" width="130" height="26" rx="6" fill="#e4e4e7"/><text x="20" y="129" font-size="12" fill="#09090b" font-weight="500">Profile</text>
+      <text x="20" y="160" font-size="12" fill="#63636e">Billing</text><text x="20" y="188" font-size="12" fill="#63636e">Team</text><text x="20" y="216" font-size="12" fill="#63636e">Danger zone</text>
+      <text x="180" y="82" font-size="18" fill="#09090b" font-weight="700">Profile settings</text>
+      <text x="180" y="102" font-size="11" fill="#63636e">Manage how others see you on Acme.</text>
+      <text x="180" y="136" font-size="11" fill="#09090b" font-weight="600">DISPLAY NAME</text>
+      <rect x="180" y="146" width="470" height="30" rx="6" fill="#fff" stroke="#d4d4d8"/><text x="192" y="165" font-size="12" fill="#09090b">Sam Rivers</text>
+      <text x="180" y="192" font-size="10" fill="#63636e">The name shown on your profile. This is the name people see.</text>
+      <text x="180" y="228" font-size="12" fill="#09090b" font-weight="600">Email</text>
+      <rect x="180" y="238" width="300" height="30" rx="6" fill="#fff" stroke="#d4d4d8"/><text x="192" y="257" font-size="12" fill="#09090b">sam@example.com</text>
+      <text x="180" y="298" font-size="12" fill="#09090b" font-weight="600">Bio</text>
+      <rect x="180" y="308" width="470" height="70" rx="6" fill="#fff" stroke="#d4d4d8"/><text x="192" y="330" font-size="12" fill="#a1a1aa">Tell people about yourself…</text>
+      <rect x="420" y="410" width="110" height="34" rx="7" fill="#18181b"/><text x="475" y="432" font-size="12" fill="#fff" font-weight="600" text-anchor="middle">Save changes</text>
+      <rect x="540" y="410" width="110" height="34" rx="7" fill="#dc2626"/><text x="595" y="432" font-size="12" fill="#fff" font-weight="600" text-anchor="middle">Reset</text>
+      <text x="180" y="434" font-size="12" fill="#2563eb" text-decoration="underline">Learn more</text>
+      <rect x="536" y="406" width="118" height="42" rx="5" fill="none" stroke="#dc2626" stroke-width="2"/>
+      <rect x="176" y="418" width="76" height="22" rx="5" fill="none" stroke="#dc2626" stroke-width="2"/>
+      <rect x="176" y="180" width="380" height="16" rx="5" fill="none" stroke="#d97706" stroke-width="2"/>
+      <rect x="176" y="124" width="92" height="16" rx="5" fill="none" stroke="#2563eb" stroke-width="2"/>
+      <g transform="translate(509 387)"><rect width="26" height="18" rx="9" fill="#dc2626"/><text x="13" y="13" font-size="10.5" fill="#fff" font-weight="700" text-anchor="middle">F1</text></g>
+      <g transform="translate(149 399)"><rect width="26" height="18" rx="9" fill="#dc2626"/><text x="13" y="13" font-size="10.5" fill="#fff" font-weight="700" text-anchor="middle">F2</text></g>
+      <g transform="translate(149 161)"><rect width="26" height="18" rx="9" fill="#d97706"/><text x="13" y="13" font-size="10.5" fill="#fff" font-weight="700" text-anchor="middle">F3</text></g>
+      <g transform="translate(149 105)"><rect width="26" height="18" rx="9" fill="#2563eb"/><text x="13" y="13" font-size="10.5" fill="#fff" font-weight="700" text-anchor="middle">F4</text></g>
+    </g>
+    <rect x="0.5" y="0.5" width="679" height="491" rx="11.5" fill="none" stroke="#26282e"/>
   </g>
-  <rect x="0.5" y="0.5" width="679" height="487" rx="13.5" fill="none" stroke="#2a3040"/>
-</g>
-  <g transform="translate(760 108)">
-  <rect width="472" height="488" rx="16" fill="#12151d" stroke="#1f2430"/>
-  <text x="22" y="34" font-size="15" fill="#e8ebf2" font-weight="700">Profile settings</text>
-  <text x="22" y="54" font-size="12" fill="#8b93a7">audit · 1440 × 900 · 2 high · 1 medium · 1 low</text>
-  <line x1="22" y1="74" x2="450" y2="74" stroke="#1f2430"/>
-  <g transform="translate(22 96)">
-      <rect width="428" height="84" rx="10" fill="#0f1218" stroke="#1f2430"/>
-      <rect x="14" y="13" width="26" height="18" rx="9" fill="#ef4444"/><text x="27" y="26" font-size="10.5" fill="#fff" font-weight="700" text-anchor="middle">F1</text>
-      <text x="50" y="27" font-size="13" fill="#e8ebf2" font-weight="600">Reset wipes the form in one click</text>
-      <rect x="371.6" y="13" width="42.4" height="18" rx="9" fill="none" stroke="#2a3040"/><text x="392.8" y="26" font-size="10.5" fill="#ef4444" text-anchor="middle">high</text>
-      <rect x="336.40000000000003" y="13" width="29.2" height="18" rx="9" fill="none" stroke="#2a3040"/><text x="351" y="26" font-size="10.5" fill="#c2c8d6" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Consolas, monospace">D7</text>
-      <text x="14" y="51" font-size="11" fill="#8b93a7">F1 · high · D7 · Profile › Actions</text>
-      <text x="14" y="71" font-size="12" fill="#8b93a7"><tspan fill="#67d4e6" font-weight="600">Fix </tspan><tspan fill="#c2c8d6">Quiet text button on the left, behind a confirm.</tspan></text>
+
+  <!-- Right: Architectural Monochrome Inspector Panel -->
+  <g transform="translate(760 104)">
+    <rect width="472" height="492" rx="12" fill="#111215" stroke="#26282e"/>
+    <text x="20" y="30" font-size="14.5" fill="#ededef" font-weight="600">Profile settings</text>
+    <text x="20" y="48" font-size="11.5" fill="#8a8f98">3-inspect · 1440 × 900 · 2 high · 1 medium · 1 low</text>
+    <line x1="0" y1="64" x2="472" y2="64" stroke="#22242a"/>
+
+    <!-- F1 row -->
+    <g transform="translate(0 64)">
+      <rect x="0" y="12" width="2.5" height="68" fill="#f87171"/>
+      <rect x="18" y="14" width="26" height="18" rx="5" fill="#2a1619" stroke="#f87171" stroke-opacity="0.35"/><text x="31" y="27" font-size="10.5" fill="#f87171" font-weight="600" text-anchor="middle" font-family="ui-monospace, Consolas, monospace">F1</text>
+      <text x="54" y="27" font-size="13" fill="#ededef" font-weight="600">Reset wipes the form in one click</text>
+      <rect x="424" y="14" width="30" height="18" rx="4" fill="#18191d" stroke="#26282e"/><text x="439" y="26.5" font-size="10.5" fill="#c8c8d0" text-anchor="middle" font-family="ui-monospace, Consolas, monospace">D7</text>
+      <text x="18" y="51" font-size="11.5" fill="#8a8f98">high · dead · Profile › Actions</text>
+      <text x="18" y="72" font-size="12" fill="#c8c8d0"><tspan fill="#ededef" font-weight="600">Fix </tspan>Quiet text button on the left, behind a confirm.</text>
+      <line x1="0" y1="92" x2="472" y2="92" stroke="#1e2026"/>
     </g>
-    <g transform="translate(22 190)">
-      <rect width="428" height="84" rx="10" fill="#0f1218" stroke="#1f2430"/>
-      <rect x="14" y="13" width="26" height="18" rx="9" fill="#ef4444"/><text x="27" y="26" font-size="10.5" fill="#fff" font-weight="700" text-anchor="middle">F2</text>
-      <text x="50" y="27" font-size="13" fill="#e8ebf2" font-weight="600">“Learn more” links nowhere</text>
-      <rect x="371.6" y="13" width="42.4" height="18" rx="9" fill="none" stroke="#2a3040"/><text x="392.8" y="26" font-size="10.5" fill="#ef4444" text-anchor="middle">high</text>
-      <rect x="336.40000000000003" y="13" width="29.2" height="18" rx="9" fill="none" stroke="#2a3040"/><text x="351" y="26" font-size="10.5" fill="#c2c8d6" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Consolas, monospace">D2</text>
-      <text x="14" y="51" font-size="11" fill="#8b93a7">F2 · high · D2 · Profile › Actions</text>
-      <text x="14" y="71" font-size="12" fill="#8b93a7"><tspan fill="#67d4e6" font-weight="600">Fix </tspan><tspan fill="#c2c8d6">Link the help article, or remove it.</tspan></text>
+
+    <!-- F2 row -->
+    <g transform="translate(0 156)">
+      <rect x="0" y="12" width="2.5" height="68" fill="#f87171"/>
+      <rect x="18" y="14" width="26" height="18" rx="5" fill="#2a1619" stroke="#f87171" stroke-opacity="0.35"/><text x="31" y="27" font-size="10.5" fill="#f87171" font-weight="600" text-anchor="middle" font-family="ui-monospace, Consolas, monospace">F2</text>
+      <text x="54" y="27" font-size="13" fill="#ededef" font-weight="600">“Learn more” links nowhere</text>
+      <rect x="424" y="14" width="30" height="18" rx="4" fill="#18191d" stroke="#26282e"/><text x="439" y="26.5" font-size="10.5" fill="#c8c8d0" text-anchor="middle" font-family="ui-monospace, Consolas, monospace">D2</text>
+      <text x="18" y="51" font-size="11.5" fill="#8a8f98">high · dead · Profile › Actions</text>
+      <text x="18" y="72" font-size="12" fill="#c8c8d0"><tspan fill="#ededef" font-weight="600">Fix </tspan>Link the help article, or remove it.</text>
+      <line x1="0" y1="92" x2="472" y2="92" stroke="#1e2026"/>
     </g>
-    <g transform="translate(22 284)">
-      <rect width="428" height="84" rx="10" fill="#0f1218" stroke="#1f2430"/>
-      <rect x="14" y="13" width="26" height="18" rx="9" fill="#f59e0b"/><text x="27" y="26" font-size="10.5" fill="#fff" font-weight="700" text-anchor="middle">F3</text>
-      <text x="50" y="27" font-size="13" fill="#e8ebf2" font-weight="600">The hint repeats the label</text>
-      <rect x="358.4" y="13" width="55.599999999999994" height="18" rx="9" fill="none" stroke="#2a3040"/><text x="386.2" y="26" font-size="10.5" fill="#f59e0b" text-anchor="middle">medium</text>
-      <rect x="323.2" y="13" width="29.2" height="18" rx="9" fill="none" stroke="#2a3040"/><text x="337.79999999999995" y="26" font-size="10.5" fill="#c2c8d6" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Consolas, monospace">X2</text>
-      <text x="14" y="51" font-size="11" fill="#8b93a7">F3 · medium · X2 · Profile › Display name</text>
-      <text x="14" y="71" font-size="12" fill="#8b93a7"><tspan fill="#67d4e6" font-weight="600">Fix </tspan><tspan fill="#c2c8d6">Drop the second sentence.</tspan></text>
+
+    <!-- F3 row -->
+    <g transform="translate(0 248)">
+      <rect x="0" y="12" width="2.5" height="68" fill="#fbbf24"/>
+      <rect x="18" y="14" width="26" height="18" rx="5" fill="#292112" stroke="#fbbf24" stroke-opacity="0.35"/><text x="31" y="27" font-size="10.5" fill="#fbbf24" font-weight="600" text-anchor="middle" font-family="ui-monospace, Consolas, monospace">F3</text>
+      <text x="54" y="27" font-size="13" fill="#ededef" font-weight="600">The hint repeats the label</text>
+      <rect x="424" y="14" width="30" height="18" rx="4" fill="#18191d" stroke="#26282e"/><text x="439" y="26.5" font-size="10.5" fill="#c8c8d0" text-anchor="middle" font-family="ui-monospace, Consolas, monospace">X2</text>
+      <text x="18" y="51" font-size="11.5" fill="#8a8f98">medium · complexity · Profile › Display name</text>
+      <text x="18" y="72" font-size="12" fill="#c8c8d0"><tspan fill="#ededef" font-weight="600">Fix </tspan>Drop the second sentence.</text>
+      <line x1="0" y1="92" x2="472" y2="92" stroke="#1e2026"/>
     </g>
-    <g transform="translate(22 378)">
-      <rect width="428" height="84" rx="10" fill="#0f1218" stroke="#1f2430"/>
-      <rect x="14" y="13" width="26" height="18" rx="9" fill="#3b82f6"/><text x="27" y="26" font-size="10.5" fill="#fff" font-weight="700" text-anchor="middle">F4</text>
-      <text x="50" y="27" font-size="13" fill="#e8ebf2" font-weight="600">The only label in capitals</text>
-      <rect x="378.2" y="13" width="35.8" height="18" rx="9" fill="none" stroke="#2a3040"/><text x="396.1" y="26" font-size="10.5" fill="#3b82f6" text-anchor="middle">low</text>
-      <rect x="343" y="13" width="29.2" height="18" rx="9" fill="none" stroke="#2a3040"/><text x="357.59999999999997" y="26" font-size="10.5" fill="#c2c8d6" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Consolas, monospace">T5</text>
-      <text x="14" y="51" font-size="11" fill="#8b93a7">F4 · low · T5 · Profile › Display name</text>
-      <text x="14" y="71" font-size="12" fill="#8b93a7"><tspan fill="#67d4e6" font-weight="600">Fix </tspan><tspan fill="#c2c8d6">Sentence case, like Email and Bio.</tspan></text>
+
+    <!-- F4 row -->
+    <g transform="translate(0 340)">
+      <rect x="0" y="12" width="2.5" height="68" fill="#60a5fa"/>
+      <rect x="18" y="14" width="26" height="18" rx="5" fill="#141e2e" stroke="#60a5fa" stroke-opacity="0.35"/><text x="31" y="27" font-size="10.5" fill="#60a5fa" font-weight="600" text-anchor="middle" font-family="ui-monospace, Consolas, monospace">F4</text>
+      <text x="54" y="27" font-size="13" fill="#ededef" font-weight="600">The only label in capitals</text>
+      <rect x="424" y="14" width="30" height="18" rx="4" fill="#18191d" stroke="#26282e"/><text x="439" y="26.5" font-size="10.5" fill="#c8c8d0" text-anchor="middle" font-family="ui-monospace, Consolas, monospace">T5</text>
+      <text x="18" y="51" font-size="11.5" fill="#8a8f98">low · typography · Profile › Display name</text>
+      <text x="18" y="72" font-size="12" fill="#c8c8d0"><tspan fill="#ededef" font-weight="600">Fix </tspan>Sentence case, like Email and Bio.</text>
     </g>
-</g>
+
+    <!-- Bottom dock preview -->
+    <line x1="0" y1="436" x2="472" y2="436" stroke="#26282e"/>
+    <rect x="0" y="435" width="236" height="2" fill="#34d399"/>
+    <text x="20" y="468" font-size="12" fill="#8a8f98">2✓ · 1✕ · 1U</text>
+    <rect x="334" y="449" width="118" height="28" rx="6" fill="#e6e6e6"/>
+    <text x="393" y="467" font-size="12" fill="#18181b" font-weight="600" text-anchor="middle">Send feedback (4)</text>
+  </g>
 </svg>

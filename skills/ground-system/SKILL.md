@@ -2,6 +2,7 @@
 name: ground-system
 description: Loupe stage 1 — Ground system, part of Discover (also used by Onboard and /loupe:learn-system). Builds (or refreshes) .loupe/system.json and system.md — tokens (colour roles, spacing, radii, type scale, shadows, motion), shared components and their variants, and the written rules — from the code and design docs, then checks them against the values the live app actually renders. Run in Discovery when no model exists or it is stale, and whenever the user says "use our design system".
 user-invocable: false
+disable-slash-command: true
 ---
 
 # Design system
@@ -12,7 +13,9 @@ The critique is only as good as its yardstick. This stage writes the yardstick d
 
 ## 1. Read the declared system (code and docs)
 
-Start from `node "${CLAUDE_PLUGIN_ROOT}/scripts/discover.mjs" .` (token sources ranked by custom-property count, Tailwind `@theme` files, theme configs, component folders, design docs). Then look, in this order, and record where each fact came from (for the token file *format*, see designtokens.org in `docs/references.md`):
+Start from `node "${CLAUDE_PLUGIN_ROOT}/scripts/discover.mjs" .` (token sources ranked by custom-property count, Tailwind `@theme` files, theme configs, component folders, design docs) and `node "${CLAUDE_PLUGIN_ROOT}/scripts/research.mjs" --detect-stack .` (detects third-party design systems / UI libraries such as shadcn/ui, Radix UI, Tailwind CSS, MUI, Angular Material, Chakra, Mantine, Ant Design, Polaris, Carbon, Fluent UI, Vuetify, daisyUI, Ionic). Then look, in this order, and record where each fact came from (for the token file *format*, see designtokens.org in `docs/references.md`):
+
+- **UI library / design-system docs** — when `--detect-stack` finds a UI library or design system, pull in its official documentation, theming/token conventions, and component APIs (from the detected `docs`/`theming`/`components` URLs or docs search) and record them in `system.json` → `libraries` so Critique and Fix always use the library's native primitives and tokens instead of fighting it.
 
 - **Design docs** — the profile's `designDoc`, `DESIGN.md`, `docs/design*`, `STYLEGUIDE*`, Storybook docs (`*.mdx`). Extract every *rule* ("one primary button per group", "labels in sentence case", "never colour as the only signal") verbatim with its source line.
 - **Tokens** — CSS custom properties (`:root`, `@theme`, `[data-theme]`), `tailwind.config.*` (`theme.extend`), `theme.ts`/`tokens.json`/Style Dictionary output, CSS-in-JS theme objects. Capture: colour *roles* (background, surface, text, muted, border, accent, danger, success, warning) with values per theme; the spacing scale; radii; type scale (size / line-height / weight); shadows; motion durations and easings; breakpoints.

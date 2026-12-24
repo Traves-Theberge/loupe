@@ -15,6 +15,9 @@ F5 · high · R7 · Settings › Keys at 390x844 — the section tabs widen the 
 
 **Where to look** — always the first block after the headline:
 
+- **In Antigravity:** Include the `[Loupe](sidecar://loupe/gallery/)` side-pane pill (when running), a clickable `[report.html](file:///...)` link, and **embed the marked screenshots / reference images / before → after pairs directly in chat** (`![Screen (width)](file:///...)`) wrapped in structured per-screen Markdown tables (see `rules/AGENTS.md` §6).
+- **In Claude Code (terminal):**
+
 ```
 Open: http://127.0.0.1:4477/  (live — updates as Loupe works)
 Report: file:///…/.loupe/runs/<run>/report.html

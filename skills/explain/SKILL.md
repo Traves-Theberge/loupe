@@ -1,5 +1,7 @@
 ---
 name: explain
+user-invocable: false
+disable-slash-command: true
 description: Explain a UI component with Loupe — what it is, the file it lives in, its props with types and docs, its variants, real call sites as examples, and every state Loupe has seen it in. Use when the user asks which component something is, where a button or field comes from, how to use or invoke a component, or what is behind a finding ("what is F3?", "explain the Save button", "how do I use FormSection?", "which component is this?").
 argument-hint: "[component name | finding id like F3 | element — a selector, text=…, or a description]"
 ---

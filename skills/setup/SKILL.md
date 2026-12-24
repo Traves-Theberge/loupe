@@ -1,6 +1,9 @@
 ---
 name: setup
-description: Set Loupe up for this project — a short guided brief (task, screens, the feel you want, design references to learn from, constraints), the design-system model and the project profile. Use on first use of Loupe in a project, or to update the brief. Triggers — "set up Loupe", "start over with Loupe", "update the brief".
+user-invocable: false
+disable-slash-command: true
+description: Set up Loupe for this project — guided brief, target screens, design references, and design-system model.
+argument-hint: "[optional — update brief or start fresh]"
 ---
 
 Use the `loupe:stage-onboard` skill to set Loupe up here, even if a brief already exists (then show the current brief and offer to update it rather than starting over).

@@ -1,10 +1,10 @@
 <div align="center">
 
-# 🔍 Loupe
+<p align="center">
+  <img src="assets/banner.png" alt="Loupe — Look closely. Critique honestly. Fix what you agree on." width="100%">
+</p>
 
-### Look closely. Critique honestly. Fix what you agree on.
-
-**Loupe is a design partner for Claude Code.** It opens your running app, takes real screenshots at desktop and phone sizes, marks every problem on them, shows you the result in your browser — and asks what you want before it touches your UI.
+**Loupe is a design partner for Claude Code and Google Antigravity.** It opens your running app, takes real screenshots at desktop and phone sizes, marks every problem on them, shows you the result in Antigravity's side pane or your browser — and lets you approve, deny, and annotate screenshots before it touches your UI.
 
 <sub>Any interface that renders in Chromium — Angular · React · Next · Remix · Vue · Nuxt · Svelte · SvelteKit · Solid · Qwik · Astro · Preact · Lit · Ember · htmx · plain HTML · Electron · Tauri · Ionic · Flutter web · Storybook</sub>
 
@@ -13,7 +13,7 @@
 <br>
 
 <p align="center">
-  <img src="assets/pipeline.svg" alt="Loupe's pipeline: your request is classified into a mode; grounded in your design system and references, it runs Discovery, Review, Critique, Summary and Elicit; you decide what to fix; Fix loops back to Review until the screens are clean" width="100%">
+  <img src="assets/pipeline.png" alt="Loupe's pipeline: your request is classified into a mode; grounded in your design system and references, it runs Discovery, Review, Critique, Summary and Elicit; you decide what to fix; Fix loops back to Review until the screens are clean" width="100%">
 </p>
 
 ## Contents
@@ -33,7 +33,7 @@ Code review can't see a UI. A component can pass every test and still have a but
 - 🔁 **It checks its own work** — after fixing it re-captures and re-critiques, looping until clean.
 
 <p align="center">
-  <img src="assets/example.svg" alt="Example Loupe summary: a profile settings screen with four numbered marks, beside the four findings with severity and fixes" width="100%">
+  <img src="assets/example.png" alt="Example Loupe summary: a profile settings screen with four numbered marks, beside the four findings with severity and fixes" width="100%">
 </p>
 
 ## What it actually produces
@@ -46,7 +46,7 @@ Real output — Loupe's own tools run against a synthetic settings page with pla
 <td width="50%"><b>Critique → marked</b> — each finding drawn on the live page, numbered and coloured by severity<br><br><img src="assets/examples/2-marked-1440.png" alt="The same page with seven numbered findings outlined: a loud unguarded reset button, a dead link, an unnamed tiny icon button, a placeholder-only field, a duplicated setting, an all-caps label and off-scale row spacing"></td>
 </tr>
 <tr>
-<td width="50%"><b>Summary → the live gallery</b> — where you are, what's next, and your verdicts at a glance<br><br><img src="assets/examples/4-gallery-1440.png" alt="The Loupe gallery: a step indicator at Summary, Now and Next lines, one approved, one denied and one mark of yours, and counts by severity"></td>
+<td width="50%"><b>Antigravity Sidecar — Architectural Monochrome</b> — live side pane with <code>⌘K</code>, theme switcher, <code>Fit/100%</code>, <code>Pin</code>, filter pills, and sticky feedback dock<br><br><img src="assets/examples/6-sidecar-420.png" alt="Loupe Architectural Monochrome sidecar panel in Antigravity at 420x900" width="320"></td>
 <td width="50%"><b>Elicit, in place</b> — approve or deny each finding, or draw your own mark (U1) on the screenshot<br><br><img src="assets/examples/5-gallery-findings-1440.png" alt="The gallery's screen view: the marked screenshot with a user's dashed U1 mark beside findings with Approve and Deny controls and bulk actions"></td>
 </tr>
 </table>
@@ -64,12 +64,24 @@ F7 · medium · S1 · Workspace › Settings — Rows use 14px gaps, off the 4/8
 
 ## Quick start
 
+### Claude Code
+
 ```text
 /plugin marketplace add Traves-Theberge/loupe
 /plugin install loupe@loupe
 ```
 
 > The repository is private — your GitHub credentials need read access.
+
+### Google Antigravity (native plugin + sidecar UI extension)
+
+Clone or link this repository into your Antigravity plugins directory (`~/.gemini/config/plugins/loupe` on macOS/Linux, `%USERPROFILE%\.gemini\config\plugins\loupe` on Windows, or `.agents/plugins/loupe` inside a workspace), then enable **Loupe** in Antigravity's **Plugins** settings.
+
+Loupe ships a native Antigravity sidecar extension (`sidecars/gallery/`):
+- **Live side pane:** `scripts/gallery.mjs` automatically connects the running sidecar to your active workspace's `.loupe/` directory and opens in Antigravity's side pane (`[Loupe](sidecar://loupe/gallery/)`).
+- **Bidirectional feedback:** Approve/deny findings, draw `U1`..`Un` annotation boxes on screenshots, add a general note, and click **Send feedback to Loupe** — Antigravity receives your feedback via `scripts/feedback.mjs` and acknowledges it live (**applied by Loupe**) as it starts fixing.
+
+### Usage
 
 Then, in any project with a running app:
 
@@ -190,38 +202,31 @@ Every finding cites a numbered check from [`docs/rubric.md`](docs/rubric.md), so
 
 ## Tools
 
-### Calls
+### Slash commands (5 numbered workflow steps)
 
-Everything you type is `/loupe:<name>`. Each call's description says what it does and when to use it — written for you and for Claude, which picks Loupe up from plain requests too ("have a look at the checkout form").
+Loupe keeps your `/` menu calm and self-explanatory — five numbered steps sorted in exact workflow order in both Claude Code and Antigravity:
 
-| Call | Does | Changes code? |
+| Call | Step | Changes code? |
 | --- | --- | --- |
-| `/loupe:look <request>` | Works out what you want from your words, then runs that mode | only what you approve |
-| `/loupe:audit <screens>` | Screenshots, critique, marked summary, your choice of what to fix | no |
-| `/loupe:polish <screens>` | Audit, then fixes what you approve in a screenshot-checked loop | yes, approved |
-| `/loupe:redesign <screen and goal>` | Two or three directions anchored in your references; builds the one you pick | yes, approved |
-| `/loupe:fix <defect>` | Reproduces one problem on a screenshot, fixes it, shows before and after | yes |
-| `/loupe:verify [screens]` | Re-captures and compares with the last run: fixed, still open, broken | no |
-| `/loupe:a11y <screens>` | Measured WCAG 2.2 AA checks on every screen | no |
-| `/loupe:setup` | The first-run brief: task, screens, feel, references, constraints | no |
-| `/loupe:learn-system` | Builds or refreshes the design-system model and shows the drift | no |
-| `/loupe:add-reference <url\|image> [what to borrow]` | Captures, measures and stores a reference | no |
-| `/loupe:gallery` | Opens the live gallery again | no |
-| `/loupe:explain <component \| F3 \| element>` | What that is — the component, its file, props (types and docs), variants, real call sites, the states Loupe saw — and how to use it | no |
-| `/loupe:clean [--keep 5] [--all] [--keep-gallery] [--dry-run]` | Closes the browsers Loupe launched, stops the gallery, prunes old runs — never the brief, system, references or decisions | no |
-| `/loupe:handoff [run]` | Writes a note to the code's prime developers (CODEOWNERS + git history): what changed, where to see it, pointed questions — never sent without you | no |
-| `/loupe:bench [tools\|agent\|all]` | Benchmarks Loupe itself on planted-defect pages (for working on Loupe) | no |
-| `/loupe:improve [focus]` | Improves Loupe's own skills, rubric and tools — keeps a change only if the benchmark improves | Loupe's own files, on a branch |
+| `/loupe:1-setup` | Set up Loupe for this project — brief, target screens, design system, profile | no |
+| `/loupe:2-research [topic \| urls]` | Search award-winning UI references online, capture at your exact target screen size, measure tokens, write borrow/avoid + plan | no |
+| `/loupe:3-inspect [screens]` | Inspect your live UI — screenshots, 9-axis critique, WCAG 2.2 AA accessibility, numbered marks | no |
+| `/loupe:4-improve [screens and goal]` | Polish, fix, or redesign approved findings in a screenshot-checked loop until clean | yes, approved |
+| `/loupe:5-verify [screens]` | Re-capture after changes and diff against the last run (fixed, open, regressions) | no |
 
-### Internal skills and the agent
+### Natural-language utilities & internal skills
 
-Hidden from your slash menu (`user-invocable: false`) — the calls above load them, and Claude can too.
+Hidden from your `/` menu (`user-invocable: false` + `disable-slash-command: true`) so they don't clutter it — Loupe routes to them automatically when you ask in plain English:
 
-| Name | Role |
+| Skill | Triggered by saying… |
 | --- | --- |
-| `loupe:stage-onboard` · `stage-discover` · `stage-review` · `stage-critique` · `stage-summary` · `stage-elicit` · `stage-fix` · `stage-handoff` | One skill per pipeline step — each holds that step's protocol |
-| `loupe:ground-system` · `ground-references` | Grounding: the design-system model; capturing and using references |
-| `loupe:worker` agent | Runs Review and Critique (marking each screen while it's in state) and Fix on many screens with the stage skills preloaded; reports back in the standard format, never to you directly |
+| `loupe:look` · `audit` · `polish` · `redesign` · `research` · `setup` · `verify` · `fix` · `a11y` | Any plain-English UI request ("audit settings", "check WCAG contrast", "fix the overflowing button") |
+| `loupe:gallery` · `loupe:explain` | "open the Loupe gallery", "explain F3 / what component is this?" |
+| `loupe:add-reference` · `loupe:learn-system` | "use linear.app as a reference", "learn our design system tokens" |
+| `loupe:handoff` · `loupe:clean` | "write a handoff note for the owners", "clean up Loupe" |
+| `loupe:stage-onboard` · `stage-discover` · `stage-review` · `stage-critique` · `stage-summary` · `stage-elicit` · `stage-fix` · `stage-handoff` · `ground-system` · `ground-references` | Internal pipeline stages and grounding protocols |
+| `loupe:bench` · `loupe:improve` | Maintainer-only benchmark & self-improvement tools |
+| `loupe:worker` agent | Runs Review, Critique (marking each screen in state), and Fix on many screens |
 
 ### Claude Code tools it uses
 
@@ -380,15 +385,19 @@ Built to run against real apps with real data:
 ## Repository
 
 ```
-.claude-plugin/       plugin + marketplace manifests
-skills/               calls: look · audit · polish · redesign · fix · verify · a11y · setup · learn-system · add-reference · gallery · handoff · clean · bench · improve
-                      internal: stage-onboard · stage-discover · stage-review · stage-critique · stage-summary · stage-elicit · stage-fix · stage-handoff · ground-system · ground-references
+plugin.json           Antigravity native plugin manifest
+.claude-plugin/       Claude Code plugin + marketplace manifests
+rules/AGENTS.md       Antigravity always-on runtime rules & 15-script tool matrix
+AGENTS.md             Universal agent guide & tool matrix (plus CLAUDE.md & GEMINI.md)
+sidecars/gallery/     Antigravity native side-pane extension (sidecar.json + server.mjs)
+skills/               public (5): 1-setup · 2-research · 3-inspect · 4-improve · 5-verify
+                      natural-language & internal (22): look · audit · polish · redesign · research · setup · verify · fix · a11y · gallery · explain · add-reference · learn-system · handoff · clean · bench · improve · stage-* · ground-*
 agents/worker.md      loupe:worker
-scripts/              cdp.mjs · components.mjs · scroll.mjs · health.mjs · fit.mjs · controls.mjs · report.mjs · gallery.mjs · discover.mjs · patterns.mjs · owners.mjs · validate.mjs · clean.mjs · lib/cdp-connect.mjs
+scripts/              cdp.mjs · components.mjs · scroll.mjs · health.mjs · fit.mjs · controls.mjs · report.mjs · gallery.mjs · feedback.mjs · research.mjs · render-assets.mjs · discover.mjs · patterns.mjs · owners.mjs · validate.mjs · clean.mjs · lib/cdp-connect.mjs
 docs/                 pipeline.md · rubric.md · references.md · frameworks.md · summary-format.md
-bench/                fixtures/ · tools.mjs · run.mjs · serve.mjs · score.mjs · adherence.mjs · history.jsonl
+bench/                fixtures/ · tools.mjs · feedback.mjs · run.mjs · serve.mjs · score.mjs · adherence.mjs · history.jsonl
 templates/loupe.json  project profile template
-assets/               pipeline.svg · example.svg
+assets/               logo.png · banner.png · pipeline.svg · pipeline.png · example.svg · example.png · examples/
 ```
 
 ## License
