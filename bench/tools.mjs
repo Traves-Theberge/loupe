@@ -75,7 +75,7 @@ let cur = port
 const runScript = async (script, a) => {
   try {
     // cwd is the bench folder, so a project profile (.claude/loupe.json) in the caller's folder can't change the result.
-    const { stdout, stderr } = await exec('node', [join(scripts, script), ...(script === 'validate.mjs' ? [] : ['--port', String(cur)]), ...a], { cwd: here, encoding: 'utf8', maxBuffer: 1 << 24 })
+    const { stdout, stderr } = await exec('node', [join(scripts, script), ...(script === 'validate.mjs' || a.includes('--port') ? [] : ['--port', String(cur)]), ...a], { cwd: here, encoding: 'utf8', maxBuffer: 1 << 24 })
     return { ok: true, out: stdout, stdout, stderr, code: 0 }
   } catch (e) {
     return { ok: false, out: String(e.stdout ?? '') + String(e.stderr ?? ''), stdout: String(e.stdout ?? ''), stderr: String(e.stderr ?? ''), code: e.code }
@@ -83,7 +83,7 @@ const runScript = async (script, a) => {
 }
 const run = (...a) => runScript('cdp.mjs', a)
 const json = (r) => { try { return JSON.parse(r.stdout) } catch { return null } }
-const fill = (list) => (list ?? []).map((x) => String(x).replaceAll('{tmp}', tmp).replaceAll('{base}', `http://127.0.0.1:${serve}`))
+const fill = (list) => (list ?? []).map((x) => String(x).replaceAll('{tmp}', tmp).replaceAll('{base}', `http://127.0.0.1:${serve}`).replaceAll('{spare}', String(port + 1000)))
 
 // Minimise or restore the window of the browser on `cur` — a headless window
 // minimised reports document.visibilityState 'hidden', like an app in the tray.
@@ -109,7 +109,7 @@ function colourShare(file, hex) {
 }
 
 const launched = await run('launch', `http://127.0.0.1:${serve}/clean-form.html`, '--headless')
-const pid = Number(launched.out.match(/pid (\d+)/)?.[1])
+const pid = Number(launched.out.match(/^launched .*\(pid (\d+)\)/m)?.[1])
 if (!pid) {
   console.error('could not start a headless browser:\n' + launched.out)
   server.close()
@@ -131,7 +131,7 @@ try {
       // Its own browser at this device pixel ratio, on the next port; closed after its checks.
       cur = port + 1
       const r = await run('launch', `http://127.0.0.1:${serve}/${truth.fixture}`, '--headless', '--scale', String(truth.scale))
-      if (!/pid \d+/.test(r.out)) { results.push({ fixture: truth.fixture, check: `launch at scale ${truth.scale}`, pass: false, detail: r.out.slice(0, 200) }); continue }
+      if (!/^launched /m.test(r.out)) { results.push({ fixture: truth.fixture, check: `launch at scale ${truth.scale}`, pass: false, detail: r.out.slice(0, 200) }); continue }
     }
     try {
     await run('nav', `http://127.0.0.1:${serve}/${truth.fixture}`)
