@@ -2,6 +2,13 @@
 
 From `git log --oneline`, newest first.
 
+## Unreleased
+
+- **The benchmark is blind.** Fixture comments that named the planted defects are stripped, and reviews load Loupe without its answer keys.
+- **New benchmark pages:** a task to walk, three screens that disagree, a cluttered page, and a second page with nothing wrong.
+- **Fairer scoring:** equivalent checks count, and real faults nobody planted are listed apart from unexplained findings.
+- Fixed: `fit --tooltips` reported an empty error slot under a field as a tooltip that never opens.
+
 ## 0.18.0 — 2026-12-25
 
 Loupe reviews like a **UX designer and a QA engineer**, not only a visual designer.

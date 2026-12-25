@@ -92,6 +92,21 @@
       ],
       "expect": "stdout",
       "match": "Beacon.*q=bea"
+    },
+    {
+      "command": "sequence",
+      "steps": [
+        [
+          "nav",
+          "{base}/clean-list.html"
+        ],
+        [
+          "eval",
+          "(()=>{const q=document.querySelector('#q');q.value='beacon ';q.oninput({target:q});document.querySelector('#new').click();document.querySelector('#name').value='X';document.querySelector('#due').value='31/02/2027';document.querySelector('form').requestSubmit();return document.querySelector('#found').textContent+' / '+document.querySelector('#p2').textContent})()"
+        ]
+      ],
+      "expect": "stdout",
+      "match": "1 project found / Enter a real date"
     }
   ]
 }

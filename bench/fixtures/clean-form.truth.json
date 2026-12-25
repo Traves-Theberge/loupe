@@ -183,6 +183,21 @@
       ],
       "expect": "stdout",
       "match": "No account was created"
+    },
+    {
+      "command": "sequence",
+      "steps": [
+        [
+          "nav",
+          "{base}/clean-form.html"
+        ],
+        [
+          "eval",
+          "(()=>{const f=document.querySelector('form');f.requestSubmit();const a=document.querySelectorAll('.problem:not(:empty)').length;for(const[k,v]of Object.entries({name:'Ana',email:'ana@example.com',pw:'twelve-chars-'}))document.getElementById(k).value=v;f.requestSubmit();return a+' then '+document.querySelector('h1').textContent})()"
+        ]
+      ],
+      "expect": "stdout",
+      "match": "3 then Check your email"
     }
   ]
 }

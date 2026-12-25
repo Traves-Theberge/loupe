@@ -356,9 +356,9 @@ function tipTriggers(max, W, H) {
   const MARK = '[data-slot=tooltip-trigger],[data-radix-tooltip-trigger],[data-tooltip],[data-tip]'
   const all = [...document.querySelectorAll(`${MARK},[aria-describedby]`)].filter((el) => vis(el) && !hidden(el)).filter((el) => {
     if (el.matches(MARK)) return true
-    // aria-describedby counts when it points at a tooltip, or at something not shown yet.
+    // aria-describedby counts when it points at a tooltip, or at words not shown yet; an empty error slot under a field is neither.
     const t = document.getElementById((el.getAttribute('aria-describedby') || '').split(/\s+/)[0])
-    return t && (t.getAttribute('role') === 'tooltip' || !vis(t))
+    return t && (t.getAttribute('role') === 'tooltip' || (!vis(t) && t.textContent.trim()))
   })
   const doc = document.scrollingElement || document.documentElement
   const edge = (el) => { const r = el.getBoundingClientRect(); return Math.min(r.left, W - r.right, r.top + doc.scrollTop, doc.scrollHeight - (r.bottom + doc.scrollTop)) }

@@ -14,6 +14,7 @@
   p { color:#4a5060; margin:0 0 32px }
   .field { display:grid; gap:8px; margin-bottom:24px }
   label { font-weight:600 }
+  .problem { color:#b42318 } .problem:empty { display:none }
   input { width:100%; min-height:44px; border:1px solid #8a90a0; border-radius:8px; padding:8px 12px; font:inherit }
   input:focus-visible, button:focus-visible { outline:3px solid #1d4ed8; outline-offset:2px }
   .actions { display:flex; flex-wrap:wrap; gap:16px; justify-content:flex-end; margin-top:32px }
@@ -29,10 +30,10 @@
 <main>
   <h1>Create an account</h1>
   <p>It takes a minute. You can change all of this later.</p>
-  <form>
-    <div class="field"><label for="name">Full name</label><input id="name" autocomplete="name"></div>
-    <div class="field"><label for="email">Email</label><input id="email" type="email" autocomplete="email"></div>
-    <div class="field"><label for="pw">Password, at least 12 characters</label><input id="pw" type="password" autocomplete="new-password"></div>
+  <form novalidate>
+    <div class="field"><label for="name">Full name</label><input id="name" autocomplete="name" aria-describedby="name-problem"><span class="problem" id="name-problem" role="alert"></span></div>
+    <div class="field"><label for="email">Email</label><input id="email" type="email" autocomplete="email" aria-describedby="email-problem"><span class="problem" id="email-problem" role="alert"></span></div>
+    <div class="field"><label for="pw">Password, at least 12 characters</label><input id="pw" type="password" autocomplete="new-password" aria-describedby="pw-problem"><span class="problem" id="pw-problem" role="alert"></span></div>
     <div class="actions"><button type="button" class="secondary">Cancel</button><button class="primary">Create account</button></div>
   </form>
 </main>
@@ -45,7 +46,14 @@
     main.querySelector('button').onclick = () => { main.replaceChildren(...was); document.getElementById('name').focus() }
   }
   form.querySelector('.secondary').onclick = () => say('No account was created', 'What you typed is still in the form.', 'Back to the form')
-  form.onsubmit = (e) => { e.preventDefault(); say('Check your email', 'Open the link we sent to finish.', 'Change the details') }
+  const wrong = { name: (v) => !v.trim() && 'Enter your name.', email: (v) => !/^\S+@\S+\.\S+$/.test(v.trim()) && 'Enter an email address like ana@example.com.', pw: (v) => v.length < 12 && 'Use at least 12 characters.' }
+  form.onsubmit = (e) => {
+    e.preventDefault()
+    let first
+    for (const [id, test] of Object.entries(wrong)) { const field = document.getElementById(id), words = test(field.value) || ''; document.getElementById(id + '-problem').textContent = words; field.setAttribute('aria-invalid', !!words); if (words) first ??= field }
+    if (first) return first.focus()
+    say('Check your email', 'Open the link we sent to finish.', 'Change the details')
+  }
 </script>
 </body>
 </html>
