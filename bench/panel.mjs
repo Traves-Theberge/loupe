@@ -179,7 +179,7 @@ async function drive(host, port, serve) {
     const until = async (js, ms = 8000) => { for (const end = Date.now() + ms; Date.now() < end; await wait(60)) if (await run(js).catch(() => false)) return true; return false }
     const settle = async (f, ms = 5000) => { for (const end = Date.now() + ms; Date.now() < end; await wait(60)) if (f()) return true; return false }
     const mouse = (type, x, y) => conn.call('Input.dispatchMouseEvent', { type, x, y, button: type === 'mouseMoved' ? 'none' : 'left', buttons: type === 'mouseReleased' ? 0 : 1, clickCount: 1 })
-    const at = (find) => run(`(() => { const e = ${find}; if (!e) return null; const b = e.getBoundingClientRect(); if (b.top < 45 || b.bottom > innerHeight - 90) e.scrollIntoView({ block: 'center' }); const r = e.getBoundingClientRect(); return { x: r.x, y: r.y, w: r.width, h: r.height } })()`)
+    const at = (find) => run(`(() => { const e = ${find}; if (!e) return null; const b = e.getBoundingClientRect(); const top = document.elementFromPoint(b.x + b.width / 2, b.y + b.height / 2); /* also when it has scrolled behind the picture */ if (b.top < 45 || b.bottom > innerHeight - 90 || !(e.contains(top) || top?.contains(e))) e.scrollIntoView({ block: 'center' }); const r = e.getBoundingClientRect(); return { x: r.x, y: r.y, w: r.width, h: r.height } })()`)
     const click = async (find) => {
       const r = await at(find)
       if (!r) throw new Error(`nothing at ${find}`)
@@ -251,6 +251,18 @@ async function drive(host, port, serve) {
     check('the edit is saved on the same mark', (await settle(() => feedback()?.marks?.[0]?.note === 'More air here')) && feedback().marks.length === 1 && feedback().marks[0].box.x === mark.box.x, feedback()?.marks)
     await click(q('#undoBtn'))
     check('and can be undone', await settle(() => feedback()?.marks?.[0]?.note === 'A little more air here'), feedback()?.marks)
+    await click(q('[data-k="edit:U1"]'))
+    await run(`document.querySelector('.pop textarea').select()`)
+    await type('a long rewrite')
+    await key('Escape')
+    await click(q('[data-k="edit:U1"]'))
+    check('Escape out of an edit keeps its words too', await until(`document.querySelector('.pop textarea')?.value === 'a long rewrite'`), await run(`document.querySelector('.pop textarea')?.value`))
+    await click(byText('.pop .btn', 'Cancel'))
+    check('and Cancel leaves the note as it was', await run(`document.querySelector('.row.mine .name').textContent`) === 'A little more air here')
+    await click(q('[data-k="delete:U1"]'))
+    check('a deleted note leaves the keyboard on Undo', await run(`document.activeElement.id`) === 'undoBtn' && (await run(`document.querySelectorAll('.row.mine').length`)) === 0)
+    await key('z')
+    await until(`document.querySelectorAll('.row.mine').length === 1`)
     await key('a')
     await click(q('#stage'))
     check('a press is enough to note something', await until(`document.activeElement?.matches('dialog.pop textarea')`))
@@ -264,6 +276,18 @@ async function drive(host, port, serve) {
     await click(byText('.pop .btn', 'Cancel'))
     await key('Escape')
     check('Escape turns annotating off', !(await run(`document.body.classList.contains('drawing')`)))
+    await key('a')
+    await key('Enter')
+    await until(`!!document.querySelector('.pop textarea')`)
+    await type('one too many')
+    await click(q('.pop .go'))
+    const two = await run(`document.querySelectorAll('.row.mine').length`)
+    await key('z')
+    await key('a')
+    await key('Enter')
+    check('a new note can be taken back, and its words wait', two === 2 && (await until(`document.querySelectorAll('.row.mine').length === 1 && document.querySelector('.pop textarea')?.value === 'one too many'`)), two)
+    await click(byText('.pop .btn', 'Cancel'))
+    await key('Escape')
 
     // ---- 3 · verdicts
     const open = `document.querySelector('.row.open')?.id`, focus = `document.activeElement?.dataset?.k`
@@ -274,11 +298,24 @@ async function drive(host, port, serve) {
     await click(q('#undoBtn'))
     check('approving a whole group can be undone', all === 2 && (await run(`document.querySelectorAll('.row.yes').length`)) === 0 && (await run(`document.querySelector('#undoBtn').hidden`)), all)
     await click(q('[data-k="row:F2"]'))
+    await run(`(() => { window.__f1 = document.querySelector('#finding-F1'); window.__blank = 0; const i = document.querySelector('.sheet img'); new MutationObserver(() => { if (i.style.visibility === 'hidden') __blank++ }).observe(i, { attributes: true }) })()`)
     await click(q('[data-k="approve:F2"]'))
+    await until(`${picture} === 1000`)
+    check('an answer redraws only what it changed', await run(`__f1.isConnected && __blank === 0`), await run(`[__f1.isConnected, __blank]`))
     const inView = `(() => { const r = document.querySelector('.row.open').getBoundingClientRect(), l = document.querySelector('#list').getBoundingClientRect(); return r.top >= l.top - 1 && r.bottom <= l.bottom + 1 })()`
     check('approving moves on to the next undecided one, in view', (await run(open)) === 'finding-F3' && (await run(focus)) === 'approve:F3' && (await run(inView)), { open: await run(open), focus: await run(focus) })
     await click(q('[data-k="deny:F3"]'))
     check('denying stays and asks why', (await run(open)) === 'finding-F3' && (await run(focus)) === 'note:F3', await run(focus))
+    // A short panel: the place to say why is on screen, and an open finding shows its buttons.
+    await conn.call('Emulation.setDeviceMetricsOverride', { width: 340, height: 560, deviceScaleFactor: 1, mobile: false })
+    await wait(80)
+    await key('Escape')
+    await key('n')
+    await key('n')
+    const why = `(() => { const r = document.querySelector('.row.open .field').getBoundingClientRect(), l = document.querySelector('#list').getBoundingClientRect(); return r.top >= l.top && r.bottom <= l.bottom })()`
+    check('on a short panel too, where it can be seen', (await run(focus)) === 'note:F3' && (await run(why)), await run(focus))
+    await conn.call('Emulation.setDeviceMetricsOverride', { width: 420, height: 900, deviceScaleFactor: 1, mobile: false })
+    await wait(80)
     await type('on purpose')
     await settle(() => feedback()?.verdicts?.F3?.note === 'on purpose')
     await key('Escape')
@@ -303,6 +340,20 @@ async function drive(host, port, serve) {
       check('and is saved once it can be', (await settle(() => feedback()?.verdicts?.F3?.note === 'on purpose, really', 8000)) && (await until(`!document.querySelector('#status').textContent.includes('Not saved')`)), feedback()?.verdicts?.F3)
     }
 
+    if (host === 'mcp') {
+      // New results arrive between press and release.
+      const r = await at(q('[data-k="row:F2"]')), x = r.x + r.w / 2, y = r.y + 12
+      await mouse('mouseMoved', x, y); await mouse('mousePressed', x, y)
+      await conn.evaluate(`post({ method: 'ui/notifications/tool-result', params: { content: [], structuredContent: {} } })`)
+      await wait(500)
+      await mouse('mouseReleased', x, y)
+      await run(`dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }))`)
+      await run(`window.__stale = document.querySelector('#status').textContent = 'stale'`)
+      await conn.evaluate(`post({ method: 'ui/notifications/tool-result', params: { content: [], structuredContent: {} } })`)
+      check('a press that never ends holds nothing up for long', await until(`document.querySelector('#status').textContent !== 'stale'`, 6000))
+      check('new results do not swallow a press', await until(`document.querySelector('.row.open')?.id === 'finding-F2'`, 1500), await run(`document.querySelector('.row.open')?.id`))
+    }
+
     // ---- 4 · an edit, then straight to another run
     await click(q('[data-k="row:F1"]'))
     await key('y')
@@ -323,12 +374,15 @@ async function drive(host, port, serve) {
     // ---- 5 · send, and hear back
     if (host === 'orca') {
       const chat = (id, title) => ({ kind: 'chat', orcaSessionId: id, agent: 'claude', state: 'working', title })
+      await click(q('#sendBtn'))
+      check('with no session open it never says sent', await until(`document.querySelector('#status').textContent === 'Saved. Ask Claude to continue' && document.querySelector('#sendBtn').textContent === 'Try again'`), await run(`document.querySelector('#status').textContent`))
       world.agents = [chat('s1', 'Redesign'), chat('s2', 'Tests'), { ...chat('s3', 'Codex'), agent: 'codex' }]
       await click(q('#sendBtn'))
       check('unsure which session: it asks, offering only agents Loupe runs in', await until(`document.querySelectorAll('.choices button').length === 2`))
       await shot('4-choose')
       await click(byText('.choices button', 'Tests'))
       check('sends to the chosen chat', (await settle(() => world.sent.length === 1)) && world.sent[0][2] === 'orca_session_id:s2' && world.sent[0][3].includes(NEW) && world.sent[0][3].includes('feedback.json'), world.sent)
+      check('and then it says sent', await until(`document.querySelector('#status').textContent.endsWith('sent')`), await run(`document.querySelector('#status').textContent`))
       const id = { ORCA_AGENT_SESSION_ID: 's1' }
       Object.assign(process.env, id)
       orcaLib.rememberSession(loupe)
@@ -437,7 +491,20 @@ async function drive(host, port, serve) {
 
     // ---- 8 · narrow, and quiet
     if (host === 'mcp') {
+      for (let i = 1; i <= 9; i++) {
+        const old = join(loupe, 'runs', `2020010${i}-0900-old`)
+        mkdirSync(old, { recursive: true })
+        writeFileSync(join(old, 'run.json'), JSON.stringify({ request: `old ${i}`, stage: 'summary' }))
+      }
       await click(q('#runBtn'))
+      await click(q('#refreshBtn'))
+      await until(`document.querySelector('#sheet').hidden`)
+      await click(q('#runBtn'))
+      await until(`!!document.querySelector('[data-k="allRuns"]')`)
+      const few = await run(`document.querySelectorAll('#sheet .list-row.has').length`)
+      await click(q('[data-k="allRuns"]'))
+      const every = await run(`document.querySelectorAll('#sheet .list-row.has').length`)
+      check('a long history is folded, and opens', few === 6 && every >= 11, { few, every })
       await click(byText('.list-row', `review ${NEW}`))
       await until(`${picture} === 1200`)
     }

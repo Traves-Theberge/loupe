@@ -16,7 +16,7 @@
 // error prints it on stderr and exits 2.
 //
 // Commands:
-//   launch <url> [--headless] [--width W --height H] [--scale DPR]
+//   launch <url> [--headless] [--width W --height H] [--scale DPR] [--timeout S]
 //       Start Chrome/Edge with a temporary profile and DevTools on --port,
 //       open <url>. Prints the browser's PID. --scale sets the device pixel
 //       ratio (1.25 reproduces an app zoomed to 125%). Refuses (exit 2) if something
@@ -201,6 +201,7 @@ async function run() {
   const width = Number(a.flag('width', 1440))
   const height = Number(a.flag('height', 900))
   const scale = a.flag('scale', '')
+  const launchWait = Number(a.flag('timeout', 45))
   const allow = a.flag('allow', null)
   const fileOut = a.flag('out', '')
   const maxOut = a.flag('max', '12000')
@@ -240,7 +241,7 @@ async function run() {
   const guardOpts = { allow: allow ? String(allow).trim() : '', profileNever: profileNever(profile) }
 
   if (scale && !(Number(scale) > 0)) usageError(usage, '--scale must be a number, e.g. 1.25')
-  if (mode === 'launch') return launch(rest[0] ?? 'about:blank', { port, headless, width, height, scale })
+  if (mode === 'launch') return launch(rest[0] ?? 'about:blank', { port, headless, width, height, scale, timeout: launchWait })
   if (mode === 'close') return close(port)
 
   const MEDIA = { 'reduced-motion': ['prefers-reduced-motion', 'reduce'], dark: ['prefers-color-scheme', 'dark'], light: ['prefers-color-scheme', 'light'], 'more-contrast': ['prefers-contrast', 'more'] }
@@ -590,7 +591,7 @@ async function pointerPath(conn, mode, specs, { touch, steps, within, never, gua
 }
 
 // ------------------------------------------------------------------ launch / close
-async function launch(url, { port, headless, width, height, scale }) {
+async function launch(url, { port, headless, width, height, scale, timeout }) {
   const candidates =
     process.platform === 'win32'
       ? [
@@ -616,17 +617,24 @@ async function launch(url, { port, headless, width, height, scale }) {
   // Compositing on the GPU makes each headless screenshot wait up to a second for a frame; in software it takes ~60 ms.
   const child = spawn(bin, [`--remote-debugging-port=${port}`, `--user-data-dir=${userDir}`, `--window-size=${width},${height}`, '--no-first-run', '--no-default-browser-check', ...(headless ? ['--headless=new', '--disable-gpu-compositing'] : []), ...(scale ? [`--force-device-scale-factor=${scale}`] : []), url], { detached: true, stdio: 'ignore' })
   child.unref()
-  for (let i = 0; i < 50; i++) {
+  let gone = child.pid ? 0 : Date.now()
+  child.on('error', () => { gone ||= Date.now() })
+  child.on('exit', () => { gone ||= Date.now() })
+  // Recorded before it answers: one that comes up late must still be closable.
+  if (child.pid) rememberLaunched({ pid: child.pid, port, profile: userDir, url, at: new Date().toISOString() })
+  // A busy machine can take far longer than the usual second. An ended process may have handed over to another: a little longer.
+  for (const end = Date.now() + timeout * 1000; Date.now() < end && !(gone && Date.now() - gone > 5000);) {
     try {
-      await fetch(`http://127.0.0.1:${port}/json/version`)
-      rememberLaunched({ pid: child.pid, port, profile: userDir, url, at: new Date().toISOString() })
+      await fetch(`http://127.0.0.1:${port}/json/version`, { signal: AbortSignal.timeout(5000) })
       console.log(`launched ${bin} (pid ${child.pid}) on port ${port} → ${url}`)
       return
     } catch {
       await wait(200)
     }
   }
-  throw new LoupeError(`launched pid ${child.pid} but port ${port} never answered`, 2)
+  if (!gone) child.kill()
+  forgetLaunched(port)
+  throw new LoupeError(`the browser did not answer on port ${port} ${gone ? 'and has ended' : `within ${timeout}s, so it was closed`} — try again, or allow longer with --timeout <seconds>`, 2)
 }
 
 // Shut down the whole browser on --port through DevTools (Browser.close) —

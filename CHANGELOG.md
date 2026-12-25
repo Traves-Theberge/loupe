@@ -2,6 +2,21 @@
 
 From `git log --oneline`, newest first.
 
+## 0.18.1 — 2026-12-25
+
+The side panel, in its rarer states, and a browser that could be left open.
+
+- **"Sent" only when Claude has it.** With no session open, or a busy one, the dock says "Saved. Ask Claude to continue" and offers Try again.
+- **Approving no longer looks like a refresh.** Only the rows that changed are redrawn, and the picture stays until the next one is ready.
+- **Denying always shows where to say why.** On a short panel that field had the cursor but was out of sight.
+- **Short panels** give the finding more room and the picture less.
+- **The panel can't get stuck on old results** when Claude writes while it is loading.
+- **A press is no longer lost** when new results arrive in the middle of it.
+- **Escape keeps your words** when editing a note as well, and a new note can be undone.
+- **A long history of reviews is folded**, so your other projects stay in reach.
+- The size picker's arrow sits beside its label.
+- **`cdp launch` waits up to 45s on a busy machine** (`--timeout`), and closes a browser that never answers. One that came up late used to be left open for good.
+
 ## 0.18.0 — 2026-12-25
 
 Loupe reviews like a **UX designer and a QA engineer**, not only a visual designer.

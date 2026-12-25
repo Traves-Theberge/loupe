@@ -63,7 +63,9 @@ export function createHandlers(orca, { orcaCli, lastRoot, knownRoots, sessionFor
   return {
     async loupe_get_run({ root: asked, run } = {}) {
       const { root, recent } = await locate(asked)
-      return { ...getRunPayload({ root, run, recent, inline: false }), version: versionOf(root, run) }
+      // Read first: what is written while the review is read must still count as new.
+      const version = versionOf(root, run)
+      return { ...getRunPayload({ root, run, recent, inline: false }), version }
     },
 
     async loupe_get_image({ root: asked, path, offset } = {}) {

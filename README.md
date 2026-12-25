@@ -5,7 +5,7 @@
 </p>
 
 <p>
-  <img src="https://img.shields.io/badge/version-0.18.0-111215?style=flat-square&labelColor=0a0b0d" alt="Version 0.18.0">
+  <img src="https://img.shields.io/badge/version-0.18.1-111215?style=flat-square&labelColor=0a0b0d" alt="Version 0.18.1">
   <img src="https://img.shields.io/badge/node-22%2B-111215?style=flat-square&labelColor=0a0b0d" alt="Node 22+">
   <img src="https://img.shields.io/badge/dependencies-0-059669?style=flat-square&labelColor=0a0b0d" alt="Zero Dependencies">
   <img src="https://img.shields.io/badge/Antigravity_%2B_Claude_Code-native-111215?style=flat-square&labelColor=0a0b0d" alt="Google Antigravity and Claude Code">
@@ -64,7 +64,7 @@ ln -s "$(pwd)" ~/.gemini/config/plugins/loupe
 ### Orca Sidebar (with Claude Code)
 
 ```bash
-orca plugin install Traves-Theberge/loupe    # or, from a clone: orca plugin dev load .
+orca plugin install Traves-Theberge/loupe    # to work on Loupe itself: orca plugin dev load . (restarts the panel on every file change, saved answers included)
 ```
 
 Orca lists the access it asks for and prints the command that approves it. **Loupe** then sits in the right sidebar:
