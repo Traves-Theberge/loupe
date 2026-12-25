@@ -2,6 +2,15 @@
 
 From `git log --oneline`, newest first.
 
+## 0.14.1 — 2026-12-24
+
+The side panel, refined on a realistic run (several screens, real marks).
+
+- **One picker** for every screen and size, on one row at any width; **After** (`C`) switches to the fixed version at the same spot.
+- **The list no longer jumps:** every screenshot gets the same height. A mark that runs past the screenshot is cut to its edge, and close-ups stop near real size.
+- **Approve all can be undone**, and its button shows only on its own group.
+- Rows say where a finding is (`Overview 390`); the open one adds what kind. The panel has a heading, and Undo a full-size target.
+
 ## 0.14.0 — 2026-12-24
 
 Loupe in **Orca's sidebar**, answering the Claude session that ran it.

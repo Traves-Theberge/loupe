@@ -5,7 +5,7 @@
 </p>
 
 <p>
-  <img src="https://img.shields.io/badge/version-0.14.0-111215?style=flat-square&labelColor=0a0b0d" alt="Version 0.14.0">
+  <img src="https://img.shields.io/badge/version-0.14.1-111215?style=flat-square&labelColor=0a0b0d" alt="Version 0.14.1">
   <img src="https://img.shields.io/badge/node-22%2B-111215?style=flat-square&labelColor=0a0b0d" alt="Node 22+">
   <img src="https://img.shields.io/badge/dependencies-0-059669?style=flat-square&labelColor=0a0b0d" alt="Zero Dependencies">
   <img src="https://img.shields.io/badge/Antigravity_%2B_Claude_Code-native-111215?style=flat-square&labelColor=0a0b0d" alt="Google Antigravity and Claude Code">
@@ -71,7 +71,7 @@ Orca lists the access it asks for and prints the command that approves it. **Lou
 
 - **Follows your work:** shows the focused workspace's newest run and updates as Claude captures, critiques and fixes.
 - **Answers the right session:** **Send feedback** goes to the Claude chat or idle terminal that ran Loupe, and asks when it can't tell which. It never types into a terminal that is busy or waiting on a question.
-- **Quick to answer:** `J` / `K` move between findings, `Y` / `N` approve or deny, `A` draws a note on the screenshot. The title opens past runs, workspaces and references.
+- **Quick to answer:** `J` / `K` move between findings, `Y` / `N` approve or deny, `A` draws a note on the screenshot, `C` compares with the fixed version. The title opens past runs, workspaces and references.
 - **Same panel as Antigravity:** one page (`assets/mcp-app.html`), same `feedback.json`.
 
 ---
