@@ -125,5 +125,80 @@
       "expect": "failures",
       "match": "btn-export.*\"check\":\"focusVisible\""
     }
+  ],
+  "known": [
+    {
+      "rubric": [
+        "R1",
+        "T9",
+        "T7",
+        "I25"
+      ],
+      "targets": [
+        "new project"
+      ],
+      "what": "The label is cut at 390"
+    },
+    {
+      "rubric": [
+        "R1",
+        "T9",
+        "I25"
+      ],
+      "targets": [
+        "pill",
+        "status"
+      ],
+      "what": "The status text spills at 390"
+    },
+    {
+      "rubric": [
+        "D1"
+      ],
+      "targets": [
+        "new project",
+        "export"
+      ],
+      "what": "The buttons do nothing"
+    },
+    {
+      "rubric": [
+        "L3"
+      ],
+      "targets": [
+        "updated"
+      ],
+      "what": "Dates float between cards"
+    },
+    {
+      "rubric": [
+        "X10",
+        "L3",
+        "X2"
+      ],
+      "targets": [
+        "2 active"
+      ],
+      "what": "The count is stranded"
+    },
+    {
+      "rubric": [
+        "X9"
+      ],
+      "targets": [
+        "pill",
+        "normal"
+      ],
+      "what": "A pill for the normal case"
+    },
+    {
+      "rubric": [
+        "C7"
+      ],
+      "targets": [
+        "press"
+      ],
+      "what": "No pressed state of their own"
+    }
   ]
 }

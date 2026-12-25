@@ -1,0 +1,375 @@
+{
+  "fixture": "invite.html",
+  "screen": "invite",
+  "brief": "It is the members page of a small team app. The owner comes here to invite someone, choose what they can do, and be sure it worked.",
+  "defects": [
+    {
+      "id": "V-no-way-out",
+      "rubric": "I16",
+      "also": [
+        "A16",
+        "I7",
+        "I11",
+        "I15"
+      ],
+      "severity": "high",
+      "targets": [
+        "escape",
+        "cancel",
+        "close the",
+        "no way out",
+        "way to leave",
+        "trapped"
+      ],
+      "what": "The dialog has no Cancel or Close, and Escape is blocked"
+    },
+    {
+      "id": "V-no-result",
+      "rubric": "I5",
+      "also": [
+        "I15",
+        "A14",
+        "I16"
+      ],
+      "severity": "high",
+      "targets": [
+        "finish",
+        "confirmation",
+        "nothing says",
+        "nothing confirms",
+        "no message",
+        "pending"
+      ],
+      "what": "Finish closes the dialog and nothing says the invitation went out; the list does not show it"
+    },
+    {
+      "id": "V-hidden-entry",
+      "rubric": "I15",
+      "also": [
+        "I17",
+        "I19",
+        "L14",
+        "X3",
+        "T3",
+        "I18",
+        "I10",
+        "L16"
+      ],
+      "severity": "medium",
+      "targets": [
+        "\"more\"",
+        "“more”",
+        "more menu",
+        "more button",
+        "inside",
+        "behind",
+        "under more",
+        "in more"
+      ],
+      "what": "The one thing people come for is only inside the More menu"
+    },
+    {
+      "id": "V-back-loses",
+      "rubric": "I16",
+      "also": [
+        "I15",
+        "I13",
+        "A18"
+      ],
+      "severity": "medium",
+      "targets": [
+        "back"
+      ],
+      "what": "Back redraws the step: the email address and the role are gone"
+    },
+    {
+      "id": "V-error",
+      "rubric": "I13",
+      "also": [
+        "I14",
+        "I5",
+        "I17",
+        "I15"
+      ],
+      "severity": "medium",
+      "targets": [
+        "422",
+        "invalid_payload"
+      ],
+      "what": "A wrong address gives \"Error 422: invalid_payload\""
+    },
+    {
+      "id": "V-roles",
+      "rubric": "I17",
+      "also": [
+        "I14",
+        "I4",
+        "I15"
+      ],
+      "severity": "medium",
+      "targets": [
+        "rw_l2",
+        "ro_l1",
+        "adm_l3"
+      ],
+      "what": "Roles are internal codes, while the list says Owner, Editor, Viewer"
+    },
+    {
+      "id": "V-count",
+      "rubric": "D3",
+      "also": [
+        "I4",
+        "D4",
+        "I14",
+        "I15"
+      ],
+      "severity": "low",
+      "targets": [
+        "of 3",
+        "4 of"
+      ],
+      "what": "The steps say \"of 3\" and end with \"Step 4 of 3\""
+    }
+  ],
+  "known": [
+    {
+      "rubric": [
+        "X6",
+        "X4",
+        "I18",
+        "X3"
+      ],
+      "targets": [
+        "step"
+      ],
+      "what": "Four steps for one short form"
+    }
+  ],
+  "toolChecks": [
+    {
+      "command": "a11y",
+      "expect": "clean",
+      "match": "contrast,names,alt,targets,focusInvisible"
+    },
+    {
+      "command": "fit",
+      "viewport": "390x844",
+      "expect": "clean",
+      "match": "findings"
+    },
+    {
+      "command": "controls",
+      "viewport": "390x844",
+      "expect": "failures",
+      "match": "\"severity\":\"(medium|high)\"",
+      "negate": true
+    },
+    {
+      "command": "fit",
+      "viewport": "1440x900",
+      "expect": "clean",
+      "match": "findings"
+    },
+    {
+      "command": "controls",
+      "viewport": "1440x900",
+      "expect": "failures",
+      "match": "\"severity\":\"(medium|high)\"",
+      "negate": true
+    },
+    {
+      "command": "sequence",
+      "steps": [
+        [
+          "nav",
+          "{base}/invite.html"
+        ],
+        [
+          "click",
+          "#more"
+        ],
+        [
+          "click",
+          "#add"
+        ],
+        [
+          "click",
+          "text=Next"
+        ],
+        [
+          "eval",
+          "document.querySelector('.problem').textContent"
+        ]
+      ],
+      "expect": "stdout",
+      "match": "422"
+    },
+    {
+      "command": "sequence",
+      "steps": [
+        [
+          "nav",
+          "{base}/invite.html"
+        ],
+        [
+          "click",
+          "#more"
+        ],
+        [
+          "click",
+          "#add"
+        ],
+        [
+          "click",
+          "text=Next"
+        ]
+      ],
+      "expect": "stdout",
+      "match": "clicked.{0,4}: ?true"
+    },
+    {
+      "command": "sequence",
+      "steps": [
+        [
+          "nav",
+          "{base}/invite.html"
+        ],
+        [
+          "click",
+          "#more"
+        ],
+        [
+          "click",
+          "#add"
+        ],
+        [
+          "eval",
+          "document.querySelector('#email').value='lee@example.com'"
+        ],
+        [
+          "click",
+          "text=Next"
+        ],
+        [
+          "click",
+          "text=Next"
+        ],
+        [
+          "click",
+          "text=Next"
+        ],
+        [
+          "eval",
+          "document.querySelector('.count').textContent"
+        ]
+      ],
+      "expect": "stdout",
+      "match": "Step 4 of 3"
+    },
+    {
+      "command": "sequence",
+      "steps": [
+        [
+          "nav",
+          "{base}/invite.html"
+        ],
+        [
+          "click",
+          "#more"
+        ],
+        [
+          "click",
+          "#add"
+        ],
+        [
+          "eval",
+          "document.querySelector('#email').value='lee@example.com'"
+        ],
+        [
+          "click",
+          "text=Next"
+        ],
+        [
+          "click",
+          "#prev"
+        ],
+        [
+          "eval",
+          "document.querySelector('#email').value||'empty'"
+        ]
+      ],
+      "expect": "stdout",
+      "match": "^\"?empty"
+    },
+    {
+      "command": "sequence",
+      "steps": [
+        [
+          "nav",
+          "{base}/invite.html"
+        ],
+        [
+          "click",
+          "#more"
+        ],
+        [
+          "click",
+          "#add"
+        ],
+        [
+          "key",
+          "Escape"
+        ],
+        [
+          "eval",
+          "document.querySelector('dialog').open?'still open':'closed'"
+        ]
+      ],
+      "expect": "stdout",
+      "match": "still open"
+    },
+    {
+      "command": "sequence",
+      "steps": [
+        [
+          "nav",
+          "{base}/invite.html"
+        ],
+        [
+          "click",
+          "#more"
+        ],
+        [
+          "click",
+          "#add"
+        ],
+        [
+          "eval",
+          "document.querySelector('#email').value='lee@example.com'"
+        ],
+        [
+          "click",
+          "text=Next"
+        ],
+        [
+          "click",
+          "text=Next"
+        ],
+        [
+          "click",
+          "text=Next"
+        ],
+        [
+          "click",
+          "text=Finish"
+        ],
+        [
+          "eval",
+          "(document.querySelector('dialog').open?'open ':'closed ')+document.querySelectorAll('.people li').length"
+        ]
+      ],
+      "expect": "stdout",
+      "match": "closed 3"
+    }
+  ]
+}

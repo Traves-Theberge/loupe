@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Projects</title>
+<!-- Loupe benchmark fixture: a second control, plain on purpose and fully working. It uses a badge, a format hint and an empty state where they are right. -->
+<style>
+  * { box-sizing:border-box }
+  body { margin:0; background:#fff; color:#1a1d24; font:16px/1.5 system-ui, sans-serif }
+  main { max-width:720px; margin:0 auto; padding:32px 24px }
+  .top { display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:16px; margin-bottom:24px }
+  h1 { font-size:28px; line-height:1.25; margin:0 } h2 { font-size:20px; line-height:1.25; margin:0 0 16px }
+  button, .btn { display:inline-flex; align-items:center; min-height:44px; padding:8px 16px; border-radius:8px; border:1px solid #767c8c; background:#fff; color:inherit; font:inherit; cursor:pointer }
+  button:hover { background:#eef0f4 } button:active { background:#d9dde5 }
+  .main { background:#1d4ed8; border-color:#1d4ed8; color:#fff } .main:hover { background:#1a3fb0 } .main:active { background:#15328c }
+  :focus-visible { outline:3px solid #1d4ed8; outline-offset:2px }
+  label { display:block; font-weight:600; margin-bottom:8px }
+  input { width:100%; min-height:44px; padding:8px 12px; border:1px solid #767c8c; border-radius:8px; font:inherit; color:inherit } input:hover { border-color:#1a1d24 }
+  .find { margin-bottom:24px }
+  ul { list-style:none; margin:0; padding:0 } li { border-top:1px solid #d9dde5 }
+  li a { display:flex; align-items:center; gap:12px; min-height:56px; padding:12px 8px; color:inherit; text-decoration:none } li a:hover { background:#f3f4f7 } li a:active { background:#e6e9ef }
+  li a::after { content:""; margin-left:auto; flex:none; width:8px; height:8px; border:solid #4a5060; border-width:2px 2px 0 0; transform:rotate(45deg) }
+  li span:first-child { overflow-wrap:anywhere; min-width:0 }
+  .failed { flex:none; font-size:14px; background:#fde8e6; color:#8f1d13; border-radius:4px; padding:2px 8px }
+  .back { display:inline-flex; align-items:center; min-height:44px; color:#1d4ed8; margin-bottom:8px } .back:hover { text-decoration-thickness:2px }
+  dialog { width:min(440px, calc(100vw - 32px)); border:1px solid #767c8c; border-radius:12px; padding:24px; color:inherit } dialog::backdrop { background:rgb(0 0 0 / .4) }
+  .field { margin-bottom:16px } .problem:not(:empty) { color:#b42318; margin:8px 0 0 } .problem { margin:0 }
+  .end { display:flex; flex-wrap:wrap; justify-content:flex-end; gap:12px; margin-top:24px } .said:not(:empty) { margin:0 0 16px } .said { margin:0 }
+</style>
+</head>
+<body>
+<main></main>
+<dialog aria-labelledby="t"><form novalidate><h2 id="t">New project</h2>
+  <div class="field"><label for="name">Name</label><input id="name" autocomplete="off" aria-describedby="p1"><p class="problem" id="p1" role="alert"></p></div>
+  <div class="field"><label for="due">Due date, DD/MM/YYYY (optional)</label><input id="due" inputmode="numeric" autocomplete="off" aria-describedby="p2"><p class="problem" id="p2" role="alert"></p></div>
+  <div class="end"><button type="button" id="cancel">Cancel</button><button class="main">Create project</button></div></form></dialog>
+<script>
+  const $ = (s) => document.querySelector(s), page = $('main'), d = $('dialog')
+  const key = 'projects'
+  const start = [{ n: 'Atlas', due: '14/01/2027' }, { n: 'Beacon', due: '', bad: 'The last build stopped because the disk was full.' }, { n: 'Compass', due: '02/03/2027' }, { n: 'Dune', due: '' }]
+  let list = JSON.parse(sessionStorage.getItem(key) ?? 'null') ?? start
+  const esc = (s) => { const t = document.createElement('span'); t.textContent = s; return t.innerHTML.replaceAll('"', '&quot;') }
+  const url = (o) => 'clean-list.html' + (Object.keys(o).length ? '?' + new URLSearchParams(o) : '')
+  let said = ''
+  function rows(q) {
+    const hit = list.filter((p) => p.n.toLowerCase().includes(q.toLowerCase()))
+    $('#rows').innerHTML = hit.length ? `<ul>${hit.map((p) => `<li><a href="${esc(url({ project: p.n, ...(q ? { q } : {}) }))}"><span>${esc(p.n)}</span>${p.bad ? '<span class="failed">Failed</span>' : ''}</a></li>`).join('')}</ul>` : `<p>No project is called “${esc(q)}”.</p><button id="clear">Clear search</button>`
+    if ($('#clear')) $('#clear').onclick = () => { history.replaceState(null, '', url({})); draw(); $('#q').focus() }
+  }
+  function draw() {
+    const at = new URLSearchParams(location.search), q = at.get('q') ?? '', p = list.find((x) => x.n === at.get('project'))
+    document.title = p ? `${p.n} – Projects` : 'Projects'
+    if (p) {
+      page.innerHTML = `<a class="back" href="${esc(url(q ? { q } : {}))}">Back to projects</a><div class="top"><h1>${esc(p.n)}</h1></div>${p.bad ? `<p>${esc(p.bad)}</p>` : ''}<p>${p.due ? `Due ${esc(p.due)}` : 'No due date'}</p>`
+      return
+    }
+    page.innerHTML = `<div class="top"><h1>Projects</h1><button class="main" id="new">New project</button></div><p class="said" role="status"></p><div class="find"><label for="q">Search projects</label><input id="q" type="search" autocomplete="off" value="${esc(q)}"></div><div id="rows"></div>`
+    rows(q)
+    $('.said').textContent = said; said = ''
+    $('#q').oninput = (e) => { const v = e.target.value; history.replaceState(null, '', url(v ? { q: v } : {})); rows(v) }
+    $('#new').onclick = () => { $('form').reset(); $('#p1').textContent = $('#p2').textContent = ''; d.showModal(); $('#name').focus() }
+  }
+  $('#cancel').onclick = () => d.close()
+  d.addEventListener('close', () => $('#new')?.focus())
+  $('form').onsubmit = (e) => {
+    e.preventDefault()
+    const n = $('#name').value.trim(), due = $('#due').value.trim()
+    $('#p1').textContent = n ? (list.some((x) => x.n === n) ? 'There is already a project with this name. Choose another.' : '') : 'Enter a name.'
+    $('#p2').textContent = !due || /^(0[1-9]|[12]\d|3[01])\/(0[1-9]|1[0-2])\/\d{4}$/.test(due) ? '' : 'Enter the date like 14/01/2027.'
+    if ($('#p1').textContent) return $('#name').focus()
+    if ($('#p2').textContent) return $('#due').focus()
+    list = [{ n, due }, ...list]; sessionStorage.setItem(key, JSON.stringify(list))
+    said = `${n} created.`; history.replaceState(null, '', url({})); draw(); d.close()
+  }
+  draw()
+</script>
+</body>
+</html>

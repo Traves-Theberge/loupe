@@ -1,0 +1,246 @@
+{
+  "fixture": "orders.html",
+  "screen": "orders",
+  "screens": {
+    "orders": "orders.html",
+    "order": "order.html",
+    "customers": "customers.html"
+  },
+  "brief": "It is a small shop's order app. The owner works through the overdue orders one by one, and looks up or adds customers.",
+  "defects": [
+    {
+      "id": "O-filter-lost",
+      "rubric": "I16",
+      "also": [
+        "I20",
+        "I15",
+        "I22",
+        "I17"
+      ],
+      "severity": "medium",
+      "targets": [
+        "filter",
+        "overdue"
+      ],
+      "what": "Filter by Overdue, open an order, go back: the filter is gone (it is not in the URL)"
+    },
+    {
+      "id": "O-status-colour",
+      "rubric": "C2",
+      "also": [
+        "I22",
+        "C1",
+        "S1"
+      ],
+      "severity": "high",
+      "targets": [
+        "overdue"
+      ],
+      "what": "Overdue is red in the list and green, like Paid, on the order"
+    },
+    {
+      "id": "O-term",
+      "rubric": "I22",
+      "also": [
+        "I14",
+        "I17",
+        "S3",
+        "I19"
+      ],
+      "severity": "medium",
+      "targets": [
+        "client"
+      ],
+      "what": "Customers in the menu, Clients in the heading, Client on the order"
+    },
+    {
+      "id": "O-main-button",
+      "rubric": "I22",
+      "also": [
+        "T3",
+        "S2",
+        "L14",
+        "L16",
+        "L7",
+        "R2",
+        "I14"
+      ],
+      "severity": "medium",
+      "targets": [
+        "\"add\"",
+        "add button",
+        "new order",
+        "bottom"
+      ],
+      "what": "New order is filled at the top right; Add is outlined below the list"
+    },
+    {
+      "id": "O-current",
+      "rubric": "I19",
+      "also": [
+        "I22",
+        "I11",
+        "A9",
+        "A11"
+      ],
+      "severity": "medium",
+      "targets": [
+        "current",
+        "aria-current",
+        "marked",
+        "highlight"
+      ],
+      "what": "The menu marks the current place on Orders and not on Customers"
+    },
+    {
+      "id": "O-dates",
+      "rubric": "I22",
+      "also": [
+        "I14",
+        "I17",
+        "S3"
+      ],
+      "severity": "low",
+      "targets": [
+        "12/03/2026",
+        "date"
+      ],
+      "what": "3 Dec 2026 in the list, 12/03/2026 on the order"
+    },
+    {
+      "id": "O-titles",
+      "rubric": "A19",
+      "also": [
+        "I19",
+        "I22",
+        "A9"
+      ],
+      "severity": "medium",
+      "targets": [
+        "title"
+      ],
+      "what": "All three pages are titled Acme"
+    }
+  ],
+  "known": [
+    {
+      "rubric": [
+        "I15",
+        "L7",
+        "I24",
+        "X11",
+        "L13"
+      ],
+      "targets": [
+        "customer",
+        "row",
+        "empty"
+      ],
+      "what": "Customer rows open nothing; the order page has little on it"
+    },
+    {
+      "rubric": [
+        "A6",
+        "A19"
+      ],
+      "targets": [
+        "skip"
+      ],
+      "what": "No skip link"
+    }
+  ],
+  "toolChecks": [
+    {
+      "command": "a11y",
+      "expect": "clean",
+      "match": "contrast,names,alt,targets,focusInvisible"
+    },
+    {
+      "command": "fit",
+      "viewport": "390x844",
+      "expect": "clean",
+      "match": "findings"
+    },
+    {
+      "command": "controls",
+      "viewport": "390x844",
+      "expect": "failures",
+      "match": "\"severity\":\"(medium|high)\"",
+      "negate": true
+    },
+    {
+      "command": "fit",
+      "viewport": "1440x900",
+      "expect": "clean",
+      "match": "findings"
+    },
+    {
+      "command": "controls",
+      "viewport": "1440x900",
+      "expect": "failures",
+      "match": "\"severity\":\"(medium|high)\"",
+      "negate": true
+    },
+    {
+      "command": "sequence",
+      "steps": [
+        [
+          "nav",
+          "{base}/orders.html"
+        ],
+        [
+          "click",
+          "text=Overdue"
+        ],
+        [
+          "click",
+          ".rows a"
+        ],
+        [
+          "click",
+          "text=Back to orders"
+        ],
+        [
+          "wait",
+          "document.querySelectorAll('.rows li').length>0"
+        ],
+        [
+          "eval",
+          "document.querySelectorAll('.rows li').length+' '+document.querySelector('[aria-pressed=true]').textContent"
+        ]
+      ],
+      "expect": "stdout",
+      "match": "4 All"
+    },
+    {
+      "command": "sequence",
+      "steps": [
+        [
+          "nav",
+          "{base}/order.html?id=1047"
+        ],
+        [
+          "eval",
+          "document.querySelector('.tag').className.split(' ')[1]+' '+document.querySelector('.tag').textContent"
+        ]
+      ],
+      "expect": "stdout",
+      "match": "green Overdue"
+    },
+    {
+      "command": "sequence",
+      "steps": [
+        [
+          "nav",
+          "{base}/customers.html"
+        ],
+        [
+          "eval",
+          "document.title+' '+document.querySelectorAll('[aria-current]').length"
+        ]
+      ],
+      "expect": "stdout",
+      "match": "Acme 0"
+    }
+  ]
+}

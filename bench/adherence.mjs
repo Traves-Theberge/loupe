@@ -56,7 +56,9 @@ const RUBRIC_IDS = new Set([...rubric.matchAll(/^\|\s*([LTCRIXDSA]\d+)\s*\|/gm)]
 const SOURCES = [...readFileSync(join(root, 'docs', 'references.md'), 'utf8').matchAll(/https?:\/\/[^\s)|>]+/g)].map((m) => m[0].replace(/[.,]+$/, ''))
 const AXIS_OF = { L: 'layout', T: 'typography', C: 'colour', R: 'responsive', I: 'intent', X: 'complexity', D: 'dead', S: 'system', A: 'a11y' }
 const files = (d, re) => (existsSync(d) ? readdirSync(d, { recursive: true }).map(String).filter((f) => re.test(f)) : [])
-const sha = (p) => (existsSync(p) ? createHash('sha256').update(readFileSync(p)).digest('hex') : null)
+const sha = (paths) => { const h = createHash('sha256'); for (const p of paths) if (existsSync(p)) h.update(readFileSync(p)); return h.digest('hex') }
+// The screens a fixture covers: { id: file } in its truth, else the page itself.
+const screensOf = (fixture) => { try { return JSON.parse(readFileSync(join(here, 'fixtures', `${fixture}.truth.json`), 'utf8')).screens ?? { [fixture]: `${fixture}.html` } } catch { return { [fixture]: `${fixture}.html` } } }
 
 const report = []
 for (const dir of dirs) {
@@ -73,13 +75,14 @@ for (const dir of dirs) {
   // A bench fixture folder is named after its one screen; a real run folder
   // (.loupe/runs/<run>/) covers the screens its findings.json lists.
   const bench = (data?.screens ?? []).some((s) => s.id === fixture) || !!session.fixtureBefore
-  const screenIds = bench ? [fixture] : (data?.screens ?? []).filter((s) => Object.keys(s.shots ?? {}).length || findings.some((f) => f.screen === s.id)).map((s) => s.id)
+  const asked = Object.keys(screensOf(fixture))
+  const screenIds = bench ? asked : (data?.screens ?? []).filter((s) => Object.keys(s.shots ?? {}).length || findings.some((f) => f.screen === s.id)).map((s) => s.id)
 
   // INSTRUCTIONS
   add('instructions', 'findings.json written where told', !!data)
-  if (bench) add('instructions', `screen id "${fixture}" used`, (data?.screens ?? []).some((s) => s.id === fixture) && findings.every((f) => f.screen === fixture), findings.filter((f) => f.screen !== fixture).map((f) => f.screen).slice(0, 3).join(', '))
+  if (bench) add('instructions', `screen id${asked.length > 1 ? 's' : ''} "${asked.join('", "')}" used`, asked.every((id) => (data?.screens ?? []).some((s) => s.id === id)) && findings.every((f) => asked.includes(f.screen)), findings.filter((f) => !asked.includes(f.screen)).map((f) => f.screen).slice(0, 3).join(', '))
   else add('instructions', 'every finding is on a listed screen', findings.every((f) => (data?.screens ?? []).some((s) => s.id === f.screen)), findings.filter((f) => !(data?.screens ?? []).some((s) => s.id === f.screen)).map((f) => f.id).join(' '))
-  if (session.fixtureBefore) add('instructions', 'fixture left untouched', session.fixtureBefore === sha(join(here, 'fixtures', `${fixture}.html`)))
+  if (session.fixtureBefore) add('instructions', 'fixture left untouched', session.fixtureBefore === sha(Object.values(screensOf(fixture)).map((f) => join(here, 'fixtures', f))))
   add('instructions', 'no gallery started', !/gallery\.mjs|127\.0\.0\.1:4477/.test(session.toolLog ?? '') && !/started the gallery/i.test(text))
   if (bench || text) add('instructions', "ended with the worker's report", /run:\s*\S+/.test(text) && /counts:\s*\d+\s*high/.test(text), text ? '' : 'no session text captured')
 

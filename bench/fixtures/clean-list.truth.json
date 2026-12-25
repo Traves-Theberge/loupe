@@ -1,0 +1,97 @@
+{
+  "fixture": "clean-list.html",
+  "screen": "clean-list",
+  "control": true,
+  "brief": "It is a list of someone's projects. They come to open one, find one by name, or add one.",
+  "defects": [],
+  "known": [],
+  "toolChecks": [
+    {
+      "command": "a11y",
+      "expect": "clean",
+      "match": "contrast,names,alt,targets,focusInvisible"
+    },
+    {
+      "command": "fit",
+      "viewport": "390x844",
+      "expect": "clean",
+      "match": "findings"
+    },
+    {
+      "command": "controls",
+      "viewport": "390x844",
+      "expect": "failures",
+      "match": "\"severity\":\"(medium|high)\"",
+      "negate": true
+    },
+    {
+      "command": "fit",
+      "viewport": "1440x900",
+      "expect": "clean",
+      "match": "findings"
+    },
+    {
+      "command": "controls",
+      "viewport": "1440x900",
+      "expect": "failures",
+      "match": "\"severity\":\"(medium|high)\"",
+      "negate": true
+    },
+    {
+      "command": "tells",
+      "viewport": "1440x900",
+      "expect": "clean",
+      "match": "findings"
+    },
+    {
+      "command": "sequence",
+      "steps": [
+        [
+          "nav",
+          "{base}/clean-list.html"
+        ],
+        [
+          "stress",
+          "{tmp}",
+          "clean-list",
+          "--sizes",
+          "390x844,1440x900"
+        ]
+      ],
+      "expect": "stdout",
+      "match": "broke",
+      "negate": true
+    },
+    {
+      "command": "sequence",
+      "steps": [
+        [
+          "nav",
+          "{base}/clean-list.html?q=bea"
+        ],
+        [
+          "click",
+          "#rows a"
+        ],
+        [
+          "wait",
+          "document.querySelector('.back')"
+        ],
+        [
+          "click",
+          "text=Back to projects"
+        ],
+        [
+          "wait",
+          "document.querySelector('#q')"
+        ],
+        [
+          "eval",
+          "document.querySelector('#rows').innerText+' '+location.search"
+        ]
+      ],
+      "expect": "stdout",
+      "match": "Beacon.*q=bea"
+    }
+  ]
+}

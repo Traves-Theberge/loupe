@@ -16,11 +16,14 @@
 // --out <dir>. Claude Code refuses writes inside a loaded plugin's folder as
 // "sensitive", so a run folder there would fail every Write.
 //
+// Reviews are blind: the server strips the fixtures' comments (serve.mjs), and the session
+// loads a copy of the plugin without bench/, so no answer key is in reach.
+//
 // The session is allowed only what an audit needs (Read, Glob, Grep, Write,
 // Skill, Bash for node/cdp) and works on the synthetic fixtures alone.
 import { execFile, spawn } from 'node:child_process'
 import { createHash } from 'node:crypto'
-import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs'
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { delimiter, dirname, join, relative, resolve, isAbsolute } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -33,22 +36,27 @@ const exec = promisify(execFile)
 const args = process.argv.slice(2)
 const opt = (n, d) => (args.includes(`--${n}`) ? args[args.indexOf(`--${n}`) + 1] : d)
 // Tool-only fixtures (truth `toolsOnly`) plant no design defects — nothing for a model to find.
-const all = readdirSync(join(here, 'fixtures')).filter((f) => f.endsWith('.truth.json')).map((f) => JSON.parse(readFileSync(join(here, 'fixtures', f), 'utf8'))).filter((t) => !t.toolsOnly).map((t) => t.fixture.replace(/\.html$/, ''))
+// A truth's `screens` ({ id: file }) makes one run cover several pages; `brief` is what the user says the page is for.
+const truths = Object.fromEntries(readdirSync(join(here, 'fixtures')).filter((f) => f.endsWith('.truth.json')).map((f) => JSON.parse(readFileSync(join(here, 'fixtures', f), 'utf8'))).filter((t) => !t.toolsOnly).map((t) => [t.fixture.replace(/\.html$/, ''), t]))
+const all = Object.keys(truths)
+const screensOf = (fixture) => truths[fixture].screens ?? { [fixture]: `${fixture}.html` }
 const fixtures = opt('fixtures', all.join(',')).split(',').map((f) => f.trim()).filter(Boolean)
 const unknown = fixtures.filter((f) => !all.includes(f))
 if (unknown.length) { console.error(`unknown fixture(s): ${unknown.join(', ')} — have ${all.join(', ')}`); process.exit(2) }
 const model = opt('model', '')
-const plugin = resolve(opt('plugin', root))
+const source = resolve(opt('plugin', root))
 const serve = Number(opt('serve', 4591))
 const port = Number(opt('port', 9445))
 const stamp = new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19)
 const outRoot = resolve(opt('out', join(tmpdir(), 'loupe-bench', stamp)))
 const inside = (dir, parent) => { const r = relative(parent, dir); return r === '' || (!r.startsWith('..') && !isAbsolute(r)) }
-if (inside(outRoot, root) || inside(outRoot, plugin)) {
+if (inside(outRoot, root) || inside(outRoot, source)) {
   console.error(`--out ${outRoot} is inside the plugin folder — Claude Code refuses writes there. Pick a folder outside it.`)
   process.exit(2)
 }
 mkdirSync(outRoot, { recursive: true })
+const plugin = mkdtempSync(join(tmpdir(), 'loupe-plugin-'))
+for (const e of readdirSync(source)) if (!['bench', '.git', '.loupe', 'node_modules'].includes(e)) cpSync(join(source, e), join(plugin, e), { recursive: true })
 
 const server = await serveFixtures(serve)
 
@@ -70,9 +78,14 @@ const cdp = join(root, 'scripts', 'cdp.mjs')
 const { stdout } = await exec('node', [cdp, '--port', String(port), 'launch', `http://127.0.0.1:${serve}/clean-form.html`, '--headless'], { cwd: outRoot })
 const pid = Number(stdout.match(/pid (\d+)/)?.[1])
 
-const prompt = (fixture, dir) => `/loupe:3-inspect the page at http://127.0.0.1:${serve}/${fixture}.html — benchmark run, autonomous: do not ask questions, do not start a gallery, do not open a browser, change no code.
+const prompt = (fixture, dir) => {
+  const screens = Object.entries(screensOf(fixture))
+  const many = screens.length > 1
+  const what = many ? `the ${screens.length} screens of one app: ${screens.map(([id, f]) => `${id} at http://127.0.0.1:${serve}/${f}`).join(', ')}` : `the page at http://127.0.0.1:${serve}/${fixture}.html`
+  return `/loupe:3-inspect ${what} — benchmark run, autonomous: do not ask questions, do not start a gallery, do not open a browser, change no code.${truths[fixture].brief ? `\n${truths[fixture].brief}` : ''}
 The page is already open in a headless browser on DevTools port ${port}; pass --port ${port} to every cdp.mjs call. There is no project profile or brief: skip onboarding.
-Use ${dir.replace(/\\/g, '/')} as the run folder (<run> in docs/pipeline.md) and write every run file there, named as the pipeline contract says. Use screen id "${fixture}" for this page. Capture desktop 1440x900 and mobile 390x844, follow the Review stage's evidence list (scroll, inventory, components, states, styles, a11y, health, and the fit sweep — fit, tooltips and controls at every size), walk the rubric (layout optimised for each size too), write findings.json (standard schema, evidence.rubric on every finding) to ${dir.replace(/\\/g, '/')}/findings.json and mark it. End with the worker's report.`
+Use ${dir.replace(/\\/g, '/')} as the run folder (<run> in docs/pipeline.md) and write every run file there, named as the pipeline contract says. ${many ? `Use the screen ids ${screens.map(([id]) => `"${id}"`).join(', ')}.` : `Use screen id "${fixture}" for this page.`} Capture desktop 1440x900 and mobile 390x844, follow the Review stage's evidence list (scroll, inventory, components, states, styles, a11y, health, and the fit sweep — fit, tooltips and controls at every size), walk the rubric (layout optimised for each size too), write findings.json (standard schema, evidence.rubric on every finding) to ${dir.replace(/\\/g, '/')}/findings.json and mark it. End with the worker's report.`
+}
 
 const results = []
 try {
@@ -80,7 +93,9 @@ try {
     const dir = join(outRoot, fixture)
     mkdirSync(dir, { recursive: true })
     await exec('node', [cdp, '--port', String(port), 'nav', `http://127.0.0.1:${serve}/${fixture}.html`], { cwd: outRoot })
-    const fixtureBefore = createHash('sha256').update(readFileSync(join(here, 'fixtures', `${fixture}.html`))).digest('hex')
+    const hash = createHash('sha256')
+    for (const f of Object.values(screensOf(fixture))) hash.update(readFileSync(join(here, 'fixtures', f)))
+    const fixtureBefore = hash.digest('hex')
     const started = Date.now()
     // Non-interactive sessions can't answer permission prompts: allow edits, scoped to this run's folder.
     const claudeArgs = ['-p', prompt(fixture, dir), '--plugin-dir', plugin, '--output-format', 'stream-json', '--verbose', '--permission-mode', 'acceptEdits', '--add-dir', dir, '--allowedTools', 'Read Glob Grep Write Skill Bash(node:*)']
@@ -111,6 +126,7 @@ try {
 } finally {
   await exec('node', [cdp, '--port', String(port), 'close']).catch(() => {})
   server.close()
+  rmSync(plugin, { recursive: true, force: true })
 }
 
 const found = results.filter((r) => r.ok).map((r) => join(outRoot, r.fixture, 'findings.json'))

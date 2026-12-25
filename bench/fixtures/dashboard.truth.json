@@ -148,5 +148,153 @@
       "expect": "findings",
       "match": "\"kind\":\"clipped\".*\"selector\":\"nav.tabs\""
     }
+  ],
+  "known": [
+    {
+      "rubric": [
+        "D2"
+      ],
+      "targets": [
+        "404",
+        "menu",
+        "nav"
+      ],
+      "what": "The menu links are 404 here"
+    },
+    {
+      "rubric": [
+        "A1"
+      ],
+      "targets": [
+        "green",
+        "1,204"
+      ],
+      "what": "Two figures are 2.24:1 and 2.26:1"
+    },
+    {
+      "rubric": [
+        "A1"
+      ],
+      "targets": [
+        "badge"
+      ],
+      "what": "The badge text is 3.68:1"
+    },
+    {
+      "rubric": [
+        "A7",
+        "A8"
+      ],
+      "targets": [
+        "ring",
+        "clip",
+        "cut"
+      ],
+      "what": "The tab strip clips the focus ring"
+    },
+    {
+      "rubric": [
+        "C7"
+      ],
+      "targets": [
+        "link"
+      ],
+      "what": "Links have no hover or pressed state"
+    },
+    {
+      "rubric": [
+        "T1"
+      ],
+      "targets": [
+        "22px",
+        "21px",
+        "same"
+      ],
+      "what": "h1 22px, h2 21px"
+    },
+    {
+      "rubric": [
+        "I23"
+      ],
+      "targets": [
+        "period",
+        "comparison"
+      ],
+      "what": "Figures have no period"
+    },
+    {
+      "rubric": [
+        "I11",
+        "A9",
+        "I19"
+      ],
+      "targets": [
+        "aria-current",
+        "assistive"
+      ],
+      "what": "No aria-current"
+    },
+    {
+      "rubric": [
+        "T8"
+      ],
+      "targets": [
+        "amount"
+      ],
+      "what": "Amounts are left-aligned"
+    },
+    {
+      "rubric": [
+        "R6",
+        "R7"
+      ],
+      "targets": [
+        "banner",
+        "600"
+      ],
+      "what": "600px image at 390"
+    },
+    {
+      "rubric": [
+        "L10"
+      ],
+      "targets": [
+        "table"
+      ],
+      "what": "The table is not reshaped at 390"
+    },
+    {
+      "rubric": [
+        "I3",
+        "X8",
+        "D4"
+      ],
+      "targets": [
+        "banner",
+        "blank",
+        "grey"
+      ],
+      "what": "A blank grey image"
+    },
+    {
+      "rubric": [
+        "L1"
+      ],
+      "targets": [
+        "right edge",
+        "1224"
+      ],
+      "what": "Table and cards end at different edges"
+    },
+    {
+      "rubric": [
+        "R5",
+        "A5"
+      ],
+      "targets": [
+        "21px"
+      ],
+      "what": "Links are 21px tall"
+    }
   ]
 }

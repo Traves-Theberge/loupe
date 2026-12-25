@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Acme</title>
+<!-- Loupe benchmark fixture, screen 3 of 3. Key: orders.truth.json. -->
+<link rel="stylesheet" href="orders.css">
+</head>
+<body>
+<header><nav aria-label="Main"><a href="orders.html">Orders</a><a href="customers.html">Customers</a></nav></header>
+<main>
+  <div class="top"><h1>Clients</h1></div>
+  <p class="said" role="status"></p>
+  <ul class="rows"></ul>
+  <div class="foot"><button id="add">Add</button></div>
+</main>
+<script src="orders.js"></script>
+<script>
+  const people = ORDERS.map((o) => ({ who: o.who, mail: `hello@${o.who.toLowerCase().replace(/[^a-z]+/g, '')}.example` }))
+  const draw = () => { $('.rows').innerHTML = people.map((p) => `<li><div><span class="name">${text(p.who)}</span><span class="sub">${text(p.mail)}</span></div></li>`).join('') }
+  addDialog($('#add'), 'Add a client', 'Name', 'Add client', (who) => { people.push({ who, mail: 'No email yet' }); draw(); $('.said').textContent = `${who} added.` })
+  draw()
+</script>
+</body>
+</html>

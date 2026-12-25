@@ -164,6 +164,25 @@
       "expect": "stdout",
       "match": "broke",
       "negate": true
+    },
+    {
+      "command": "sequence",
+      "steps": [
+        [
+          "nav",
+          "{base}/clean-form.html"
+        ],
+        [
+          "click",
+          "text=Cancel"
+        ],
+        [
+          "eval",
+          "document.querySelector('h1').textContent"
+        ]
+      ],
+      "expect": "stdout",
+      "match": "No account was created"
     }
   ]
 }

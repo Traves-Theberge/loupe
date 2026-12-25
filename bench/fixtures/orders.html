@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Acme</title>
+<!-- Loupe benchmark fixture, screen 1 of 3 (order.html, customers.html). Synthetic. Each screen is fine alone; the faults are between them. Key: orders.truth.json. -->
+<link rel="stylesheet" href="orders.css">
+</head>
+<body>
+<header><nav aria-label="Main"><a href="orders.html" aria-current="page">Orders</a><a href="customers.html">Customers</a></nav></header>
+<main>
+  <div class="top"><h1>Orders</h1><button class="main" id="new">New order</button></div>
+  <p class="said" role="status"></p>
+  <div class="filters" role="group" aria-label="Show"><button aria-pressed="true">All</button><button aria-pressed="false">Overdue</button><button aria-pressed="false">Paid</button></div>
+  <ul class="rows"></ul>
+</main>
+<script src="orders.js"></script>
+<script>
+  let only = 'All'
+  const draw = () => {
+    $('.rows').innerHTML = ORDERS.filter((o) => only === 'All' || o.status === only).map((o) => `<li><a href="order.html?id=${o.id}"><span class="name">${text(o.who)}</span><span class="side">${o.total}</span><span class="sub">Order ${o.id}, ${o.day}</span><span class="side"><span class="tag ${o.status === 'Overdue' ? 'red' : 'green'}">${o.status}</span></span></a></li>`).join('')
+    for (const b of document.querySelectorAll('.filters button')) b.setAttribute('aria-pressed', b.textContent === only)
+  }
+  for (const b of document.querySelectorAll('.filters button')) b.onclick = () => { only = b.textContent; draw() }
+  addDialog($('#new'), 'New order', 'Who is it for?', 'Create order', (who) => { ORDERS.unshift({ id: 1000 + ORDERS.length + 45, who, total: '$0.00', status: 'Paid', day: '10 Dec 2026' }); only = 'All'; draw(); $('.said').textContent = `Order for ${who} created.` })
+  draw()
+</script>
+</body>
+</html>

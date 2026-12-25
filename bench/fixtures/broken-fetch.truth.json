@@ -138,5 +138,39 @@
       "match": "Finance workspace",
       "negate": true
     }
+  ],
+  "known": [
+    {
+      "rubric": [
+        "A14"
+      ],
+      "targets": [
+        "announce",
+        "aria-live"
+      ],
+      "what": "#status is not a live region"
+    },
+    {
+      "rubric": [
+        "C7"
+      ],
+      "targets": [
+        "hover",
+        "press"
+      ],
+      "what": "Buttons have no hover or pressed state"
+    },
+    {
+      "rubric": [
+        "T9",
+        "I25"
+      ],
+      "targets": [
+        "spacing",
+        "wrap",
+        "label"
+      ],
+      "what": "40px buttons cut wrapped labels"
+    }
   ]
 }

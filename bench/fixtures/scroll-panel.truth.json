@@ -54,7 +54,11 @@
         "truncat",
         "cut off"
       ],
-      "what": "The last log entry is cut off with no ellipsis and no way to read the rest — only below the panel's fold"
+      "what": "The last log entry is cut off with no ellipsis and no way to read the rest — only below the panel's fold",
+      "also": [
+        "R6",
+        "T7"
+      ]
     }
   ],
   "toolChecks": [
@@ -230,6 +234,40 @@
       "viewport": "1440x900",
       "expect": "findings",
       "match": "\"kind\":\"clipped\".*span.what"
+    }
+  ],
+  "known": [
+    {
+      "rubric": [
+        "C3",
+        "C9"
+      ],
+      "targets": [
+        "scrollbar"
+      ],
+      "what": "White native scrollbar on the dark panel: no color-scheme"
+    },
+    {
+      "rubric": [
+        "L13",
+        "L3",
+        "L7"
+      ],
+      "targets": [
+        "time",
+        "right"
+      ],
+      "what": "Times sit up to 1149px from their entries"
+    },
+    {
+      "rubric": [
+        "A9",
+        "I11"
+      ],
+      "targets": [
+        "list"
+      ],
+      "what": "The entries are divs, not a list"
     }
   ]
 }

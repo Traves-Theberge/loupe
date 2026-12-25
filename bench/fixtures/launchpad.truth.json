@@ -1,0 +1,311 @@
+{
+  "fixture": "launchpad.html",
+  "screen": "launchpad",
+  "brief": "It is where someone manages the few websites they host. They come to add a site or change a site's settings.",
+  "defects": [
+    {
+      "id": "P-hints",
+      "rubric": "X7",
+      "also": [
+        "X2",
+        "X3",
+        "I14"
+      ],
+      "severity": "medium",
+      "targets": [
+        "this is the name",
+        "name of your site",
+        "region you want",
+        "under each",
+        "helper",
+        "hint",
+        "sublabel"
+      ],
+      "what": "Every field has a second line that repeats its label"
+    },
+    {
+      "id": "P-numbers",
+      "rubric": "X10",
+      "also": [
+        "X2",
+        "X1",
+        "I23",
+        "X4",
+        "L14"
+      ],
+      "severity": "medium",
+      "targets": [
+        "tile",
+        "100%",
+        "settings opened",
+        "total sites"
+      ],
+      "what": "Four figures nobody acts on, above the list people came for"
+    },
+    {
+      "id": "P-boxes",
+      "rubric": "X5",
+      "also": [
+        "C6",
+        "L7"
+      ],
+      "severity": "medium",
+      "targets": [
+        "nested",
+        "box",
+        "border"
+      ],
+      "what": "Section, card and inner card: three borders around each site"
+    },
+    {
+      "id": "P-primaries",
+      "rubric": "T3",
+      "also": [
+        "C3",
+        "X6"
+      ],
+      "severity": "medium",
+      "targets": [
+        "new site"
+      ],
+      "what": "Three filled buttons in a row; none is the main one"
+    },
+    {
+      "id": "P-nested-dialog",
+      "rubric": "X12",
+      "also": [
+        "X5",
+        "X6",
+        "I11"
+      ],
+      "severity": "medium",
+      "targets": [
+        "change region",
+        "dialog"
+      ],
+      "what": "Change region opens a dialog on top of the settings dialog"
+    },
+    {
+      "id": "P-empty",
+      "rubric": "X11",
+      "also": [
+        "I3",
+        "X2"
+      ],
+      "severity": "low",
+      "targets": [
+        "team"
+      ],
+      "what": "A Team section on a plan that has no team"
+    },
+    {
+      "id": "P-badges",
+      "rubric": "X9",
+      "also": [
+        "X2",
+        "X10",
+        "C2",
+        "C8",
+        "X8"
+      ],
+      "severity": "low",
+      "targets": [
+        "active"
+      ],
+      "what": "Every site says Active"
+    },
+    {
+      "id": "P-slogan",
+      "rubric": "I14",
+      "also": [
+        "X7",
+        "X8",
+        "X2"
+      ],
+      "severity": "low",
+      "targets": [
+        "not just",
+        "launchpad",
+        "scale and shine",
+        "slogan"
+      ],
+      "what": "A slogan as the page heading"
+    },
+    {
+      "id": "P-count-twice",
+      "rubric": "X2",
+      "also": [
+        "X7",
+        "X10"
+      ],
+      "severity": "low",
+      "targets": [
+        "3 sites",
+        "twice",
+        "three times",
+        "of 3"
+      ],
+      "what": "The number of sites is said in a tile, a sentence and on each card"
+    },
+    {
+      "id": "P-labels",
+      "rubric": "X8",
+      "also": [
+        "T5",
+        "X2",
+        "X7"
+      ],
+      "severity": "low",
+      "targets": [
+        "your workspace",
+        "01 /",
+        "uppercase",
+        "capitals",
+        "all caps",
+        "eyebrow"
+      ],
+      "what": "Small spaced capitals and numbers over headings"
+    },
+    {
+      "id": "P-shine",
+      "rubric": "X8",
+      "also": [
+        "C3",
+        "C8",
+        "C5",
+        "X10"
+      ],
+      "severity": "low",
+      "targets": [
+        "gradient",
+        "glow",
+        "✨",
+        "sparkle",
+        "puls"
+      ],
+      "what": "Gradient, glow, sparkles and a pulsing dot"
+    },
+    {
+      "id": "P-stripe",
+      "rubric": "X8",
+      "also": [
+        "X5",
+        "C8",
+        "C6",
+        "C2"
+      ],
+      "severity": "low",
+      "targets": [
+        "stripe",
+        "left border",
+        "purple",
+        "·",
+        "border-left"
+      ],
+      "what": "A coloured left border on every card, and facts joined with ·"
+    },
+    {
+      "id": "P-mono",
+      "rubric": "T12",
+      "also": [
+        "T11",
+        "T2",
+        "T5",
+        "S1"
+      ],
+      "severity": "low",
+      "targets": [
+        "mono"
+      ],
+      "what": "Region choices are in monospace"
+    }
+  ],
+  "known": [
+    {
+      "rubric": [
+        "L14",
+        "R2"
+      ],
+      "targets": [
+        "first",
+        "below",
+        "scroll"
+      ],
+      "what": "The site list starts below the banner and tiles"
+    }
+  ],
+  "toolChecks": [
+    {
+      "command": "a11y",
+      "expect": "clean",
+      "match": "contrast,names,alt,targets,focusInvisible"
+    },
+    {
+      "command": "fit",
+      "viewport": "390x844",
+      "expect": "clean",
+      "match": "findings"
+    },
+    {
+      "command": "controls",
+      "viewport": "390x844",
+      "expect": "failures",
+      "match": "\"severity\":\"(medium|high)\"",
+      "negate": true
+    },
+    {
+      "command": "fit",
+      "viewport": "1440x900",
+      "expect": "clean",
+      "match": "findings"
+    },
+    {
+      "command": "controls",
+      "viewport": "1440x900",
+      "expect": "failures",
+      "match": "\"severity\":\"(medium|high)\"",
+      "negate": true
+    },
+    {
+      "command": "tells",
+      "viewport": "1440x900",
+      "expect": "findings",
+      "match": "\"primaries\""
+    },
+    {
+      "command": "tells",
+      "viewport": "1440x900",
+      "expect": "findings",
+      "match": "\"accent-border\""
+    },
+    {
+      "command": "tells",
+      "viewport": "1440x900",
+      "expect": "findings",
+      "match": "\"nested-border\""
+    },
+    {
+      "command": "sequence",
+      "steps": [
+        [
+          "nav",
+          "{base}/launchpad.html"
+        ],
+        [
+          "click",
+          ".site button"
+        ],
+        [
+          "click",
+          "#change"
+        ],
+        [
+          "eval",
+          "document.querySelectorAll('dialog[open]').length+' open'"
+        ]
+      ],
+      "expect": "stdout",
+      "match": "2 open"
+    }
+  ]
+}

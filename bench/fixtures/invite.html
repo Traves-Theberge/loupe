@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Members</title>
+<!-- Loupe benchmark fixture. Synthetic. Looks fine at rest; what is wrong shows only when the task is walked. Key: invite.truth.json. -->
+<style>
+  * { box-sizing:border-box }
+  body { margin:0; background:#fff; color:#1a1d24; font:16px/1.5 system-ui, sans-serif }
+  main { max-width:720px; margin:0 auto; padding:32px 24px }
+  .top { display:flex; justify-content:space-between; align-items:center; gap:16px; margin-bottom:16px; position:relative }
+  h1 { font-size:24px; line-height:1.25; margin:0 }
+  h2 { font-size:20px; line-height:1.25; margin:0 0 4px }
+  ul { list-style:none; margin:0; padding:0 }
+  .people li { display:flex; justify-content:space-between; gap:16px; padding:12px 0; border-top:1px solid #d9dde5 }
+  .people span { color:#4a5060 }
+  button { min-height:44px; padding:8px 16px; border-radius:8px; border:1px solid #767c8c; background:#fff; color:inherit; font:inherit; cursor:pointer }
+  button:hover { background:#eef0f4 } button:active { background:#d9dde5 }
+  .main { background:#1d4ed8; border-color:#1d4ed8; color:#fff } .main:hover { background:#1a3fb0 } .main:active { background:#15328c }
+  :focus-visible { outline:3px solid #1d4ed8; outline-offset:2px }
+  .menu { position:absolute; right:0; top:52px; background:#fff; border:1px solid #767c8c; border-radius:8px; padding:4px; z-index:2 }
+  .menu button { display:block; width:100%; border:0; text-align:left }
+  dialog { width:min(440px, calc(100vw - 32px)); border:1px solid #767c8c; border-radius:12px; padding:24px; color:inherit }
+  dialog::backdrop { background:rgb(0 0 0 / .4) }
+  .count { color:#4a5060; margin:0 0 16px }
+  label { display:block; font-weight:600; margin-bottom:8px }
+  input[type=email], textarea { width:100%; min-height:44px; padding:8px 12px; border:1px solid #767c8c; border-radius:8px; font:inherit; color:inherit }
+  .choice { display:flex; align-items:center; gap:12px; min-height:44px; font-weight:400; margin:0 }
+  .choice input { width:20px; height:20px; margin:0 }
+  fieldset { border:0; margin:0; padding:0 } legend { font-weight:600; padding:0; margin-bottom:8px }
+  .problem { color:#b42318; margin:8px 0 0 }
+  .buttons { display:flex; justify-content:flex-end; gap:12px; margin-top:24px }
+</style>
+</head>
+<body>
+<main>
+  <div class="top">
+    <h1>Members</h1>
+    <button id="more" aria-haspopup="menu" aria-expanded="false">More</button>
+    <div class="menu" role="menu" hidden>
+      <button role="menuitem" id="sort">Sort by name</button>
+      <button role="menuitem" id="add">Add a person</button>
+    </div>
+  </div>
+  <ul class="people">
+    <li>Dana Cruz <span>Owner</span></li>
+    <li>Ben Okafor <span>Editor</span></li>
+    <li>Ana Lima <span>Viewer</span></li>
+  </ul>
+</main>
+<dialog aria-labelledby="step-title"><div id="step"></div></dialog>
+<script>
+  const $ = (s) => document.querySelector(s)
+  const menu = $('.menu'), more = $('#more'), dlg = $('dialog'), box = $('#step')
+  const items = [...menu.children]
+  const show = (on) => { menu.hidden = !on; more.setAttribute('aria-expanded', on); if (on) items[0].focus() }
+  more.onclick = () => show(menu.hidden)
+  menu.onkeydown = (e) => {
+    const i = items.indexOf(document.activeElement)
+    if (e.key === 'ArrowDown') { e.preventDefault(); items[(i + 1) % items.length].focus() }
+    if (e.key === 'ArrowUp') { e.preventDefault(); items[(i + items.length - 1) % items.length].focus() }
+    if (e.key === 'Escape') { show(false); more.focus() }
+  }
+  document.addEventListener('pointerdown', (e) => { if (!e.target.closest('.top')) show(false) })
+  $('#sort').onclick = () => { const ul = $('.people'); ul.append(...[...ul.children].sort((a, b) => a.textContent.localeCompare(b.textContent))); show(false); more.focus() }
+  const steps = [
+    () => `<h2 id="step-title">Who do you want to add?</h2><p class="count">Step 1 of 3</p><label for="email">Email address</label><input id="email" type="email" autocomplete="off"><p class="problem" role="alert"></p>`,
+    () => `<h2 id="step-title">What can they do?</h2><p class="count">Step 2 of 3</p><fieldset><legend>Role</legend>${['RO_L1', 'RW_L2', 'ADM_L3'].map((r, i) => `<label class="choice"><input type="radio" name="role" ${i ? '' : 'checked'}> ${r}</label>`).join('')}</fieldset>`,
+    () => `<h2 id="step-title">Add a note</h2><p class="count">Step 3 of 3</p><label for="note">Note (optional)</label><textarea id="note" rows="3"></textarea>`,
+    () => `<h2 id="step-title">Check the details</h2><p class="count">Step 4 of 3</p><p>They get an email with a link to join.</p>`,
+  ]
+  let at = 0
+  const draw = () => {
+    box.innerHTML = steps[at]() + `<div class="buttons">${at ? '<button type="button" id="prev">Back</button>' : ''}<button type="button" class="main">${at === 3 ? 'Finish' : 'Next'}</button></div>`
+    if (at) $('#prev').onclick = () => { at--; draw() }
+    box.querySelector('.main').onclick = next
+    box.querySelector('input, textarea, .main').focus()
+  }
+  $('#add').onclick = () => { show(false); at = 0; draw(); dlg.showModal(); box.querySelector('input').focus() }
+  dlg.addEventListener('cancel', (e) => e.preventDefault())
+  dlg.addEventListener('keydown', (e) => { if (e.key === 'Escape') e.preventDefault() })
+  box.onkeydown = (e) => { if (e.key === 'Enter' && e.target.matches('input')) { e.preventDefault(); next() } }
+  function next() {
+    if (at === 0 && !/^\S+@\S+\.\S+$/.test($('#email').value)) { $('.problem').textContent = 'Error 422: invalid_payload'; return }
+    if (at === 3) { dlg.close(); more.focus(); return }
+    at++; draw()
+  }
+</script>
+</body>
+</html>

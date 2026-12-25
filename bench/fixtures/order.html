@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Acme</title>
+<!-- Loupe benchmark fixture, screen 2 of 3. Key: orders.truth.json. -->
+<link rel="stylesheet" href="orders.css">
+</head>
+<body>
+<header><nav aria-label="Main"><a href="orders.html" aria-current="page">Orders</a><a href="customers.html">Customers</a></nav></header>
+<main>
+  <a class="back" href="orders.html">Back to orders</a>
+  <div class="top"><h1></h1></div>
+  <dl></dl>
+</main>
+<script src="orders.js"></script>
+<script>
+  const o = ORDERS.find((x) => String(x.id) === new URLSearchParams(location.search).get('id')) ?? ORDERS[1]
+  $('h1').textContent = `Order ${o.id}`
+  $('dl').innerHTML = `<dt>Client</dt><dd>${text(o.who)}</dd><dt>Date</dt><dd>${o.num}</dd><dt>Total</dt><dd>${o.total}</dd><dt>Status</dt><dd><span class="tag green">${o.status}</span></dd>`
+</script>
+</body>
+</html>
