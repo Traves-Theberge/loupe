@@ -23,7 +23,7 @@ Use AskUserQuestion (Claude Code) or `ask_question` (Antigravity) when available
 
 1. **The task** — what they want from Loupe right now, as modes in plain words, multi-select:
    *Find what's wrong* (audit) · *Make it clean and polished* (polish) · *Rethink a screen* (redesign) · *Fix something specific* (fix) · *Check accessibility* (a11y).
-2. **Where** — the screens that matter most, from the routes you found (multi-select, plus "everything").
+2. **Where** — the screens that matter most, from the routes you found (multi-select, plus "everything"). Under each, name the main thing people do there; the answer, with anything they say about who uses it, becomes `tasks` and `users`.
 3. **The feel** — the direction they're after, multi-select: *calm & minimal* · *dense & powerful* · *friendly & warm* · *bold & expressive* · *native-app polish* — and anything that bugs them today (free text via "Other").
 4. **Sizes** — "Which screen sizes should this work best at?", multi-select: *Phone (390 × 844)* · *Tablet (768 × 1024)* · *Laptop (1280 × 800)* · *Large desktop (1440 × 900)*; "Other" takes their own (a 420px side panel, 360 × 800). Say what the code suggests — breakpoints, a viewport meta, an Electron window's minimum size — and put "(Recommended)" on the one it points to. **Never skip this one.**
 
@@ -70,6 +70,8 @@ Pick by the user's feel too: *calm & minimal* → Linear, Vercel; *dense & power
   "created": "2026-12-14",
   "task": ["polish"],
   "screens": ["settings", "editors"],
+  "users": ["admins of small teams, new to the product"],
+  "tasks": ["Invite a teammate", "Change the billing address"],
   "feel": ["calm & minimal"],
   "sizes": ["390x844", "768x1024", "1440x900"],
   "bugs": "forms feel rough; too many lines and boxes",
@@ -78,6 +80,7 @@ Pick by the user's feel too: *calm & minimal* → Linear, Vercel; *dense & power
 }
 ```
 
+- `users` and `tasks` are what the user said, or what the code and README show (then add `"inferred": true`). Never make up a persona.
 - The profile (`.claude/loupe.json`) — create or update it from `${CLAUDE_PLUGIN_ROOT}/templates/loupe.json`, filling `url`, `cdp`, `start` (with `allowed` — whether Loupe may start the app), `verify`, `references` and `system`; drop what doesn't apply.
 - Build the design-system model with **`loupe:ground-system`** if it doesn't exist yet (`.loupe/system.json` with `spacing`, `radii`, `fontSizes`, `colors`).
 - Standing rules from the constraints go into `.loupe/decisions.json`.

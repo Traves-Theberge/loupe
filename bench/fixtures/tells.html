@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bench · Tells</title>
+<!-- Loupe benchmark fixture: the first half has each machine-made habit once; everything
+     under #quiet does the same job plainly and must never be reported. -->
+<style>
+  * { box-sizing:border-box }
+  body { margin:0; background:#fff; color:#1a1d24; font:16px/1.5 system-ui, sans-serif }
+  main { max-width:900px; margin:0 auto; padding:24px; display:grid; gap:24px }
+  h1,h2,h3 { margin:0 } h2 { font-size:22px }
+  button { height:40px; padding:0 16px; border-radius:8px; border:1px solid #8a90a0; background:#fff; color:#1a1d24; font:inherit }
+  .main { background:#1d4ed8; color:#fff; border-color:#1d4ed8 }
+  #eyebrow { font-size:12px } #caps { text-transform:uppercase; font-size:13px }
+  #stripe { border-left:4px solid #1d4ed8; padding:8px 12px } #grad { height:60px; background:linear-gradient(90deg,#1d4ed8,#a21caf) }
+  #glow { width:200px; padding:8px; box-shadow:0 0 24px #1d4ed8 }
+  #pulse { width:12px; height:12px; background:#15803d; border-radius:50%; animation:p 1s infinite }
+  @keyframes p { 50% { opacity:.4 } }
+  #outer, #inner, #card { border:1px solid #8a90a0; border-radius:8px; padding:16px } #mono { font-family:Consolas, monospace }
+  #card { box-shadow:0 2px 12px rgba(0,0,0,.15) } #spinner { width:16px; height:16px; border:2px solid #8a90a0; border-radius:50%; animation:p 1s infinite }
+</style>
+</head>
+<body>
+<main>
+  <section><div id="eyebrow">Our platform</div><h1>Projects</h1></section>
+  <div id="caps">Recent work</div>
+  <div id="num">01</div>
+  <div id="sep">Ana Ruiz · Admin</div>
+  <div id="stripe">Your plan renews in May</div>
+  <div id="grad"></div>
+  <div id="glow">Upgrade</div>
+  <div id="pulse"></div>
+  <svg id="spark" class="lucide lucide-sparkles" width="24" height="24"><circle cx="12" cy="12" r="8"/></svg>
+  <div id="outer">Members<div id="inner">Three people can edit this</div></div>
+  <div id="mono">choose a colour theme</div>
+  <div><label for="email">Email</label> <input id="email" aria-describedby="hint"><div id="hint">Enter your email address here</div></div>
+  <div><button class="main">Create project</button> <button class="main" id="second">Invite people</button></div>
+  <section id="quiet">
+    <h2>Billing</h2>
+    <p>Paid until 05:30 on 1 May. VAT included, 0.5% fee.</p>
+    <div id="card"><h3>Card</h3><p>Visa ending 4242</p><button>Change card</button> <button aria-pressed="true" class="main">Monthly</button></div>
+    <code>npm run build | tee log</code>
+    <div id="spinner" role="status" aria-label="Loading"></div>
+    <label for="vat">VAT number</label> <input id="vat" aria-invalid="true" aria-describedby="vat-e"><div id="vat-e" role="alert">Add the two-letter country code</div>
+  </section>
+</main>
+</body>
+</html>

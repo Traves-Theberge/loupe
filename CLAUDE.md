@@ -2,13 +2,13 @@
 
 Loupe is a **dual-provider visual design & UI QA plugin** for **Claude Code** and **Google Antigravity** (Node 22+, zero npm dependencies).
 
-See [`AGENTS.md`](AGENTS.md) for the full repository layout and cross-provider rules, and [`docs/pipeline.md`](docs/pipeline.md) for the stage-by-stage file contract.
+See [`AGENTS.md`](AGENTS.md) for the full repository layout and cross-provider rules, [`docs/expert.md`](docs/expert.md) for how Loupe reviews (tasks, challenge pass, severity, what a finding must say), and [`docs/pipeline.md`](docs/pipeline.md) for the stage-by-stage file contract.
 
 ---
 
 ## 1. The 5-Step Public Slash Commands
 
-Only 5 numbered commands are surfaced in `/loupe:` (all other 36 skills have `user-invocable: false` + `disable-slash-command: true` and are invoked automatically by natural language):
+Only 5 numbered commands are surfaced in `/loupe:` (all other 43 skills have `user-invocable: false` + `disable-slash-command: true` and are invoked automatically by natural language):
 
 | Command | Step |
 | --- | --- |
@@ -37,6 +37,8 @@ Always call Loupe's built-in scripts rather than ad-hoc commands:
 | Review / Fix | `health.mjs` | `node "${CLAUDE_PLUGIN_ROOT}/scripts/health.mjs" <run>/health-<id>.json --reload --seconds 6` |
 | Review | `fit.mjs` | `node "${CLAUDE_PLUGIN_ROOT}/scripts/fit.mjs" sweep <run> <screen-id>` |
 | Review | `controls.mjs` | `node "${CLAUDE_PLUGIN_ROOT}/scripts/controls.mjs" ...` |
+| Review / Fix | `tells.mjs` | `node "${CLAUDE_PLUGIN_ROOT}/scripts/tells.mjs" <run> <screen-id> --viewport 1440x900` (clutter and decoration) |
+| Review / Fix | `stress.mjs` | `node "${CLAUDE_PLUGIN_ROOT}/scripts/stress.mjs" <run> <screen-id>` (real content: longer text, long words, spacing, 200% zoom) |
 | Critique / Elicit / Fix | `validate.mjs` | `node "${CLAUDE_PLUGIN_ROOT}/scripts/validate.mjs" <run>/findings.json` |
 | Summary / Fix | `report.mjs` | `node "${CLAUDE_PLUGIN_ROOT}/scripts/report.mjs" <run>/findings.json` |
 | Summary / Gallery | `gallery.mjs` | `node "${CLAUDE_PLUGIN_ROOT}/scripts/gallery.mjs" .loupe` (opens `http://127.0.0.1:4477/` in Claude Code; routes to sidecar in Antigravity) |

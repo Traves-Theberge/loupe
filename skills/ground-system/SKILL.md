@@ -19,6 +19,9 @@ Start from `node "${CLAUDE_PLUGIN_ROOT}/scripts/discover.mjs" .` (token sources 
 
 - **Design docs** — the profile's `designDoc`, `DESIGN.md`, `docs/design*`, `STYLEGUIDE*`, Storybook docs (`*.mdx`). Extract every *rule* ("one primary button per group", "labels in sentence case", "never colour as the only signal") verbatim with its source line.
 - **Tokens** — CSS custom properties (`:root`, `@theme`, `[data-theme]`), `tailwind.config.*` (`theme.extend`), `theme.ts`/`tokens.json`/Style Dictionary output, CSS-in-JS theme objects. Capture: colour *roles* (background, surface, text, muted, border, accent, danger, success, warning) with values per theme; the spacing scale; radii; type scale (size / line-height / weight); shadows; motion durations and easings; breakpoints.
+- **Words** — the product's own name for each main thing (project, workspace, run), from the menu, the docs and the types. Two names for one thing: record the one users see most, and note the other as drift.
+- **Deliberate style** — anything `tells` would flag that is a choice here (capitals in the brand, a gradient, monospace labels). Record it under `rules` with its source, so it isn't reported on every run. No source: ask the user, don't assume.
+- **Page container** — the shared width and side padding pages use.
 - **Components** — the shared folder (profile `components`; `components/ui`, a kit or design-system package). For each: name, variants and sizes (from `cva`/props), and what it's for. Note the form, button, dialog and table primitives especially — they decide most findings.
 
 ## 2. Read the rendered system (live)
@@ -51,10 +54,12 @@ Write **`.loupe/system.json`** (machine-readable — `cdp.mjs styles --tokens` r
   "weights": [400, 500, 600, 700],
   "shadows": ["0 8px 24px rgba(0,0,0,.35)"],
   "components": { "Button": ["primary", "ghost", "danger"], "Dialog": [], "Field": [] },
+  "container": { "maxWidth": 1200, "paddingInline": 24 },
+  "terms": { "project": "a customer's workspace; never \"workspace\" in the UI" },
   "rules": [{ "rule": "One solid button per group", "source": "DESIGN.md:42" }]
 }
 ```
 
-…and **`.loupe/system.md`**: the same as one page a human can read — principles, the scales, the component inventory, the rules with sources, and a short *drift* list (values in use that aren't on a scale).
+…and **`.loupe/system.md`**: the same as one page a human can read — principles, the scales, the component inventory, the words, the rules with sources, and a short *drift* list (values in use that aren't on a scale).
 
 Refresh when the token files or design doc change (compare `updated` with their mtimes). Never edit the project's own design files from here — that's Fix's job, and only when approved.

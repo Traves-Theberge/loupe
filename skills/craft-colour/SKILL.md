@@ -20,8 +20,9 @@ The project's own system (`.loupe/system.json`) wins over every number here. Ope
 | **Meaning** — red, green and amber mean one thing each | never the only signal: pair with an icon or words | C2, A11 | https://www.w3.org/WAI/WCAG22/Understanding/use-of-color.html |
 | **Text contrast** | 4.5:1, large text 3:1: `a11y` → `contrast`; check `contrastUnmeasured` by eye | A1 | https://www.w3.org/WAI/WCAG22/Understanding/contrast-minimum.html |
 | **Control contrast** — borders, icons, focus rings, switch tracks | 3:1 against what is next to them | A2 | https://www.w3.org/WAI/WCAG22/Understanding/non-text-contrast.html |
-| **One loud thing** | one saturated or glowing element per view | C3 | craft |
+| **One loud thing** | one saturated element per view; no glows, gradients or coloured side stripes (`tells`) | C3, X8 | craft |
 | **States shift predictably** | hover and pressed move the same way on every component: read the `states/*-sheet-<w>.png` rows together | C7 | https://www.nngroup.com/articles/button-states-communicate-interaction/ |
+| **Colour isn't decoration** | take each colour away: if nothing is lost, it goes. A normal state ("Active") needs none | C2, X9 | https://www.nngroup.com/articles/color-enhance-design/ |
 | **Neutrals agree** — one temperature | warm and cool greys mixed on one screen | C8 | craft |
 | **Both themes designed** | if there is a dark theme, capture it too: raised surfaces get lighter, saturated colours calm down, contrast is measured again | C9 | https://web.dev/articles/color-scheme |
 

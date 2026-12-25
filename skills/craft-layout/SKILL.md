@@ -21,6 +21,10 @@ The project's own system (`.loupe/system.json`) wins over every number here. Ope
 | **Emphasis** — size and space follow importance | the thing people came for gets the most room and comes first | L7, L14 | https://www.nngroup.com/articles/visual-hierarchy-ux-definition/ |
 | **Order** — seen order = DOM order = Tab order | compare `a11y.focus.order` with the shot; `order` and grid placement break it | L15, A6 | https://www.w3.org/WAI/WCAG22/Understanding/focus-order.html |
 | **Separation** — space first, hairline second, box last | a box inside a box, or a line and a gap doing one job | C6, X5 | craft |
+| **Controls by what they change** | a filter above its list, a row's action in its row | L16 | https://lawsofux.com/ |
+| **Same kind, same size** | cards, buttons and fields side by side share height, width and baseline: `cdp measure` on the set | L1, L16 | craft |
+| **First screen** | on a 14-inch laptop (about 1440 × 800) the main content starts without scrolling | L14 | https://www.nngroup.com/articles/visual-hierarchy-ux-definition/ |
+| **One page container** | every page shares its width and side padding; content uses that width before it wraps or is cut | I22, L13 | craft |
 | **Density** — fits the job | a tool used all day may be dense; a page read once should not be | L7 | craft |
 | **Every size has its own layout** | L9 tablet, L10–L12 phone, L13 wide; `fit-<screen-id>-<w>.json` | L9–L13 | https://web.dev/learn/design/micro-layouts |
 

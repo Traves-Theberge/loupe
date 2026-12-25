@@ -139,6 +139,31 @@
       "viewport": "1440x900",
       "expect": "controls",
       "match": "\"name\":\"Create account\".*\"notExercised\":\"guarded — submits a form\""
+    },
+    {
+      "command": "tells",
+      "viewport": "1440x900",
+      "expect": "clean",
+      "match": "findings"
+    },
+    {
+      "command": "sequence",
+      "steps": [
+        [
+          "nav",
+          "{base}/clean-form.html"
+        ],
+        [
+          "stress",
+          "{tmp}",
+          "clean-form",
+          "--sizes",
+          "390x844,1440x900"
+        ]
+      ],
+      "expect": "stdout",
+      "match": "broke",
+      "negate": true
     }
   ]
 }

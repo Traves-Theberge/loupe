@@ -193,7 +193,7 @@ try {
       summary: document.querySelector('.yours')?.textContent ?? '' } })()`)
   check('after reload: U1 on the image and in "Your marks"', after.u1 && /U1.*issue.*Too much space here/.test(after.list), JSON.stringify(after))
   check('after reload: F1 approved, F2 denied with its note, F3 denied', after.f1 && after.f2 && after.f3, JSON.stringify(after))
-  check('after reload: summary counts', /1 approved · 2 denied · 1 mark of yours/.test(after.summary), after.summary)
+  check('after reload: summary counts', /1 approved, 2 denied, 1 mark of yours/.test(after.summary), after.summary)
 
   // 5 · the endpoint's guards
   const post = (path, body, headers = {}) => fetch(base + path, { method: 'POST', headers: { 'content-type': 'application/json', ...headers }, body }).then((r) => r.status)

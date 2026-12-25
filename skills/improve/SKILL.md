@@ -14,6 +14,9 @@ Loupe improving Loupe. Work in the plugin's own repository (`${CLAUDE_PLUGIN_ROO
 2. **Diagnose.** From the scorecard and the run folders (`<temp>/loupe-bench/<stamp>/<fixture>/`, or the `--out` you gave), find the single biggest, most fixable weakness. Read the evidence before guessing:
    - *Missed defects* — did the tool not detect it (fix `scripts/`), did the critique not look for it (sharpen `docs/rubric.md` or the stage skill), or did it find it but cite the wrong axis (clarify the rubric)?
    - *Unmatched / false positives* — taste presented as defects, findings against the clean page: tighten the rubric's thresholds or the critique's "cite the yardstick" rule.
+   - *Repeats* — one cause reported as several findings: sharpen *The challenge pass* in `docs/expert.md`.
+   - *Severity wobble* — the same defect rated differently between runs: sharpen the three questions in `docs/expert.md`, not the rubric's column.
+   - *Fixes that add clutter* — `tells` finds more after Fix than before: tighten `loupe:craft-simplicity` or `loupe:craft-build`.
    - *Format slips* — missing fields, wrong id shape: make `docs/summary-format.md` and the critique schema stricter or add validation.
    - *Cost and time* — too many screenshots read, repeated captures, redundant steps: cut work in the stage skills (crop with `--clip`, reuse captures, batch commands).
    - *Tool friction* — the run used long `eval` snippets or many Grep calls for something a tool should do: add or extend a helper command and teach the skill to use it.

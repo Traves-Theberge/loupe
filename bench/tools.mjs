@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Loupe bench — level 1: do the tools catch what they must?
 //
-//   node bench/tools.mjs [--port 9444] [--serve 4590] [--keep] [--only <screen>]
+//   node bench/tools.mjs [--port 9444] [--serve 4590] [--keep] [--only <screen>] [--part 1/3]
 //
 // Deterministic, no model involved. Serves bench/fixtures over HTTP (bench/serve.mjs,
 // which also answers /api/report with a 500), opens a headless browser on its
@@ -10,6 +10,9 @@
 // detected — and that the clean control page reports nothing. Exit 1 if any
 // check fails. Writes the results to bench/results/tools-<timestamp>.json and
 // appends a line to bench/history.jsonl (not with --only).
+// --part 2/3 with --only runs that share of a fixture's checks (checks that read the
+// same output stay together), so a long fixture can run in several browsers at once —
+// give each part its own --port and --serve. The parts together are the whole fixture.
 //
 // A truth file's `scale` runs its fixture in a second browser at that device
 // pixel ratio (cdp launch --scale, as an app zoomed in Electron); `toolsOnly`
@@ -17,7 +20,7 @@
 //
 // A toolCheck:
 //   command   cdp command (a11y, styles, inventory, overflow, click, mark, nav, wait, eval, shot)
-//             or a script: scroll · components · health · fit · controls · validate
+//             or a script: scroll · components · health · fit · controls · stress · tells · validate
 //             (findings: inline, run: an optional run.json beside them) · progress
 //             (report.mjs's stepper on `run`) · fits (report.mjs's per-size grid on
 //             `files`, written to a temp run folder: { fitsOf…, html }) — or `sequence`
@@ -26,7 +29,7 @@
 //   target    click's selector · findings: mark's findings (written to a temp file)
 //   viewport  run at WxH (--viewport)
 //   steps     sequence: a list of argument lists — cdp, or a script when the first is
-//             scroll / components / health / fit / controls, or ["__window", "minimized" | "normal"]
+//             scroll / components / health / fit / controls / stress / tells, or ["__window", "minimized" | "normal"]
 //             to hide or show the browser's window (document.visibilityState follows).
 //             The last command's stdout is `stdout`; every step's stderr is `stderr`.
 //   png       a PNG the command wrote: passes when at least `min` of its pixels
@@ -54,8 +57,13 @@ const opt = (n, d) => (args.includes(`--${n}`) ? args[args.indexOf(`--${n}`) + 1
 const port = Number(opt('port', 9444))
 const serve = Number(opt('serve', 4590))
 const only = opt('only', '')
+const [part, parts] = opt('part', '1/1').split('/').map(Number)
+if (!(part >= 1 && part <= parts) || (parts > 1 && !only)) {
+  console.error('--part is <n>/<of>, e.g. 2/3, and needs --only')
+  process.exit(2)
+}
 const keep = args.includes('--keep')
-const SCRIPTS = { scroll: 'scroll.mjs', components: 'components.mjs', health: 'health.mjs', fit: 'fit.mjs', controls: 'controls.mjs' }
+const SCRIPTS = { scroll: 'scroll.mjs', components: 'components.mjs', health: 'health.mjs', fit: 'fit.mjs', controls: 'controls.mjs', stress: 'stress.mjs', tells: 'tells.mjs' }
 
 const server = await serveFixtures(serve)
 
@@ -131,9 +139,11 @@ try {
     const tokens = join(tmp, `${truth.screen}.tokens.json`)
     writeFileSync(tokens, JSON.stringify(truth.tokens ?? {}))
     const cache = {}
+    const keyOf = (c) => JSON.stringify([c.command, c.viewport, c.target, c.args, c.steps, c.findings, c.files])
+    const keys = [...new Set((truth.toolChecks ?? []).map(keyOf))]
     let n = 0
     const output = async (check) => {
-      const key = JSON.stringify([check.command, check.viewport, check.target, check.args, check.steps, check.findings, check.files])
+      const key = keyOf(check)
       if (key in cache) return cache[key]
       const vp = check.viewport ? ['--viewport', check.viewport] : []
       const out = join(tmp, `${truth.screen}.${check.command}.${++n}.json`)
@@ -190,7 +200,7 @@ try {
       }
       return (cache[key] = data)
     }
-    for (const check of truth.toolChecks ?? []) {
+    for (const check of (truth.toolChecks ?? []).filter((c) => keys.indexOf(keyOf(c)) % parts === part - 1)) {
       const data = await output(check)
       let pass = false
       let detail = ''

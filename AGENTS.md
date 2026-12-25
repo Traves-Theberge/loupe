@@ -8,7 +8,7 @@ For the complete Antigravity runtime rules, tool mappings, sidecar bridge, and r
 
 ## 1. The 5-Step Public Workflow
 
-Both Claude Code and Antigravity expose the same **5 numbered slash commands** in exact workflow order (all other 36 skills carry `user-invocable: false` + `disable-slash-command: true` and are invoked automatically by the agent):
+Both Claude Code and Antigravity expose the same **5 numbered slash commands** in exact workflow order (all other 43 skills carry `user-invocable: false` + `disable-slash-command: true` and are invoked automatically by the agent):
 
 1. `/loupe:1-setup` — Guided project brief, target screens, design-system model, profile (`skills/1-setup/SKILL.md`)
 2. `/loupe:2-research` — Detect project UI library/design system docs, search fresh award-winning apps online, capture all target screen sizes, write borrow/avoid + plan (`skills/2-research/SKILL.md`)
@@ -33,6 +33,8 @@ Every script is standalone ESM Node 22+ with zero npm dependencies (`--help` pri
 | `health.mjs` | Review, Fix | `node scripts/health.mjs <out.json> --reload --seconds 6` | Records failed network requests, sockets, console errors, and uncaught exceptions (D6/D8) |
 | `fit.mjs` | Review | `node scripts/fit.mjs sweep <run> <screen-id>` / `node scripts/fit.mjs --viewport <WxH>` | Sweeps fit, overflow, truncation, covered bars, tooltips, and controls across all sizes |
 | `controls.mjs` | Review | `node scripts/controls.mjs ...` | Safely exercises menus, tabs, disclosures, and filters (respects click guards) |
+| `tells.mjs` | Review, Fix | `node scripts/tells.mjs <run> <screen-id> --viewport 1440x900` | Measures clutter and decoration: capitals, labels over headings, separators, stripes, gradients, glows, nested borders, several main buttons, dialogs on dialogs |
+| `stress.mjs` | Review, Fix | `node scripts/stress.mjs <run> <screen-id> [--rtl]` | Real content: text as long as a translation, one long word, the reader's spacing, 200% zoom; reports only what that breaks and puts the page back |
 | `validate.mjs` | Critique, Elicit, Fix | `node scripts/validate.mjs <run>/findings.json` | Validates schema, rubric IDs, axes, and selectors |
 | `report.mjs` | Summary, Fix | `node scripts/report.mjs <run>/findings.json` | Builds `<run>/report.html` + provides the shared Architectural Monochrome UI for the gallery & Antigravity sidecar |
 | `gallery.mjs` | Summary, Gallery | `node scripts/gallery.mjs .loupe [--port 4477] [--standalone]` | Auto-routes to running Antigravity sidecar (`POST /__root`) or launches standalone browser gallery on `127.0.0.1:4477` |
@@ -52,10 +54,10 @@ rules/AGENTS.md               # Antigravity always-on plugin runtime rules
 orca-plugin.json              # Orca sidebar plugin manifest (its panel is assets/mcp-app.html, shared with Antigravity)
 orca/worker.mjs               # Orca plugin worker (same handler names as the MCP tools) + worker.test.mjs
 sidecars/gallery/             # Antigravity native auxiliary side-pane extension (sidecar.json + server.mjs)
-skills/                       # 5 public numbered commands (1-setup..5-verify) + 36 hidden internal/utility skills
+skills/                       # 5 public numbered commands (1-setup..5-verify) + 43 hidden internal/utility skills
 agents/worker.md              # Autonomous worker prompt (Review, Critique, Fix)
-scripts/                      # 18 zero-dependency Node 22+ CLI tools + lib/ (cdp-connect, app-data: shared by both panels, orca, lock: for files several projects share)
-docs/                         # pipeline.md · rubric.md · references.md · frameworks.md · summary-format.md
+scripts/                      # 20 zero-dependency Node 22+ CLI tools + lib/ (cdp-connect, app-data: shared by both panels, orca, lock: for files several projects share)
+docs/                         # expert.md (who Loupe is when it reviews) · pipeline.md · rubric.md · references.md · frameworks.md · summary-format.md
 bench/                        # Deterministic fixtures, feedback.mjs (21 checks), panel.mjs (both panel hosts), panel-host.mjs (the panel in a plain browser, to review it), tools.mjs, adherence.mjs
 ```
 

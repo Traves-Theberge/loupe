@@ -16,12 +16,14 @@ The project's own system (`.loupe/system.json`) wins over every number here. Ope
 | Look for | Threshold and how to measure | Rubric | Source |
 | --- | --- | --- | --- |
 | **Plain and specific** | common words, active voice, sentence case | I14 | https://primer.style/product/getting-started/foundations/content/ |
-| **Buttons name the action** | "Delete project", not "Yes" | I14 | https://design-system.service.gov.uk/components/button/ |
+| **Literal** | no slogans, cute headings or "X, not Y"; the customer's words, not the team's | I14, I17 | https://primer.style/product/getting-started/foundations/content/ |
+| **Buttons name the action** | "Delete project", not "Yes" or "Continue" | I14 | https://design-system.service.gov.uk/components/button/ |
 | **Links make sense alone** | never "click here" or "learn more" ×5 | I14 | https://www.w3.org/WAI/WCAG22/Understanding/link-purpose-in-context.html |
-| **Empty states** — say what goes here, teach, and offer the first step | an empty table with only "No data" fails | I3 | https://www.nngroup.com/articles/empty-state-interface-design/ |
+| **Empty states** — only where the user can add what is missing: say what goes here and give the button to do it | an empty table with only "No data" fails; a section that doesn't apply is hidden, not empty | I3, X11 | https://www.nngroup.com/articles/empty-state-interface-design/ |
 | **Errors** — what happened and how to fix it | no codes alone, no blame | I13, I5 | https://design-system.service.gov.uk/components/error-message/ |
-| **One name per thing** | "workspace" and "project" for the same object | I14 | https://www.nngroup.com/articles/ten-usability-heuristics/ |
-| **Nothing said twice** | a hint repeating its label | X2 | craft |
+| **One name per thing** | "workspace" and "project" for the same object; compare the screens, and `system.json` → `terms` | I14, I22 | https://www.nngroup.com/articles/ten-usability-heuristics/ |
+| **Needed** | cover each sentence: can people still act? Then cut it (`loupe:craft-simplicity`) | X7 | craft |
+| **Nothing said twice** | a hint repeating its label; the same fact twice on a page | X2 | craft |
 | **True** | the words match what the control does | I4 | craft |
 
 ## On a phone

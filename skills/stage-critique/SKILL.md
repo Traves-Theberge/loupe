@@ -9,7 +9,9 @@ disable-slash-command: true
 
 Contract: `${CLAUDE_PLUGIN_ROOT}/docs/pipeline.md` §3. `cdp` = `node "${CLAUDE_PLUGIN_ROOT}/scripts/cdp.mjs"` · `components` = `…/scripts/components.mjs` · `coverage` = `…/scripts/coverage.mjs`.
 
-**The craft skills are how you judge**; load any that isn't in your context with the Skill tool: `loupe:craft-typography`, `loupe:craft-layout`, `loupe:craft-colour`, `loupe:craft-accessibility`, `loupe:craft-components`, `loupe:craft-responsive`, `loupe:craft-content` on every screen; `loupe:craft-forms` where there are inputs; `loupe:craft-motion` where things open, load or move.
+**You are the expert in `${CLAUDE_PLUGIN_ROOT}/docs/expert.md`** — read it first: how a review goes, where a model goes wrong, severity, and what a finding must say.
+
+**The craft skills are how you judge**; load any that isn't in your context with the Skill tool: `loupe:craft-usability`, `loupe:craft-simplicity`, `loupe:craft-qa`, `loupe:craft-typography`, `loupe:craft-layout`, `loupe:craft-colour`, `loupe:craft-accessibility`, `loupe:craft-components`, `loupe:craft-responsive`, `loupe:craft-content` on every screen; `loupe:craft-navigation` when the run covers several screens or there is a menu, search or filters; `loupe:craft-data` for tables, charts and dashboards; `loupe:craft-build` when writing fixes; `loupe:craft-redesign` in redesign mode; `loupe:craft-forms` where there are inputs; `loupe:craft-motion` where things open, load or move.
 
 **Start.** Set `run.json` → `stage: "critique"`, this step `running`. Unless you are the worker, show the progress line (`summary-format.md` §0).
 
@@ -25,6 +27,8 @@ Contract: `${CLAUDE_PLUGIN_ROOT}/docs/pipeline.md` §3. `cdp` = `node "${CLAUDE_
   - `states/<screen-id>-<component>.json` → `noVisibleChange` with `hover` or `active` → **C7**; with `focus-visible` → **A7**. Look at the state shots before writing either;
   - `components.json` → `notSeen` and the prop-driven state shots → I3;
   - `health-<screen-id>.json` → `failed`, `sockets`, `exceptions` → **D8**; `consoleErrors` → D6. Name the request or error and what the user was doing; one finding per distinct cause, with a count. Then look at the screen after the failure: if the UI never tells the user (a status stuck on "Loading…", a spinner that never ends, no error message near the control), that is a **separate I5 finding** on the element that should have spoken — the broken request (D8) and the missing feedback (I5) are fixed in different places, so they are two findings;
+  - `tells-<screen-id>.json` → clutter and decoration, each with its rubric id (X5, X7, X8, X12, T3, T5, T12): candidates, so look first; merge what shares a cause; not a finding when the brand or `system.json` does it on purpose;
+  - `stress-<screen-id>.json` → what real content breaks: `longer`, `word`, `rtl` → **I25**; `spacing`, `zoom` → **T9**. A `word` result counts only where people's own data goes (a name, an address), not in fixed text. One cause (a fixed height, a missing wrap) is one finding, whatever the number of cases;
   - `components-<screen-id>.json` → the component behind each finding's element;
   - **every size** — `fit-<screen-id>-<w>.json`, `tooltips-<screen-id>-<w>.json` and `controls-<screen-id>-<w>.json` for each size in `run.json` → `viewports.sizes` (see *Per size* below).
 - **Authority:** `${CLAUDE_PLUGIN_ROOT}/docs/references.md` when a threshold or behaviour is in doubt; cite it in `evidence.source`. Never quote a threshold from memory when it matters.
@@ -33,9 +37,12 @@ Judge against the yardsticks first, then general craft. Be harsh and specific; n
 
 ## Order of work
 
-1. **Phone first.** For each screen, judge the mobile shot, its scroll set and its component sheet before the desktop ones (`loupe:craft-responsive`), and write findings from it. The phone is not a footnote to the desktop.
-2. **Components against their standard.** `components standards <run>` writes `standards.json`, one entry per kind of control. For each: open a source (and the project library's page), record `read: [{ url, learned }]`, compare the sheets and `controls-*` files with its rules and keys, then write `verdict` and `findings`. Polish counts: a control that works but looks unfinished beside its peers is a finding (`loupe:craft-components`).
-3. **Then the craft skills**, axis by axis, at every size.
+1. **Walk the tasks** in `scope.md`, step by step on the live screens (`loupe:craft-usability`), and write `walkthrough.json`. Every "no" is a finding (I15, or the more exact check).
+2. **Phone first.** For each screen, judge the mobile shot, its scroll set and its component sheet before the desktop ones (`loupe:craft-responsive`), and write findings from it. The phone is not a footnote to the desktop.
+3. **Components against their standard.** `components standards <run>` writes `standards.json`, one entry per kind of control. For each: open a source (and the project library's page), record `read: [{ url, learned }]`, compare the sheets and `controls-*` files with its rules and keys, then write `verdict` and `findings`. Polish counts: a control that works but looks unfinished beside its peers is a finding (`loupe:craft-components`).
+4. **Then the craft skills**, axis by axis, at every size.
+5. **Then across screens** — the shots side by side: names, places, look and behaviour that differ for the same thing (I22). This is the step a model skips.
+6. **Challenge the list** (`expert.md` → *The challenge pass*): prove each high and medium wrong or keep it, merge repeats, note what you dropped, set `confidence`, then rate severity over the whole list.
 
 ## The nine axes
 
@@ -43,8 +50,8 @@ Judge against the yardsticks first, then general craft. Be harsh and specific; n
 2. **typography** — scale, line height, truncation, casing; the heading and primary action win, secondary copy recedes.
 3. **colour** — contrast, token consistency, radius harmony, depth, one loud thing, designed interaction states (C7).
 4. **responsive** — at every profile size: things past an edge, a page wider than the window, dialogs and tooltips that don't fit, bars covering content (the `fit` and `tooltips` files), cramped items, squashed media, unreachable controls.
-5. **intent** — the request, earlier feedback, standing decisions, every state designed, and every control working: menus that open and fit, keyboard in menus, safe controls doing what they say, inputs that fit (the `controls` files).
-6. **complexity** — more controls, fields, boxes, borders or sentences than the job needs; duplicates; nested chrome.
+5. **intent** — the request, earlier feedback, standing decisions, every state designed, and every control working: menus that open and fit, keyboard in menus, safe controls doing what they say, inputs that fit (the `controls` files); and whether people can finish what they came for, find their way, get out, and trust it (I15–I26).
+6. **complexity** — more controls, fields, boxes, borders or sentences than the job needs; duplicates; nested chrome; decoration, badges and numbers that change nothing (X7–X12).
 7. **dead** — controls that do nothing, links to nowhere, wrong counts, impossible states, console errors (D6), and what's behind the UI broken (D8).
 8. **system** — off-scale values, one-off components where a shared one exists, documented rules broken, missing *borrow* traits. Group repeats with a count.
 9. **a11y** — WCAG 2.2 AA, measured: contrast, names, alt, targets, focus order and visibility, structure.
@@ -73,8 +80,10 @@ Then go past "doesn't break": **is the layout right for this size?** Look at the
 
 ## Severity
 
-- **high** — broken, misleading, inaccessible, or blocks the task.
-- **medium** — clearly wrong or unpolished; a user would notice.
+From how many people meet it, how hard it is to get past, and whether it keeps happening (`expert.md`):
+
+- **high** — stops or misleads people on a main task, loses their work or money, or shuts someone out. Needs evidence: `measured` or `observed`.
+- **medium** — people get through, but slower, unsure or annoyed; or it is clearly unfinished.
 - **low** — refinement.
 
 ## Write `<run>/findings.json`
@@ -89,7 +98,7 @@ Each finding: one defect, observable on a screenshot (or in a health file), with
   "screens": [
     { "id": "settings-safety", "name": "Settings › Safety", "route": "#/settings", "state": "default",
       "shots": { "1440": "shots/settings-safety-1440.png", "390": "shots/settings-safety-390.png" },
-      "sizes": "390 · 3 issues · 768 · 1 issue · 1280 · clean · 1280x640 · 1 issue · 1440 · clean",
+      "sizes": "390: 3 issues, 768: 1 issue, 1280: clean, 1280x640: 1 issue, 1440: clean",
       "judged": { "390x844": "Rows wrap well, but the save bar covers the last switch.", "1440x900": "Clear rail and calm rows; gaps between groups are uneven." },
       "scroll": ["shots/settings-safety-scroll-1440-main-1.png", "shots/settings-safety-scroll-1440-main-2.png"],
       "works": ["Clear section rail", "Rows read in one line each"] }
@@ -101,7 +110,10 @@ Each finding: one defect, observable on a screenshot (or in a health file), with
       "selector": "text=Network",
       "component": { "name": "FormSection", "file": "src/components/ui/form.tsx" },
       "shot": "shots/settings-safety-scroll-1440-main-2.png",
-      "fix": "Use the 28px section gap for both.",
+      "impact": "Someone scanning for Shell reads it as part of Network and misses it.",
+      "fix": "Use the 28px section gap for both: `gap` on `FormSection`, not a margin on Shell.",
+      "accept": "Both gaps measure 28px at 390 and 1440.",
+      "confidence": "measured",
       "evidence": { "rubric": "L2", "source": null, "rule": "section gap 28px — system.json spacing", "reference": null, "measured": "28 vs 16" },
       "status": "open" }
   ]
@@ -116,6 +128,8 @@ Field rules — `validate.mjs` enforces them:
 - `alsoAt` — the other sizes it shows at. Check the element on the phone shot before leaving `390x844` out.
 - `axis` — exactly one of `"layout"`, `"typography"`, `"colour"`, `"responsive"`, `"intent"`, `"complexity"`, `"dead"`, `"system"`, `"a11y"`. Nothing else — not `"accessibility"`, `"color"`, `"type"`, `"behaviour"`. It must match the prefix of `evidence.rubric`: L layout · T typography · C colour · R responsive · I intent · X complexity · D dead · S system · A a11y.
 - `severity` — `"high"`, `"medium"` or `"low"`.
+- `impact` — one sentence: who it hurts, doing what. `accept` — how to tell it is fixed: a number, a state, a visible result. `confidence` — `"measured"` (with the number in `evidence.measured`), `"observed"` or `"judgement"` (never on a high). All three on every finding of yours; `coverage` asks.
+- `fix` — written so someone else could build it (`loupe:craft-build`): the file or component, the change, tokens, states, sizes.
 - `evidence.rubric` — a check id that exists in `docs/rubric.md` (e.g. `L2`, `D8`, `A7`).
 - `evidence.source` — the URL, exactly as listed in `docs/references.md`, of the authority the finding rests on (every `A` finding has one, e.g. the WCAG Understanding page); `null` when there is none. Never a run file, a doc name or prose: tool output (`health-…json`, `a11y-…json`) and numbers go in `measured`, a token or documented rule in `rule`.
 - `selector` — a CSS selector or `text=<exact text>` that `cdp mark` can resolve; never `:contains`. Scope it to the screen so it matches one element (`main nav button[aria-current]`, not `button[aria-current]`, which also matches a header logo); `mark` says when a selector matched several (`selector matches N elements`, sidecar `ambiguous: N`) — scope it and re-mark. Omit for whole-screen findings and for D8 findings with no element.
@@ -143,4 +157,4 @@ One call per screen-width does it all. Badges are numbered and coloured by sever
 
 ## Done
 
-`coverage <run> --stage critique` exits 0 — it names each unjudged size, unread standard and unmarked screenshot with what to do; record what can't be done with `coverage skip <run> <item> "<reason>"`. `validate` prints `valid`; every screen-id is in `screens`; every scroll shot, state file and health file was judged; every per-size file was judged and every size was looked at for L9–L13; every screen-width with findings has a marked image you have checked. Set this step `done` with the counts as its note (`2 high · 5 medium · 3 low`).
+`coverage <run> --stage critique` exits 0 — it names each unwalked task, unargued finding, unjudged size, unread standard and unmarked screenshot with what to do; record what can't be done with `coverage skip <run> <item> "<reason>"`. `validate` prints `valid`; every screen-id is in `screens`; every scroll shot, state file and health file was judged; every per-size file was judged and every size was looked at for L9–L13; every screen-width with findings has a marked image you have checked. Set this step `done` with the counts as its note (`2 high, 5 medium, 3 low`).

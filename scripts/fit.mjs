@@ -617,7 +617,7 @@ async function sweep(conn, runDir, screen, { sizes, skip, max, never, reload = n
     }
     if (held) await holdViewport(conn, held.size, Math.max(1, Math.round((Date.parse(held.until) - Date.now()) / 60000)), join(here, 'cdp.mjs'))
   }
-  summary.line = summary.sizes.map((r) => { const n = (r.fit ?? 0) + (r.tooltips ?? 0) + (r.controls ?? 0); return `${r.key} · ${n ? `${n} issue${n === 1 ? '' : 's'}` : 'clean'}` }).join(' · ')
+  summary.line = summary.sizes.map((r) => { const n = (r.fit ?? 0) + (r.tooltips ?? 0) + (r.controls ?? 0); return `${r.key}: ${n ? `${n} issue${n === 1 ? '' : 's'}` : 'clean'}` }).join(', ')
   return summary
 }
 // Issues worth a look: high and medium findings (controls: failed checks that aren't info).

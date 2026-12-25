@@ -246,7 +246,7 @@ export function createGalleryServer({
     if (!existsSync(file)) {
       const run = readJson(join(runDir, 'run.json')) ?? {}
       const shots = existsSync(join(runDir, 'shots')) ? readdirSync(join(runDir, 'shots')).filter((f) => /\.(png|jpe?g|webp)$/.test(f)).sort() : []
-      return page(`Loupe — ${id}`, `<header><h1>${esc(run.request ?? id)}</h1><p class="lede">${esc(run.mode ?? 'run')} · ${shots.length} screenshot${shots.length === 1 ? '' : 's'} so far — findings appear here once the critique is written.</p></header>
+      return page(`Loupe — ${id}`, `<header><h1>${esc(run.request ?? id)}</h1><p class="lede">${esc(run.mode ?? 'run')}, ${shots.length} screenshot${shots.length === 1 ? '' : 's'} so far — findings appear here once the critique is written.</p></header>
 ${stepper(run, null)}
 ${shots.length ? `<section class="block" data-set><h3>Captured</h3><div class="thumbs">${shots
         .map((f) => {
@@ -279,7 +279,7 @@ ${shots.length ? `<section class="block" data-set><h3>Captured</h3><div class="t
         const p = progress(run, data)
         const sev = ['high', 'medium', 'low'].map((s) => [s, (data?.findings ?? []).filter((f) => f.severity === s).length])
         const fits = fitsOf(join(dir, r), (data?.screens ?? []).map((s) => s.id))
-        return `<li><a href="/run/${encodeURIComponent(r)}/"><span class="t">${esc(run.request ?? data?.request ?? r)}</span><span class="m"><span class="mono">${esc(r)}</span> · ${esc(run.mode ?? data?.mode ?? 'run')} · ${esc(p.finished ? 'done' : p.now.label)}${fits.line ? ` · ${esc(fits.line)}` : ''}</span><span class="c">${data ? sev.map(([s, c]) => `${c} ${s}`).join(' · ') : 'capturing'}</span></a></li>`
+        return `<li><a href="/run/${encodeURIComponent(r)}/"><span class="t">${esc(run.request ?? data?.request ?? r)}</span><span class="m"><span class="mono">${esc(r)}</span> ${esc(run.mode ?? data?.mode ?? 'run')}, ${esc(p.finished ? 'done' : p.now.label)}${fits.line ? `, ${esc(fits.line)}` : ''}</span><span class="c">${data ? sev.map(([s, c]) => `${c} ${s}`).join(', ') : 'capturing'}</span></a></li>`
       })
       .join('')}</ul>`
   }

@@ -8,4 +8,4 @@ Use the `loupe:look` skill in **polish** mode (default), **redesign** mode (when
 
 $ARGUMENTS
 
-Reads any pending verdicts, `U1`..`Un` annotation marks, and general notes from `<run>/feedback.json` (`scripts/feedback.mjs read <run>`) first, acknowledges applied feedback (`feedback.mjs ack <run>`), iterates in a screenshot-checked loop until clean, and returns embedded before → after screenshots in chat.
+Fixes the cause in the right layer, adds no clutter of its own, and checks each finding against its "done when". A redesign starts from the task and what to remove, and offers directions that differ in structure. Reads any pending verdicts, `U1`..`Un` annotation marks, and general notes from `<run>/feedback.json` (`scripts/feedback.mjs read <run>`) first, acknowledges applied feedback (`feedback.mjs ack <run>`), iterates in a screenshot-checked loop until clean, and returns embedded before → after screenshots in chat.

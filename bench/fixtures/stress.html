@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bench · Stress</title>
+<!-- Loupe benchmark fixture: clean with its demo text, broken by real text. The first
+     card has the planted defects; the second does the same job well and must stay quiet. -->
+<style>
+  * { box-sizing:border-box }
+  body { margin:0; background:#fff; color:#1a1d24; font:16px/1.4 system-ui, sans-serif }
+  main { max-width:640px; margin:0 auto; padding:24px; display:grid; gap:24px }
+  h1 { font-size:24px; margin:0; overflow-wrap:anywhere }
+  section { border:1px solid #8a90a0; border-radius:8px; padding:16px; min-width:0 }
+  #badge { width:80px; height:24px; overflow:hidden; background:#e8ebf2 }
+  #tile { width:100px; height:48px; background:#e8ebf2 }
+  #owner { white-space:nowrap; margin:16px 0 0; padding:0; list-style:none }
+  .good { overflow-wrap:anywhere }
+  .good div { min-height:24px }
+</style>
+</head>
+<body>
+<main>
+  <h1>Billing</h1>
+  <section>
+    <div id="badge">Paid up</div>
+    <div id="tile">Next invoice in May</div>
+    <ul id="owner"><li id="owner-name">Ana Ruiz</li></ul>
+  </section>
+  <section class="good">
+    <div id="good-badge">Paid up</div>
+    <div id="good-tile">Next invoice in May</div>
+    <ul><li id="good-name">Ana Ruiz</li></ul>
+    <p contenteditable="true" id="draft">A note you are writing</p>
+  </section>
+</main>
+</body>
+</html>

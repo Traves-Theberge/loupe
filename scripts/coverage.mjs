@@ -9,11 +9,14 @@
 //         review    shots and scroll lists at desktop and mobile; fit, tooltips and
 //                   controls at every size; every interactive component in every
 //                   state at desktop and mobile (components sweep); inventory,
-//                   components, styles, health; a11y on primary screens
+//                   components, styles, health, tells; a11y and stress on primary screens; at
+//                   least one user task in scope.md
 //         critique  review's list, plus: the standard behind each component kind read
 //                   and judged (standards.json), a verdict for each size
 //                   (screens[].judged), and a marked image wherever findings are —
-//                   at desktop and mobile both
+//                   at desktop and mobile both; every task walked step by step
+//                   (walkthrough.json), each "no" with its finding; and impact,
+//                   confidence and accept on every finding of Loupe's own
 //   node scripts/coverage.mjs skip <run> <item> "<reason>"
 //       Record why something can't be done (item: as printed, `*` allowed at the
 //       end). Skips are printed every time and belong in the report.
@@ -46,6 +49,15 @@ export function staleSince(runDir, repo = '.') {
     .filter((f) => { try { return statSync(join(repo, f)).mtimeMs > first } catch { return false } })
 }
 
+// scope.md's tasks: `- task: <task-id> · <what the user wants done> · <who> · starts <screen-id>`
+export function tasksOf(runDir) {
+  let text = ''
+  try { text = readFileSync(join(runDir, 'scope.md'), 'utf8') } catch { return [] }
+  return [...text.matchAll(/^\s*[-*]\s*task:\s*`?([a-z0-9][\w-]*)`?/gim)].map((m) => m[1])
+}
+// The four questions of a cognitive walkthrough, asked at every step.
+export const STEP_QUESTIONS = ['tries', 'notices', 'connects', 'progress']
+
 export function coverage(runDir, { stage, profile = {} } = {}) {
   const run = readJson(join(runDir, 'run.json'), {})
   const want = String(stage || run.stage || 'review').replace(/^(loupe:)?stage-/, '')
@@ -77,7 +89,12 @@ export function coverage(runDir, { stage, profile = {} } = {}) {
     add(`${s.id}:styles`, has(`styles-${s.id}.json`), `cdp styles <run>/styles-${s.id}.json --tokens .loupe/system.json`)
     add(`${s.id}:health`, has(`health-${s.id}.json`), `health <run>/health-${s.id}.json --reload --seconds 6`)
     if (s.primary || run.mode === 'a11y') add(`${s.id}:a11y`, has(`a11y-${s.id}.json`), `cdp a11y <run>/a11y-${s.id}.json`)
+    if (parts) add(`${s.id}:tells`, has(`tells-${s.id}.json`), `tells <run> ${s.id} --viewport ${desktop}`)
+    if (parts && s.primary) add(`${s.id}:stress`, has(`stress-${s.id}.json`), `stress <run> ${s.id}`)
   }
+  const tasks = tasksOf(runDir)
+  // Verify repeats the last run's tasks when it has them; a one-defect fix has none.
+  if (parts && run.mode !== 'verify' && !tasks.length) add('tasks', false, 'add the user\'s top tasks to scope.md: one "- task: <task-id> · <what they want done> · <who> · starts <screen-id>" line each (stage-discover)')
   if (judged) {
     const doc = readJson(join(runDir, 'findings.json'))
     add('findings', doc, 'write findings.json (stage-critique)')
@@ -94,6 +111,19 @@ export function coverage(runDir, { stage, profile = {} } = {}) {
             : bad.length ? `standards.json → ${kind}.findings names ${bad.join(', ')}, which findings.json doesn't have`
               : `judge the ${kind} against its rules and write standards.json → ${kind}.verdict`)
     }
+    const walks = readJson(join(runDir, 'walkthrough.json'), {}).tasks ?? []
+    for (const id of parts ? tasks : []) {
+      const steps = walks.find((t) => t.id === id)?.steps ?? []
+      const open = steps.findIndex((st) => STEP_QUESTIONS.some((q) => typeof st?.[q] !== 'boolean'))
+      const loose = steps.findIndex((st) => STEP_QUESTIONS.some((q) => st?.[q] === false) && !known.has(st.finding))
+      add(`task:${id}`, steps.length && open < 0 && loose < 0 && String(walks.find((t) => t.id === id).verdict ?? '').trim(),
+        !steps.length ? `walk "${id}" step by step on the live screens and write walkthrough.json → tasks[${id}].steps`
+          : open >= 0 ? `walkthrough.json → ${id}, step ${open + 1}: answer ${STEP_QUESTIONS.join(', ')} with true or false`
+            : loose >= 0 ? `walkthrough.json → ${id}, step ${loose + 1} fails a question: write the finding and name it in "finding"`
+              : `walkthrough.json → ${id}: write "verdict", one sentence on whether they get it done`)
+    }
+    const bare = parts ? (doc?.findings ?? []).filter((f) => f.source !== 'user' && ['impact', 'confidence', 'accept'].some((k) => !String(f[k] ?? '').trim())).map((f) => f.id) : []
+    if (doc) add('argued', !bare.length, `findings.json: give ${bare.join(', ')} an impact (who it hurts, doing what), a confidence (measured, observed, judgement) and an accept (how to tell it is fixed)`)
     for (const s of doc ? screens : []) {
       const e = (doc.screens ?? []).find((x) => x.id === s.id)
       add(`${s.id}:listed`, e, `add ${s.id} to findings.json → screens`)

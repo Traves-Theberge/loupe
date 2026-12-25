@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Loupe bench — level 2 runner: let Loupe audit the fixtures, then score it.
 //
-//   node bench/run.mjs [--fixtures settings,dashboard,…] [--out <dir>] [--model <id>] [--plugin <dir>]
+//   node bench/run.mjs [--fixtures settings,dashboard,…] [--out <dir>] [--model <id>] [--plugin <dir>] [--port 9445] [--serve 4591]
 //
 // For each fixture (default: every bench/fixtures/*.truth.json): serves it,
 // opens a headless browser on a private port, and runs a real,
@@ -9,7 +9,8 @@
 // asking for an autonomous audit of that one page with <out>/<fixture>/ as
 // its run folder. Then scores every findings.json with score.mjs and checks
 // adherence. Costs model tokens — a few dollars per full run; use
-// --fixtures to run one page while iterating.
+// --fixtures to run one page while iterating. Give each run its own --port and
+// --serve to run several at once; --plugin compares another copy of Loupe.
 //
 // Results go OUTSIDE the plugin: <temp>/loupe-bench/<stamp>/ by default, or
 // --out <dir>. Claude Code refuses writes inside a loaded plugin's folder as
@@ -38,8 +39,8 @@ const unknown = fixtures.filter((f) => !all.includes(f))
 if (unknown.length) { console.error(`unknown fixture(s): ${unknown.join(', ')} — have ${all.join(', ')}`); process.exit(2) }
 const model = opt('model', '')
 const plugin = resolve(opt('plugin', root))
-const serve = 4591
-const port = 9445
+const serve = Number(opt('serve', 4591))
+const port = Number(opt('port', 9445))
 const stamp = new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19)
 const outRoot = resolve(opt('out', join(tmpdir(), 'loupe-bench', stamp)))
 const inside = (dir, parent) => { const r = relative(parent, dir); return r === '' || (!r.startsWith('..') && !isAbsolute(r)) }
@@ -64,11 +65,12 @@ const startClaude = (claudeArgs, cwd) =>
     ? spawn(claudeExe, claudeArgs, { cwd })
     : spawn(process.platform === 'win32' ? ['claude', ...claudeArgs.map(quote)].join(' ') : 'claude', process.platform === 'win32' ? [] : claudeArgs, { cwd, shell: process.platform === 'win32' })
 
+// cdp runs from the results folder: a Loupe profile in the current folder would pick the page.
 const cdp = join(root, 'scripts', 'cdp.mjs')
-const { stdout } = await exec('node', [cdp, '--port', String(port), 'launch', `http://127.0.0.1:${serve}/clean-form.html`, '--headless'])
+const { stdout } = await exec('node', [cdp, '--port', String(port), 'launch', `http://127.0.0.1:${serve}/clean-form.html`, '--headless'], { cwd: outRoot })
 const pid = Number(stdout.match(/pid (\d+)/)?.[1])
 
-const prompt = (fixture, dir) => `/loupe:audit the page at http://127.0.0.1:${serve}/${fixture}.html — benchmark run, autonomous: do not ask questions, do not start a gallery, do not open a browser, change no code.
+const prompt = (fixture, dir) => `/loupe:3-inspect the page at http://127.0.0.1:${serve}/${fixture}.html — benchmark run, autonomous: do not ask questions, do not start a gallery, do not open a browser, change no code.
 The page is already open in a headless browser on DevTools port ${port}; pass --port ${port} to every cdp.mjs call. There is no project profile or brief: skip onboarding.
 Use ${dir.replace(/\\/g, '/')} as the run folder (<run> in docs/pipeline.md) and write every run file there, named as the pipeline contract says. Use screen id "${fixture}" for this page. Capture desktop 1440x900 and mobile 390x844, follow the Review stage's evidence list (scroll, inventory, components, states, styles, a11y, health, and the fit sweep — fit, tooltips and controls at every size), walk the rubric (layout optimised for each size too), write findings.json (standard schema, evidence.rubric on every finding) to ${dir.replace(/\\/g, '/')}/findings.json and mark it. End with the worker's report.`
 
@@ -77,7 +79,7 @@ try {
   for (const fixture of fixtures) {
     const dir = join(outRoot, fixture)
     mkdirSync(dir, { recursive: true })
-    await exec('node', [cdp, '--port', String(port), 'nav', `http://127.0.0.1:${serve}/${fixture}.html`])
+    await exec('node', [cdp, '--port', String(port), 'nav', `http://127.0.0.1:${serve}/${fixture}.html`], { cwd: outRoot })
     const fixtureBefore = createHash('sha256').update(readFileSync(join(here, 'fixtures', `${fixture}.html`))).digest('hex')
     const started = Date.now()
     // Non-interactive sessions can't answer permission prompts: allow edits, scoped to this run's folder.

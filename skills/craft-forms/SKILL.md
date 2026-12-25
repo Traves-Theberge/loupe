@@ -16,7 +16,7 @@ The project's own system (`.loupe/system.json`) wins over every number here. Ope
 | Look for | Threshold and how to measure | Rubric | Source |
 | --- | --- | --- | --- |
 | **Labels** — visible, above the field | a placeholder never stands in for one | A3, I9 | https://www.nngroup.com/articles/form-design-placeholders/ |
-| **Instructions** — before the field, not after the error | format and limits said up front | I13 | https://www.w3.org/WAI/WCAG22/Understanding/labels-or-instructions.html |
+| **Instructions** — only where people would get it wrong | the format goes in the label, up front; no second line that repeats the label (X7) | I13 | https://www.w3.org/WAI/WCAG22/Understanding/labels-or-instructions.html |
 | **Errors** — next to the field, in words, with the way out | typed content is kept; colour is not the only sign; a long form also has a summary at the top | I13 | https://design-system.service.gov.uk/components/error-message/ |
 | **Width hints at the answer** | a postcode field is not 600px wide | I9 | https://design-system.service.gov.uk/components/text-input/ |
 | **The browser helps** | `autocomplete`, `type`, `inputmode` on personal fields | I13 | https://www.w3.org/WAI/WCAG22/Understanding/identify-input-purpose.html |
