@@ -2,6 +2,23 @@
 
 From `git log --oneline`, newest first.
 
+## 0.17.0 — 2026-12-25
+
+The side panel refined, and the rest of the tool gaps from reviewing it.
+
+- **Notes can be edited**, not only deleted, and an edit can be undone.
+- **The open finding stays open when you change size**, if it is outlined there too.
+- **The list rests between rows**: none is left half hidden under its heading.
+- **Wide panels** show reviews and references side by side; **the narrowest** shows the whole drawing hint.
+- **A quick fix under way says so**, instead of "No findings. This one is clean." Long requests get two lines in the title.
+- **Fewer false alarms:** a heading that sticks inside a scrolling list, a pointer left over a control, and a `display: contents` main.
+- **A busy machine no longer looks like a missing browser:** connecting is tried three times, and `cdp close` no longer forgets a browser that is still running (which left it open for good).
+- **`cdp mark` leaves out what can't be seen**: transparent elements, and those behind something solid. Badges are smaller on narrow screens.
+- **The fit sweep also tries a short window** (480px high) for dialogs and bars that put controls out of reach.
+- **`health --do "drag …"`** watches what a gesture or a shortcut starts.
+- **`cdp <command> --help`** prints that command only.
+- **`coverage.mjs` says when UI files changed after the first capture.**
+
 ## 0.16.0 — 2026-12-25
 
 Loupe reviewed **its own side panel**. The panel was redesigned from the findings, and the gaps the review hit in Loupe's tools were fixed.

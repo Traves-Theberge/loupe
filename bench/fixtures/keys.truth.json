@@ -28,6 +28,8 @@
     {"command": "sequence", "steps": [["nav", "{base}/keys.html"], ["eval", "document.getElementById('remove').focus()"], ["key", "Enter"]], "expect": "stdout", "match": "\"refused\": ?true"},
     {"command": "sequence", "steps": [["nav", "{base}/keys.html"], ["eval", "document.getElementById('clear').focus()"], ["type", "hello there"], ["eval", "document.getElementById('clear').value"]], "expect": "stdout", "match": "hello there"},
     {"command": "sequence", "steps": [["nav", "{base}/keys.html"], ["--media", "reduced-motion", "eval", "getComputedStyle(document.getElementById('moving')).letterSpacing"]], "expect": "stdout", "match": "1px"},
-    {"command": "sequence", "steps": [["nav", "{base}/keys.html"], ["eval", "getComputedStyle(document.getElementById('moving')).letterSpacing"]], "expect": "stdout", "match": "1px", "negate": true}
+    {"command": "sequence", "steps": [["nav", "{base}/keys.html"], ["eval", "getComputedStyle(document.getElementById('moving')).letterSpacing"]], "expect": "stdout", "match": "1px", "negate": true},
+    {"command": "sequence", "steps": [["nav", "{base}/keys.html"], ["health", "--seconds", "1", "--do", "key j Enter"], ["eval", "document.getElementById('row').getAttribute('aria-expanded')"]], "expect": "stdout", "match": "true"},
+    {"command": "sequence", "steps": [["nav", "{base}/keys.html"], ["health", "--seconds", "1", "--do", "click #remove"]], "expect": "stdout", "match": "\"refused\": ?true"}
   ]
 }

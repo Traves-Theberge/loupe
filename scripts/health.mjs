@@ -18,9 +18,11 @@
 // it never sends requests itself. Exit 1 when something failed, 3 when the
 // click was refused. A positional out.json works as --json. --help prints this.
 import { args, connect, guardedClick, helpOrUsage, jsonOut, loadProfile, main, neverPattern, requireNode22, target, usageError, wait, writeJson } from './lib/cdp-connect.mjs'
+import { execFile } from 'node:child_process'
+import { fileURLToPath } from 'node:url'
 
 requireNode22()
-const usage = 'usage: health.mjs [--json out.json] [--seconds 8] [--reload] [--click <sel|text=…>]… [--port N] [--page TEXT]'
+const usage = 'usage: health.mjs [--json out.json] [--seconds 8] [--reload] [--click <sel|text=…>]… [--do "<drag|draw|key|type|click|wait …>"]… [--port N] [--page TEXT]'
 const a = args()
 helpOrUsage(a, usage)
 
@@ -32,6 +34,10 @@ await main(async () => {
   // --click may repeat: each guarded click in order, 300 ms apart.
   const clicks = []
   for (let c = a.flag('click', ''); c; c = a.flag('click', '')) clicks.push(c)
+  // --do may repeat too: any cdp input command, while the watch runs (a drop that saves, a shortcut that loads).
+  const doing = []
+  for (let c = a.flag('do', ''); c; c = a.flag('do', '')) doing.push([...c.matchAll(/"([^"]*)"|'([^']*)'|(\S+)/g)].map((m) => m[1] ?? m[2] ?? m[3]))
+  for (const [c] of doing) if (!['drag', 'draw', 'key', 'type', 'click', 'wait'].includes(c)) usageError(usage, `--do takes drag, draw, key, type, click or wait, not "${c}"`)
   const out = jsonOut(a)
   if (!Number.isFinite(seconds) || seconds <= 0) usageError(usage, '--seconds must be a positive number')
   if (a.argv.length) usageError(usage, `unexpected argument "${a.argv[0]}"`)
@@ -51,6 +57,12 @@ await main(async () => {
       const r = await guardedClick(conn, sel, neverPattern(profile))
       clicked.push({ target: sel, ...r })
       if (r.refused) process.exitCode = 3
+      await wait(300)
+    }
+    for (const words of doing) {
+      const r = await new Promise((res) => execFile(process.execPath, [fileURLToPath(new URL('./cdp.mjs', import.meta.url)), '--port', String(port), ...(pageMatch ? ['--page', pageMatch] : []), ...words], (e, stdout, stderr) => res({ code: e?.code ?? 0, stderr, stdout })))
+      clicked.push({ target: words.join(' '), ...(r.code === 3 ? { refused: true } : {}), ...(r.code && r.code !== 3 ? { error: (r.stderr || r.stdout).trim().split('\n')[0] } : {}) })
+      if (r.code) process.exitCode = r.code === 3 ? 3 : 1
       await wait(300)
     }
     await wait(Math.max(0, seconds * 1000 - (Date.now() - started)))

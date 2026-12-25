@@ -74,6 +74,7 @@ function sample(dir) {
     write(join(run, 'marked', 'settings-1440.png'), png(1200, 750, [0, 0, 0], true))
     write(join(run, 'marked', 'settings-1440.json'), [{ id: 'F1', x: 100, y: 80, w: 300, h: 60 }])
     write(join(run, 'marked', 'settings-390.png'), png(390, 844, [40, 90, 160]))
+    write(join(run, 'marked', 'settings-390.json'), [{ id: 'F1', x: 20, y: 60, w: 200, h: 40 }])
     write(join(run, 'marked', 'settings-team-1440.png'), png(1000, 500, [160, 90, 40]))
     write(join(run, 'marked', 'settings-team-1440.json'), [{ id: 'F3', x: 10, y: 10, w: 200, h: 60 }])
     write(join(run, 'shots', 'settings-c2-1440.png'), png(1100, 700, [30, 30, 30]))
@@ -215,6 +216,7 @@ async function drive(host, port, serve) {
     check('and back to before', await until(`${picture} === 1200`), await run(picture))
     await pick('Phone 390 · Settings')
     check('picks another size', await until(`${picture} === 390`))
+    check('and the open finding stays open on it', await until(`document.querySelector('.row.open')?.id === 'finding-F1' && document.querySelector('.mk.on')?.dataset.id === 'F1'`))
     await click(q('[data-k="row:F3"]'))
     check('a finding opens on its own screen', await until(`${picture} === 1000 && document.querySelector('.mk.on')?.title.startsWith('F3 · ')`))
     await click(q('[data-k="row:F1"]'))
@@ -241,6 +243,14 @@ async function drive(host, port, serve) {
     const mark = feedback()?.marks?.[0]
     check('the mark is saved in image pixels', mark?.id === 'U1' && mark.kind === 'idea' && mark.image === 'marked/settings-1440.png' && ['x', 'y', 'w', 'h'].every((c) => Math.abs(mark.box[c] - want[c]) <= 6), mark)
     check('one note, then back to reviewing', !(await run(`document.body.classList.contains('drawing')`)) && (await run(`document.querySelector('.row.open')?.id`)) === 'finding-U1')
+    await click(q('[data-k="edit:U1"]'))
+    check('a note can be edited, with its words in place', await until(`document.querySelector('.pop textarea')?.value === 'A little more air here' && document.querySelector('.kinds [aria-checked=true]').textContent === 'Idea'`))
+    await run(`document.querySelector('.pop textarea').select()`)
+    await type('More air here')
+    await click(q('.pop .go'))
+    check('the edit is saved on the same mark', (await settle(() => feedback()?.marks?.[0]?.note === 'More air here')) && feedback().marks.length === 1 && feedback().marks[0].box.x === mark.box.x, feedback()?.marks)
+    await click(q('#undoBtn'))
+    check('and can be undone', await settle(() => feedback()?.marks?.[0]?.note === 'A little more air here'), feedback()?.marks)
     await key('a')
     await click(q('#stage'))
     check('a press is enough to note something', await until(`document.activeElement?.matches('dialog.pop textarea')`))
@@ -353,6 +363,10 @@ async function drive(host, port, serve) {
     writeFileSync(join(next, 'shots', 'home-1440.png'), png(720, 450, [10, 80, 90]))
     if (host === 'mcp') { await click(q('#runBtn')); await click(q('#refreshBtn')) }
     check(host === 'orca' ? 'follows a new run by itself' : 'a refresh goes to the new run', await until(`document.querySelector('.title')?.textContent === 'the next review' && ${picture} === 720`), await run(`document.querySelector('.title')?.textContent`))
+
+    writeFileSync(join(next, 'run.json'), JSON.stringify({ mode: 'fix', request: 'the next review', stage: 'fix' }))
+    if (host === 'mcp') { await click(q('#runBtn')); await click(q('#refreshBtn')) }
+    check('a fix under way is not called clean', await until(`document.querySelector('#list').innerText.includes('making the change') && !document.body.innerText.includes('Waiting for findings')`), await run(`document.body.innerText.slice(0, 300)`))
 
     // ---- 7 · the focused workspace (Orca)
     if (host === 'orca') {

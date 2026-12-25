@@ -81,6 +81,7 @@ Every stage reads exactly what the stage before it wrote, and writes exactly wha
   health-<screen-id>.json                   failed requests, sockets, exceptions         — review
   notes.md                                  first impressions and measurements per screen — review
   findings.json                             the findings (validated)                     — critique, elicit, fix
+  tmp/                                      scratch files of this run's worker; nothing reads them — any stage
   marked/<screen-id>-<width>[-s<n>].png     findings drawn on the screen                 — critique (mark)
   marked/clean/<screen-id>-<width>[-s<n>].png the same view without the marks (the side panel draws its own) — critique (mark)
   marked/<screen-id>-<width>[-s<n>].json    sidecar: [{ id, x, y, w, h, badge, cut?, ambiguous? }] in image pixels — critique (mark)

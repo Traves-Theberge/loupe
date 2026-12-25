@@ -28,7 +28,7 @@ The project's own system (`.loupe/system.json`) wins over every number here. Ope
 
 ## On a phone
 
-- Headings sized for desktop wrap to four lines at 390: scale them down with `clamp()`, keeping the ratio to body.
+- Headings sized for desktop wrap to four lines at the narrowest size: scale them down with `clamp()`, keeping the ratio to body.
 - Body stays at its desktop size or grows; meta never drops under 11px.
 - Check that names, amounts and errors are not cut (T7).
 

@@ -142,6 +142,7 @@ export const readLaunched = () => readList(launchedFile)
 const updateLaunched = (change) => withLock(launchedFile, () => writeJson(launchedFile, change(readLaunched())))
 export const rememberLaunched = (entry) => updateLaunched((l) => [...l, entry])
 export const forgetLaunched = (port) => updateLaunched((l) => l.filter((b) => Number(b.port) !== Number(port)))
+export const launchedAlive = (port) => readLaunched().some((b) => Number(b.port) === Number(port) && alive(b.pid))
 export const launchedOn = (port) => readLaunched().some((b) => Number(b.port) === Number(port))
 
 // Viewport holders: background processes keeping one page at an emulated size.
@@ -150,9 +151,17 @@ export const writeHolders = (list) => writeJson(holdersFile, list)
 export const holderFor = (port, pageId) => readHolders().find((h) => Number(h.port) === Number(port) && (!pageId || h.pageId === pageId))
 
 // ------------------------------------------------------------------ connection
+// A busy machine can refuse one connection to a browser that is there: ask three times.
+export async function askBrowser(port, path) {
+  for (let i = 0; i < 3; i++) {
+    if (i) await new Promise((r) => setTimeout(r, 300))
+    try { return await (await fetch(`http://127.0.0.1:${port}${path}`, { signal: AbortSignal.timeout(5000) })).json() } catch {}
+  }
+  return null
+}
 export async function listPages(port) {
-  let pages
-  try { pages = await (await fetch(`http://127.0.0.1:${port}/json`)).json() } catch {
+  const pages = await askBrowser(port, '/json')
+  if (!pages) {
     throw new LoupeError(`Nothing on DevTools port ${port}. Start your app/browser with --remote-debugging-port=${port}, or run: cdp.mjs launch <url> --port ${port}`, 2)
   }
   return pages.filter((p) => p.type === 'page' && !p.url.startsWith('devtools://'))

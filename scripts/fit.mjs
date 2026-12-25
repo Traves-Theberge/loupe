@@ -300,10 +300,15 @@ export function fitPage(W, H) {
     for (const [at, y] of [['top', 0], ['bottom', maxY]]) {
       doc.scrollTo({ top: y, behavior: 'instant' })
       for (const bar of bars) {
+        // A heading that sticks inside a scrolling list: that list is what scrolls clear of it.
+        let area = bar.parentElement
+        while (area && area !== document.body && area !== de && !(area.scrollHeight > area.clientHeight + 1 && /auto|scroll/.test(cs(area).overflowY))) area = area.parentElement
+        const own = cs(bar).position === 'sticky' && area && area !== document.body && area !== de
+        if (own) area.scrollTo({ top: at === 'top' ? 0 : area.scrollHeight, behavior: 'instant' })
         const br = bar.getBoundingClientRect()
         const anchor = br.bottom <= VH / 2 ? 'top' : br.top >= VH / 2 ? 'bottom' : 'middle'
         // A top bar covers for good at the top of the scroll, a bottom bar at the end.
-        if (anchor === 'middle' || (maxY > 0 && anchor !== at)) continue
+        if (anchor === 'middle' || ((maxY > 0 || own) && anchor !== at)) continue
         for (const el of content) {
           if (seen.has(el)) continue
           const r = el.getBoundingClientRect()
@@ -506,6 +511,8 @@ export async function runTooltips(conn, size, { max = 24 } = {}) {
 }
 
 // ------------------------------------------------------------------ sweep
+const SHORT = 480
+const fitShort = (size) => `${size.split('x')[0]}x${SHORT}`
 // Runs in the page: where the reviewer left it — the URL, and every scrolled element by selector
 // (element references don't survive a reload).
 function placeNow() {
@@ -567,10 +574,23 @@ async function sweep(conn, runDir, screen, { sizes, skip, max, never, reload = n
           try { writeFileSync(shot, await capture(conn)); row.files.push(`shots/${screen}-${key}.png`) } catch (e) { console.error(`${size}: no picture — ${e.message}`) }
         }
         const fit = await runFit(conn, size)
+        // The same width in a short window: what must stay in reach, a dialog's buttons above all.
+        const [w, h] = parseSize(size)
+        if (w >= 600 && h > SHORT) {
+          const at = (height) => conn.call('Emulation.setDeviceMetricsOverride', { width: w, height, deviceScaleFactor: 1, mobile: false })
+          try {
+            await at(SHORT)
+            await settle(conn, 200, 1500)
+            const low = await runFit(conn, `${w}x${SHORT}`)
+            const had = new Set(fit.findings.map((f) => f.kind + f.selector))
+            fit.short = { size: `${w}x${SHORT}`, findings: low.findings.filter((f) => /^(dialog-|covered)/.test(f.kind) && !had.has(f.kind + f.selector)) }
+          } finally { await at(h); await settle(conn, 200, 1500) }
+        }
         writeJson(join(runDir, `fit-${screen}-${key}.json`), fit)
         row.files.push(`fit-${screen}-${key}.json`)
         row.fit = issues(fit)
         row.kinds = fit.counts
+        if (fit.short?.findings.length) { row.short = issues(fit.short); row.fit += row.short }
         if (!skip.includes('tooltips')) {
           const tips = await runTooltips(conn, size, { max: max ?? 24 })
           writeJson(join(runDir, `tooltips-${screen}-${key}.json`), tips)
@@ -587,7 +607,7 @@ async function sweep(conn, runDir, screen, { sizes, skip, max, never, reload = n
         await emu.release().catch(() => {})
       }
       summary.sizes.push(row)
-      console.error(`${size.padEnd(9)} fit ${row.fit}${row.tooltips != null ? ` · tooltips ${row.tooltips}` : ''}${row.controls != null ? ` · controls ${row.controls}` : ''}${row.reloaded ? ' (reloaded)' : ''}`)
+      console.error(`${size.padEnd(9)} fit ${row.fit}${row.tooltips != null ? ` · tooltips ${row.tooltips}` : ''}${row.controls != null ? ` · controls ${row.controls}` : ''}${row.short ? ` · ${row.short} only in a short window (${fitShort(size)})` : ''}${row.reloaded ? ' (reloaded)' : ''}`)
     }
   } finally {
     // Back to the window's own size: reloaded once more there, at the URL and scroll it had.

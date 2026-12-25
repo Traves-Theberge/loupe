@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Covered fixture</title>
+<style>
+  body { margin: 0; padding: 24px; display: grid; gap: 24px; justify-items: start; font: 16px/1.5 system-ui, sans-serif; color: #1a1a1a; background: #fff }
+  main { display: contents }
+  #scroller { height: 120px; width: 240px; overflow-y: auto; border: 1px solid #666 }
+  #scroller h2 { position: sticky; top: 0; margin: 0; font-size: 16px; line-height: 32px; background: #fff }
+  #scroller p { margin: 0; line-height: 32px }
+  #warm:hover { background: #cde }
+  button { font: inherit; min-height: 32px }
+  #hidden-one { opacity: 0 }
+  .spot { position: relative }
+  .lid { position: absolute; inset: -4px; background: #ddd }
+  .glass { position: absolute; inset: 0 }
+  /* Fits 900px of height; at 480 its buttons are out of reach. */
+  dialog { position: fixed; top: 40px; left: 50%; transform: translateX(-50%); margin: 0; width: 320px; max-height: none; overflow: visible; border: 1px solid #666; background: #fff }
+  dialog .body { height: 420px }
+</style>
+</head>
+<body>
+<main>
+  <h1>Covered</h1>
+  <button id="plain">In the open</button>
+  <button id="hidden-one">Not there yet</button>
+  <button id="warm">Warm</button>
+  <div id="scroller"><h2>Sticks</h2><p>One</p><p>Two</p><p>Three</p><p>Four</p><p>Five</p><p>Six</p></div>
+  <div class="spot"><button id="under-lid">Under a lid</button><div class="lid"></div></div>
+  <div class="spot"><button id="under-glass">Under clear glass</button><div class="glass"></div></div>
+</main>
+<dialog id="tall" aria-label="Tall"><div class="body">Long</div><footer><button id="keep">Keep</button></footer></dialog>
+<script>if (location.hash === '#dialog') document.getElementById('tall').showModal()</script>
+</body>
+</html>

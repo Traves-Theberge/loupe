@@ -246,6 +246,7 @@ async function forceMany(conn, targets) {
   const { root } = await conn.call('DOM.getDocument', { depth: -1 })
   for (const t of targets) { t.nodeId = (await conn.call('DOM.querySelector', { nodeId: root.nodeId, selector: t.sel })).nodeId; t.shots = []; t.styles = {}; t.images = {} }
   const live = targets.filter((t) => t.nodeId)
+  await conn.call('Input.dispatchMouseEvent', { type: 'mouseMoved', x: -10, y: -10 }) // no real hover under a forced state
   await conn.evaluate(`window.__loupeStatesScroll = (${scrolledNow.toString()})()`)
   const force = (list, pseudo) => Promise.all(list.map((t) => conn.call('CSS.forcePseudoState', { nodeId: t.nodeId, forcedPseudoClasses: pseudo(t) })))
   // Transitions off while forced, so each read sees the end state.

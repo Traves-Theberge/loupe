@@ -64,6 +64,12 @@
 //       received), the pointer/mouse/click sequence and focus are dispatched on the
 //       element instead; `via` and `worked` say which path did it. Waits for the
 //       page to settle and reports the URL, dialogs and selected tabs after.
+//   key <key> [<key> …] [--allow "<reason>"]
+//       Real key presses, one after another: Tab, Shift+Tab, Enter, Space, Escape,
+//       the arrows, Home, End, a letter, Ctrl+Enter… Prints what has focus after
+//       each. Enter and Space are refused (exit 3) where a click would be.
+//   type "<text>"
+//       Type into the field that has focus; exit 1 when none has.
 //   drag <from> <to> [--steps N] [--touch] [--within <sel>] [--allow "<reason>"]
 //   draw "<x,y> <x,y> …" [--steps N] [--touch] [--within <sel>] [--allow "<reason>"]
 //       Raw pointer input for canvases, drawing surfaces, sliders and drag-and-drop:
@@ -124,7 +130,7 @@ import { tmpdir } from 'node:os'
 import { basename, dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import {
-  LoupeError, NEXT_FRAME, PAGE_HELPERS, args, capture, connect, decodePng, emulate, isHidden, isTouchWidth, restoreScrolled, scrolledNow, fontsReady, guardedClick, heldSize, helpOrUsage, holdViewport, jsonOut, launchedOn,
+  LoupeError, NEXT_FRAME, PAGE_HELPERS, args, askBrowser, launchedAlive, capture, connect, decodePng, emulate, isHidden, isTouchWidth, restoreScrolled, scrolledNow, fontsReady, guardedClick, heldSize, helpOrUsage, holdViewport, jsonOut, launchedOn,
   loadProfile, loaded, main, neverPattern, profileNever, guardOf, parseSize, readHolders, releaseHolders, rememberLaunched, forgetLaunched, requireNode22, settle,
   target, unmangleMsys, usageError, wait, writeFile, writeJson,
 } from './lib/cdp-connect.mjs'
@@ -160,8 +166,25 @@ if (process.argv[2] === '__hold') {
   await main(run)
 }
 
+// `cdp <command> --help`: that command's part of the text at the top of this file.
+function helpFor(argv) {
+  const lines = readFileSync(self, 'utf8').split(/\r?\n/)
+  const block = lines.slice(lines.indexOf('// Commands:') + 1, lines.findIndex((l) => l.startsWith('import '))).map((l) => l.slice(2))
+  const starts = (l) => /^ {3}\w/.test(l)
+  for (const word of argv) {
+    let from = block.findIndex((l) => starts(l) && l.trim().split(' ')[0] === word)
+    if (from < 0) continue
+    while (from > 0 && starts(block[from - 1]) && !/ {3,}\S/.test(block[from - 1].trim())) from-- // drag and draw share their text
+    let to = from + 1
+    while (to < block.length && (!starts(block[to]) || (starts(block[to - 1]) && !/ {3,}\S/.test(block[to - 1].trim())))) to++
+    return block.slice(from, to).join('\n')
+  }
+  return ''
+}
+
 async function run() {
   const a = args()
+  if (a.argv.some((x) => x === '--help' || x === '-h')) { const text = helpFor(a.argv); if (text) { console.log(text); return } }
   helpOrUsage(a, usage)
   const profile = loadProfile()
   const { port, pageMatch } = target(a, profile)
@@ -331,7 +354,7 @@ async function run() {
           if (pass > 0 && !res.marked.length) {
             // Scrolling didn't reveal it — say so in a legend on the first image's terms: listed, not drawn.
             await conn.evaluate("document.getElementById('loupe-overlay')?.remove()")
-            lines.push(`${remaining[0].id}: off screen and could not be scrolled into view`)
+            lines.push(`${remaining[0].id}: off screen, hidden or covered, and scrolling did not reveal it`)
             remaining = remaining.slice(1)
             continue
           }
@@ -616,13 +639,15 @@ async function close(port) {
   if (!launchedOn(port)) throw new LoupeError(`refused: the browser on port ${port} was not launched by Loupe (cdp.mjs launch) — not closing it`, 3)
   releaseHolders(port)
   try {
-    const v = await (await fetch(`http://127.0.0.1:${port}/json/version`)).json()
+    const v = await askBrowser(port, '/json/version')
     const bws = new WebSocket(v.webSocketDebuggerUrl)
     await new Promise((r, j) => { bws.addEventListener('open', r); bws.addEventListener('error', j) })
     bws.send(JSON.stringify({ id: 1, method: 'Browser.close' }))
     await wait(500)
     console.log(`closed the browser on port ${port}`)
   } catch {
+    // Still running but not answering: keep its record, or nothing could ever close it.
+    if (launchedAlive(port)) throw new LoupeError(`the browser on port ${port} is running but did not answer — run close again`, 2)
     console.log(`nothing on port ${port}`)
   }
   try { forgetLaunched(port) } catch {}
@@ -868,11 +893,27 @@ function textDiffers(a, b, scale, rects) {
 function overlay(items, opts = {}) {
   const colour = { high: '#ef4444', medium: '#f59e0b', low: '#3b82f6' }
   const rank = { high: 3, medium: 2, low: 1 }
+  // Behind something solid (an open dialog, a sticky bar) at five points: an outline there would point at the wrong thing.
+  const coveredAt = (el, cs, L, T, R, B) => {
+    if (cs.pointerEvents === 'none' || el.getRootNode() !== document) return false
+    const solid = (a) => /^(IMG|CANVAS|VIDEO|IFRAME)$/.test(a.tagName) || (() => { const c = getComputedStyle(a), m = /^rgba?\(([^)]+)\)$/.exec(c.backgroundColor); return parseFloat(c.opacity) > 0.9 && (m ? Number(m[1].split(/[\s,/]+/)[3] ?? 1) > 0.9 : c.backgroundColor !== 'transparent') })()
+    return [[0.5, 0.5], [0.1, 0.1], [0.9, 0.1], [0.1, 0.9], [0.9, 0.9]].every(([fx, fy]) => {
+      const x = L + (R - L) * fx, y = T + (B - T) * fy
+      for (let a = document.elementFromPoint(x, y); a && !a.contains(el) && !el.contains(a); a = a.parentElement) {
+        const r = a.getBoundingClientRect()
+        if (x >= r.left && x <= r.right && y >= r.top && y <= r.bottom && solid(a)) return true
+      }
+      return false
+    })
+  }
   const onScreen = (el) => {
     const r = el.getBoundingClientRect()
     if (!r.width || !r.height) return null
     const cs0 = getComputedStyle(el)
     if (cs0.visibility === 'hidden' || cs0.display === 'none') return null
+    let seen = 1
+    for (let a = el; a && a.nodeType === 1; a = a.parentElement) seen *= parseFloat(getComputedStyle(a).opacity)
+    if (seen < 0.05) return null
     let L = r.left, T = r.top, R = r.right, B = r.bottom
     let fixed = cs0.position === 'fixed'
     for (let a = el.parentElement; a && a !== document.body && a !== document.documentElement && !fixed; a = a.parentElement) {
@@ -885,13 +926,15 @@ function overlay(items, opts = {}) {
       if (cs.position === 'fixed') fixed = true
     }
     L = Math.max(L, 0); T = Math.max(T, 0); R = Math.min(R, innerWidth); B = Math.min(B, innerHeight)
-    if (R - L < 4 || B - T < 4) return null
+    if (R - L < 4 || B - T < 4 || coveredAt(el, cs0, L, T, R, B)) return null
     return { left: L, top: T, width: R - L, height: B - T, cut: L > r.left + 1 || T > r.top + 1 || R < r.right - 1 || B < r.bottom - 1 }
   }
   document.getElementById('loupe-overlay')?.remove()
   const layer = document.createElement('div')
   layer.id = 'loupe-overlay'
-  layer.style.cssText = 'position:fixed;inset:0;pointer-events:none;z-index:2147483647;font:600 12px/1 system-ui,sans-serif'
+  // On a phone or a side panel a full-size badge hides what it points at.
+  const tiny = innerWidth < 480
+  layer.style.cssText = `position:fixed;inset:0;pointer-events:none;z-index:2147483647;font:600 ${tiny ? 10 : 12}px/1 system-ui,sans-serif`
   document.body.append(layer)
   const legend = []
   const report = []
@@ -917,7 +960,7 @@ function overlay(items, opts = {}) {
     const many = count > 1 ? ` (selector matches ${count} elements — scope it to the screen)` : ''
     const box = el && onScreen(el)
     if (!box && el && opts.defer) { deferred.push(n); return }
-    if (!box) { if (opts.legend !== false) { legend.push({ n, c: colour[it.severity] || '#a855f7', t: it.title }); report.push(`${n}: legend${el ? ' (off screen)' : it.selector ? ' (no match)' : ''}${many}`) } return }
+    if (!box) { if (opts.legend !== false) { legend.push({ n, c: colour[it.severity] || '#a855f7', t: it.title }); report.push(`${n}: legend${el ? ' (off screen, hidden or covered)' : it.selector ? ' (no match)' : ''}${many}`) } return }
     if (!groups.has(el)) groups.set(el, { box, items: [] })
     groups.get(el).items.push({ ...it, n, count, many })
   })
@@ -934,11 +977,11 @@ function overlay(items, opts = {}) {
     for (const it of its) {
       const tag = document.createElement('div')
       tag.textContent = it.n
-      tag.style.cssText = `min-width:22px;height:22px;padding:0 6px;border-radius:11px;background:${colour[it.severity] || '#a855f7'};color:#fff;display:flex;align-items:center;justify-content:center;box-shadow:0 1px 4px rgba(0,0,0,.5)`
+      tag.style.cssText = `min-width:${tiny ? 16 : 22}px;height:${tiny ? 16 : 22}px;padding:0 ${tiny ? 4 : 6}px;border-radius:11px;background:${colour[it.severity] || '#a855f7'};color:#fff;display:flex;align-items:center;justify-content:center;box-shadow:0 1px 4px rgba(0,0,0,.5)`
       row.append(tag)
     }
     layer.append(row)
-    const w = row.getBoundingClientRect().width, h = 22
+    const w = row.getBoundingClientRect().width, h = tiny ? 16 : 22
     // Above-left of the outline first (never over the element), then the other corners, then inside.
     const L = box.left - 3, T = box.top - 3, R = box.left + box.width + 3, B = box.top + box.height + 3
     const spots = [[L, T - h - 2], [R - w, T - h - 2], [L, B + 2], [R - w, B + 2], [L - w - 2, T], [R + 2, T], [L + 2, T + 2]]
@@ -1248,7 +1291,7 @@ function auditPage() {
 
   const structure = []
   if (!document.documentElement.lang) structure.push({ issue: 'no lang on <html>', sc: '3.1.1' })
-  if (![...document.querySelectorAll('main,[role=main]')].some(visible)) structure.push({ issue: 'no <main> landmark', sc: '1.3.1' })
+  if (![...document.querySelectorAll('main,[role=main]')].some((m) => visible(m) || (getComputedStyle(m).display === 'contents' && [...m.children].some(visible)))) structure.push({ issue: 'no <main> landmark', sc: '1.3.1' })
   const hs = [...document.querySelectorAll('h1,h2,h3,h4,h5,h6,[role=heading]')].filter(visible)
   if (!hs.some((h) => h.tagName === 'H1' || h.getAttribute('aria-level') === '1')) structure.push({ issue: 'no h1 on the page', sc: '1.3.1' })
   let last = 0

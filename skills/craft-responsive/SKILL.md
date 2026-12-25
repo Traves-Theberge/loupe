@@ -9,7 +9,7 @@ disable-slash-command: true
 
 Each size is its own design. The sizes that matter are in `run.json` → `viewports`; the user chose them, so spend the attention there.
 
-Judge the phone **before** the desktop: open `shots/<screen-id>-390.png` and its scroll set, write what you see, and only then compare. For each size write `screens[].judged["<WxH>"]`, one honest sentence. A finding seen at both widths lists the other in `alsoAt`, so it is marked on both screenshots.
+Judge the narrowest size **before** the desktop (`viewports.mobile`: usually a phone, sometimes a side panel): open `shots/<screen-id>-<width>.png` and its scroll set, write what you see, and only then compare. For each size write `screens[].judged["<WxH>"]`, one honest sentence. A finding seen at both widths lists the other in `alsoAt`, so it is marked on both screenshots.
 
 The project's own system (`.loupe/system.json`) wins over every number here. Open the source before resting a finding on it, and put its URL in `evidence.source`.
 

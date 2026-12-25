@@ -27,7 +27,7 @@ The project's own system (`.loupe/system.json`) wins over every number here. Ope
 
 ## On a phone
 
-- Contrast is judged again: text over images and tinted bars lands differently at 390.
+- Contrast is judged again: text over images and tinted bars lands differently at the narrowest size.
 - Outdoors and dimmed screens punish pale greys — treat a bare 4.5:1 on key text as a minimum, not a goal.
 
 ## Fix

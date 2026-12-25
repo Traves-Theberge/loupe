@@ -18,7 +18,8 @@
 //       Record why something can't be done (item: as printed, `*` allowed at the
 //       end). Skips are printed every time and belong in the report.
 //   Reads files only; no browser. Exit 2 on usage.
-import { existsSync, readFileSync, writeFileSync } from 'node:fs'
+import { execFileSync } from 'node:child_process'
+import { existsSync, readFileSync, statSync, writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { DEFAULT_SIZES, args, captureSizes, helpOrUsage, jsonOut, loadProfile, profileSizes, requireNode22, sizeKey, usageError, writeJson } from './lib/cdp-connect.mjs'
@@ -32,6 +33,17 @@ export function scopeOf(runDir) {
   let text = ''
   try { text = readFileSync(join(runDir, 'scope.md'), 'utf8') } catch { return [] }
   return [...text.matchAll(/^\s*[-*]\s*\[([ xX])\]\s*`?([a-z0-9][\w-]*)`?\s*(.*)$/gm)].map((m) => ({ id: m[2], ticked: m[1] !== ' ', primary: /·\s*primary\b/.test(m[3]) }))
+}
+
+// UI files changed after the first screenshot was taken: the pictures may show an older screen.
+export function staleSince(runDir, repo = '.') {
+  const shots = scopeOf(runDir).flatMap((s) => { try { return [statSync(join(runDir, `inventory-${s.id}.json`)).mtimeMs] } catch { return [] } })
+  if (!shots.length) return []
+  let files = ''
+  try { files = execFileSync('git', ['ls-files', '-z', '-co', '--exclude-standard'], { cwd: repo, encoding: 'utf8', maxBuffer: 1 << 26, stdio: ['ignore', 'pipe', 'ignore'] }) } catch { return [] }
+  const first = Math.min(...shots)
+  return files.split('\0').filter((f) => /\.(html?|css|scss|sass|less|[cm]?[jt]sx?|vue|svelte|astro)$/i.test(f) && !/(^|\/)(\.loupe|node_modules|bench|tests?|__tests__)\/|\.(test|spec)\./.test(f))
+    .filter((f) => { try { return statSync(join(repo, f)).mtimeMs > first } catch { return false } })
 }
 
 export function coverage(runDir, { stage, profile = {} } = {}) {
@@ -131,6 +143,8 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
     const by = new Map()
     for (const m of r.missing) { const how = m.how.replaceAll('<run>', dir); by.set(how, [...(by.get(how) ?? []), m.item]) }
     for (const [how, list] of by) console.log(`missing  ${list.join(' ')}\n         → ${how}`)
+    const stale = staleSince(runDir)
+    if (stale.length) console.log(`note     ${stale.length} UI file${stale.length === 1 ? '' : 's'} changed after the first capture (${stale.slice(0, 3).join(', ')}${stale.length > 3 ? '…' : ''}) — if that changes these screens, capture them again`)
     for (const s of r.skipped) console.log(`skipped  ${s.item} — ${s.reason}`)
     console.log(`${r.missing.length ? 'INCOMPLETE' : 'complete'} — ${r.stage}: ${r.done} of ${r.total} done${r.skipped.length ? `, ${r.skipped.length} skipped with a reason` : ''}${r.missing.length ? `, ${r.missing.length} missing` : ''}`)
     if (r.missing.length) process.exitCode = 1

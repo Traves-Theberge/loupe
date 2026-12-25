@@ -460,6 +460,8 @@ export async function runControls(conn, size, { never = neverPattern(loadProfile
   const [W, H] = wh
   await conn.call('DOM.enable'); await conn.call('CSS.enable')
   await conn.call('DOM.getDocument', { depth: 0 })
+  // A pointer left over a control by an earlier click would make its default look like its hover.
+  await conn.call('Input.dispatchMouseEvent', { type: 'mouseMoved', x: -10, y: -10 })
   await conn.evaluate(NO_MOTION)
   await conn.evaluate(`window.__loupeCtlScroll = (${scrolledNow.toString()})()`)
   const result = { url: await conn.evaluate('location.href'), viewport: `${W}x${H}`, controls: [], failures: [], counts: {} }

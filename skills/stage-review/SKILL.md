@@ -34,6 +34,8 @@ Contract: `${CLAUDE_PLUGIN_ROOT}/docs/pipeline.md` §2. Inputs: `scope.md`, `run
 7. **Styles** — `cdp styles <run>/styles-<screen-id>.json --tokens .loupe/system.json` at desktop.
 8. **Accessibility** — `cdp a11y <run>/a11y-<screen-id>.json` on `primary` screens (every screen in a11y mode). It presses Tab only. `contrast` lists failures, `contrastFromPixels` the text on gradients or images that passed when measured from the pixels, and `summary.contrastUnmeasured` counts text it could not measure at all. `edges` lists fields whose border is under 3:1. `focus.incomplete` means Tab did not reach every control: look for a keyboard trap before trusting the walk.
    - **Use it by keyboard too.** `cdp key Tab Enter`, `cdp key j`, `cdp key Escape`, `cdp type "<text>"` press for real and print where focus lands. Try every shortcut the screen advertises, open and close each dialog, and check that focus goes in, stays in and comes back. Enter and Space are refused where a click would be.
+   - **What only a gesture starts.** `health … --do "drag <from> <to>"` (or `key`, `type`, `draw`) watches requests and exceptions while it happens.
+   - **Scratch files** go in `<run>/tmp/`, never a shared temp folder: runs work side by side.
    - **Preferences.** `--media reduced-motion`, `--media dark` or `--media more-contrast` on any `cdp` command shows the screen as those users get it.
 9. **Every size — fit, tooltips, controls.** Default for every screen-id, not only when something looks off. With the screen in its state:
    `fit sweep <run> <screen-id>`

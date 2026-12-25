@@ -58,6 +58,7 @@ svg{display:block;flex:none;fill:none;stroke:currentColor;stroke-width:1.75;stro
 .head:not(:disabled):hover .back{color:var(--fg);background:var(--raise)}
 .head .txt{flex:1;min-width:0}
 .title{margin:0;font-size:14px;font-weight:600;line-height:20px;letter-spacing:-.01em;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.title.long{white-space:normal;display:-webkit-box!important;-webkit-box-orient:vertical;-webkit-line-clamp:2}
 .sub{font-size:12px;line-height:16px;color:var(--mute);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .sub.live::before{content:"";display:inline-block;width:6px;height:6px;margin:0 6px 1px 0;border-radius:50%;background:var(--ok);animation:pulse 1.6s ease-in-out infinite}
 @keyframes pulse{50%{opacity:.3}}
@@ -125,7 +126,8 @@ svg{display:block;flex:none;fill:none;stroke:currentColor;stroke-width:1.75;stro
 .row>button:hover{background:color-mix(in srgb,var(--raise) 50%,transparent)}
 .row>button:active{background:var(--raise)}
 .row.open{background:var(--open);margin:2px 0}
-.row.open>button:hover{background:none}
+.row.open>button:hover{background:color-mix(in srgb,var(--fg) 5%,transparent)}
+.row.open>button:active{background:color-mix(in srgb,var(--fg) 9%,transparent)}
 .state{width:16px;height:16px;margin:2px 0;border-radius:50%;border:1.75px solid var(--sev,var(--mute));display:grid;place-items:center;flex:none}
 .state svg{width:10px;height:10px;stroke-width:3}
 .yes .state{background:var(--ok);border-color:var(--ok);color:var(--bg)}
@@ -200,6 +202,7 @@ svg{display:block;flex:none;fill:none;stroke:currentColor;stroke-width:1.75;stro
 .list-row .name{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
 .list-row:hover{background:color-mix(in srgb,var(--raise) 50%,transparent)}
 .list-row[aria-current="true"]{background:var(--open)}
+.list-row[aria-current="true"]:hover{background:color-mix(in srgb,var(--fg) 6%,var(--open))}
 .list-row.has{display:grid;grid-template-columns:16px minmax(0,1fr);gap:0 8px}
 .list-row .state.part{background:linear-gradient(var(--mute),var(--mute)) no-repeat 0 100%/100% 50%}
 .list-row .state.done{background:var(--ok);border-color:var(--ok);color:var(--bg)}
@@ -239,10 +242,12 @@ svg{display:block;flex:none;fill:none;stroke:currentColor;stroke-width:1.75;stro
   .work:not(.plain) .scroll{grid-area:2/2;border-left:1px solid var(--line)}
   .drawing .stage{grid-column:1/3}.drawing .tools{grid-column:1/3}
   #sheet .rows{max-width:560px}
+  #sheet:has(>div+div){display:grid;grid-template-columns:1fr 1fr;align-content:start}
+  #sheet>div+div .group{margin-top:0}
 }
 /* Orca's narrowest: words use the whole width */
 @media (max-width:299px){
-  .tools:has([data-k=after]) .tool span,.acts .btn kbd{display:none}
+  .tools:has([data-k=after]) .tool span,.tools [data-k=zoom] span,.acts .btn kbd{display:none}
   /* only an icon left: its words come up on hover and focus */
   .tool{position:relative}
   .tools:has([data-k=after]) .tool::after{content:attr(aria-label);position:absolute;right:0;top:100%;z-index:5;margin-top:4px;padding:2px 8px;border-radius:6px;background:var(--fg);color:var(--bg);white-space:nowrap;visibility:hidden}
@@ -385,7 +390,7 @@ container holding the app. Specify either width or maxWidth, and either height o
   // Two hosts, one page: Orca's plugin panel (its worker, orca/worker.mjs, answers under
   // the MCP tools' names), or an MCP App host such as Antigravity.
   const orca = window.orca?.plugin ? window.orca : null;
-  const app = orca ? null : new App({ name: 'Loupe', version: '0.16.0' }, {});
+  const app = orca ? null : new App({ name: 'Loupe', version: '0.17.0' }, {});
   const call = async (name, args = {}) => {
     // A request lost while the plugin restarts would otherwise be waited for forever.
     if (orca) return Promise.race([orca.plugin.request(name, args), new Promise((_, no) => setTimeout(() => no(new Error('Loupe did not answer')), 20000))]);
@@ -572,6 +577,7 @@ container holding the app. Specify either width or maxWidth, and either height o
   const CHECK = 'M3 8.5l3.2 3.2L13 5', CROSS = 'M4 4l8 8M12 4l-8 8', PEN = 'M3 13l.7-3L11 2.7a1.4 1.4 0 0 1 2 0l.3.3a1.4 1.4 0 0 1 0 2L6 12.3z';
 
   const LIVE = ['onboard', 'discover', 'review', 'critique', 'fix', 'handoff'];
+  const FULL = 'M2.5 6V2.5H6M10 2.5h3.5V6M13.5 10v3.5H10M6 13.5H2.5V10';
   const LENS = 'M7 12.2A5.2 5.2 0 1 0 7 1.8a5.2 5.2 0 0 0 0 10.4zM11 11l3.6 3.6';
 
   // ------------------------------------------------------------------ what is shown
@@ -711,12 +717,13 @@ container holding the app. Specify either width or maxWidth, and either height o
     const select = el('select', { 'aria-label': 'Screenshot', 'data-k': 'picker', onchange: (e) => {
       const [scr, ...rel] = e.target.value.split('|');
       go(scr, rel.join('|'));
-      state.sel = null;
-      view.mode = 'whole';
+      // The open finding stays open on every size it is outlined at.
+      if (current().img.boxes?.some((b) => b.id === state.sel)) view.mode = 'focus';
+      else { state.sel = null; view.mode = 'whole'; }
       render();
     } }, ...picks);
     select.value = screen.id + '|' + base.rel;
-    $('#tools').replaceChildren(...(drawing ? [el('span', { class: 'hint', text: 'Drag or press' }), el('button', { type: 'button', class: 'pick', 'data-k': 'zoom', text: view.z > 1.01 ? 'Whole page' : 'Zoom in', onclick: () => { zoomAt(); render(); } })] : [
+    $('#tools').replaceChildren(...(drawing ? [el('span', { class: 'hint', text: 'Drag or press' }), ((t) => el('button', { type: 'button', class: 'tool', 'data-k': 'zoom', title: t, 'aria-label': t, onclick: () => { zoomAt(); render(); } }, icon(view.z > 1.01 ? FULL : LENS), el('span', { text: t })))(view.z > 1.01 ? 'Whole page' : 'Zoom in')] : [
       select,
       pair ? el('button', { type: 'button', class: 'pick', 'data-k': 'after', title: 'Compare with the fixed version (C)', 'aria-pressed': String(isAfter(img)), text: 'After', onclick: () => { go(screen.id, pair.rel); render(); } }) : null,
       el('span', { class: 'gap' }),
@@ -824,14 +831,23 @@ container holding the app. Specify either width or maxWidth, and either height o
   };
   let draft = ''; // a note that was closed before it was added
   const ASK = { issue: 'What is wrong here?', idea: 'What would be better?', keep: 'What should stay as it is?' };
-  function askNote(screen, img, box) {
-    let kind = 'issue';
+  function askNote(screen, img, box, old = null) {
+    let kind = old?.kind in ASK ? old.kind : 'issue';
     const hint = el('p', { class: 'hint', id: 'noteHint', role: 'alert' });
-    const ta = el('textarea', { class: 'field', 'aria-label': 'Note', 'aria-describedby': 'noteHint', placeholder: ASK.issue, maxlength: 2000, oninput: () => { draft = ta.value; hint.textContent = ''; } });
-    ta.value = draft;
+    const ta = el('textarea', { class: 'field', 'aria-label': 'Note', 'aria-describedby': 'noteHint', placeholder: ASK[kind], maxlength: 2000, oninput: () => { if (!old) draft = ta.value; hint.textContent = ''; } });
+    ta.value = old ? old.note : draft;
     const save = () => {
       const note = ta.value.trim();
       if (!note) { hint.textContent = 'Write a note first'; ta.focus(); return; }
+      if (old) {
+        const before = fb.marks;
+        fb.marks = fb.marks.map((m) => (m.id === old.id ? { ...m, kind, note, at: new Date().toISOString() } : m));
+        scheduleSave();
+        state.undo = () => { fb.marks = before; };
+        render();
+        pop.remove();
+        return;
+      }
       draft = '';
       const n = fb.marks.reduce((acc, x) => Math.max(acc, Number(String(x.id).slice(1)) || 0), 0) + 1;
       fb.marks.push({ id: 'U' + n, screen: screen.id, viewport: img.viewport, image: img.rel, box, kind, note, at: new Date().toISOString() });
@@ -843,7 +859,7 @@ container holding the app. Specify either width or maxWidth, and either height o
       reveal();
     };
     ta.addEventListener('keydown', (e) => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) save(); });
-    const pop = dialog('Note on ' + [short(screen), sizeName(img.label || img.viewport)].filter(Boolean).join(', '), ta, hint,
+    const pop = dialog((old ? 'Edit ' + old.id + ' on ' : 'Note on ') + [short(screen), sizeName(img.label || img.viewport)].filter(Boolean).join(', '), ta, hint,
       el('div', { class: 'kinds', role: 'radiogroup', 'aria-label': 'Kind', onkeydown: (e) => {
         const step = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[e.key], all = [...e.currentTarget.children];
         if (step) { e.preventDefault(); const b = all.at((all.indexOf(e.target) + step) % all.length); b.focus(); b.click(); }
@@ -853,7 +869,7 @@ container holding the app. Specify either width or maxWidth, and either height o
           ta.placeholder = ASK[k];
           pop.querySelectorAll('.kinds button').forEach((b) => { b.setAttribute('aria-checked', String(b === e.target)); b.tabIndex = b === e.target ? 0 : -1; });
         } }))),
-      el('div', { class: 'acts end' }, el('button', { type: 'button', class: 'btn', text: 'Cancel', onclick: () => { draft = ''; pop.remove(); } }), el('button', { type: 'button', class: 'btn go', title: 'Add note (Ctrl Enter)', text: 'Add note', onclick: save })));
+      el('div', { class: 'acts end' }, el('button', { type: 'button', class: 'btn', text: 'Cancel', onclick: () => { if (!old) draft = ''; pop.remove(); } }), el('button', { type: 'button', class: 'btn go', title: (old ? 'Save' : 'Add note') + ' (Ctrl Enter)', text: old ? 'Save' : 'Add note', onclick: save })));
     // What the note is about stays outlined; in a wide pane the note opens beside it.
     drawMarks();
     const mine = el('span', { class: 'um on', style: `left:${(box.x / img.w) * 100}%;top:${(box.y / img.h) * 100}%;width:${(box.w / img.w) * 100}%;height:${(box.h / img.h) * 100}%` });
@@ -885,13 +901,23 @@ container holding the app. Specify either width or maxWidth, and either height o
       const again = $(`[data-k="approve:${CSS.escape(next.id)}"]`);
       // The next Approve comes to the pointer, when its finding still fits.
       if (top !== null) $('#list').scrollTop += again.getBoundingClientRect().top - top;
-      reveal();
+      reveal(top === null);
       again.focus({ preventScroll: true });
     }
     else if (fb.verdicts[f.id]?.decision === 'deny') $(`[data-k="note:${CSS.escape(f.id)}"]`)?.focus({ preventScroll: true });
   };
   // One taller than the list shows its title, not its end.
-  const reveal = () => { const r = $('.row.open'); r?.scrollIntoView({ block: r.offsetHeight > $('#list').clientHeight - 40 ? 'start' : 'nearest' }); };
+  const reveal = (settle = true) => {
+    const r = $('.row.open'), list = $('#list');
+    r?.scrollIntoView({ block: r.offsetHeight > list.clientHeight - 40 ? 'start' : 'nearest' });
+    if (!r || !settle) return;
+    // Rest between rows: one half hidden under the heading comes out, or goes, when the open one has room.
+    const at = list.getBoundingClientRect(), top = at.top + 28, open = r.getBoundingClientRect();
+    const cut = [...list.querySelectorAll('.row')].map((x) => x.getBoundingClientRect()).find((b) => b.top < top - 1 && b.bottom > top + 1);
+    if (!cut || cut.top === open.top) return;
+    if (open.bottom + top - cut.top <= at.bottom) list.scrollTop -= top - cut.top;
+    else if (open.top - (cut.bottom - top) >= top) list.scrollTop += cut.bottom - top;
+  };
   const drawn = { sel: null, cls: {} };
   const row = (id, cls, sev, mark, name, meta, body) => {
     const open = state.sel === id;
@@ -966,7 +992,11 @@ container holding the app. Specify either width or maxWidth, and either height o
     const out = [];
     if (fb.marks.length) out.push(heading('Your notes', fb.marks.length), el('ul', { class: 'rows' }, ...fb.marks.map((m) =>
       row(m.id, 'mine', 'low', icon(PEN), m.note, dots({ issue: 'Issue', idea: 'Idea', keep: 'Keep as is' }[m.kind] ?? m.kind, sizeName(m.viewport)), () => [
-        el('div', { class: 'acts', style: 'margin-top:4px' }, el('button', { type: 'button', class: 'btn', 'data-k': 'delete:' + m.id, text: 'Delete note', onclick: () => {
+        el('div', { class: 'acts', style: 'margin-top:4px' }, el('button', { type: 'button', class: 'btn', 'data-k': 'edit:' + m.id, text: 'Edit note', onclick: () => {
+          const at = shown().flatMap((x) => x.images.map((im) => [x, im])).find(([, im]) => im.rel === m.image);
+          if (!at?.[1].w) { toast('Its screenshot is gone, so it can only be deleted', 3000); return; }
+          askNote(at[0], at[1], m.box, m);
+        } }), el('button', { type: 'button', class: 'btn', 'data-k': 'delete:' + m.id, text: 'Delete note', onclick: () => {
           const before = fb.marks;
           fb.marks = fb.marks.filter((x) => x.id !== m.id);
           state.sel = null;
@@ -995,7 +1025,8 @@ container holding the app. Specify either width or maxWidth, and either height o
     if (!all.length && ['onboard', 'discover', 'review', 'critique'].includes(run.meta?.stage)) out.push(
       el('p', { class: 'wait', role: 'status', text: run.meta.stage === 'critique' ? 'Claude is looking for problems. You can already draw notes on the screenshots.' : 'Claude is taking screenshots. They appear here as they come in.' }),
       ...[1, 2, 3].map(() => el('div', { class: 'ghost', 'aria-hidden': 'true' }, el('i'))));
-    else if (!all.length) out.push(el('div', { class: 'quiet' }, el('p', { text: ['summary', 'elicit', 'handoff', 'fix'].includes(run.meta?.stage) ? 'No findings. This one is clean.' : 'Findings appear here when the critique is done.' })));
+    else if (!all.length && run.meta?.stage === 'fix') out.push(el('p', { class: 'wait', role: 'status', text: 'Claude is making the change. Before and after screenshots appear here.' }));
+    else if (!all.length) out.push(el('div', { class: 'quiet' }, el('p', { text: ['summary', 'elicit', 'handoff'].includes(run.meta?.stage) ? 'No findings. This one is clean.' : 'Findings appear here when the critique is done.' })));
     const screens = run.screens ?? [], several = screens.length > 1;
     const says = screens.flatMap((x) => Object.entries(x.judged ?? {}).map(([size, text]) => [dots(several ? short(x) : null, sizeName(size.split('x')[0])), text]));
     const works = screens.flatMap((x) => x.works ?? []);
@@ -1022,12 +1053,12 @@ container holding the app. Specify either width or maxWidth, and either height o
   };
   function renderSheet() {
     const { runs = [], refs = [] } = state.payload ?? {};
-    const out = [];
+    const out = [], learned = [];
     if (state.pickRoot && orca) out.push(el('div', { class: 'rows', style: 'padding-top:6px' }, line('Go to the current project', 'And follow it as you switch', false, () => open(null, null))));
     if (runs.length) out.push(heading('Reviews in ' + state.payload.project, runs.length), el('div', { class: 'rows' }, ...runs.map((r) =>
       line(r.request, dots(r.counts.total ? (r.decided ? r.decided + ' of ' + r.counts.total + ' decided' : r.counts.total + (r.counts.total === 1 ? ' finding' : ' findings')) + (r.sent ? ', sent' : '') : STAGE[r.stage], dayOf(r.id)), r.id === state.runId, () => { if (r.id === state.runId) { state.menu = false; render(); } else open(state.root, r.id === runs[0].id ? null : r.id); }, stateOf(r)))));
     out.push(...projectRows('Projects'));
-    if (refs.length) out.push(heading('References', refs.length), el('div', { class: 'rows' }, ...refs.map((r) => {
+    if (refs.length) learned.push(heading('References', refs.length), el('div', { class: 'rows' }, ...refs.map((r) => {
       const photo = (alt) => { const img = r.image ? el('img', { alt }) : null; if (img) showPicture(img, r.image, () => img.remove()); return img; };
       const points = (label, xs) => (xs?.length ? [el('h3', { text: label }), el('ul', {}, ...xs.map((x) => el('li', { text: x })))] : []);
       const on = state.ref === r.slug, address = r.source?.replace(/^https?:\/\/(www\.)?/, '') ?? '', web = /^https?:/.test(r.source);
@@ -1037,9 +1068,9 @@ container holding the app. Specify either width or maxWidth, and either height o
         on ? el('div', {}, photo(r.name), ...points('Borrow', r.borrow), ...points('Avoid', r.avoid),
           web ? el('a', { href: r.source, target: '_blank', rel: 'noopener noreferrer', text: address, onclick: (e) => { if (!orca) { e.preventDefault(); app.openLink({ url: r.source }).catch(() => toast('Could not open the page')); } } }) : null) : null);
     })));
-    if (!orca) out.push(el('div', { class: 'acts', style: 'padding:0 14px' }, el('button', { type: 'button', class: 'btn', id: 'refreshBtn', text: 'Refresh', onclick: () => { state.menu = false; loadRun(); } })));
+    if (!orca) out.push(el('div', { class: 'acts', style: 'padding:0 12px' }, el('button', { type: 'button', class: 'btn', id: 'refreshBtn', text: 'Refresh', onclick: () => { state.menu = false; loadRun(); } })));
     if (!out.length) out.push(el('div', { class: 'quiet', text: 'No reviews yet.' }));
-    $('#sheet').replaceChildren(...out);
+    $('#sheet').replaceChildren(el('div', {}, ...out), ...(learned.length ? [el('div', {}, ...learned)] : []));
   }
 
   // ------------------------------------------------------------------ frame
@@ -1057,7 +1088,7 @@ container holding the app. Specify either width or maxWidth, and either height o
     const lost = unsaved.has(state.root + '|' + state.runId);
     $('.said').classList.toggle('bad', lost);
     $('#status').textContent = lost ? 'Not saved yet, trying again…' : dots(total ? (done === total && total > 1 ? 'All ' + total : done + ' of ' + total) + ' decided' : fb.marks.length ? fb.marks.length + (fb.marks.length === 1 ? ' note' : ' notes') : null,
-      state.dirty ? null : applied ? 'applied by Loupe' : fb.submittedAt ? 'sent' : null) || 'Waiting for findings';
+      state.dirty ? null : applied ? 'applied by Loupe' : fb.submittedAt ? 'sent' : null) || (['onboard', 'discover', 'review', 'critique'].includes(run.meta?.stage) ? 'Waiting for findings' : 'Anything to add?');
     const sent = !state.dirty && fb.submittedAt;
     $('#sendBtn').textContent = sent ? 'Resend' : n ? 'Send ' + n : 'Send';
     $('#sendBtn').classList.toggle('go', Boolean(!sent && (n || fb.note.trim()) && !findings().some((f) => f.id === state.sel && !verdict(f.id))));
@@ -1074,6 +1105,8 @@ container holding the app. Specify either width or maxWidth, and either height o
     // Back leads from a review to the list of all of them; from the list, to the review it was left from.
     const title = state.menu ? 'Reviews' : run ? titleOf(run) : 'Loupe';
     $('#title').textContent = title;
+    // A request in the user's own words needs more room than a screen's name.
+    $('#title').classList.toggle('long', !state.menu && title === run?.meta?.request);
     $('#title').title = state.menu ? '' : [title, run?.meta?.request ?? run?.id].filter((x, i, l) => x && l.indexOf(x) === i).join('\n');
     $('#runBtn').disabled = !run;
     $('.back path').setAttribute('d', state.menu ? CROSS : 'M10 3L5 8l5 5');
