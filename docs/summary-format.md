@@ -114,6 +114,10 @@ Report: <file link>
 <finding line>        ← all highs, then the most visible mediums; at most 8
 …
 
+**Tasks**                                     (optional — only if walkthrough.json has any)
+<task> — <n of n steps clear | stuck at "<action>" (F-id)>
+…
+
 **Too complex / dead**                        (optional — only if there are X or D findings)
 <finding line>
 …
@@ -138,6 +142,8 @@ Checked by eye only: <what automation can't check, including text `cdp a11y` cou
 
 Next: <the question(s) that follow, or "fixing the highs and mediums now" if autonomous>
 ```
+
+A *Fix first* line whose finding has `confidence: "judgement"` ends with ` · my judgement`. When a finding depends on what users know or want, the last line before `Next:` names the quick user test that would settle it (`docs/expert.md`).
 
 The rest of the findings are in the report — say so on the `Fix first` line if more than 8. A finding appears in one section only: D8 findings go under *Broken underneath*, not *Fix first*.
 

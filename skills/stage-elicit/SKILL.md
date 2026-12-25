@@ -24,7 +24,7 @@ Never re-ask what the user answered there, and say so in one line: *"Using your 
 
 **Waiting on interactive sidecar / gallery feedback (Antigravity & Claude Code):** When the gallery or Antigravity `[Loupe](sidecar://loupe/gallery/)` side pane is open and the user hasn't answered yet, you can either ask in chat (below) OR—especially in Antigravity and Orca—start `node "${CLAUDE_PLUGIN_ROOT}/scripts/feedback.mjs" wait <run>` in the background so that the moment the user annotates, approves/denies, and clicks **Send feedback to Loupe** in the pane, you wake up automatically with their full feedback.
 
-**Autonomous runs** (`run.json` → `autonomous`, or the user said so now): after the feedback, approve every high and medium that is still `open` — never one the user denied — write `decisions.json` — but add nothing to `.loupe/decisions.json` beyond `keep` marks: a deny is a verdict on this finding, not a standing rule, until the user says to remember it — set this step `skipped` (note: `autonomous` — or `autonomous · gallery feedback applied` when there was some), and go to Fix (or end, when the mode's steps stop here). Ask nothing.
+**Autonomous runs** (`run.json` → `autonomous`, or the user said so now): after the feedback, approve every high and medium that is still `open` — never one the user denied — write `decisions.json` — but add nothing to `.loupe/decisions.json` beyond `keep` marks: a deny is a verdict on this finding, not a standing rule, until the user says to remember it — set this step `skipped` (note: `autonomous` — or `autonomous, gallery feedback applied` when there was some), and go to Fix (or end, when the mode's steps stop here). Ask nothing.
 
 The user decides; you make deciding easy. Ask few, sharp questions, each standing on its own (the user may only see the question dialog).
 
@@ -36,7 +36,7 @@ The user decides; you make deciding easy. Ask few, sharp questions, each standin
 
 1. **What to fix** — group findings into 2–4 themes ("Spacing & alignment: F1, F4, F7", "Broken underneath: F2"), multi-select, recommended default first (all highs and mediums). Name the screen and the ids in each option.
 2. **Judgement calls** — removing a feature, changing a documented convention, a safety trade-off, anything `needsDecision`. One question each: the current behaviour, your recommendation first and why, the alternative.
-3. **Directions** (redesign) — 2–3 genuinely different directions, each one sentence on what changes and what it optimises, anchored in references where possible. A quick throwaway variant (CSS applied with `cdp eval`, captured, reverted) helps.
+3. **Directions** (redesign) — load `loupe:craft-redesign`, work through its steps, then offer 2–3 directions that differ in structure: for each, its anchor, what it removes, which task gets shorter, and what it costs, with a reference where one fits. A quick throwaway variant (CSS applied with `cdp eval`, captured, reverted) helps.
 4. **Standing preferences** — if an answer is a rule ("never red for off"), offer to remember it.
 
 AskUserQuestion (Claude Code) or `ask_question` (Antigravity) when available (max 4 questions, 2–4 options, recommended first, marked "(Recommended)"); otherwise a short numbered list. Phrase as `summary-format.md` → *Questions*.
@@ -49,4 +49,4 @@ AskUserQuestion (Claude Code) or `ask_question` (Antigravity) when available (ma
 
 ## Done
 
-Set this step `done` (note: `6 approved · 2 declined`). Hand the approved findings and the direction to Fix. If the user declined everything, set `fix` and `handoff` `skipped` and end with the report path.
+Set this step `done` (note: `6 approved, 2 declined`). Hand the approved findings and the direction to Fix. If the user declined everything, set `fix` and `handoff` `skipped` and end with the report path.

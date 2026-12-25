@@ -130,6 +130,11 @@ for (const dir of dirs) {
   const needsNumbers = findings.filter((f) => /^(L[1-3]|S1|A1|A5)$/.test(f.evidence?.rubric ?? ''))
   const unmeasured = needsNumbers.filter((f) => !/\d/.test(String(f.evidence?.measured ?? '') + ' ' + String(f.detail ?? '')))
   add('grounding', 'value findings carry measurements', unmeasured.length === 0, unmeasured.map((f) => f.id).join(' '))
+  const own = findings.filter((f) => f.source !== 'user')
+  const bare = own.filter((f) => !f.impact || !f.accept || !f.confidence)
+  add('grounding', 'findings say who they hurt, when they are fixed and how sure Loupe is', bare.length === 0, bare.map((f) => f.id).join(' '))
+  const guessed = own.filter((f) => f.severity === 'high' && f.confidence === 'judgement')
+  add('grounding', 'no high rests on judgement alone', guessed.length === 0, guessed.map((f) => f.id).join(' '))
   // Cross-check A-claims against the tool's own output for the finding's screen
   const toolFor = (sid) => { const f = files(dir, new RegExp(`a11y-${esc(sid)}\\.json$`))[0] ?? (bench ? files(dir, /a11y.*\.json$/i)[0] : null); try { return f ? JSON.parse(readFileSync(join(dir, f), 'utf8')) : null } catch { return null } }
   const judged = aFindings.filter((f) => toolFor(f.screen))

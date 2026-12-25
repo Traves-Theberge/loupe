@@ -1,8 +1,29 @@
 # Reference documentation — where Loupe's rules come from
 
-Loupe's skills and rubric cite these sources so a process is done the documented way rather than from memory. **Order of authority:** the project's own design system and docs → the platform or framework's official guidance → the standards below → general craft. Links were checked on 2026-12-14; the craft and WCAG rows added since, on 2026-12-25.
+Loupe's skills and rubric cite these sources so a process is done the documented way rather than from memory. **Order of authority:** the project's own design system and docs → the platform or framework's official guidance → the standards below → general craft. Links were checked on 2026-12-14; the craft, method and WCAG rows added since, on 2026-12-25.
 
 **How to use this file.** When a stage hits a judgement it can't settle from the project itself — a contrast edge case, how a dialog should trap focus, whether a pattern is a known usability problem — open the source listed for that check (WebFetch, or read it if already cached) and cite it in the finding's `evidence.source`. Never quote a standard from memory when the exact threshold matters; read it.
+
+## Status of the standards (checked 2026-12-25)
+
+- **WCAG 2.2** is the current W3C Recommendation, and since October 2025 an ISO standard, [ISO/IEC 40500:2025](https://www.w3.org/WAI/news/2025-10-21/wcag22-iso/). Loupe judges against its A and AA criteria.
+- **WCAG 3.0** is still a working draft. Don't cite it, or APCA contrast, as a requirement.
+- **EU:** [EN 301 549](https://digital-strategy.ec.europa.eu/en/policies/web-accessibility-directive-standards-and-harmonisation) is the standard behind the accessibility laws. Version 4.1.1 (September 2026) moves it from WCAG 2.1 to 2.2; it counts legally only once the Official Journal cites it — check before saying so.
+- Loupe reports conformance problems. It doesn't certify, and doesn't give legal advice.
+
+## Method — how an expert reviews
+
+| Topic | Source | Used by |
+| --- | --- | --- |
+| What an interaction designer must be able to do | https://ddat-capability-framework.service.gov.uk/role/interaction-designer | `expert.md` |
+| Running a heuristic evaluation | https://www.nngroup.com/articles/how-to-conduct-a-heuristic-evaluation/ | `expert.md`, Critique |
+| What an expert review contains | https://www.nngroup.com/articles/ux-expert-reviews/ | finding fields, `works` |
+| Cognitive walkthrough — four questions per step | https://www.nngroup.com/articles/cognitive-walkthroughs/ | I15, `walkthrough.json` |
+| Severity: frequency, impact, persistence | https://www.nngroup.com/articles/how-to-rate-the-severity-of-usability-problems/ | severity |
+| Critique against objectives, not taste | https://www.nngroup.com/articles/design-critiques/ | `expert.md` |
+| How language models do at this | https://arxiv.org/html/2506.16345v1 · https://arxiv.org/html/2507.02306v1 · https://arxiv.org/html/2512.04262v1 | the challenge pass, I22 |
+| Test ideas: structure, function, data, platform, operations, time | https://www.satisfice.com/download/heuristic-test-strategy-model | `craft-qa` |
+| Test charters and sessions | https://www.satisfice.com/download/session-based-test-management | `craft-qa` |
 
 ## Accessibility — the normative sources
 
@@ -31,6 +52,18 @@ Loupe's skills and rubric cite these sources so a process is done the documented
 | Dragging has an alternative (2.5.7) | https://www.w3.org/WAI/WCAG22/Understanding/dragging-movements.html | A15 |
 | Motion from interactions (2.3.3) | https://www.w3.org/WAI/WCAG22/Understanding/animation-from-interactions.html | A13, I12 |
 | Error identification (3.3.1), labels (3.3.2), input purpose (1.3.5) | https://www.w3.org/WAI/WCAG22/Understanding/error-identification.html · https://www.w3.org/WAI/WCAG22/Understanding/labels-or-instructions.html · https://www.w3.org/WAI/WCAG22/Understanding/identify-input-purpose.html | I13 |
+| No keyboard trap (2.1.2) | https://www.w3.org/WAI/WCAG22/Understanding/no-keyboard-trap.html | A16 |
+| Label in name (2.5.3) | https://www.w3.org/WAI/WCAG22/Understanding/label-in-name.html | A17 |
+| Sign-in without a puzzle (3.3.8), nothing asked twice (3.3.7) | https://www.w3.org/WAI/WCAG22/Understanding/accessible-authentication-minimum.html · https://www.w3.org/WAI/WCAG22/Understanding/redundant-entry.html | A18 |
+| Page titles (2.4.2), a way past the menu (2.4.1) | https://www.w3.org/WAI/WCAG22/Understanding/page-titled.html · https://www.w3.org/WAI/WCAG22/Understanding/bypass-blocks.html | A19 |
+| Time limits (2.2.1), moving content (2.2.2) | https://www.w3.org/WAI/WCAG22/Understanding/timing-adjustable.html · https://www.w3.org/WAI/WCAG22/Understanding/pause-stop-hide.html | A20 |
+| No surprise on focus (3.2.1) or input (3.2.2) | https://www.w3.org/WAI/WCAG22/Understanding/on-focus.html · https://www.w3.org/WAI/WCAG22/Understanding/on-input.html | A21 |
+| Orientation (1.3.4) | https://www.w3.org/WAI/WCAG22/Understanding/orientation.html | A22 |
+| Consistent navigation (3.2.3) and names (3.2.4), more than one way (2.4.5) | https://www.w3.org/WAI/WCAG22/Understanding/consistent-navigation.html · https://www.w3.org/WAI/WCAG22/Understanding/consistent-identification.html · https://www.w3.org/WAI/WCAG22/Understanding/multiple-ways.html | I19, I22 |
+| Link purpose (2.4.4), headings and labels (2.4.6) | https://www.w3.org/WAI/WCAG22/Understanding/link-purpose-in-context.html · https://www.w3.org/WAI/WCAG22/Understanding/headings-and-labels.html | I14 |
+| Checking what is serious before it is sent (3.3.4) | https://www.w3.org/WAI/WCAG22/Understanding/error-prevention-legal-financial-data.html | D7 |
+| Text alternatives for charts; table markup | https://www.w3.org/WAI/tutorials/images/complex/ · https://www.w3.org/WAI/tutorials/tables/ | A4, A9, I23 |
+| A role is a promise | https://www.w3.org/WAI/ARIA/apg/practices/read-me-first/ | I11, `craft-build` |
 | Larger targets 44×44 (2.5.5, AAA) | https://www.w3.org/WAI/WCAG22/Understanding/target-size-enhanced.html | R5 |
 | Rule explanations and fixes (axe) | https://dequeuniversity.com/rules/axe/ | Fix — how to repair an A-finding |
 | Practical guides | https://developer.mozilla.org/en-US/docs/Web/Accessibility · https://web.dev/learn/accessibility | Fix |
@@ -44,6 +77,19 @@ Loupe's skills and rubric cite these sources so a process is done the documented
 | Progressive disclosure | https://www.nngroup.com/articles/progressive-disclosure/ | X3 |
 | Laws of UX (Hick, Fitts, Jakob, proximity, Miller…) | https://lawsofux.com/ | L3 proximity, X4, R5 |
 | Forms: one thing per page, error messages | https://design-system.service.gov.uk/patterns/question-pages/ · https://design-system.service.gov.uk/components/error-message/ | I5, forms critique, Fix |
+| A way out, undo | https://www.nngroup.com/articles/user-control-and-freedom/ | I16 |
+| Consistency and standards | https://www.nngroup.com/articles/consistency-and-standards/ | I22 |
+| Recognition over recall | https://www.nngroup.com/articles/recognition-and-recall/ | I17 |
+| Shortcuts for regulars | https://www.nngroup.com/articles/flexibility-efficiency-heuristic/ | I18 |
+| The heuristics in complex applications | https://www.nngroup.com/articles/usability-heuristics-complex-applications/ | I15–I22 in dense tools |
+| Confirmations · error messages | https://www.nngroup.com/articles/confirmation-dialog/ · https://www.nngroup.com/articles/error-message-guidelines/ | D7, I13 |
+| Menus, wayfinding, breadcrumbs | https://www.nngroup.com/articles/menu-design/ · https://www.nngroup.com/articles/navigation-you-are-here/ · https://www.nngroup.com/articles/breadcrumbs/ | I19 |
+| Labels that predict | https://www.nngroup.com/articles/information-scent/ | I19 |
+| Search · filters | https://www.nngroup.com/articles/search-visible-and-simple/ · https://www.nngroup.com/articles/filter-categories-values/ | I20 |
+| Tables, also on phones | https://www.nngroup.com/articles/data-tables/ · https://www.nngroup.com/articles/mobile-tables/ | I24, L10 |
+| Charts and dashboards | https://www.nngroup.com/articles/choosing-chart-types/ · https://www.nngroup.com/articles/dashboards-preattentive/ | I23 |
+| Deceptive patterns, with the laws and cases for each | https://www.deceptive.design/types | I21 |
+| Proven patterns for whole tasks | https://design-system.service.gov.uk/patterns/ | redesign directions |
 | E-commerce and form usability research | https://baymard.com/blog | checkout / forms critique |
 
 ## Craft — components, type, layout, colour, motion, words
@@ -54,6 +100,7 @@ The `craft-*` skills carry the thresholds; these are the pages behind them.
 | --- | --- | --- |
 | Each kind of component: pattern, keys, rules | `scripts/lib/component-kinds.mjs`, printed by `components standards <kind…>` | I11, C7, `craft-components` |
 | Button states | https://www.nngroup.com/articles/button-states-communicate-interaction/ | C7 |
+| Buttons: ranking and labels | https://www.carbondesignsystem.com/building-blocks/core/components/button/guidelines · https://design-system.service.gov.uk/components/button/ | T3, I14 |
 | The same component in many design systems | https://component.gallery/components/ | `craft-components`, redesign directions |
 | Visual hierarchy | https://www.nngroup.com/articles/visual-hierarchy-ux-definition/ | T1, L14 |
 | Colour proportion and count | https://www.nngroup.com/articles/color-enhance-design/ | C8 |
@@ -65,6 +112,9 @@ The `craft-*` skills carry the thresholds; these are the pages behind them.
 | Forms, field by field | https://web.dev/learn/forms · https://design-system.service.gov.uk/components/text-input/ | I13 |
 | Animation length · response times | https://www.nngroup.com/articles/animation-duration/ · https://www.nngroup.com/articles/response-times-3-important-limits/ | I12, I5 |
 | Interaction to Next Paint | https://web.dev/articles/inp | I12 |
+| Loading speed and layout shift | https://web.dev/articles/vitals · https://web.dev/articles/lcp · https://web.dev/articles/cls | I26 |
+| How much text grows in translation | https://www.w3.org/International/articles/article-text-size | I25, `stress` |
+| Right to left | https://www.w3.org/International/questions/qa-html-dir · https://developer.mozilla.org/en-US/docs/Web/CSS/CSS_logical_properties_and_values | I25, `craft-build` |
 | Empty states | https://www.nngroup.com/articles/empty-state-interface-design/ | I3 |
 | Interface writing | https://primer.style/product/getting-started/foundations/content/ | I14 |
 
@@ -102,7 +152,7 @@ The `craft-*` skills carry the thresholds; these are the pages behind them.
 
 | Stage | Read before acting |
 | --- | --- |
-| `stage-critique` | `docs/rubric.md` and the `craft-*` skills always; one source per component kind in `standards.json`; the row above for any check whose threshold or behaviour is in doubt |
+| `stage-critique` | `docs/expert.md`, `docs/rubric.md` and the `craft-*` skills always; one source per component kind in `standards.json`; the row above for any check whose threshold or behaviour is in doubt |
 | `stage-fix` | APG pattern for any interactive component being changed; axe rule page for an A-finding; the framework's a11y guide |
 | `stage-elicit` (redesign directions) | heuristics, Laws of UX, the matching design-system guidance — cited in each option's rationale |
 | `ground-system` | designtokens.org for structure; Material spacing / type scale only as a fallback when the project has no scale |

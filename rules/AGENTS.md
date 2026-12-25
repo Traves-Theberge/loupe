@@ -6,7 +6,7 @@ Loupe is dual-targeted for **Google Antigravity** and **Claude Code**. This file
 
 ## 1. The 5-Step Public Workflow & Native Intent Routing
 
-Loupe surfaces **5 numbered slash commands** in exact lifecycle order (all other 36 skills are hidden from `/` via `user-invocable: false` + `disable-slash-command: true` and invoked automatically by the agent):
+Loupe surfaces **5 numbered slash commands** in exact lifecycle order (all other 43 skills are hidden from `/` via `user-invocable: false` + `disable-slash-command: true` and invoked automatically by the agent):
 
 | Step / Command | User Intent | Routes To | Primary Output in Antigravity Chat |
 | --- | --- | --- | --- |
@@ -21,7 +21,7 @@ Loupe surfaces **5 numbered slash commands** in exact lifecycle order (all other
 
 ---
 
-## 2. Complete Loupe Tool Matrix (All 15 Scripts)
+## 2. Complete Loupe Tool Matrix (`scripts/`)
 
 Always use Loupe's built-in zero-dependency Node 22+ scripts (`node "<plugin_root>/scripts/<tool>.mjs" ...`) rather than improvising ad-hoc scripts.
 
@@ -39,6 +39,8 @@ Always use Loupe's built-in zero-dependency Node 22+ scripts (`node "<plugin_roo
 | **Review / Fix** | `health.mjs` | `node "<root>/scripts/health.mjs" <run>/health-<id>.json --reload --seconds 6` | Watches failed network requests, sockets, console errors, and uncaught exceptions (D6 / D8) |
 | **Review** | `fit.mjs` | `node "<root>/scripts/fit.mjs" sweep <run> <screen-id>` (or `--viewport 420x900`) | Runs fit, tooltip, and control sweeps across every size in `viewports.sizes` (R6–R10, I6–I10, T7) |
 | **Review** | `controls.mjs` | `node "<root>/scripts/controls.mjs" ...` | Safely exercises menus, tabs, disclosures, and filter inputs (never presses guarded actions) |
+| **Review / Fix** | `tells.mjs` | `node "<root>/scripts/tells.mjs" <run> <screen-id> --viewport 1440x900` | Measures clutter and decoration (X5, X7, X8, X12, T3, T5, T12); candidates, not verdicts |
+| **Review / Fix** | `stress.mjs` | `node "<root>/scripts/stress.mjs" <run> <screen-id>` | Real content on primary screens: text as long as a translation, one long word, the reader's spacing, 200% zoom (I25, T9); puts the page back |
 | **Critique / Elicit / Fix** | `validate.mjs` | `node "<root>/scripts/validate.mjs" <run>/findings.json` | Validates schema, rubric IDs, axes, and selectors — **must print `valid` before marking or reporting** |
 | **Summary / Fix** | `report.mjs` | `node "<root>/scripts/report.mjs" <run>/findings.json` | Generates `<run>/report.html` (marked images, Fits grid, Before/After wipe slider, References) |
 | **Summary / Gallery** | `gallery.mjs` | `node "<root>/scripts/gallery.mjs" .loupe` | Connects the running Antigravity sidecar to `.loupe/` and prints `[Loupe](sidecar://loupe/gallery/)` (or launches standalone browser on port `4477`) |

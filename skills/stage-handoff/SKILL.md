@@ -30,7 +30,7 @@ At most 5 questions. Each stands alone: the screen, the evidence (file, finding 
 
 ## 3. The message
 
-Write `<run>/handoff.md` in the format in `${CLAUDE_PLUGIN_ROOT}/docs/summary-format.md` §6: greeting by name, one-line purpose, what changed (files, with the patterns followed), what was found and left, where to look (report path, marked images), the numbered questions, how to reply. Plain, friendly, specific — a colleague's note, not a report dump.
+Write `<run>/handoff.md` in the format in `${CLAUDE_PLUGIN_ROOT}/docs/summary-format.md` §6: greeting by name, one-line purpose, what changed (files, with the patterns followed), what was found and left, where to look (report path, marked images), the numbered questions, how to reply. For each finding left for them to build, give its `fix` and its `accept`, so they can start and know when it is done (`loupe:craft-build`). Plain, friendly, specific — a colleague's note, not a report dump.
 
 ## 4. Deliver — only as the user says
 
@@ -38,4 +38,4 @@ Show the user the message and the recipients. Then ask how it should go: leave i
 
 ## Done
 
-`handoff.md` exists and the user has said how to deliver it. Set this step `done` (note: `to @owner · 3 questions`) and `run.json` → `stage: "done"`.
+`handoff.md` exists and the user has said how to deliver it. Set this step `done` (note: `to @owner, 3 questions`) and `run.json` → `stage: "done"`.

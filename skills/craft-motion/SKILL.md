@@ -21,7 +21,8 @@ The project's own system (`.loupe/system.json`) wins over every number here. Ope
 | **Can be turned off** | `prefers-reduced-motion: reduce` removes movement, keeps the state change | A13 | https://www.w3.org/WAI/WCAG22/Understanding/animation-from-interactions.html |
 | **Response** | 0.1 s feels instant; past 1 s show work; past 10 s show progress and a way to cancel | I5 | https://www.nngroup.com/articles/response-times-3-important-limits/ |
 | **Interaction speed** | INP at 200 ms or less is good, over 500 ms is poor | I12 | https://web.dev/articles/inp |
-| **No layout jumps** | loading placeholders hold the size of what replaces them | I12 | craft |
+| **No layout jumps** | one skeleton shaped like the result, never "empty" flashing first; hover and selection change no size and no font weight | I12 | https://web.dev/articles/cls |
+| **Nothing moves for show** | pulsing dots, shimmer on finished content, things that float or loop: remove (`tells` → `pulse`) | X8, A20 | craft |
 
 ## On a phone
 

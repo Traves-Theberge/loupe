@@ -32,8 +32,14 @@ Contract: `${CLAUDE_PLUGIN_ROOT}/docs/pipeline.md` §1. Inputs: `run.json` (mode
    - [ ] settings-safety · Settings › Safety · hash:/settings · cdp click "text=Safety" · primary
    - [ ] editor-create-empty · Editor › Create (empty) · hash:/agents · cdp click "text=New agent"
    ```
+   Then the **tasks**, one to three: what people come here to get done, from the brief's `tasks` and `users`, this run's words, or — when neither says — from the main action of each primary screen (say in the staging plan that you inferred them):
+   ```
+   ## Tasks
+   - task: invite · Invite a teammate · new admin · starts settings-members
+   ```
+   Every screen a task passes through is in the list above, or the walk can't be done.
    Write hash routes as `hash:/route` (what `cdp nav` takes; a bare `#/route` on the command line is rewritten by Git Bash), paths as `/path`. Include the states worth seeing: empty / filled / error / loading, create vs edit dialogs, tabs, long content — and **each interactive piece that opens** (menu, dialog, select, sheet, popover), as its own screen-id: closed components are never seen. On a phone include what only exists there (the menu drawer). `primary` marks the screens that get `cdp a11y` in an audit (every screen in a11y mode).
 
 ## Done
 
-The app answers; every scope line has a route and a way to reach it; `run.json` has `instructions` (or null), `references`, `url`, `viewports`. Set this step `done` (note: `4 screens · 9 states`) and show the staging plan (`summary-format.md` §1). In **discover** mode, go straight to Summary with the screen map (§8).
+The app answers; every scope line has a route and a way to reach it; there is at least one task (not in fix mode); `run.json` has `instructions` (or null), `references`, `url`, `viewports`. Set this step `done` (note: `4 screens, 9 states`) and show the staging plan (`summary-format.md` §1). In **discover** mode, go straight to Summary with the screen map (§8).

@@ -11,6 +11,8 @@ Contract: `${CLAUDE_PLUGIN_ROOT}/docs/pipeline.md` → *Ground · References*. S
 
 A reference turns "make it nicer" into "make it like *this*, in *these* ways". Keep each one small, specific and measured.
 
+Borrow how it **works** — structure, order, density, what it leaves out — before how it looks. Award galleries mostly show marketing pages: for an app screen, learn from products people use all day. Capitals, small labels over headings, gradients, glows and boxes in boxes go under `avoid`, however good the site is, unless the user asked for them (`loupe:craft-simplicity`).
+
 ## Adding a reference
 
 Triggered by `/loupe:add-reference <url | image path> [what to borrow]`, or when the user names a product or attaches an image during Elicit.
@@ -28,7 +30,7 @@ Triggered by `/loupe:add-reference <url | image path> [what to borrow]`, or when
   "source": "https://linear.app/settings",
   "added": "2026-12-14",
   "for": ["settings", "forms"],
-  "borrow": ["44px rows with label left, control right", "section titles as quiet 13px labels, no boxes", "one accent, used only for the primary action"],
+  "borrow": ["44px rows with label left, control right", "sections separated by space, no boxes", "one accent, used only for the primary action"],
   "avoid": ["its very low contrast secondary text"],
   "measured": { "rowHeight": 44, "fontSizes": [12, 13, 14], "radii": [6], "sectionGap": 32 }
 }

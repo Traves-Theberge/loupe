@@ -24,13 +24,18 @@ The project's own system (`.loupe/system.json`) wins over every number here. Ope
 | **Status is announced** | saving, results and errors reach a screen reader without moving focus (`role=status`, `role=alert`) | A14 | https://www.w3.org/WAI/WCAG22/Understanding/status-messages.html |
 | **Zoom and reflow** | 200% text; 320px wide with no sideways scroll | A12, T9 | https://www.w3.org/WAI/WCAG22/Understanding/reflow.html |
 | **No drag-only actions** | a click or tap does the same | A15 | https://www.w3.org/WAI/WCAG22/Understanding/dragging-movements.html |
-| **Motion can be turned off** | `prefers-reduced-motion` is respected | A13 | https://www.w3.org/WAI/WCAG22/Understanding/animation-from-interactions.html |
+| **Motion can be turned off** | `prefers-reduced-motion` is respected | A13 (AAA) | https://www.w3.org/WAI/WCAG22/Understanding/animation-from-interactions.html |
+| **Never trapped** | Tab leaves every widget; Escape leaves a dialog | A16 | https://www.w3.org/WAI/WCAG22/Understanding/no-keyboard-trap.html |
+| **Say what you see** | the accessible name contains the visible label, so voice control works | A17 | https://www.w3.org/WAI/WCAG22/Understanding/label-in-name.html |
+| **Signing in** | paste and password managers work; nothing is asked twice | A18 | https://www.w3.org/WAI/WCAG22/Understanding/accessible-authentication-minimum.html |
+| **Time and movement** | limits can be extended; what moves by itself can be paused | A20 | https://www.w3.org/WAI/WCAG22/Understanding/pause-stop-hide.html |
+| **No surprises** | focus or a choice never submits or moves the page | A21 | https://www.w3.org/WAI/WCAG22/Understanding/on-input.html |
 
 ## On a phone
 
 - Aim for 44×44 on the main controls; 24×24 is only the floor.
 - Hover-only content and row actions need another way in.
-- Never block pinch zoom.
+- Never block pinch zoom or lock the orientation (A22).
 
 ## Fix
 

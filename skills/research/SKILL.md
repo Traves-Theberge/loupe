@@ -34,15 +34,16 @@ A redesign fails on its buttons and menus before it fails on its hero. For the s
 1. List the interactive components: `node "${CLAUDE_PLUGIN_ROOT}/scripts/components.mjs" sweep <run> <screen-id>` when the app runs (else from the code), and look at the sheets it makes.
 2. `node "${CLAUDE_PLUGIN_ROOT}/scripts/components.mjs" standards <run>` (or `standards button tab select …` without a run) gives the published pattern, keys, states and sources for each. Open them, and the project library's page for each component, and note `{ url, learned }`.
 3. Look at how two or three strong design systems solve the ones that matter most (https://component.gallery/components/), and write one line per component: *what it is now → what the standard and the best examples do → what to change*.
-4. Load `loupe:craft-components` and the craft skills the request touches (typography, layout, colour, accessibility, responsive, forms, motion, content) and use their thresholds in the plan.
+4. Load `loupe:craft-components` and the craft skills the request touches (usability, simplicity, navigation, data, typography, layout, colour, accessibility, responsive, forms, motion, content) and use their thresholds in the plan.
 
-The plan has a **Components** table and a line for **each target size** — phone first.
+The plan follows `loupe:craft-redesign`: job, what to keep, inventory, anchor, structure, sizes, states, and the look last. It starts from the **tasks** (the brief's `tasks`; which steps it removes or makes clearer), then has a **Components** table and a line for **each target size** — phone first.
 
 ## 2. Discover 2–4 strong, domain-matched exemplars (do NOT regress to defaults)
 
 - If the user gave URLs, capture those.
 - Otherwise, **actively search the web** (`search_web` / web search) for genuinely award-winning, best-in-class public applications, design systems, or live UI showcases that match the user's **specific domain, screen type, and constraints** (e.g., Apple Design Award winners, Awwwards / Godly / Mobbin exemplars, or top products in their exact category).
 - **Never lazily fall back to the built-in `--preset` list** — presets are strictly an offline fallback or for when the user explicitly asks for them.
+- Prefer products people use for this job over award galleries, which mostly show marketing pages; borrow structure and behaviour before looks (`loupe:ground-references`).
 - Public pages only — never sign in, never bypass paywalls or CAPTCHAs.
 
 ## 3. Capture across ALL relevant screen sizes

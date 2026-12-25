@@ -1,0 +1,17 @@
+{
+  "fixture": "stress.html",
+  "screen": "stress",
+  "toolsOnly": true,
+  "about": "Holds with its demo text; breaks with a translation's length, a long unbroken word and the reader's own text spacing. The second card does the same job with wrapping and min-height and must never be reported.",
+  "defects": [],
+  "toolChecks": [
+    { "command": "fit", "viewport": "390x844", "expect": "clean", "match": "findings" },
+    { "command": "sequence", "steps": [["nav", "{base}/stress.html"], ["stress", "{tmp}", "stress", "--sizes", "390x844,1440x900"]], "expect": "stdout", "match": "longer +390x844 [\\s\\S]*I25 text-cut +#badge[\\s\\S]*word +390x844" },
+    { "command": "sequence", "steps": [["nav", "{base}/stress.html"], ["stress", "{tmp}", "stress", "--sizes", "390x844,1440x900"]], "expect": "stdout", "match": "longer +390x844 [\\s\\S]*I25 text-spills +#tile[\\s\\S]*word +390x844" },
+    { "command": "sequence", "steps": [["nav", "{base}/stress.html"], ["stress", "{tmp}", "stress", "--sizes", "390x844,1440x900"]], "expect": "stdout", "match": "word +390x844 +\\d+ broke[\\s\\S]*I25 [a-z-]+ +[^\\n]*owner[\\s\\S]*spacing +390x844" },
+    { "command": "sequence", "steps": [["nav", "{base}/stress.html"], ["stress", "{tmp}", "stress", "--sizes", "390x844,1440x900"]], "expect": "stdout", "match": "spacing +390x844 +\\d+ broke[^\\n]*\\n[^\\n]*T9 " },
+    { "command": "sequence", "steps": [["nav", "{base}/stress.html"], ["stress", "{tmp}", "stress", "--sizes", "390x844,1440x900"]], "expect": "stdout", "match": "zoom +1440x900 +holds" },
+    { "command": "sequence", "steps": [["nav", "{base}/stress.html"], ["stress", "{tmp}", "stress", "--sizes", "390x844,1440x900"]], "expect": "stdout", "match": "zoom +390x844|good-|#draft|\\bh1\\b", "negate": true },
+    { "command": "sequence", "steps": [["nav", "{base}/stress.html"], ["eval", "window.__was = document.documentElement.outerHTML; 1"], ["stress", "{tmp}", "stress", "--sizes", "390x844", "--rtl", "--no-shots"], ["eval", "document.documentElement.outerHTML === window.__was ? 'put back' : 'left changed'"]], "expect": "stdout", "match": "put back" }
+  ]
+}

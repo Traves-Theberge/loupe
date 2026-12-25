@@ -148,6 +148,7 @@ h3{font-size:13px;font-weight:600;color:var(--mute);margin:0 0 14px;letter-spaci
 .rows li{display:grid;grid-template-columns:96px minmax(0,1fr) auto;gap:16px;padding:10px 0;border-bottom:1px solid var(--line);font-size:13.5px;align-items:baseline}
 .rows .k{font-family:var(--mono);font-size:12px;color:var(--high)}.rows .k.quiet{color:var(--mute)}
 .rows .v{font-family:var(--mono);font-size:12.5px;color:var(--fg2);overflow-wrap:anywhere}.rows .w{color:var(--faint);font-size:12px;text-align:right}
+.rows.prose .k,.rows.prose .v{font-family:inherit}
 .rows .v small{display:block;font-family:system-ui,sans-serif;font-size:13px;color:var(--mute)}
 .checks{display:flex;flex-wrap:wrap;gap:4px 24px;margin:14px 0 0;font-size:13px;color:var(--mute)}.checks b{font-weight:500;color:var(--fg2)}
 /* a screen */
@@ -172,7 +173,7 @@ figcaption{color:var(--faint);font-size:12px;margin-top:8px;font-variant-numeric
 .strip figure{flex:none}
 .strip .shot{height:112px;width:auto;border-radius:6px}
 .strip .shot img{height:112px;width:auto;max-width:none}
-.strip figcaption{margin-top:6px;font-size:11.5px;max-width:160px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.strip figcaption{margin-top:6px;font-size:11.5px;max-width:160px;overflow-wrap:anywhere}
 .works{margin:0 0 32px;font-size:14px;color:var(--fg2)}
 .works ul{margin:0;padding:0;list-style:none;display:grid;gap:4px}.works li{padding-left:16px;position:relative}
 .works li::before{content:"";position:absolute;left:2px;top:.8em;width:6px;height:1px;background:var(--faint)}
@@ -230,7 +231,7 @@ footer{color:var(--faint);font-size:12px;margin-top:72px}
 .vd .vk{font-weight:600;color:var(--fg2)}.vd .vk.approve{color:var(--ok)}.vd span.vn{color:var(--mute);border:0}
 .f.approved h4::before{content:"✓";color:var(--ok);font-weight:600;margin-right:8px}
 .f.denied :is(.fh,.tags,p,.ev){opacity:.5}
-h3.withbulk{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 16px}.bulk{margin-left:auto;font-weight:400;display:flex;gap:8px;flex-wrap:wrap}.bulk .sep{color:var(--faint)}
+h3.withbulk{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 16px}.bulk{margin-left:auto;font-weight:400;display:flex;gap:8px;flex-wrap:wrap}
 .lines .yours .hint{color:var(--mute)}.lines .yours .st{color:var(--faint);font-size:12.5px}.lines code{font-family:var(--mono);font-size:12px;color:var(--fg2)}
 .fb-bar{display:flex;flex-wrap:wrap;align-items:center;gap:8px 10px;margin-top:12px;padding-top:12px;border-top:1px solid var(--line)}
 .fb-bar input{flex:1;min-width:160px;font:inherit;font-size:13px;color:var(--fg);background:var(--bg);border:1px solid var(--line2);border-radius:6px;padding:6px 10px;outline:0}.fb-bar input:focus{border-color:var(--accent)}
@@ -312,12 +313,11 @@ body.sidecar .viewer .shot{border-radius:7px;box-shadow:none;border:1px solid va
 body.sidecar .viewer figcaption{margin-top:5px;font-size:11px;color:var(--faint)}
 body.sidecar .viewer.pinned{position:sticky!important;top:41px;z-index:15;margin:0 -14px;border-radius:0;background:color-mix(in srgb,var(--surface) 97%,transparent);backdrop-filter:blur(12px)}
 body.sidecar .works{margin:0 -14px;padding:9px 14px;border:0;border-bottom:1px solid var(--line);border-radius:0;background:transparent;font-size:12px;color:var(--mute)}
-body.sidecar .works h3{color:var(--mute);margin-bottom:4px;font-size:11px;text-transform:uppercase;letter-spacing:.05em}
+body.sidecar .works h3{color:var(--mute);margin-bottom:4px;font-size:12px}
 body.sidecar .works li::before{background:var(--ok)}
-body.sidecar h3{font-size:11.5px;font-weight:600;color:var(--mute);margin:12px 0 6px;letter-spacing:.02em;text-transform:uppercase}
+body.sidecar h3{font-size:11.5px;font-weight:600;color:var(--mute);margin:12px 0 6px}
 body.sidecar h3.withbulk{display:flex;flex-direction:row;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:6px 10px;margin:12px 0 8px}
-body.sidecar .bulk{margin-left:auto;gap:8px;font-size:11.5px;text-transform:none;letter-spacing:0}
-body.sidecar .bulk .sep{color:var(--line2)}
+body.sidecar .bulk{margin-left:auto;gap:8px;font-size:11.5px}
 body.sidecar .bulk button{padding:0;border:0;background:transparent;font-size:11.5px;font-weight:500;color:var(--fg2)}
 body.sidecar .bulk button:hover{color:var(--fg);text-decoration:underline}
 body.sidecar .triage-bar{background:transparent;border:0;border-bottom:1px solid var(--line);border-radius:0;padding:0 0 8px;margin:0 -14px 0;padding-left:14px;padding-right:14px;width:auto;gap:4px;justify-content:flex-start}
@@ -570,10 +570,10 @@ const refreshFilters=()=>{for(const s of $$('.screen')){const fl=$('.fl',s);if(!
  let vis=0;for(const f of fs){const v=fb.verdicts[f.id]?.decision;const show=active==='all'||(active==='open'&&!v)||(active==='high'&&f.dataset.sev==='high')||(active==='approved'&&v==='approve')||(active==='denied'&&v==='deny');f.classList.toggle('hidden-by-filter',!show);if(show)vis++}
  let emp=$('.filter-empty',s);if(!vis&&fs.length){if(!emp){emp=el('div',{class:'filter-empty'},el('span',{text:'No findings match this filter.'}),el('button',{type:'button',text:'Show all',onclick:()=>{filterState.set(s,'all');refreshFilters()}}));fl.after(emp)}emp.hidden=false}else if(emp)emp.hidden=true}};
 const summary=()=>{const allF=$$('.f[id]'),total=allF.length,v=Object.values(fb.verdicts),a=v.filter(x=>x.decision==='approve').length,d=v.filter(x=>x.decision==='deny').length,m=fb.marks.length;const s=yours.lastChild;s.textContent='';
- const meta=$('.fb-bar .fb-meta');if(meta)meta.textContent=isSidecar?(a+'✓ · '+d+'✕ · '+m+'U'):(a+' approved · '+d+' denied · '+m+' mark'+(m===1?'':'s'));
+ const meta=$('.fb-bar .fb-meta');if(meta)meta.textContent=isSidecar?(a+'✓ '+d+'✕ '+m+'U'):(a+' approved, '+d+' denied, '+m+' mark'+(m===1?'':'s'));
  const pOk=$('.fb-bar .p-ok'),pNo=$('.fb-bar .p-no');if(pOk&&pNo&&total){pOk.style.width=(a/total*100)+'%';pNo.style.width=(d/total*100)+'%'}
  const sb=$('.fb-bar button.pri');if(sb){const n=a+d+m;sb.textContent=(isSidecar?'Send feedback':'Send feedback to Loupe')+(n?' ('+n+')':'')}
- s.append(a+' approved · '+d+' denied · '+m+' mark'+(m===1?'':'s')+' of yours');
+ s.append(a+' approved, '+d+' denied, '+m+' mark'+(m===1?'':'s')+' of yours');
  if(edit)s.append(el('span',{class:'hint',text:' — approve or deny below; press A to mark up a screenshot. '}),el('span',{class:'st'}));
  else{if(!(a+d+m)){s.textContent='';s.append(el('span',{class:'hint',text:'To approve or deny findings and mark up the screenshots, open this run in the gallery: '}),el('code',{text:cfg.cmd}));return}s.append(el('span',{class:'hint',text:' — read-only here; to change it, open the gallery: '}),el('code',{text:cfg.cmd}));if(a+d+m){const u=URL.createObjectURL(new Blob([JSON.stringify(fb,null,2)],{type:'application/json'}));s.append(el('span',{class:'hint',text:' · '}),el('a',{href:u,download:'feedback.json',text:'Download feedback.json'}))}}
  refreshFilters()};
@@ -590,7 +590,7 @@ for(const f of $$('.f[id]')){const box=el('div',{class:'vd'});$('.fb',f).append(
   vn.addEventListener('input',e=>{const v=fb.verdicts[f.id];if(v){v.note=e.target.value;v.at=now();save()}})}
  paint(f)}
 /* clickable component chips */
-for(const c of $$('.comp')){const file=c.textContent.split('·').pop()?.trim();if(file&&file.includes('/')){c.classList.add('clickable');c.title='Open or copy '+file;c.addEventListener('click',async()=>{if(window.sidecar?.ui?.toggleAuxPane){try{window.sidecar.ui.toggleAuxPane({tabType:'fileView',uri:file});return}catch{}}try{await navigator.clipboard.writeText(file);toast('Copied '+file)}catch{}})}}
+for(const c of $$('.comp')){const file=c.title.trim();if(file&&file.includes('/')){c.classList.add('clickable');c.title='Open or copy '+file;c.addEventListener('click',async()=>{if(window.sidecar?.ui?.toggleAuxPane){try{window.sidecar.ui.toggleAuxPane({tabType:'fileView',uri:file});return}catch{}}try{await navigator.clipboard.writeText(file);toast('Copied '+file)}catch{}})}}
 /* clickable screenshot hotspots (.mk) → focus & scroll to finding */
 let focusedF=null;
 const focusFinding=(f,scroll=true)=>{if(focusedF)focusedF.classList.remove('focused');focusedF=f;if(!f)return;f.classList.add('focused');if(scroll)f.scrollIntoView({behavior:'smooth',block:'center'});f.dispatchEvent(new Event('mouseenter'))};
@@ -600,7 +600,7 @@ for(const s of $$('.screen')){const fl=$('.fl',s);const h=fl?.previousElementSib
  if(fs.length>1){const tbar=el('div',{class:'triage-bar',role:'group','aria-label':'Filter findings'},...[['all','All'],['open','Open'],['high','High'],['approved','Approved'],['denied','Denied']].map(([k,lbl])=>el('button',{type:'button','data-flt':k,'aria-pressed':String(k==='all'),onclick:()=>{filterState.set(s,k);refreshFilters()}},lbl,el('span',{class:'cnt',text:'0'}))));fl.before(tbar)}
  if(edit){const bulk=(sevs,d)=>()=>{let n=0;fs.filter(f=>sevs.includes(f.dataset.sev)).forEach(f=>{fb.verdicts[f.id]={decision:d,note:fb.verdicts[f.id]?.note||'',at:now()};paint(f);n++});summary();save();toast((d==='approve'?'Approved ':'Denied ')+n+' finding'+(n===1?'':'s'))};
   const has=(v)=>fs.some(f=>f.dataset.sev===v);const opts=[];if(has('high'))opts.push(['Approve all high',bulk(['high'],'approve')]);if(has('high')||has('medium'))opts.push(['Approve high + medium',bulk(['high','medium'],'approve')]);if(has('low'))opts.push(['Deny all low',bulk(['low'],'deny')]);
-  if(opts.length){h.classList.add('withbulk');h.append(el('span',{class:'bulk'},...opts.flatMap(([t,fn],i)=>[i?el('span',{class:'sep',text:'·'}):'',el('button',{type:'button',onclick:fn,text:t})])))}}}
+  if(opts.length){h.classList.add('withbulk');h.append(el('span',{class:'bulk'},...opts.map(([t,fn])=>el('button',{type:'button',onclick:fn,text:t}))))}}}
 /* marks on screenshots */
 const figs=()=>$$('figure[data-rel]');
 const figFor=(m)=>figs().find(g=>g.dataset.rel===m.image&&g.closest('.viewer'))||figs().find(g=>g.dataset.rel===m.image);
@@ -758,7 +758,7 @@ export function stepper(run, data = null, extra = '') {
   const tipId = (Array.isArray(run?.tips) ? run.tips : []).filter((t) => TIPS[t]).at(-1)
   const tip = tipId && !run?.autonomous ? `<p class="tip"><span>Tip</span><span>${esc(TIPS[tipId])}</span></p>` : ''
   return `<section class="guide" aria-label="Where this run is"><ol class="steps" style="--n:${p.list.length}">${items}</ol>
-<div class="lines"><p><span>Now</span><span class="now-l">${esc(p.nowLine)}</span></p><p><span>Next</span><span>${esc(p.next)}</span></p>${extra}${tip}</div></section>`
+<div class="lines"><p><span>Now</span><span class="now-l">${esc(p.nowLine.replaceAll(' · ', ', '))}</span></p><p><span>Next</span><span>${esc(p.next)}</span></p>${extra}${tip}</div></section>`
 }
 
 // ---------------------------------------------------------------- the report
@@ -767,13 +767,13 @@ export function stepper(run, data = null, extra = '') {
 export function healthOf(dir) {
   let files = []
   try { files = readdirSync(dir).filter((f) => /^health(-.*)?\.json$/.test(f)).sort() } catch {}
-  const path = (u) => { try { const x = new URL(u); return x.pathname + (/^(127\.0\.0\.1|localhost)(:\d+)?$/.test(x.host) ? '' : ` · ${x.host}`) } catch { return String(u ?? '') } }
+  const path = (u) => { try { const x = new URL(u); return x.pathname + (/^(127\.0\.0\.1|localhost)(:\d+)?$/.test(x.host) ? '' : ` on ${x.host}`) } catch { return String(u ?? '') } }
   const rows = []
   for (const f of files) {
     const h = readJson(join(dir, f))
     if (!h) continue
-    const where = f.replace(/^health-?/, '').replace(/\.json$/, '').replace(/-c(\d+)$/, ' · after cycle $1')
-    for (const r of h.failed ?? []) rows.push({ k: r.status ? String(r.status) : 'failed', v: `${r.method ?? 'GET'} ${path(r.url)}`, w: [r.error, r.blocked].filter(Boolean).join(' · '), title: r.url, where })
+    const where = f.replace(/^health-?/, '').replace(/\.json$/, '').replace(/-c(\d+)$/, ', after cycle $1')
+    for (const r of h.failed ?? []) rows.push({ k: r.status ? String(r.status) : 'failed', v: `${r.method ?? 'GET'} ${path(r.url)}`, w: [r.error, r.blocked].filter(Boolean).join(', '), title: r.url, where })
     for (const e of h.exceptions ?? []) rows.push({ k: 'exception', v: e, where })
     for (const e of h.consoleErrors ?? []) rows.push({ k: 'console', v: e, where })
     for (const s of h.sockets ?? []) rows.push({ k: 'socket', v: s.event ?? 'closed', w: s.error, where })
@@ -805,12 +805,12 @@ export function fitsOf(dir, screenIds = []) {
     const serious = list.filter((x) => x.severity === 'high' || x.severity === 'medium')
     const cell = ((cells[screen] ??= {})[sizeKey] ??= { fit: null, controls: null, tooltips: null, notes: [] })
     cell[m[1]] = serious.length
-    for (const x of serious.slice(0, 6)) cell.notes.push(`${m[1]}: ${x.check ?? x.kind} ${x.name ? `· ${String(x.name).slice(0, 40)}` : ''}`.trim())
+    for (const x of serious.slice(0, 6)) cell.notes.push(`${m[1]}: ${x.check ?? x.kind} ${x.name ? `on ${String(x.name).slice(0, 40)}` : ''}`.trim())
     sizes.set(sizeKey, j.viewport ?? sizeKey)
   }
   const order = [...sizes.keys()].sort((a, b) => parseInt(a) - parseInt(b) || (b.includes('x') ? -1 : 1))
   const total = (k) => Object.values(cells).reduce((n, c) => n + (c[k] ? (c[k].fit ?? 0) + (c[k].controls ?? 0) + (c[k].tooltips ?? 0) : 0), 0)
-  const line = order.map((k) => { const n = total(k); return `${k} · ${n ? `${n} issue${n === 1 ? '' : 's'}` : 'clean'}` }).join(' · ')
+  const line = order.map((k) => { const n = total(k); return `${k}: ${n ? `${n} issue${n === 1 ? '' : 's'}` : 'clean'}` }).join(', ')
   return { sizes: order, viewports: Object.fromEntries(sizes), cells, line }
 }
 
@@ -942,7 +942,7 @@ export function renderReport(file, { out, live = false, url, data, nav = '', fee
           .map(([p, abs]) => ({ abs, src: asset(abs), state: basename(p, '.png').replace(`${s.id}-${name}-`, '') }))
         // Plain :focus with nothing drawn is right when :focus-visible has it covered.
         const same = Array.isArray(j.noVisibleChange) ? j.noVisibleChange : []
-        return { name: j.viewport ? `${name.replace(/-\d{3,}(x\d+)?$/, '')} · ${j.viewport}` : name, selector: j.selector, shots, quiet: same.filter((x) => x !== 'focus' || same.includes('focus-visible')) }
+        return { name: j.viewport ? `${name.replace(/-\d{3,}(x\d+)?$/, '')} at ${j.viewport}` : name, selector: j.selector, shots, quiet: same.filter((x) => x !== 'focus' || same.includes('focus-visible')) }
       })
       .filter(Boolean)
 
@@ -957,7 +957,7 @@ export function renderReport(file, { out, live = false, url, data, nav = '', fee
       : ''
     return `<figure class="${cls}" style="${style}" data-vw="${esc(im.vw || '')}" data-abs="${esc(key(im.abs))}" data-rel="${esc(relative(dir, im.abs).replaceAll('\\', '/'))}"><a class="shot" href="${esc(im.src)}" target="_blank" rel="noopener" data-cap="${esc(im.alt ?? label)}"><img src="${esc(im.src)}" alt="${esc(im.alt ?? label)}"${im.size ? ` width="${im.size.w}" height="${im.size.h}"` : ''} loading="lazy">${mk}</a>${label ? `<figcaption>${esc(label)}</figcaption>` : ''}</figure>`
   }
-  const vwLabel = (im) => [im.vw ? String(im.vw) : '', im.part].filter(Boolean).join(' · ') + (im.marked ? '' : ' · not marked')
+  const vwLabel = (im) => [im.vw ? String(im.vw) : '', im.part].filter(Boolean).join(', ') + (im.marked ? '' : ', not marked')
 
   const tags = (f) => {
     const ev = f.evidence ?? {}
@@ -966,6 +966,7 @@ export function renderReport(file, { out, live = false, url, data, nav = '', fee
       `<span>${esc(f.severity ?? 'unrated')}</span>`,
       ev.rubric ? `<span class="mono">${esc(ev.rubric)}</span>` : '',
       f.axis ? `<span>${esc(f.axis)}</span>` : '',
+      f.confidence ? `<span>${esc(f.confidence)}</span>` : '',
       f.viewport ? `<span class="mono">at ${esc([f.viewport, ...(Array.isArray(f.alsoAt) ? f.alsoAt : [])].join(', '))}</span>` : '',
       c && (c.name || c.file) ? `<span class="comp" title="${esc(c.file ?? '')}">${c.name ? `<b>&lt;${esc(c.name)}&gt;</b>` : ''}${c.file ? ` ${esc(shortFile(c.file))}` : ''}</span>` : '',
       f.needsDecision ? '<span class="flag">needs your decision</span>' : '',
@@ -998,7 +999,9 @@ export function renderReport(file, { out, live = false, url, data, nav = '', fee
         <div class="fb">
           <div class="tags">${tags(f)}</div>
           ${f.detail ? `<p>${esc(f.detail)}</p>` : ''}
+          ${f.impact ? `<p class="fix"><b>Why it matters</b>${esc(f.impact)}</p>` : ''}
           ${f.fix ? `<p class="fix"><b>Fix</b>${esc(f.fix)}</p>` : ''}
+          ${f.accept ? `<p class="fix"><b>Done when</b>${esc(f.accept)}</p>` : ''}
           ${evidence(f)}
         </div>
       </li>`
@@ -1036,7 +1039,7 @@ export function renderReport(file, { out, live = false, url, data, nav = '', fee
     const sev = SEV.map((v) => [v, mine.filter((f) => f.severity === v).length]).filter(([, n]) => n)
     return `
   <section class="screen${first ? ' first' : ''}" id="screen-${esc(s.id)}" data-screen="${esc(s.id)}" data-set>
-    <header><h2>${esc(name)}</h2><span class="meta">${s.route ? `<span class="mono">${esc(s.route)}</span> · ` : ''}${s.state ? `${esc(s.state)} · ` : ''}${mine.length ? sev.map(([v, n]) => `${n} ${v}`).join(', ') : 'nothing found'}</span></header>
+    <header><h2>${esc(name)}</h2><span class="meta">${s.route ? `<span class="mono">${esc(s.route)}</span> ` : ''}${s.state ? `${esc(s.state)}, ` : ''}${mine.length ? sev.map(([v, n]) => `${n} ${v}`).join(', ') : 'nothing found'}</span></header>
     <div class="grid${narrow ? ' narrow' : ''}">
       <div class="viewer">${viewer}</div>
       <div>
@@ -1047,8 +1050,8 @@ export function renderReport(file, { out, live = false, url, data, nav = '', fee
       </div>
     </div>
     ${states.length ? `<div class="sub"><h3>Component states</h3><ul class="states">${states.map((c) => `<li><span class="nm">${esc(c.name.replaceAll('-', ' '))}${c.selector ? `<small>${esc(c.selector)}</small>` : ''}</span><div class="strip">${c.shots.map((x) => frame({ ...x, vw: 0, part: x.state, marked: true, size: pngSize(x.abs), alt: `${c.name} ${x.state}` }, { cap: x.state })).join('')}</div>${c.quiet.length ? `<p class="note">No visible change on ${esc(c.quiet.join(', '))}.</p>` : ''}</li>`).join('')}</ul></div>` : ''}
-    ${pairs.length || myFiles.length ? `<div class="sub" data-set><h3>Before → after</h3>${pairs.map(([b, a]) => `<div class="row">${frame(b, { cap: `before · ${b.vw}` })}${frame(a, { cap: `after · cycle ${a.cycle} · ${a.vw}` })}</div>`).join('<div style="height:28px"></div>')}${myFiles.length ? `<div style="margin-top:24px">${changeRows(myFiles)}</div>` : ''}</div>` : ''}
-    ${refsFor(s).map((r) => `<div class="sub" data-set><h3>Reference · ${esc(r.name)}</h3><div class="ref"><div class="row">${frame({ abs: r.abs, src: r.src, vw: 0, part: '', marked: true, size: pngSize(r.abs), alt: r.name }, { cap: r.source ?? '' })}</div><div>${list('Borrow', r.borrow)}${list('Avoid', r.avoid)}</div></div></div>`).join('')}
+    ${pairs.length || myFiles.length ? `<div class="sub" data-set><h3>Before → after</h3>${pairs.map(([b, a]) => `<div class="row">${frame(b, { cap: `before, ${b.vw}` })}${frame(a, { cap: `after cycle ${a.cycle}, ${a.vw}` })}</div>`).join('<div style="height:28px"></div>')}${myFiles.length ? `<div style="margin-top:24px">${changeRows(myFiles)}</div>` : ''}</div>` : ''}
+    ${refsFor(s).map((r) => `<div class="sub" data-set><h3>Reference: ${esc(r.name)}</h3><div class="ref"><div class="row">${frame({ abs: r.abs, src: r.src, vw: 0, part: '', marked: true, size: pngSize(r.abs), alt: r.name }, { cap: r.source ?? '' })}</div><div>${list('Borrow', r.borrow)}${list('Avoid', r.avoid)}</div></div></div>`).join('')}
   </section>`
   }
 
@@ -1064,14 +1067,24 @@ export function renderReport(file, { out, live = false, url, data, nav = '', fee
   const broken = healthOf(dir)
   const brokenHtml = broken.length
     ? `<section class="block" id="broken"><h3>Broken underneath</h3><p class="lede" style="margin:-6px 0 14px;font-size:14px">What failed behind the screens while Loupe watched. Each one is a candidate for rubric D8.</p><ul class="rows">${broken
-        .map((r) => `<li><span class="k${r.quiet ? ' quiet' : ''}">${esc(r.k)}</span><span class="v"${r.title ? ` title="${esc(r.title)}"` : ''}>${esc(r.v)}</span><span class="w">${esc([r.w, r.where].filter(Boolean).join(' · '))}</span></li>`)
+        .map((r) => `<li><span class="k${r.quiet ? ' quiet' : ''}">${esc(r.k)}</span><span class="v"${r.title ? ` title="${esc(r.title)}"` : ''}>${esc(r.v)}</span><span class="w">${esc([r.w, r.where].filter(Boolean).join(', '))}</span></li>`)
         .join('')}</ul></section>`
+    : ''
+
+  // Each of the user's tasks, walked step by step (walkthrough.json, written in Critique).
+  const walks = (readJson(join(dir, 'walkthrough.json'))?.tasks ?? []).filter((t) => t?.verdict)
+  const tasksHtml = walks.length
+    ? `<section class="block" id="tasks"><h3>Tasks, step by step</h3><ul class="rows prose">${walks.map((t) => {
+        const steps = t.steps ?? []
+        const stuck = steps.filter((st) => ['tries', 'notices', 'connects', 'progress'].some((q) => st?.[q] === false))
+        return `<li><span class="k${stuck.length ? '' : ' quiet'}">${stuck.length ? `${stuck.length} of ${steps.length} steps fail` : `${plural(steps.length, 'step')}, all clear`}</span><span class="v"><b>${esc(t.task ?? t.id)}</b><br>${esc(t.verdict)}<small>${stuck.map((st) => `${esc(st.action ?? '')}${st.finding ? ` <a href="#${esc(st.finding)}">${esc(st.finding)}</a>` : ''}`).join('<br>')}</small></span><span class="w">${esc(t.who ?? '')}</span></li>`
+      }).join('')}</ul></section>`
     : ''
 
   // Each kind of control against its published standard (components standards, judged in Critique).
   const kinds = (readJson(join(dir, 'standards.json'))?.kinds ?? []).filter((k) => k.verdict)
   const standardsHtml = kinds.length
-    ? `<section class="block" id="standards"><h3>Components against their standard</h3><ul class="rows">${kinds.map((k) => `<li><span class="k quiet">${esc(k.kind.replaceAll('-', ' '))}</span><span class="v">${esc(k.verdict)} ${(k.findings ?? []).map((id) => `<a href="#${esc(id)}">${esc(id)}</a>`).join(' ')}<small>${(k.read ?? []).filter((r) => /^https?:/.test(r?.url ?? '')).map((r) => `<a href="${esc(r.url)}" target="_blank" rel="noopener">${esc(r.url.replace(/^https?:\/\/(www\.)?/, ''))}</a>`).join(' · ')}</small></span><span class="w"></span></li>`).join('')}</ul></section>`
+    ? `<section class="block" id="standards"><h3>Components against their standard</h3><ul class="rows prose">${kinds.map((k) => `<li><span class="k quiet">${esc(k.kind.replaceAll('-', ' '))}</span><span class="v">${esc(k.verdict)} ${(k.findings ?? []).map((id) => `<a href="#${esc(id)}">${esc(id)}</a>`).join(' ')}<small>${(k.read ?? []).filter((r) => /^https?:/.test(r?.url ?? '')).map((r) => `<a href="${esc(r.url)}" target="_blank" rel="noopener">${esc(r.url.replace(/^https?:\/\/(www\.)?/, ''))}</a>`).join(', ')}</small></span><span class="w"></span></li>`).join('')}</ul></section>`
     : ''
 
   const fits = fitsOf(dir, screens.map((s) => s.id))
@@ -1083,7 +1096,7 @@ export function renderReport(file, { out, live = false, url, data, nav = '', fee
             const c = fits.cells[id][k]
             if (!c) return '<td class="none">–</td>'
             const n = (c.fit ?? 0) + (c.controls ?? 0) + (c.tooltips ?? 0)
-            const what = ['fit', 'controls', 'tooltips'].filter((t) => c[t] != null).map((t) => `${t} ${c[t]}`).join(' · ')
+            const what = ['fit', 'controls', 'tooltips'].filter((t) => c[t] != null).map((t) => `${t} ${c[t]}`).join(', ')
             return n ? `<td class="bad" title="${esc([what, ...c.notes].join('\n'))}"><b>${n}</b></td>` : `<td class="ok" title="${esc(what)}">✓</td>`
           })
           .join('')}</tr>`)
@@ -1117,17 +1130,18 @@ export function renderReport(file, { out, live = false, url, data, nav = '', fee
   const body = `
 <header>
   <h1>${esc(data.request ?? data.run ?? 'Report')}</h1>
-  <p class="lede">${esc(data.mode ?? 'audit')}${run.autonomous ? ' · autonomous' : ''} · ${plural(screens.length, 'screen')}</p>
+  <p class="lede">${esc(data.mode ?? 'audit')}${run.autonomous ? ', autonomous' : ''}, ${plural(screens.length, 'screen')}</p>
 </header>
 ${stepper(run, data, decideLine)}
 <section class="block" aria-label="Summary">${counts}${index}</section>
 ${brokenHtml}
 ${fitsHtml}
+${tasksHtml}
 ${standardsHtml}
 ${changesHtml}
 ${screens.map((s, i) => section(s, i === 0 && !brokenHtml && !changesHtml && !fitsHtml)).join('')}
 ${table}
-<footer>Generated by Loupe · ${new Date().toISOString().slice(0, 16).replace('T', ' ')} UTC</footer>`
+<footer>Generated by Loupe, ${new Date().toISOString().slice(0, 16).replace('T', ' ')} UTC</footer>`
   const fbData = readJson(join(dir, 'feedback.json')) ?? {}
   const fbCfg = {
     run: data.run ?? '',

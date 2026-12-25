@@ -1,0 +1,114 @@
+{
+  "fixture": "tells.html",
+  "screen": "tells",
+  "toolsOnly": true,
+  "about": "Each machine-made habit once; #quiet does the same jobs plainly and must never be reported.",
+  "defects": [],
+  "toolChecks": [
+    {
+      "command": "tells",
+      "viewport": "1440x900",
+      "expect": "findings",
+      "match": "\"caps\".*\"T5\".*\"#caps\".*\"count\":1}"
+    },
+    {
+      "command": "tells",
+      "viewport": "1440x900",
+      "expect": "findings",
+      "match": "\"mono\".*\"T12\".*\"#mono\".*\"count\":1}"
+    },
+    {
+      "command": "tells",
+      "viewport": "1440x900",
+      "expect": "findings",
+      "match": "\"primaries\".*\"T3\".*\"#second\".*\"count\":1}"
+    },
+    {
+      "command": "tells",
+      "viewport": "1440x900",
+      "expect": "findings",
+      "match": "\"eyebrow\".*\"X8\".*\"#eyebrow\".*\"count\":1}"
+    },
+    {
+      "command": "tells",
+      "viewport": "1440x900",
+      "expect": "findings",
+      "match": "\"numbering\".*\"X8\".*\"#num\".*\"count\":1}"
+    },
+    {
+      "command": "tells",
+      "viewport": "1440x900",
+      "expect": "findings",
+      "match": "\"separator\".*\"X8\".*\"#sep\".*\"count\":1}"
+    },
+    {
+      "command": "tells",
+      "viewport": "1440x900",
+      "expect": "findings",
+      "match": "\"accent-border\".*\"X8\".*\"#stripe\".*\"count\":1}"
+    },
+    {
+      "command": "tells",
+      "viewport": "1440x900",
+      "expect": "findings",
+      "match": "\"gradient\".*\"X8\".*\"#grad\".*\"count\":1}"
+    },
+    {
+      "command": "tells",
+      "viewport": "1440x900",
+      "expect": "findings",
+      "match": "\"glow\".*\"X8\".*\"#glow\".*\"count\":1}"
+    },
+    {
+      "command": "tells",
+      "viewport": "1440x900",
+      "expect": "findings",
+      "match": "\"pulse\".*\"X8\".*\"#pulse\".*\"count\":1}"
+    },
+    {
+      "command": "tells",
+      "viewport": "1440x900",
+      "expect": "findings",
+      "match": "\"sparkles\".*\"X8\".*\"#spark\".*\"count\":1}"
+    },
+    {
+      "command": "tells",
+      "viewport": "1440x900",
+      "expect": "findings",
+      "match": "\"nested-border\".*\"X5\".*\"#inner\".*\"count\":1}"
+    },
+    {
+      "command": "tells",
+      "viewport": "1440x900",
+      "expect": "findings",
+      "match": "\"hint\".*\"X7\".*\"#hint\".*\"count\":1}"
+    },
+    {
+      "command": "tells",
+      "viewport": "1440x900",
+      "expect": "findings",
+      "match": "#quiet|#card|#spinner|#vat|nested-modal",
+      "negate": true
+    },
+    {
+      "command": "sequence",
+      "steps": [
+        [
+          "nav",
+          "{base}/tells.html"
+        ],
+        [
+          "eval",
+          "document.body.insertAdjacentHTML('beforeend','<dialog open id=d1>One<dialog open id=d2>Two</dialog></dialog>'); 1"
+        ],
+        [
+          "tells",
+          "--viewport",
+          "1440x900"
+        ]
+      ],
+      "expect": "stdout",
+      "match": "nested-modal"
+    }
+  ]
+}

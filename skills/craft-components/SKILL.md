@@ -22,7 +22,11 @@ The project's own system (`.loupe/system.json`) wins over every number here. Ope
 | --- | --- | --- | --- |
 | **Every state designed** | default, hover, focus, pressed, disabled, plus loading or selected where it applies; `LOOKS THE SAME` in the sweep output | C7, A7 | https://www.nngroup.com/articles/button-states-communicate-interaction/ |
 | **Follows its pattern** | keys, roles and behaviour in `standards.json` | I11 | https://www.w3.org/WAI/ARIA/apg/patterns/ |
-| **Clear ranking** | one main button per view; secondary and quiet ones look it | T3 | https://www.carbondesignsystem.com/building-blocks/core/components/button/guidelines |
+| **Clear ranking** | one filled button per view (a dialog is its own view); secondary and quiet ones look it | T3 | https://www.carbondesignsystem.com/building-blocks/core/components/button/guidelines |
+| **Selected stays put** | a selected tab, row or segment changes colour or a line, never font weight, border width or size | I12 | https://web.dev/articles/cls |
+| **State you can return to** | tabs, filters, sort and page are in the URL: reload and Back keep them | I16 | craft |
+| **One layer** | a dialog never opens a dialog: a step, a panel or an inline change | X12 | craft |
+| **The whole row** | a row that opens something is one real link stretched over it, with a sign of it before hover | I27 | craft |
 | **One family** | same height, radius, padding and focus ring across buttons, inputs and selects on a row | S2, L8 | https://component.gallery/components/ |
 | **Label says what happens** | a verb, sentence case; not "OK", "Submit" or "Click here" | I14 | https://design-system.service.gov.uk/components/button/ |
 | **Responds at once** | feedback within 0.1 s; a working state past 1 s; progress past 10 s | I5 | https://www.nngroup.com/articles/response-times-3-important-limits/ |

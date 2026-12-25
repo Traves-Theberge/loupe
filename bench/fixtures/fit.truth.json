@@ -273,7 +273,7 @@
         }
       },
       "expect": "line",
-      "match": "^390 · 2 issues · 1280x640 · 1 issue · 1440 · clean$"
+      "match": "^390: 2 issues, 1280x640: 1 issue, 1440: clean$"
     },
     {
       "command": "fits",

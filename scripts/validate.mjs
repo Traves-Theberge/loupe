@@ -22,6 +22,10 @@
 // (R6–R10, I6–I10, L9–L13) without one is a warning — those hold at one size.
 // `alsoAt` lists the other sizes the same finding shows at, so `mark` draws it there
 // too; `screens[].judged` is a sentence per size.
+// `confidence` is measured, observed or judgement; a high that rests on judgement
+// alone, and a `measured` with no number behind it, are warnings. `impact` (who it
+// hurts, doing what) and `accept` (how to tell it is fixed) are sentences; coverage.mjs
+// asks for all three.
 // Exit 1 on errors; warnings don't fail.
 import { existsSync, readFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
@@ -96,6 +100,10 @@ for (const [i, f] of (data.findings ?? []).entries()) {
   else if (Object.hasOwn(AXES, f.axis) && rub[0] !== AXES[f.axis]) warnings.push(`${at}: axis "${f.axis}" cites ${rub} — ${f.axis} checks start with ${AXES[f.axis]}`)
   const src = f.evidence?.source
   if (src != null && src !== '' && !(typeof src === 'string' && /^https?:\/\/\S+$/.test(src))) warnings.push(`${at}: evidence.source should be a URL from docs/references.md (or null) — put files and numbers in evidence.measured`)
+  for (const k of ['impact', 'accept']) if (f[k] != null && typeof f[k] !== 'string') errors.push(`${at}: ${k} must be a sentence`)
+  if (f.confidence != null && !['measured', 'observed', 'judgement'].includes(f.confidence)) errors.push(`${at}: confidence must be measured, observed or judgement`)
+  if (f.confidence === 'judgement' && f.severity === 'high') warnings.push(`${at}: high on judgement alone — measure or reproduce it, lower it, or set needsDecision`)
+  if (f.confidence === 'measured' && !/\d/.test(JSON.stringify(f.evidence?.measured ?? ''))) warnings.push(`${at}: confidence "measured" needs the number in evidence.measured`)
   for (const k of ['needsDecision', 'regression']) if (k in f && typeof f[k] !== 'boolean') errors.push(`${at}: ${k} must be true or false`)
   if (f.selector != null && typeof f.selector !== 'string') errors.push(`${at}: selector must be a string`)
   if (typeof f.selector === 'string' && /:contains\(/.test(f.selector)) errors.push(`${at}: selector uses :contains — use text=<exact text> instead`)

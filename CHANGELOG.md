@@ -2,6 +2,24 @@
 
 From `git log --oneline`, newest first.
 
+## Unreleased
+
+Loupe reviews like a **UX designer and a QA engineer**, not only a visual designer.
+
+- **It walks your users' tasks.** Each run names one to three tasks; Critique goes through them step by step with the four questions of a cognitive walkthrough and writes `walkthrough.json`. The report shows where people get stuck.
+- **Every finding argues its case:** who it hurts (`impact`), how to tell it is fixed (`accept`) and how sure Loupe is (`confidence`). A high can't rest on opinion. Findings are challenged before you see them, because studies of AI reviewers found about a quarter of their issues weren't real.
+- **`docs/expert.md`** says how the expert works: the skills, the review, severity, and what Loupe can't know without real users.
+- **It spots machine-made UI, and doesn't add to it.** `craft-simplicity` and `tells.mjs` cover needless text, sublabels, eyebrow labels, capitals, separators, stripes, gradients, glows, nested borders, badges, low-value numbers and dialogs on dialogs. Loupe's own fixes are held to the same rules.
+- **Five more craft skills:** usability, navigation, data (tables and charts), QA, and build (from a finding to a fix in the right layer).
+- **`craft-redesign`** is how Loupe designs a screen: the job, what to keep, what to drop, one anchor, structure, sizes, states, and the look last. Directions must differ in structure.
+- **The older craft skills follow the same rules** (colour no longer allows a glow), references are borrowed for how they work, and `system.json` records the product's `terms`, page `container` and deliberate style.
+- **Loupe's own report** drops the "·" separators, the capitals and monospace prose; state captions are no longer cut off; pressing a component copies its path alone.
+- **`stress.mjs`** tries real content: text as long as a translation, one long word, the reader's own spacing, 200% zoom, and right to left.
+- **Twenty-eight new rubric checks** (I15–I27, A16–A22, X7–X12, T12, L16), sources for each, and where WCAG 2.2, WCAG 3 and EN 301 549 stand.
+- **`coverage.mjs` also asks for** the tasks, the walk, the argument and the stress test.
+- Fixed: reduced motion (2.3.3) is AAA, not AA; three craft skills cited pages missing from `references.md`.
+- `bench/tools.mjs --part 1/3` splits a long fixture over several browsers.
+
 ## 0.16.0 — 2026-12-25
 
 Loupe reviewed **its own side panel**. The panel was redesigned from the findings, and the gaps the review hit in Loupe's tools were fixed.

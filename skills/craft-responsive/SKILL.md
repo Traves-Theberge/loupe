@@ -20,6 +20,7 @@ The project's own system (`.loupe/system.json`) wins over every number here. Ope
 | **Fits** | `fit-<screen-id>-<w>.json`: nothing past an edge, page not widened, dialogs and bars fit | R6–R10 | https://www.w3.org/WAI/WCAG22/Understanding/reflow.html |
 | **Adapts** | the layout changes shape, not just width | L9–L13 | https://web.dev/learn/design/macro-layouts |
 | **Order** — the main thing first | what fills the first phone screen? | R2, L14 | craft |
+| **Nothing vanishes** | what a phone hides is still one press away, and the menu says so | R1, X3 | https://www.nngroup.com/articles/progressive-disclosure/ |
 | **Reach and touch** | targets 44×44 for main actions, 24×24 for all; space between neighbours | R5, A5 | https://www.w3.org/WAI/WCAG22/Understanding/target-size-enhanced.html |
 | **Navigation** | the current place and the way back are visible without opening a menu | R3 | craft |
 | **Component-level** | cards and toolbars respond to their container, not only the window | L11 | https://developer.mozilla.org/en-US/docs/Web/CSS/CSS_containment/Container_queries |
@@ -35,4 +36,5 @@ The project's own system (`.loupe/system.json`) wins over every number here. Ope
 
 - Let content set breakpoints: change the layout where it starts to look wrong.
 - Start from the narrow layout and add columns as room allows.
+- Cut words and boxes before shrinking type or padding.
 - Re-capture at every size named in the finding, `viewport` and `alsoAt` both.
