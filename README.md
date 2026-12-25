@@ -5,7 +5,7 @@
 </p>
 
 <p>
-  <img src="https://img.shields.io/badge/version-0.14.1-111215?style=flat-square&labelColor=0a0b0d" alt="Version 0.14.1">
+  <img src="https://img.shields.io/badge/version-0.15.0-111215?style=flat-square&labelColor=0a0b0d" alt="Version 0.15.0">
   <img src="https://img.shields.io/badge/node-22%2B-111215?style=flat-square&labelColor=0a0b0d" alt="Node 22+">
   <img src="https://img.shields.io/badge/dependencies-0-059669?style=flat-square&labelColor=0a0b0d" alt="Zero Dependencies">
   <img src="https://img.shields.io/badge/Antigravity_%2B_Claude_Code-native-111215?style=flat-square&labelColor=0a0b0d" alt="Google Antigravity and Claude Code">
@@ -69,22 +69,23 @@ orca plugin install Traves-Theberge/loupe    # or, from a clone: orca plugin dev
 
 Orca lists the access it asks for and prints the command that approves it. **Loupe** then sits in the right sidebar:
 
-- **Follows your work:** shows the focused workspace's newest run and updates as Claude captures, critiques and fixes.
+- **Follows your project:** switch workspace in Orca and it switches too, also to one with no review yet. The back arrow lists every run and project.
+- **Follows your work:** shows the newest run and updates as Claude captures, critiques and fixes.
 - **Answers the right session:** **Send feedback** goes to the Claude chat or idle terminal that ran Loupe, and asks when it can't tell which. It never types into a terminal that is busy or waiting on a question.
-- **Quick to answer:** `J` / `K` move between findings, `Y` / `N` approve or deny, `A` draws a note on the screenshot, `C` compares with the fixed version. The title opens past runs, workspaces and references.
+- **Quick to answer:** `J` / `K` move between findings, `Y` / `N` approve or deny, `A` draws a note on the screenshot, `C` compares with the fixed version. The back arrow opens past runs, projects and references.
 - **Same panel as Antigravity:** one page (`assets/mcp-app.html`), same `feedback.json`.
 
 ---
 
 ## The 5-Step Workflow
 
-Loupe surfaces **5 numbered slash commands** in exact lifecycle order in both Antigravity and Claude Code. All other 22 specialized, utility, pipeline, and maintainer skills are hidden from `/` (`user-invocable: false` + `disable-slash-command: true`) and invoked automatically from plain English.
+Loupe surfaces **5 numbered slash commands** in exact lifecycle order in both Antigravity and Claude Code. All other 36 specialized, utility, pipeline, and maintainer skills are hidden from `/` (`user-invocable: false` + `disable-slash-command: true`) and invoked automatically from plain English.
 
 | Step | Command | What it does | Edits code? |
 | --- | --- | --- | --- |
 | **1** | `/loupe:1-setup` | Builds `.loupe/brief.json`, `.claude/loupe.json`, and `.loupe/system.json` (tokens, components, docs) | No |
 | **2** | `/loupe:2-research` | Detects your UI library (18 supported), pulls official docs, captures fresh award-winning references across all screen sizes (`390 · 768 · 1440` or `420` sidebar), writes borrow/avoid + plan | No |
-| **3** | `/loupe:3-inspect` | Captures live screenshots, scroll positions, component states, health, WCAG 2.2 AA a11y, and per-size fit/control sweeps; marks every defect (`F1`..`Fn`) | No |
+| **3** | `/loupe:3-inspect` | Captures live screenshots, scroll positions, every state of every control at desktop and mobile, health, WCAG 2.2 AA a11y, and per-size fit/control sweeps; marks every defect (`F1`..`Fn`) | No |
 | **4** | `/loupe:4-improve` | Reads your verdicts, `U1`..`Un` marks, and notes; applies approved fixes mirroring house patterns; re-captures and loops (1–5 cycles) until clean | Approved only |
 | **5** | `/loupe:5-verify` | Re-captures after changes and diffs against the last run: fixed, still open, and regressions | No |
 
@@ -115,28 +116,28 @@ Every finding cites a numbered check from [`docs/rubric.md`](docs/rubric.md), yo
 
 | Axis | Prefix | Examples |
 | --- | --- | --- |
-| **Layout** | `L` | Shared grid (`L1`), spacing rhythm (`L2`), responsive adaptation (`L9`–`L13`) |
-| **Typography** | `T` | Visual hierarchy (`T1`), casing (`T5`), unrevealed truncation (`T7`) |
-| **Colour & Polish** | `C` | Semantic restraint (`C2`), single loud CTA (`C3`), interactive states (`C7`) |
+| **Layout** | `L` | Shared grid (`L1`), spacing rhythm (`L2`), responsive adaptation (`L9`–`L13`), what matters first (`L14`) |
+| **Typography** | `T` | Visual hierarchy (`T1`), casing (`T5`), unrevealed truncation (`T7`), survives zoom (`T9`) |
+| **Colour & Polish** | `C` | Semantic restraint (`C2`), single loud CTA (`C3`), interactive states (`C7`), proportion (`C8`), light and dark (`C9`) |
 | **Responsiveness** | `R` | Overflow/clipping (`R6`), widened viewport (`R7`), dialogs (`R8`), tooltips (`R9`), covered bars (`R10`) |
-| **Intent & Controls** | `I` | Menus open & fit (`I6`), keyboard nav (`I7`), safe controls work (`I8`), inputs (`I9`), icon tooltips (`I10`) |
+| **Intent & Controls** | `I` | Menus open & fit (`I6`), keyboard nav (`I7`), safe controls work (`I8`), inputs (`I9`), icon tooltips (`I10`), component standards (`I11`), motion, forms and words (`I12`–`I14`) |
 | **Complexity** | `X` | Duplicate controls (`X1`), progressive disclosure (`X3`) |
 | **Dead & Health** | `D` | Dead controls (`D1`), broken links (`D2`), console errors (`D6`), unguarded destructive actions (`D7`), failed requests/sockets (`D8`) |
 | **System & Refs** | `S` | Off-scale values (`S1`), shared components (`S2`), reference traits (`S4`), house pattern reuse (`S6`) |
-| **Accessibility** | `A` | WCAG 2.2 AA: contrast (`A1`), names (`A3`), target size (`A5`), focus order & visibility (`A6`–`A7`) |
+| **Accessibility** | `A` | WCAG 2.2 AA: contrast (`A1`), names (`A3`), target size (`A5`), focus order & visibility (`A6`–`A7`), status messages (`A14`) |
 
 ---
 
 ## Tool Matrix
 
-All 17 scripts under `scripts/` are standalone ESM Node 22+ tools with zero npm dependencies (`--help` prints usage). For full agent instructions and stage contracts, see [`AGENTS.md`](AGENTS.md), [`rules/AGENTS.md`](rules/AGENTS.md), [`CLAUDE.md`](CLAUDE.md), [`GEMINI.md`](GEMINI.md), and [`docs/pipeline.md`](docs/pipeline.md).
+All 18 scripts under `scripts/` are standalone ESM Node 22+ tools with zero npm dependencies (`--help` prints usage). For full agent instructions and stage contracts, see [`AGENTS.md`](AGENTS.md), [`rules/AGENTS.md`](rules/AGENTS.md), [`CLAUDE.md`](CLAUDE.md), [`GEMINI.md`](GEMINI.md), and [`docs/pipeline.md`](docs/pipeline.md).
 
 | Stage | Script | Purpose |
 | --- | --- | --- |
 | **Discover** | `discover.mjs` · `patterns.mjs` · `owners.mjs` | Maps framework/routes/tokens/components, extracts house conventions, resolves `CODEOWNERS` + git owners |
 | **Research** | `research.mjs` | `--detect-stack` (18 UI libraries + official docs); batch-captures references across all target viewports with per-viewport `styles-<vp>.json` |
 | **Review** | `cdp.mjs` · `scroll.mjs` · `components.mjs` · `health.mjs` · `fit.mjs` · `controls.mjs` | Chrome DevTools driver, scroll captures, DOM→component mapping & state forcing, network/console health watch, per-size fit/tooltip/control sweeps |
-| **Critique** | `validate.mjs` · `cdp.mjs mark` | Schema & rubric validation; draws numbered finding overlays + `.json` sidecars |
+| **Critique** | `components.mjs standards` · `coverage.mjs` · `validate.mjs` · `cdp.mjs mark` | Published standard per control; fails while a size, state or mobile mark is missing; schema & rubric validation; draws numbered finding overlays + `.json` sidecars |
 | **UI & Feedback** | `report.mjs` · `gallery.mjs` · `mcp-server.mjs` · `feedback.mjs` | Builds `report.html`, serves live gallery / Antigravity sidecar & MCP App (`ui://loupe/app.html`), reads/waits/acknowledges `feedback.json` |
 | **Assets & Clean** | `render-assets.mjs` · `clean.mjs` | Renders monochrome `@2x` PNGs from `assets/*.svg`; closes Loupe browsers & prunes old runs |
 
@@ -165,13 +166,13 @@ rules/AGENTS.md           Antigravity always-on runtime rules & tool matrix
 AGENTS.md                 Universal agent guide (plus CLAUDE.md & GEMINI.md)
 sidecars/gallery/         Antigravity fallback sidecar extension
 skills/                   Public (5): 1-setup · 2-research · 3-inspect · 4-improve · 5-verify
-                          Hidden (22): look · audit · polish · redesign · research · setup · verify ·
+                          Hidden (36): look · audit · polish · redesign · research · setup · verify ·
                           fix · a11y · gallery · explain · add-reference · learn-system · handoff ·
                           clean · bench · improve · stage-* · ground-*
 agents/worker.md          Autonomous worker prompt (Review, Critique, Fix)
-scripts/                  17 zero-dependency Node 22+ ESM tools + lib/ (cdp-connect · app-data · orca)
+scripts/                  18 zero-dependency Node 22+ ESM tools + lib/ (cdp-connect · app-data · orca)
 docs/                     pipeline.md · rubric.md · references.md · frameworks.md · summary-format.md
-bench/                    Fixtures, tools.mjs, feedback.mjs (21 checks), panel.mjs (Orca + MCP panel), adherence.mjs
+bench/                    Fixtures, tools.mjs, feedback.mjs (21 checks), coverage.mjs (nothing skipped), panel.mjs (Orca + MCP panel), adherence.mjs
 templates/loupe.json      Project profile template
 assets/                   logo.png · banner.png · mcp-app.html · pipeline.{svg,png} · example.{svg,png} · examples/
 ```
@@ -180,6 +181,7 @@ assets/                   logo.png · banner.png · mcp-app.html · pipeline.{sv
 
 ```bash
 node --check scripts/*.mjs            # verify all CLI scripts
+node bench/coverage.mjs                # a run that skipped a size, component, standard or phone mark fails
 node bench/feedback.mjs               # 21/21 end-to-end Chromium feedback checks
 node bench/panel.mjs                  # the side panel end to end, as Orca and as an MCP App host
 orca plugin test .                    # the Orca worker against Orca's stand-in host

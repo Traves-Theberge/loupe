@@ -9,7 +9,7 @@ disable-slash-command: true
 
 Contract: `${CLAUDE_PLUGIN_ROOT}/docs/pipeline.md` §2. Inputs: `scope.md`, `run.json` → `viewports`, `.loupe/system.json`, the profile's `safety`. Every file below is per `<screen-id>` (screen plus state, e.g. `editor-create-empty`).
 
-`cdp` = `node "${CLAUDE_PLUGIN_ROOT}/scripts/cdp.mjs"` · `components` = `node "${CLAUDE_PLUGIN_ROOT}/scripts/components.mjs"` · `health` = `node "${CLAUDE_PLUGIN_ROOT}/scripts/health.mjs"` · `scroll` = `node "${CLAUDE_PLUGIN_ROOT}/scripts/scroll.mjs"` · `fit` = `node "${CLAUDE_PLUGIN_ROOT}/scripts/fit.mjs"` · `controls` = `node "${CLAUDE_PLUGIN_ROOT}/scripts/controls.mjs"`. Run from the project root; the profile supplies the port and page.
+`cdp` = `node "${CLAUDE_PLUGIN_ROOT}/scripts/cdp.mjs"` · `components` = `node "${CLAUDE_PLUGIN_ROOT}/scripts/components.mjs"` · `health` = `node "${CLAUDE_PLUGIN_ROOT}/scripts/health.mjs"` · `scroll` = `node "${CLAUDE_PLUGIN_ROOT}/scripts/scroll.mjs"` · `fit` = `node "${CLAUDE_PLUGIN_ROOT}/scripts/fit.mjs"` · `controls` = `node "${CLAUDE_PLUGIN_ROOT}/scripts/controls.mjs"` · `coverage` = `node "${CLAUDE_PLUGIN_ROOT}/scripts/coverage.mjs"`. Run from the project root; the profile supplies the port and page.
 
 **Start.** Set `run.json` → `stage: "review"`, this step `running`. Unless you are the worker, show the progress line (`summary-format.md` §0) — `Loupe · 2/5 Review — capturing 4 screens` — and, if the gallery is running and it hasn't been said, where to watch.
 
@@ -25,9 +25,9 @@ Contract: `${CLAUDE_PLUGIN_ROOT}/docs/pipeline.md` §2. Inputs: `scope.md`, `run
    `scroll --viewport 1440x900 list --json <run>/scroll-<screen-id>-1440.json`
    If any area hides content: `scroll --viewport 1440x900 capture <run>/shots/<screen-id>-scroll-1440` — every area, top to bottom, positions restored afterwards; it writes `<prefix>-<area>-NN.png` (`…-scroll-1440-page-01.png`, `…-scroll-1440-<panel>-02.png`). Repeat with `390x844` and `…-scroll-390`. Read every scroll shot.
 5. **Map** — `cdp inventory <run>/inventory-<screen-id>.json` (controls, forms, dialogs, tabs, and `suspicious`: dead links, unnamed and duplicated controls) and `components map <run>/components-<screen-id>.json --repo .` (which component each element is, its file, its props).
-6. **Component states** — for each interactive component type in the map (button, link, input, select, switch, tab, menu item, row action…), one representative instance:
-   `components states "<selector>" <run>/states/<screen-id>-<component>`
-   It writes `<run>/states/<screen-id>-<component>.json` itself. It forces default, hover, focus, focus-visible and active without clicking, saves a cropped shot per state, and lists the style changes; `noVisibleChange` names states that look identical to default. Then the **prop-driven states** — disabled, loading, error, empty, selected, long content:
+6. **Component states — every interactive component, desktop and mobile.** With the screen in its state:
+   `components sweep <run> <screen-id>`
+   One command finds each kind of control on the screen (buttons in every look, links, inputs, selects, switches, tabs, menu buttons, row actions…), forces default, hover, focus, focus-visible and active without pressing anything, and writes `states/*`, `sweep-<screen-id>-<w>.json`, `components.json` and one contact sheet per size. **Read both sheets** (`states/<screen-id>-sheet-1440.png` and `-390.png`): one row per component, in the printed order. `LOOKS THE SAME` names states nobody can see. Run it again in each open dialog, menu or tab in `scope.md` — those are screen-ids of their own. A custom widget it missed: `components states "<selector>" <run>/states/<screen-id>-<component>`. Then the **prop-driven states** it lists as not on screen — disabled, loading, error, empty, selected, long content:
    - if the project has Storybook (`discover.json`), find the component's stories and capture each state's story: `cdp nav "<storybook>/iframe.html?id=<story-id>"`, then `cdp shot <run>/states/<screen-id>-<component>-<state>.png --clip "#storybook-root > *"`;
    - otherwise trigger them only safely: an empty list through a filter, an error by invalid input in an unsaved create form, long content by typing into an unsaved field — then cancel. Never change saved data;
    - what you could not reach goes in `notSeen`.
@@ -48,4 +48,4 @@ Delete any capture that shows a secret (QR codes, keys, tokens) and say so in `n
 
 ## Done
 
-Every scope line is ticked or explained in `notes.md`; each screen-id has both widths, `scroll-*` per width (plus scroll shots wherever content was hidden), `inventory-*`, `components-*`, `styles-*`, `health-*`, and `fit-*`, `tooltips-*` and `controls-*` at every size; each interactive component type has `states/*.json`; every PNG has been read. Set this step `done` with a note like `4 screens · 5 sizes · 18 scroll shots · 9 component states · 2 health failures`.
+`coverage <run> --stage review` exits 0. It lists every missing file with the command that makes it: run those, then check again. What truly can't be done is recorded, never dropped in silence: `coverage skip <run> <item> "<reason>"`. Besides that: every scope line is ticked or explained in `notes.md`, and every PNG has been read — **the 390 shots and sheets as carefully as the 1440 ones**. Set this step `done` with a note like `4 screens · 5 sizes · 18 scroll shots · 14 components in every state · 2 health failures`.

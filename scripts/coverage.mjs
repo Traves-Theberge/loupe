@@ -1,0 +1,137 @@
+#!/usr/bin/env node
+// Loupe — did the run look at everything it said it would?
+//
+//   node scripts/coverage.mjs <run> [--stage review|critique] [--json out.json]
+//       Checks the files a stage must leave behind, for every screen in scope.md
+//       at every size in run.json, and names each one missing with the command
+//       that makes it. Exit 1 while anything is missing — a stage isn't done
+//       until this exits 0. The default stage is run.json's own.
+//         review    shots and scroll lists at desktop and mobile; fit, tooltips and
+//                   controls at every size; every interactive component in every
+//                   state at desktop and mobile (components sweep); inventory,
+//                   components, styles, health; a11y on primary screens
+//         critique  review's list, plus: the standard behind each component kind read
+//                   and judged (standards.json), a verdict for each size
+//                   (screens[].judged), and a marked image wherever findings are —
+//                   at desktop and mobile both
+//   node scripts/coverage.mjs skip <run> <item> "<reason>"
+//       Record why something can't be done (item: as printed, `*` allowed at the
+//       end). Skips are printed every time and belong in the report.
+//   Reads files only; no browser. Exit 2 on usage.
+import { existsSync, readFileSync, writeFileSync } from 'node:fs'
+import { join, resolve } from 'node:path'
+import { fileURLToPath } from 'node:url'
+import { DEFAULT_SIZES, args, captureSizes, helpOrUsage, jsonOut, loadProfile, profileSizes, requireNode22, sizeKey, usageError, writeJson } from './lib/cdp-connect.mjs'
+import { foundAt } from './lib/findings.mjs'
+
+const usage = 'usage: coverage.mjs <run> [--stage review|critique] [--json out.json] | skip <run> <item> "<reason>"'
+const readJson = (f, d = null) => { try { return JSON.parse(readFileSync(f, 'utf8')) } catch { return d } }
+
+// scope.md's checklist: `- [ ] <screen-id> · <name> · <route> · <how to reach> · primary`
+export function scopeOf(runDir) {
+  let text = ''
+  try { text = readFileSync(join(runDir, 'scope.md'), 'utf8') } catch { return [] }
+  return [...text.matchAll(/^\s*[-*]\s*\[([ xX])\]\s*`?([a-z0-9][\w-]*)`?\s*(.*)$/gm)].map((m) => ({ id: m[2], ticked: m[1] !== ' ', primary: /·\s*primary\b/.test(m[3]) }))
+}
+
+export function coverage(runDir, { stage, profile = {} } = {}) {
+  const run = readJson(join(runDir, 'run.json'), {})
+  const want = String(stage || run.stage || 'review').replace(/^(loupe:)?stage-/, '')
+  const judged = !['onboard', 'discover', 'review'].includes(want)
+  const [desktop, mobile] = captureSizes(profile, run)
+  const capture = [...new Set([desktop, mobile])]
+  const sizes = profileSizes(profile, run) ?? DEFAULT_SIZES
+  const w = (size) => size.split('x')[0]
+  const screens = scopeOf(runDir)
+  const items = []
+  const add = (item, ok, how) => items.push({ item, ok: !!ok, how })
+  const has = (f) => existsSync(join(runDir, f))
+  if (!screens.length) add('scope', false, 'write scope.md: one "- [ ] <screen-id> · <name> · <route> · <how to reach>" line per screen (stage-discover)')
+  // A quick single-defect fix doesn't need every component; everything else does.
+  const parts = run.mode !== 'fix'
+  for (const s of screens) {
+    for (const size of capture) {
+      add(`${s.id}:shot:${w(size)}`, has(`shots/${s.id}-${w(size)}.png`), `cdp shot <run>/shots/${s.id}-${w(size)}.png ${size}`)
+      add(`${s.id}:scroll:${w(size)}`, has(`scroll-${s.id}-${w(size)}.json`), `scroll --viewport ${size} list --json <run>/scroll-${s.id}-${w(size)}.json`)
+    }
+    for (const size of sizes) {
+      const k = sizeKey(size, sizes)
+      add(`${s.id}:fit:${k}`, ['fit', 'tooltips', 'controls'].every((f) => has(`${f}-${s.id}-${k}.json`)), `fit sweep <run> ${s.id} --sizes ${size}`)
+    }
+    if (parts) for (const size of capture) add(`${s.id}:states:${sizeKey(size, capture)}`, has(`sweep-${s.id}-${sizeKey(size, capture)}.json`), `components sweep <run> ${s.id}`)
+    add(`${s.id}:inventory`, has(`inventory-${s.id}.json`), `cdp inventory <run>/inventory-${s.id}.json`)
+    add(`${s.id}:components`, has(`components-${s.id}.json`), `components map <run>/components-${s.id}.json --repo .`)
+    add(`${s.id}:styles`, has(`styles-${s.id}.json`), `cdp styles <run>/styles-${s.id}.json --tokens .loupe/system.json`)
+    add(`${s.id}:health`, has(`health-${s.id}.json`), `health <run>/health-${s.id}.json --reload --seconds 6`)
+    if (s.primary || run.mode === 'a11y') add(`${s.id}:a11y`, has(`a11y-${s.id}.json`), `cdp a11y <run>/a11y-${s.id}.json`)
+  }
+  if (judged) {
+    const doc = readJson(join(runDir, 'findings.json'))
+    add('findings', doc, 'write findings.json (stage-critique)')
+    const met = parts ? [...new Set(Object.values(readJson(join(runDir, 'components.json'), {})).map((e) => e?.kind).filter(Boolean))] : []
+    const std = readJson(join(runDir, 'standards.json'), {}).kinds ?? []
+    const known = new Set((doc?.findings ?? []).map((f) => f.id))
+    for (const kind of met) {
+      const e = std.find((x) => x.kind === kind)
+      const read = Array.isArray(e?.read) && e.read.some((r) => /^https?:\/\//.test(r?.url ?? '') && String(r?.learned ?? '').trim())
+      const bad = (e?.findings ?? []).filter((id) => !known.has(id))
+      add(`standard:${kind}`, read && String(e.verdict ?? '').trim() && !bad.length,
+        !e ? 'components standards <run>'
+          : !read ? `open ${e.sources?.[0]} and record it in standards.json → ${kind}.read as { url, learned }`
+            : bad.length ? `standards.json → ${kind}.findings names ${bad.join(', ')}, which findings.json doesn't have`
+              : `judge the ${kind} against its rules and write standards.json → ${kind}.verdict`)
+    }
+    for (const s of doc ? screens : []) {
+      const e = (doc.screens ?? []).find((x) => x.id === s.id)
+      add(`${s.id}:listed`, e, `add ${s.id} to findings.json → screens`)
+      for (const size of new Set([...sizes, ...capture])) {
+        const v = e?.judged?.[size]
+        add(`${s.id}:judged:${size}`, typeof v === 'string' && v.trim().length >= 12, `look at ${s.id} at ${size} and write findings.json → screens[${s.id}].judged["${size}"]: one sentence on how well it works there`)
+      }
+      const mine = (doc.findings ?? []).filter((f) => f.screen === s.id)
+      for (const size of new Set([...capture, ...mine.flatMap((f) => [f.viewport, ...(f.alsoAt ?? [])]).filter((v) => /^\d+x\d+$/.test(String(v ?? '')))])) {
+        const here = mine.filter((f) => f.selector && foundAt(f, size))
+        const name = `${s.id}-${sizeKey(size, sizes)}`
+        if (here.length) add(`${s.id}:marked:${size}`, has(`marked/${name}.png`), `cdp mark <run>/findings.json ${s.id} <run>/marked/${name}.png ${size} — draws ${here.map((f) => f.id).join(', ')}`)
+      }
+    }
+  }
+  const skips = (readJson(join(runDir, 'skips.json'), []) ?? []).filter((x) => x?.item && String(x.reason ?? '').trim())
+  const skipOf = (item) => skips.find((x) => (x.item.endsWith('*') ? item.startsWith(x.item.slice(0, -1)) : item === x.item))
+  for (const it of items) if (!it.ok) { const k = skipOf(it.item); if (k) { it.skipped = k.reason; delete it.how } }
+  const missing = items.filter((x) => !x.ok && !x.skipped)
+  return { run: run.run ?? '', stage: want, total: items.length, done: items.filter((x) => x.ok).length, missing, skipped: items.filter((x) => x.skipped).map(({ item, skipped }) => ({ item, reason: skipped })) }
+}
+
+if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  requireNode22()
+  const a = args()
+  helpOrUsage(a, usage)
+  const stage = a.flag('stage', '')
+  const out = jsonOut(a)
+  if (a.argv[0] === 'skip') {
+    const [, runDir, item, reason] = a.argv
+    if (!runDir || !item || !String(reason ?? '').trim()) usageError(usage, 'skip needs <run> <item> "<reason>"')
+    if (item === '*') usageError(usage, 'a skip names what it skips — "*" alone would switch the check off')
+    if (!existsSync(runDir)) usageError(usage, `no run folder at ${runDir}`)
+    const file = join(runDir, 'skips.json')
+    const list = (readJson(file, []) ?? []).filter((x) => x.item !== item)
+    writeFileSync(file, JSON.stringify([...list, { item, reason: reason.trim() }], null, 2) + '\n')
+    console.log(`skipped ${item} — ${reason.trim()}`)
+  } else {
+    const [runDir] = a.argv
+    if (!runDir) usageError(usage)
+    if (!existsSync(runDir)) usageError(usage, `no run folder at ${runDir}`)
+    if (stage && !['review', 'critique'].includes(stage)) usageError(usage, '--stage must be review or critique')
+    const r = coverage(runDir, { stage, profile: loadProfile() })
+    if (out) writeJson(out, r)
+    const dir = runDir.replaceAll('\\', '/').replace(/\/$/, '')
+    // One line per command: the same command often covers several items.
+    const by = new Map()
+    for (const m of r.missing) { const how = m.how.replaceAll('<run>', dir); by.set(how, [...(by.get(how) ?? []), m.item]) }
+    for (const [how, list] of by) console.log(`missing  ${list.join(' ')}\n         → ${how}`)
+    for (const s of r.skipped) console.log(`skipped  ${s.item} — ${s.reason}`)
+    console.log(`${r.missing.length ? 'INCOMPLETE' : 'complete'} — ${r.stage}: ${r.done} of ${r.total} done${r.skipped.length ? `, ${r.skipped.length} skipped with a reason` : ''}${r.missing.length ? `, ${r.missing.length} missing` : ''}`)
+    if (r.missing.length) process.exitCode = 1
+  }
+}

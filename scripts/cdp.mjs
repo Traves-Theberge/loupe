@@ -128,6 +128,7 @@ import {
   loadProfile, loaded, main, neverPattern, profileNever, guardOf, parseSize, readHolders, releaseHolders, rememberLaunched, forgetLaunched, requireNode22, settle,
   target, unmangleMsys, usageError, wait, writeFile, writeJson,
 } from './lib/cdp-connect.mjs'
+import { foundAt } from './lib/findings.mjs'
 
 requireNode22()
 const self = fileURLToPath(import.meta.url)
@@ -280,9 +281,8 @@ async function run() {
       const [file, screen, out] = rest
       const data = JSON.parse(readFileSync(file, 'utf8'))
       const size = own || heldSize(conn)
-      const vw = size ? size.split('x')[0] : null
       const items = (data.findings ?? [])
-        .filter((f) => f.screen === screen && (!vw || !f.viewport || (String(f.viewport).includes('x') ? String(f.viewport) === size : String(f.viewport) === vw)))
+        .filter((f) => f.screen === screen && foundAt(f, size))
         .map((f) => ({ id: f.id, severity: f.severity, title: f.title, selector: f.selector ?? '' }))
       await loaded(conn)
       await fontsReady(conn)
@@ -564,7 +564,8 @@ async function launch(url, { port, headless, width, height, scale }) {
   const taken = await fetch(`http://127.0.0.1:${port}/json/version`).then(() => true, () => false)
   if (taken) throw new LoupeError(`port ${port} already has a browser — use it or pick --port`, 2)
   const userDir = mkdtempSync(join(tmpdir(), 'loupe-'))
-  const child = spawn(bin, [`--remote-debugging-port=${port}`, `--user-data-dir=${userDir}`, `--window-size=${width},${height}`, '--no-first-run', '--no-default-browser-check', ...(headless ? ['--headless=new'] : []), ...(scale ? [`--force-device-scale-factor=${scale}`] : []), url], { detached: true, stdio: 'ignore' })
+  // Compositing on the GPU makes each headless screenshot wait up to a second for a frame; in software it takes ~60 ms.
+  const child = spawn(bin, [`--remote-debugging-port=${port}`, `--user-data-dir=${userDir}`, `--window-size=${width},${height}`, '--no-first-run', '--no-default-browser-check', ...(headless ? ['--headless=new', '--disable-gpu-compositing'] : []), ...(scale ? [`--force-device-scale-factor=${scale}`] : []), url], { detached: true, stdio: 'ignore' })
   child.unref()
   for (let i = 0; i < 50; i++) {
     try {
@@ -1196,7 +1197,7 @@ function focusInfo() {
   const r = el.getBoundingClientRect()
   return {
     path: path(el),
-    name: (el.getAttribute('aria-label') || el.textContent || el.getAttribute('placeholder') || '').replace(/\s+/g, ' ').trim().slice(0, 40),
+    name: ((el.getAttribute('aria-labelledby') || '').split(/\s+/).map((id) => id && document.getElementById(id)?.textContent || '').join(' ').trim() || el.getAttribute('aria-label') || [...(el.labels ?? [])].map((l) => l.textContent).join(' ').trim() || el.textContent || el.getAttribute('placeholder') || '').replace(/\s+/g, ' ').trim().slice(0, 40),
     visible: focused.shows && focused.key !== unfocused.key,
     offscreen: r.bottom < 0 || r.top > innerHeight || r.right < 0 || r.left > innerWidth || !r.width,
   }

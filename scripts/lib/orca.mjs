@@ -2,10 +2,11 @@
 // its right sidebar, and remember which session ran Loupe on a workspace so the
 // panel's "Send feedback" reaches that one. Every function is a no-op outside Orca.
 import { execFile } from 'node:child_process'
-import { existsSync, mkdirSync, renameSync, writeFileSync } from 'node:fs'
+import { existsSync, renameSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { delimiter, dirname, join, resolve } from 'node:path'
-import { readJson } from './app-data.mjs'
+import { readJson, rootKey } from './app-data.mjs'
+import { withLock } from './lock.mjs'
 
 const env = process.env
 const stateFile = () => env.LOUPE_ORCA_STATE || join(tmpdir(), 'loupe', 'orca.json')
@@ -37,31 +38,30 @@ export const orcaCli = (args, timeout = 10000) =>
     })
   })
 
-/** One spelling per folder: Windows paths differ by case and slashes. */
-export const rootKey = (root) => {
-  const p = resolve(root).replaceAll('\\', '/').replace(/\/+$/, '')
-  return process.platform === 'win32' ? p.toLowerCase() : p
-}
+export { rootKey }
 
 const readState = () => {
   const s = readJson(stateFile())
   return { root: typeof s?.root === 'string' ? s.root : null, sessions: s?.sessions && typeof s.sessions === 'object' ? s.sessions : {} }
 }
 export const lastRoot = () => readState().root
+/** Every project Loupe ran in from Orca, newest first. */
+export const knownRoots = () => Object.values(readState().sessions).sort((a, b) => String(b?.at).localeCompare(String(a?.at))).map((x) => x?.root).filter((p) => typeof p === 'string')
 export const sessionFor = (root) => readState().sessions[rootKey(root)] ?? null
 
 /** Record that this agent session works on `root` (the .loupe folder). */
 export function rememberSession(root) {
   if (!inOrca()) return
-  const { sessions } = readState()
-  sessions[rootKey(root)] = { root: resolve(root), chat: env.ORCA_AGENT_SESSION_ID || null, terminal: env.ORCA_TERMINAL_HANDLE || null, at: new Date().toISOString() }
-  const newest = Object.entries(sessions).sort((a, b) => String(b[1]?.at).localeCompare(String(a[1]?.at))).slice(0, 30)
   const file = stateFile()
   try {
-    mkdirSync(dirname(file), { recursive: true })
-    const tmp = `${file}.${process.pid}.tmp`
-    writeFileSync(tmp, JSON.stringify({ root: resolve(root), sessions: Object.fromEntries(newest) }, null, 2))
-    renameSync(tmp, file)
+    withLock(file, () => {
+      const { sessions } = readState()
+      sessions[rootKey(root)] = { root: resolve(root), chat: env.ORCA_AGENT_SESSION_ID || null, terminal: env.ORCA_TERMINAL_HANDLE || null, at: new Date().toISOString() }
+      const newest = Object.entries(sessions).sort((a, b) => String(b[1]?.at).localeCompare(String(a[1]?.at))).slice(0, 30)
+      const tmp = `${file}.${process.pid}.tmp`
+      writeFileSync(tmp, JSON.stringify({ root: resolve(root), sessions: Object.fromEntries(newest) }, null, 2))
+      renameSync(tmp, file)
+    })
   } catch {}
 }
 

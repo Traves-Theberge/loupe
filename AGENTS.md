@@ -8,7 +8,7 @@ For the complete Antigravity runtime rules, tool mappings, sidecar bridge, and r
 
 ## 1. The 5-Step Public Workflow
 
-Both Claude Code and Antigravity expose the same **5 numbered slash commands** in exact workflow order (all other 22 skills carry `user-invocable: false` + `disable-slash-command: true` and are invoked automatically by the agent):
+Both Claude Code and Antigravity expose the same **5 numbered slash commands** in exact workflow order (all other 36 skills carry `user-invocable: false` + `disable-slash-command: true` and are invoked automatically by the agent):
 
 1. `/loupe:1-setup` — Guided project brief, target screens, design-system model, profile (`skills/1-setup/SKILL.md`)
 2. `/loupe:2-research` — Detect project UI library/design system docs, search fresh award-winning apps online, capture all target screen sizes, write borrow/avoid + plan (`skills/2-research/SKILL.md`)
@@ -28,7 +28,8 @@ Every script is standalone ESM Node 22+ with zero npm dependencies (`--help` pri
 | `research.mjs` | Research, System | `node scripts/research.mjs --detect-stack .` / `node scripts/research.mjs <urls...> --viewports 390x844,768x1024,1440x900` | Detects 18 UI libraries + official docs; batch-captures references across all target screen sizes with per-viewport CSS tokens |
 | `cdp.mjs` | All browser stages | `node scripts/cdp.mjs [--port 9222] <launch\|pages\|nav\|reload\|wait\|viewport\|shot\|inventory\|click\|measure\|eval\|styles\|a11y\|mark\|close>` | Core DevTools driver; `mark` draws numbered finding overlays + `.json` sidecars |
 | `scroll.mjs` | Review | `node scripts/scroll.mjs <list\|capture> ...` | Captures full-page and scrollable-panel positions |
-| `components.mjs` | Review, Explain | `node scripts/components.mjs <map\|states\|usage> ...` | Maps DOM → source components, forces hover/focus/active states, extracts props/variants/call sites |
+| `components.mjs` | Review, Critique, Explain | `node scripts/components.mjs sweep <run> <screen-id>` / `standards <run>` / `<map\|states\|usage> ...` | `sweep` captures every kind of control in every state at desktop and mobile with a contact sheet; `standards` writes the published pattern, keys and rules per kind; maps DOM → source, props, call sites |
+| `coverage.mjs` | Review, Critique | `node scripts/coverage.mjs <run> --stage <review\|critique>` | Fails while a screenshot, size, component state, standard or mobile mark is missing, and names the command for each |
 | `health.mjs` | Review, Fix | `node scripts/health.mjs <out.json> --reload --seconds 6` | Records failed network requests, sockets, console errors, and uncaught exceptions (D6/D8) |
 | `fit.mjs` | Review | `node scripts/fit.mjs sweep <run> <screen-id>` / `node scripts/fit.mjs --viewport <WxH>` | Sweeps fit, overflow, truncation, covered bars, tooltips, and controls across all sizes |
 | `controls.mjs` | Review | `node scripts/controls.mjs ...` | Safely exercises menus, tabs, disclosures, and filters (respects click guards) |
@@ -51,9 +52,9 @@ rules/AGENTS.md               # Antigravity always-on plugin runtime rules
 orca-plugin.json              # Orca sidebar plugin manifest (its panel is assets/mcp-app.html, shared with Antigravity)
 orca/worker.mjs               # Orca plugin worker (same handler names as the MCP tools) + worker.test.mjs
 sidecars/gallery/             # Antigravity native auxiliary side-pane extension (sidecar.json + server.mjs)
-skills/                       # 5 public numbered commands (1-setup..5-verify) + 22 hidden internal/utility skills
+skills/                       # 5 public numbered commands (1-setup..5-verify) + 36 hidden internal/utility skills
 agents/worker.md              # Autonomous worker prompt (Review, Critique, Fix)
-scripts/                      # 15 zero-dependency Node 22+ CLI tools + lib/ (cdp-connect, app-data: shared by both panels, orca)
+scripts/                      # 18 zero-dependency Node 22+ CLI tools + lib/ (cdp-connect, app-data: shared by both panels, orca, lock: for files several projects share)
 docs/                         # pipeline.md · rubric.md · references.md · frameworks.md · summary-format.md
 bench/                        # Deterministic fixtures, feedback.mjs (21 checks), panel.mjs (both panel hosts), tools.mjs, adherence.mjs
 ```
@@ -69,5 +70,6 @@ bench/                        # Deterministic fixtures, feedback.mjs (21 checks)
 - **Verify before finishing:**
   - `node --check scripts/*.mjs` and `node --check sidecars/gallery/server.mjs`
   - `node bench/feedback.mjs` (must pass **21/21**)
+  - `node bench/coverage.mjs` after changing `scripts/coverage.mjs`, the stage or `craft-*` skills, the worker or the rubric (all must pass)
   - `node bench/panel.mjs` and `orca plugin test .` after changing the panel, `scripts/lib/app-data.mjs`, `scripts/mcp-server.mjs` or `orca/` (all must pass)
   - `node scripts/fit.mjs --viewport 420x900` against the sidecar UI when changing `scripts/report.mjs` (must report `clean: true`)

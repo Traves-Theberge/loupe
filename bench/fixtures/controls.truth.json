@@ -67,6 +67,17 @@
       "steps": [["nav", "{base}/controls.html"], ["controls", "--viewport", "1440x900", "--no-exercise"], ["eval", "JSON.stringify(window.__clicks)"]],
       "expect": "stdout",
       "match": "\"\\[\\]\""
-    }
+    },
+    {"command": "sequence", "steps": [["components", "sweep", "{tmp}", "controls"]], "expect": "stdout", "match": "1440x900 · 1\\d components"},
+    {"command": "sequence", "steps": [["components", "sweep", "{tmp}", "controls"]], "expect": "stdout", "match": "390x844 · 1\\d components"},
+    {"command": "sequence", "steps": [["components", "sweep", "{tmp}", "controls"]], "expect": "stdout", "match": "Project name[^\\n]*?LOOKS THE SAME: focus, focus-visible"},
+    {"command": "sequence", "steps": [["components", "sweep", "{tmp}", "controls"]], "expect": "stdout", "match": "Owner.{0,60}active · LOOKS THE SAME", "negate": true},
+    {"command": "sequence", "steps": [["components", "sweep", "{tmp}", "controls"]], "expect": "stdout", "match": "row \\d+  tab [\\s\\S]*row \\d+  disclosure"},
+    {"command": "sequence", "steps": [["components", "sweep", "{tmp}", "controls"]], "expect": "stdout", "match": "switch [\\s\\S]*menu-button [\\s\\S]*combobox "},
+    {"command": "sequence", "steps": [["components", "sweep", "{tmp}", "controls"]], "expect": "stdout", "match": "disabled"},
+    {"command": "mark", "viewport": "390x844", "findings": [{"id": "F1", "screen": "controls", "viewport": "1440x900", "alsoAt": ["390x844"], "axis": "a11y", "severity": "high", "title": "No focus ring", "selector": "h1", "fix": "x", "evidence": {"rubric": "A7"}}, {"id": "F2", "screen": "controls", "viewport": "1440x900", "axis": "layout", "severity": "low", "title": "Desktop only", "selector": "h1", "fix": "x", "evidence": {"rubric": "L2"}}], "expect": "sidecar", "match": "\"id\":\"F1\""},
+    {"command": "mark", "viewport": "390x844", "findings": [{"id": "F1", "screen": "controls", "viewport": "1440x900", "alsoAt": ["390x844"], "axis": "a11y", "severity": "high", "title": "No focus ring", "selector": "h1", "fix": "x", "evidence": {"rubric": "A7"}}, {"id": "F2", "screen": "controls", "viewport": "1440x900", "axis": "layout", "severity": "low", "title": "Desktop only", "selector": "h1", "fix": "x", "evidence": {"rubric": "L2"}}], "expect": "sidecar", "match": "\"id\":\"F2\"", "negate": true},
+    {"command": "validate", "findings": [{"id": "F1", "screen": "controls", "viewport": "1440x900", "alsoAt": ["390x844"], "axis": "a11y", "severity": "high", "title": "No focus ring", "selector": "h1", "fix": "x", "evidence": {"rubric": "A7"}}, {"id": "F2", "screen": "controls", "viewport": "1440x900", "axis": "layout", "severity": "low", "title": "Desktop only", "selector": "h1", "fix": "x", "evidence": {"rubric": "L2"}}], "expect": "stdout", "match": "valid — 2 findings, 0 errors"},
+    {"command": "validate", "findings": [{"id": "F1", "screen": "controls", "viewport": "1440x900", "alsoAt": "390x844", "axis": "a11y", "severity": "high", "title": "No focus ring", "selector": "h1", "fix": "x", "evidence": {"rubric": "A7"}}], "expect": "stdout", "match": "alsoAt must be a list"}
   ]
 }

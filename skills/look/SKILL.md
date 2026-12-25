@@ -58,19 +58,23 @@ Each stage has its own skill and exact scripts — always use Loupe's built-in t
 | --- | --- | --- |
 | **0 · Onboard** | `loupe:stage-onboard` | `cdp.mjs` (preview shot), `ground-system`, `ground-references`, `gallery.mjs` |
 | **1 · Discover** | `loupe:stage-discover` | `discover.mjs` → `patterns.mjs conventions` → `owners.mjs` → `cdp.mjs pages/launch` |
-| **2 · Review** | `loupe:stage-review` | `cdp.mjs` (nav/shot/inventory/styles/a11y) · `scroll.mjs` · `components.mjs` · `health.mjs` · `fit.mjs sweep` (fit + tooltips + controls) |
-| **3 · Critique** | `loupe:stage-critique` | `validate.mjs` → `cdp.mjs mark` (writes marked PNGs + `.json` sidecars) |
+| **2 · Review** | `loupe:stage-review` | `cdp.mjs` (nav/shot/inventory/styles/a11y) · `scroll.mjs` · `components.mjs map` and `sweep` (every control, every state, desktop and mobile) · `health.mjs` · `fit.mjs sweep` (fit + tooltips + controls) → `coverage.mjs --stage review` |
+| **3 · Critique** | `loupe:stage-critique` | the `craft-*` skills · `components.mjs standards` (published standard per control) → `validate.mjs` → `cdp.mjs mark` at desktop **and** mobile → `coverage.mjs --stage critique` |
 | **4 · Summary** | `loupe:stage-summary` | `validate.mjs` → `report.mjs` → `gallery.mjs` (routes to Antigravity sidecar or browser) |
 | **5 · Elicit** | `loupe:stage-elicit` | `feedback.mjs read/wait/ack` · `AskUserQuestion` / `ask_question` → `validate.mjs` |
 | **6 · Fix** | `loupe:stage-fix` | `feedback.mjs read/ack` → `patterns.mjs examples` → edit → `cdp.mjs reload/shot` · `health.mjs` → `validate.mjs` → `report.mjs` → `clean.mjs --keep-gallery` |
 | **7 · Handoff** | `loupe:stage-handoff` | `owners.mjs` → `<run>/handoff.md` |
 | **Research** | `loupe:research` | Web search (fresh domain exemplars) → `research.mjs --viewports <WxH>` → inspect shots → `ref.json` + plan |
 
+**Craft skills** — `loupe:craft-typography`, `craft-layout`, `craft-colour`, `craft-accessibility`, `craft-components`, `craft-responsive`, `craft-forms`, `craft-motion`, `craft-content`: thresholds, sources, how to measure and how to fix. Critique and Fix load them; load the matching one yourself for a direct question ("is this type scale any good?").
+
 Natural-language utilities (also callable without slash commands): explain a component or finding (`loupe:explain`), check WCAG 2.2 AA (`loupe:a11y`), fix one named defect (`loupe:fix`), open the gallery (`loupe:gallery`), add one reference (`loupe:add-reference`), learn design tokens (`loupe:learn-system`), write owner handoff (`loupe:handoff`), or tidy up (`loupe:clean`).
 
 ## 5. Delegating
 
 Review, Critique and Fix are heavy. For more than a couple of screens, dispatch the **`loupe:worker` agent** (Claude Code: Agent tool with `loupe:worker`; Antigravity: `invoke_subagent` with `TypeName: "self"`, `Role: "Loupe Worker"`, passing `<plugin_root>/agents/worker.md` and `<plugin_root>`) with: the mode, the run folder (its `scope.md` is the screen list), the user's words, `autonomous`, and decisions so far. It updates `run.json` as it goes and returns the worker's report (`summary-format.md`, last section). Onboard, Discover, Summary, Elicit and Handoff stay with you — they talk to the user. Parallel workers may split `scope.md` if they touch different files; then only you write `run.json`, and no two agents edit the same file.
+
+**Check the work when a worker returns:** `node "${CLAUDE_PLUGIN_ROOT}/scripts/coverage.mjs" <run> --stage critique`. Not `complete` → send it back with the printed list (or finish it yourself); never go to Summary with missing sizes, components or phone marks. What it skipped, and why, goes in the summary.
 
 ## 6. Runs and memory
 

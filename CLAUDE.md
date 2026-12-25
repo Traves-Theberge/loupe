@@ -8,7 +8,7 @@ See [`AGENTS.md`](AGENTS.md) for the full repository layout and cross-provider r
 
 ## 1. The 5-Step Public Slash Commands
 
-Only 5 numbered commands are surfaced in `/loupe:` (all other 22 skills have `user-invocable: false` + `disable-slash-command: true` and are invoked automatically by natural language):
+Only 5 numbered commands are surfaced in `/loupe:` (all other 36 skills have `user-invocable: false` + `disable-slash-command: true` and are invoked automatically by natural language):
 
 | Command | Step |
 | --- | --- |
@@ -32,7 +32,8 @@ Always call Loupe's built-in scripts rather than ad-hoc commands:
 | Research / System | `research.mjs` | `node "${CLAUDE_PLUGIN_ROOT}/scripts/research.mjs" --detect-stack .` · `node "${CLAUDE_PLUGIN_ROOT}/scripts/research.mjs" <urls...> --viewports 390x844,768x1024,1440x900` |
 | Review / Fix | `cdp.mjs` | `node "${CLAUDE_PLUGIN_ROOT}/scripts/cdp.mjs" <launch\|pages\|nav\|reload\|wait\|viewport\|shot\|inventory\|click\|measure\|eval\|styles\|a11y\|mark\|close>` |
 | Review | `scroll.mjs` | `node "${CLAUDE_PLUGIN_ROOT}/scripts/scroll.mjs" <list\|capture> ...` |
-| Review / Explain | `components.mjs` | `node "${CLAUDE_PLUGIN_ROOT}/scripts/components.mjs" <map\|states\|usage> ...` |
+| Review / Critique / Explain | `components.mjs` | `node "${CLAUDE_PLUGIN_ROOT}/scripts/components.mjs" sweep <run> <screen-id>` · `standards <run>` · `<map\|states\|usage> ...` |
+| Review / Critique | `coverage.mjs` | `node "${CLAUDE_PLUGIN_ROOT}/scripts/coverage.mjs" <run> --stage <review\|critique>` (a stage isn't done until it exits 0) |
 | Review / Fix | `health.mjs` | `node "${CLAUDE_PLUGIN_ROOT}/scripts/health.mjs" <run>/health-<id>.json --reload --seconds 6` |
 | Review | `fit.mjs` | `node "${CLAUDE_PLUGIN_ROOT}/scripts/fit.mjs" sweep <run> <screen-id>` |
 | Review | `controls.mjs` | `node "${CLAUDE_PLUGIN_ROOT}/scripts/controls.mjs" ...` |
@@ -46,10 +47,10 @@ Always call Loupe's built-in scripts rather than ad-hoc commands:
 
 ## 3. Claude Code Specifics & Dual-Provider Maintenance
 
-- **Showing visuals in Claude Code:** Terminal chat cannot render images — always start `gallery.mjs .loupe` in the background (`http://127.0.0.1:4477/`), build `report.html`, and list absolute paths for marked PNGs per [`docs/summary-format.md`](docs/summary-format.md).
+- **Showing visuals in Claude Code:** Terminal chat cannot render images — always start `gallery.mjs .loupe` in the background (`http://127.0.0.1:4477/`, or the next port when another project has it: use the address it prints), build `report.html`, and list absolute paths for marked PNGs per [`docs/summary-format.md`](docs/summary-format.md).
 - **In Orca** (`ORCA_CLI_COMMAND` is set) with the Loupe plugin approved, the same `gallery.mjs .loupe` opens the Loupe panel in Orca's right sidebar instead and exits. Point the user there, not at `127.0.0.1:4477`. **Send feedback** in it messages this session.
 - **Feedback loop:** Always run `feedback.mjs read <run>` at the start of Elicit and each Fix cycle, and `feedback.mjs ack <run>` after applying verdicts/marks/note so the gallery UI updates to **"applied by Loupe"**.
 - **Never break Antigravity when editing Loupe:**
   - Keep root `plugin.json`, `rules/AGENTS.md`, and `sidecars/gallery/` in sync with `.claude-plugin/plugin.json`.
   - Any hidden skill must set both `user-invocable: false` and `disable-slash-command: true`.
-  - Verify `node bench/feedback.mjs` passes **21/21** after any gallery/report/feedback change, and `node bench/panel.mjs` after any side-panel change (it covers Orca and Antigravity).
+  - Verify `node bench/feedback.mjs` passes **21/21** after any gallery/report/feedback change, `node bench/coverage.mjs` after any change to the review stages, craft skills, worker or rubric, and `node bench/panel.mjs` after any side-panel change (it covers Orca and Antigravity).

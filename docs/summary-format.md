@@ -19,7 +19,7 @@ F5 · high · R7 · Settings › Keys at 390x844 — the section tabs widen the 
 - **In Claude Code (terminal):**
 
 ```
-Open: http://127.0.0.1:4477/  (live — updates as Loupe works)
+Open: http://127.0.0.1:4477/  (live — updates as Loupe works; use the address `gallery` printed, each project has its own port)
 Report: file:///…/.loupe/runs/<run>/report.html
 ```
 
@@ -276,7 +276,7 @@ run: <run id> · mode: <mode> · screens: <list>
 counts: <n> high · <n> medium · <n> low
 stage: <the last step it finished>   steps: <name status, …>
 findings: <path to findings.json>   report: <path>   marked: <dir>
-evidence: <n> shots · <n> scroll shots · <n> component states · health <clean|n failures>
+evidence: <n> shots · <n> scroll shots · <n> component states · coverage <complete|n skipped: which and why> · health <clean|n failures>
 sizes: <w> · <n issues | clean> · …   (the fit sweep, every checked size)
 top:
   <finding line>

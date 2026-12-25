@@ -27,6 +27,17 @@ node "${CLAUDE_PLUGIN_ROOT}/scripts/research.mjs" --detect-stack .
   - Ground every recommendation in the library's **native primitives, variants, and design tokens** — never propose custom CSS hacks that fight the library or duplicate components it already ships.
   - Record the library's docs & token rules in your plan (and in `.loupe/system.json` if running `ground-system`).
 
+## 1b. Research the components and the standards, not only the look
+
+A redesign fails on its buttons and menus before it fails on its hero. For the screens in the request:
+
+1. List the interactive components: `node "${CLAUDE_PLUGIN_ROOT}/scripts/components.mjs" sweep <run> <screen-id>` when the app runs (else from the code), and look at the sheets it makes.
+2. `node "${CLAUDE_PLUGIN_ROOT}/scripts/components.mjs" standards <run>` (or `standards button tab select …` without a run) gives the published pattern, keys, states and sources for each. Open them, and the project library's page for each component, and note `{ url, learned }`.
+3. Look at how two or three strong design systems solve the ones that matter most (https://component.gallery/components/), and write one line per component: *what it is now → what the standard and the best examples do → what to change*.
+4. Load `loupe:craft-components` and the craft skills the request touches (typography, layout, colour, accessibility, responsive, forms, motion, content) and use their thresholds in the plan.
+
+The plan has a **Components** table and a line for **each target size** — phone first.
+
 ## 2. Discover 2–4 strong, domain-matched exemplars (do NOT regress to defaults)
 
 - If the user gave URLs, capture those.

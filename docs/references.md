@@ -1,6 +1,6 @@
 # Reference documentation — where Loupe's rules come from
 
-Loupe's skills and rubric cite these sources so a process is done the documented way rather than from memory. **Order of authority:** the project's own design system and docs → the platform or framework's official guidance → the standards below → general craft. All links were checked on 2026-12-14.
+Loupe's skills and rubric cite these sources so a process is done the documented way rather than from memory. **Order of authority:** the project's own design system and docs → the platform or framework's official guidance → the standards below → general craft. Links were checked on 2026-12-14; the craft and WCAG rows added since, on 2026-12-25.
 
 **How to use this file.** When a stage hits a judgement it can't settle from the project itself — a contrast edge case, how a dialog should trap focus, whether a pattern is a known usability problem — open the source listed for that check (WebFetch, or read it if already cached) and cite it in the finding's `evidence.source`. Never quote a standard from memory when the exact threshold matters; read it.
 
@@ -26,6 +26,12 @@ Loupe's skills and rubric cite these sources so a process is done the documented
 | Menu button — opens on press, arrows move, Escape closes and returns focus | https://www.w3.org/WAI/ARIA/apg/patterns/menu-button/ | I6, I7, `controls` |
 | Combobox and listbox — the highlight follows the arrows (focus or `aria-activedescendant`) | https://www.w3.org/WAI/ARIA/apg/patterns/combobox/ · https://www.w3.org/WAI/ARIA/apg/patterns/listbox/ | I6, I7, `controls` |
 | Disclosure — `aria-expanded` and the region it controls | https://www.w3.org/WAI/ARIA/apg/patterns/disclosure/ | I8, `controls` |
+| Text spacing (1.4.12) and resize to 200% (1.4.4) | https://www.w3.org/WAI/WCAG22/Understanding/text-spacing.html · https://www.w3.org/WAI/WCAG22/Understanding/resize-text.html | T9 |
+| Status messages (4.1.3) | https://www.w3.org/WAI/WCAG22/Understanding/status-messages.html | A14 |
+| Dragging has an alternative (2.5.7) | https://www.w3.org/WAI/WCAG22/Understanding/dragging-movements.html | A15 |
+| Motion from interactions (2.3.3) | https://www.w3.org/WAI/WCAG22/Understanding/animation-from-interactions.html | A13, I12 |
+| Error identification (3.3.1), labels (3.3.2), input purpose (1.3.5) | https://www.w3.org/WAI/WCAG22/Understanding/error-identification.html · https://www.w3.org/WAI/WCAG22/Understanding/labels-or-instructions.html · https://www.w3.org/WAI/WCAG22/Understanding/identify-input-purpose.html | I13 |
+| Larger targets 44×44 (2.5.5, AAA) | https://www.w3.org/WAI/WCAG22/Understanding/target-size-enhanced.html | R5 |
 | Rule explanations and fixes (axe) | https://dequeuniversity.com/rules/axe/ | Fix — how to repair an A-finding |
 | Practical guides | https://developer.mozilla.org/en-US/docs/Web/Accessibility · https://web.dev/learn/accessibility | Fix |
 | Accessible component recipes | https://inclusive-components.design/ | Fix, redesign directions |
@@ -39,6 +45,28 @@ Loupe's skills and rubric cite these sources so a process is done the documented
 | Laws of UX (Hick, Fitts, Jakob, proximity, Miller…) | https://lawsofux.com/ | L3 proximity, X4, R5 |
 | Forms: one thing per page, error messages | https://design-system.service.gov.uk/patterns/question-pages/ · https://design-system.service.gov.uk/components/error-message/ | I5, forms critique, Fix |
 | E-commerce and form usability research | https://baymard.com/blog | checkout / forms critique |
+
+## Craft — components, type, layout, colour, motion, words
+
+The `craft-*` skills carry the thresholds; these are the pages behind them.
+
+| Topic | Source | Used by |
+| --- | --- | --- |
+| Each kind of component: pattern, keys, rules | `scripts/lib/component-kinds.mjs`, printed by `components standards <kind…>` | I11, C7, `craft-components` |
+| Button states | https://www.nngroup.com/articles/button-states-communicate-interaction/ | C7 |
+| The same component in many design systems | https://component.gallery/components/ | `craft-components`, redesign directions |
+| Visual hierarchy | https://www.nngroup.com/articles/visual-hierarchy-ux-definition/ | T1, L14 |
+| Colour proportion and count | https://www.nngroup.com/articles/color-enhance-design/ | C8 |
+| Light and dark | https://web.dev/articles/color-scheme | C9 |
+| Responsive type and layout | https://web.dev/learn/design/typography · https://web.dev/learn/design/macro-layouts · https://web.dev/learn/design/micro-layouts · https://utopia.fyi/ | T1, L9–L13 |
+| Line length, line spacing, key rules | https://practicaltypography.com/line-length.html · https://practicaltypography.com/line-spacing.html · https://practicaltypography.com/summary-of-key-rules.html | L6, T5, T6 |
+| Wrapping, numerals, container queries | https://developer.mozilla.org/en-US/docs/Web/CSS/text-wrap · https://developer.mozilla.org/en-US/docs/Web/CSS/font-variant-numeric · https://developer.mozilla.org/en-US/docs/Web/CSS/CSS_containment/Container_queries | T8, T10, `craft-responsive` |
+| Placeholders are not labels | https://www.nngroup.com/articles/form-design-placeholders/ | A3, I9 |
+| Forms, field by field | https://web.dev/learn/forms · https://design-system.service.gov.uk/components/text-input/ | I13 |
+| Animation length · response times | https://www.nngroup.com/articles/animation-duration/ · https://www.nngroup.com/articles/response-times-3-important-limits/ | I12, I5 |
+| Interaction to Next Paint | https://web.dev/articles/inp | I12 |
+| Empty states | https://www.nngroup.com/articles/empty-state-interface-design/ | I3 |
+| Interface writing | https://primer.style/product/getting-started/foundations/content/ | I14 |
 
 ## Visual design systems (when the project has none, or as a tie-breaker)
 
@@ -74,7 +102,7 @@ Loupe's skills and rubric cite these sources so a process is done the documented
 
 | Stage | Read before acting |
 | --- | --- |
-| `stage-critique` | `docs/rubric.md` always; the row above for any check whose threshold or behaviour is in doubt |
+| `stage-critique` | `docs/rubric.md` and the `craft-*` skills always; one source per component kind in `standards.json`; the row above for any check whose threshold or behaviour is in doubt |
 | `stage-fix` | APG pattern for any interactive component being changed; axe rule page for an A-finding; the framework's a11y guide |
 | `stage-elicit` (redesign directions) | heuristics, Laws of UX, the matching design-system guidance — cited in each option's rationale |
 | `ground-system` | designtokens.org for structure; Material spacing / type scale only as a fallback when the project has no scale |

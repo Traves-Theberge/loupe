@@ -7,7 +7,9 @@ disable-slash-command: true
 
 # Critique
 
-Contract: `${CLAUDE_PLUGIN_ROOT}/docs/pipeline.md` §3. `cdp` = `node "${CLAUDE_PLUGIN_ROOT}/scripts/cdp.mjs"`.
+Contract: `${CLAUDE_PLUGIN_ROOT}/docs/pipeline.md` §3. `cdp` = `node "${CLAUDE_PLUGIN_ROOT}/scripts/cdp.mjs"` · `components` = `…/scripts/components.mjs` · `coverage` = `…/scripts/coverage.mjs`.
+
+**The craft skills are how you judge**; load any that isn't in your context with the Skill tool: `loupe:craft-typography`, `loupe:craft-layout`, `loupe:craft-colour`, `loupe:craft-accessibility`, `loupe:craft-components`, `loupe:craft-responsive`, `loupe:craft-content` on every screen; `loupe:craft-forms` where there are inputs; `loupe:craft-motion` where things open, load or move.
 
 **Start.** Set `run.json` → `stage: "critique"`, this step `running`. Unless you are the worker, show the progress line (`summary-format.md` §0).
 
@@ -28,6 +30,12 @@ Contract: `${CLAUDE_PLUGIN_ROOT}/docs/pipeline.md` §3. `cdp` = `node "${CLAUDE_
 - **Authority:** `${CLAUDE_PLUGIN_ROOT}/docs/references.md` when a threshold or behaviour is in doubt; cite it in `evidence.source`. Never quote a threshold from memory when it matters.
 
 Judge against the yardsticks first, then general craft. Be harsh and specific; name what works, briefly. A finding about a value names the token or rule it breaks (`spacing scale has 12 and 16, not 14 — system.json`); one about style names the reference trait (`Linear ref: 44px rows`). A difference from a reference trait the user didn't ask to borrow is not a finding.
+
+## Order of work
+
+1. **Phone first.** For each screen, judge the mobile shot, its scroll set and its component sheet before the desktop ones (`loupe:craft-responsive`), and write findings from it. The phone is not a footnote to the desktop.
+2. **Components against their standard.** `components standards <run>` writes `standards.json`, one entry per kind of control. For each: open a source (and the project library's page), record `read: [{ url, learned }]`, compare the sheets and `controls-*` files with its rules and keys, then write `verdict` and `findings`. Polish counts: a control that works but looks unfinished beside its peers is a finding (`loupe:craft-components`).
+3. **Then the craft skills**, axis by axis, at every size.
 
 ## The nine axes
 
@@ -59,7 +67,7 @@ Judge each size on its own. For every high or medium entry in the per-size files
 | `controls` → `placeholderFits`, `widthFits` (`mobileFontSize` only when the brief targets phones) | I9 |
 | `controls` → `tooltip` | I10 · `name` / `label` → A3 · `focusVisible` → A7 · `target` → A5 · `hover` / `active` → C7 · `disabledLooksDisabled` → C4 |
 
-One defect seen at several sizes is **one finding** at the smallest size it appears, with the other sizes in `detail` (*also at 768x1024*) — unless the fix differs by size. A control failing the same check on many instances of one component is one finding with a count, pointed at the component. A guarded control (`notExercised: "guarded — …"`) is never a D1 "does nothing" finding: it was not pressed. A `controls` entry with severity `unknown` (a filter whose list wasn't found) is not a finding: look at the shot or check it by hand, and note what you saw.
+One defect seen at several sizes is **one finding**: `viewport` is the smallest size it appears at and `alsoAt` lists the others (`["1440x900"]`), so `mark` draws it on each — unless the fix differs by size, then it is one finding per size. A control failing the same check on many instances of one component is one finding with a count, pointed at the component. A guarded control (`notExercised: "guarded — …"`) is never a D1 "does nothing" finding: it was not pressed. A `controls` entry with severity `unknown` (a filter whose list wasn't found) is not a finding: look at the shot or check it by hand, and note what you saw.
 
 Then go past "doesn't break": **is the layout right for this size?** Look at the shot for each size (the capture sizes, and any per-size shot Review took) and apply L9–L13 — at 768, a desktop two-column layout squashed rather than adapted (L9); at 390, a table that should be stacked rows or cards (L10), a toolbar that should collapse into a menu (L11), a form that should be single-column with full-width inputs and reachable actions — a sticky footer on a tall form (L12); at 1440 and up, prose over ~75 characters a line or one narrow column in a sea of space (L13). Each such finding names the size and what the layout should become there, concretely: *"At 390x844 the six-column members table scrolls sideways; show each member as a card with name, role and last active, and keep the table from 768 up."*
 
@@ -82,11 +90,12 @@ Each finding: one defect, observable on a screenshot (or in a health file), with
     { "id": "settings-safety", "name": "Settings › Safety", "route": "#/settings", "state": "default",
       "shots": { "1440": "shots/settings-safety-1440.png", "390": "shots/settings-safety-390.png" },
       "sizes": "390 · 3 issues · 768 · 1 issue · 1280 · clean · 1280x640 · 1 issue · 1440 · clean",
+      "judged": { "390x844": "Rows wrap well, but the save bar covers the last switch.", "1440x900": "Clear rail and calm rows; gaps between groups are uneven." },
       "scroll": ["shots/settings-safety-scroll-1440-main-1.png", "shots/settings-safety-scroll-1440-main-2.png"],
       "works": ["Clear section rail", "Rows read in one line each"] }
   ],
   "findings": [
-    { "id": "F1", "screen": "settings-safety", "viewport": "1440x900", "axis": "layout", "severity": "medium",
+    { "id": "F1", "screen": "settings-safety", "viewport": "390x844", "alsoAt": ["1440x900"], "axis": "layout", "severity": "medium",
       "title": "Uneven gap between groups",
       "detail": "28px above Network, 16px above Shell.",
       "selector": "text=Network",
@@ -102,8 +111,9 @@ Each finding: one defect, observable on a screenshot (or in a health file), with
 Field rules — `validate.mjs` enforces them:
 
 - `id` — `F1`, `F2`, … unique, never renumbered later.
-- `screen` — a screen-id listed in `screens`. Every screen-id in `scope.md` is listed, with or without findings; its `sizes` is the sweep's per-size line (from `fit sweep`'s output or `notes.md`).
-- `viewport` — the size it was seen at, `"390x844"` (one of `run.json` → `viewports`; a bare width `"390"` is still accepted). Required on every finding from a per-size check (R6–R10, I6–I10, L9–L13) — `validate` warns without it; omit it only for a finding that holds at every size.
+- `screen` — a screen-id listed in `screens`. Every screen-id in `scope.md` is listed, with or without findings; its `sizes` is the sweep's per-size line (from `fit sweep`'s output or `notes.md`); its `judged` has one honest sentence for **every** size in `run.json` → `viewports`, written while looking at that size's shot.
+- `viewport` — the size it was seen at, `"390x844"` (one of `run.json` → `viewports`; a bare width `"390"` is still accepted). Required on every finding from a per-size check (R6–R10, I6–I10, L9–L13) — `validate` warns without it; omit it only for a finding that holds at every size (it is then marked at every size).
+- `alsoAt` — the other sizes it shows at. Check the element on the phone shot before leaving `390x844` out.
 - `axis` — exactly one of `"layout"`, `"typography"`, `"colour"`, `"responsive"`, `"intent"`, `"complexity"`, `"dead"`, `"system"`, `"a11y"`. Nothing else — not `"accessibility"`, `"color"`, `"type"`, `"behaviour"`. It must match the prefix of `evidence.rubric`: L layout · T typography · C colour · R responsive · I intent · X complexity · D dead · S system · A a11y.
 - `severity` — `"high"`, `"medium"` or `"low"`.
 - `evidence.rubric` — a check id that exists in `docs/rubric.md` (e.g. `L2`, `D8`, `A7`).
@@ -120,16 +130,17 @@ In **verify** mode, compare with `run.json` → `previous`: mark each old findin
 
 ## Mark — while the screen is still in state
 
-For each screen-id with findings, put the screen back in its state (Review's steps) and, at each width that has findings:
+For each screen-id with findings, put the screen back in its state (Review's steps) and mark it at **every size its findings hold at — the phone as well as the desktop**:
 
 ```
+cdp mark <run>/findings.json <screen-id> <run>/marked/<screen-id>-390.png 390x844
 cdp mark <run>/findings.json <screen-id> <run>/marked/<screen-id>-1440.png 1440x900
 ```
 
-A finding at another size is marked at that size: `cdp mark <run>/findings.json <screen-id> <run>/marked/<screen-id>-768.png 768x1024` (`<w>` as in the per-size files: `…-1280x640.png 1280x640`). `mark` draws only the findings whose `viewport` matches the size it runs at.
+A finding at another size is marked at that size: `cdp mark <run>/findings.json <screen-id> <run>/marked/<screen-id>-768.png 768x1024` (`<w>` as in the per-size files: `…-1280x640.png 1280x640`). `mark` draws only the findings whose `viewport` or `alsoAt` matches the size it runs at.
 
 One call per screen-width does it all. Badges are numbered and coloured by severity; findings sharing an element share one outline; findings whose selector matches nothing go in a corner legend. A finding whose element is off screen or scrolled out of its panel is scrolled into view by `mark` itself and drawn on its own image, `marked/<screen-id>-<width>-s<n>.png` (scroll positions are put back) — no manual scrolling. `--scroll top|bottom|<px>|<sel>` scrolls the page first. Each image gets a sidecar written by `mark`, `marked/<image-without-.png>.json` (`[{ id, x, y, w, h, badge, cut?, ambiguous? }]` in image pixels) — the gallery reads it; don't write it yourself. Read each marked PNG; fix any selector that missed, re-validate and re-mark.
 
 ## Done
 
-`validate` prints `valid`; every screen-id is in `screens`; every scroll shot, state file and health file was judged; every per-size file was judged and every size was looked at for L9–L13; every screen-width with findings has a marked image you have checked. Set this step `done` with the counts as its note (`2 high · 5 medium · 3 low`).
+`coverage <run> --stage critique` exits 0 — it names each unjudged size, unread standard and unmarked screenshot with what to do; record what can't be done with `coverage skip <run> <item> "<reason>"`. `validate` prints `valid`; every screen-id is in `screens`; every scroll shot, state file and health file was judged; every per-size file was judged and every size was looked at for L9–L13; every screen-width with findings has a marked image you have checked. Set this step `done` with the counts as its note (`2 high · 5 medium · 3 low`).

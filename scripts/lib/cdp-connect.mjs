@@ -5,7 +5,8 @@ import { spawn } from 'node:child_process'
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
-import { inflateSync } from 'node:zlib'
+import { deflateSync, inflateSync } from 'node:zlib'
+import { withLock } from './lock.mjs'
 
 export const wait = (ms) => new Promise((r) => setTimeout(r, ms))
 
@@ -96,6 +97,11 @@ export function profileSizes(profile = {}, run = {}) {
   const pick = (v) => (Array.isArray(v?.sizes) && v.sizes.every((x) => parseSize(String(x))) && v.sizes.length ? v.sizes.map(String) : null)
   return pick(run.viewports) ?? pick(profile.viewports) ?? DEFAULT_SIZES
 }
+// The two sizes that are captured and marked, [desktop, mobile]: run.json's, else the profile's.
+export function captureSizes(profile = {}, run = {}) {
+  const pick = (k, d) => [run.viewports?.[k], profile.viewports?.[k], d].find((x) => parseSize(String(x ?? '')))
+  return [pick('desktop', '1440x900'), pick('mobile', '390x844')]
+}
 // The short name of a size in file names: its width, or WxH when an earlier
 // size in the list already has that width (1280x800 → 1280, then 1280x640 → 1280x640).
 export function sizeKey(size, sizes = DEFAULT_SIZES) {
@@ -129,8 +135,9 @@ const readList = (f) => { try { const l = JSON.parse(readFileSync(f, 'utf8')); r
 const alive = (pid) => { try { process.kill(pid, 0); return true } catch { return false } }
 
 export const readLaunched = () => readList(launchedFile)
-export const rememberLaunched = (entry) => writeJson(launchedFile, [...readLaunched(), entry])
-export const forgetLaunched = (port) => writeJson(launchedFile, readLaunched().filter((b) => Number(b.port) !== Number(port)))
+const updateLaunched = (change) => withLock(launchedFile, () => writeJson(launchedFile, change(readLaunched())))
+export const rememberLaunched = (entry) => updateLaunched((l) => [...l, entry])
+export const forgetLaunched = (port) => updateLaunched((l) => l.filter((b) => Number(b.port) !== Number(port)))
 export const launchedOn = (port) => readLaunched().some((b) => Number(b.port) === Number(port))
 
 // Viewport holders: background processes keeping one page at an emulated size.
@@ -278,6 +285,23 @@ export function decodePng(buf) {
     }
   }
   return { width, height, bpp, px }
+}
+
+const CRC = Int32Array.from({ length: 256 }, (_, n) => { for (let k = 0; k < 8; k++) n = n & 1 ? (n >>> 1) ^ 0xedb88320 : n >>> 1; return n })
+const crc32 = (buf) => { let c = -1; for (const b of buf) c = CRC[(c ^ b) & 255] ^ (c >>> 8); return ~c >>> 0 }
+// The other way: 8-bit RGB pixels to a PNG.
+export function encodePng({ width, height, px }) {
+  const raw = Buffer.alloc(height * (width * 3 + 1))
+  for (let y = 0; y < height; y++) px.copy(raw, y * (width * 3 + 1) + 1, y * width * 3, (y + 1) * width * 3)
+  const chunk = (kind, data) => {
+    const body = Buffer.concat([Buffer.from(kind, 'ascii'), data])
+    const len = Buffer.alloc(4), crc = Buffer.alloc(4)
+    len.writeUInt32BE(data.length); crc.writeUInt32BE(crc32(body))
+    return Buffer.concat([len, body, crc])
+  }
+  const head = Buffer.alloc(13)
+  head.writeUInt32BE(width, 0); head.writeUInt32BE(height, 4); head[8] = 8; head[9] = 2
+  return Buffer.concat([Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]), chunk('IHDR', head), chunk('IDAT', deflateSync(raw)), chunk('IEND', Buffer.alloc(0))])
 }
 
 // ------------------------------------------------------------------ emulation

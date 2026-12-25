@@ -33,7 +33,7 @@ import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, statSync,
 import { tmpdir } from 'node:os'
 import { basename, dirname, extname, isAbsolute, join, normalize, relative, resolve, sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { openPanel, rememberSession } from './lib/orca.mjs'
+import { openPanel, rememberSession, rootKey } from './lib/orca.mjs'
 import { esc, fitsOf, openInBrowser, pngSize, progress, renderReport, shell, stepper } from './report.mjs'
 
 const TYPES = { '.html': 'text/html; charset=utf-8', '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.webp': 'image/webp', '.svg': 'image/svg+xml', '.json': 'application/json', '.md': 'text/plain; charset=utf-8', '.css': 'text/css' }
@@ -433,7 +433,8 @@ if (isMain) {
   const root = resolve(args.find((a) => !a.startsWith('--') && args[args.indexOf(a) - 1] !== '--port') ?? '.loupe')
   const port = Number(flag('port', process.env.LOUPE_GALLERY_PORT ?? 4477))
   const shouldOpen = !args.includes('--no-open')
-  const url = `http://127.0.0.1:${port}/`
+  let at = port
+  const url = () => `http://127.0.0.1:${at}/`
 
   // When an Antigravity Loupe sidecar is running and the caller didn't ask for a
   // specific port or standalone server, point the sidecar at this workspace's .loupe.
@@ -472,25 +473,30 @@ if (isMain) {
 
     server.on('error', async (err) => {
       if (err.code === 'EADDRINUSE') {
-        try {
-          const r = await fetch(url + '__version')
-          await r.text().catch(() => {})
-          console.log(`gallery already running: ${url}`)
-          if (shouldOpen) openInBrowser(url)
+        const other = await fetch(url() + '__status', { signal: AbortSignal.timeout(2000) }).then((r) => r.json()).catch(() => null)
+        if (other?.root && rootKey(other.root) === rootKey(root)) {
+          console.log(`gallery already running: ${url()}`)
+          if (shouldOpen) openInBrowser(url())
           setTimeout(() => process.exit(0), 300)
           return
-        } catch {
-          console.error(`port ${port} is taken by something else; pass --port`)
-          process.exit(2)
         }
+        // Another project's gallery (or something else) has it: this project gets its own port.
+        if (!hasExplicitPort && at < port + 20) {
+          at += 1
+          server.listen(at, '127.0.0.1')
+          return
+        }
+        console.error(other?.root ? `port ${at} is showing another project (${other.root}); pass another --port` : `port ${at} is taken by something else; pass --port`)
+        process.exit(2)
       }
       throw err
     })
 
-    server.listen(port, '127.0.0.1', () => {
-      try { mkdirSync(loupeTmpDir, { recursive: true }); writeFileSync(join(loupeTmpDir, `gallery-${port}.pid`), String(process.pid)) /* per port: two galleries never overwrite each other's pid */ } catch {}
-      console.log(`loupe gallery: ${url}  (serving ${root})`)
-      if (shouldOpen) openInBrowser(url)
+    server.on('listening', () => {
+      try { mkdirSync(loupeTmpDir, { recursive: true }); writeFileSync(join(loupeTmpDir, `gallery-${at}.pid`), String(process.pid)) /* per port: two galleries never overwrite each other's pid */ } catch {}
+      console.log(`loupe gallery: ${url()}  (serving ${root})`)
+      if (shouldOpen) openInBrowser(url())
     })
+    server.listen(at, '127.0.0.1')
   }
 }

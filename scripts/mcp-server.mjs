@@ -15,7 +15,7 @@ import { tmpdir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
 import { createInterface } from 'node:readline'
 import { fileURLToPath } from 'node:url'
-import { createStore, getRunPayload, listRuns, projectName, saveFeedback } from './lib/app-data.mjs'
+import { createStore, getRunPayload, listRuns, projectName, rootIn, rootKey, saveFeedback } from './lib/app-data.mjs'
 
 const here = dirname(fileURLToPath(import.meta.url))
 const pluginRoot = resolve(here, '..')
@@ -23,7 +23,19 @@ const appHtmlPath = process.env.LOUPE_APP_HTML || join(pluginRoot, 'assets', 'mc
 
 const dataDirArg = process.argv.find((a) => a.startsWith('--data_dir='))?.slice('--data_dir='.length)
 const dataDir = dataDirArg ? resolve(dataDirArg) : join(tmpdir(), 'loupe')
-const { loadState, saveState } = createStore([join(dataDir, 'mcp-state.json'), join(tmpdir(), 'loupe', 'sidecar-state.json')])
+const { loadState: savedState, saveState } = createStore([join(dataDir, 'mcp-state.json'), join(tmpdir(), 'loupe', 'sidecar-state.json')])
+
+// The project this conversation is in: the folders the client says are open (MCP roots), else
+// the folder the server was started in. The saved one — the last project used in any window —
+// only when neither tells.
+let openFolders = []
+function loadState() {
+  const st = savedState()
+  const cwd = join(process.cwd(), '.loupe')
+  const here = openFolders.length ? openFolders.map((f) => rootIn(f, st.recent)).sort((a, b) => existsSync(b) - existsSync(a))[0]
+    : existsSync(cwd) && rootKey(process.cwd()) !== rootKey(pluginRoot) ? cwd : null
+  return { ...st, root: here ?? st.root }
+}
 
 const APP_URI = 'ui://loupe/app.html'
 
@@ -94,8 +106,28 @@ const send = (msg) => process.stdout.write(JSON.stringify(msg) + '\n')
 const ok = (id, result) => send({ jsonrpc: '2.0', id, result })
 const err = (id, code, message) => send({ jsonrpc: '2.0', id, error: { code, message } })
 
+// The client answers our `roots/list`; a tool called meanwhile waits for it (at most a second).
+let asksRoots = false
+let rootsKnown = Promise.resolve()
+let gotRoots = null
+let asked = 0
+function askRoots() {
+  rootsKnown = new Promise((done) => {
+    gotRoots = done
+    setTimeout(done, 1000).unref()
+  })
+  send({ jsonrpc: '2.0', id: `roots-${++asked}`, method: 'roots/list' })
+}
+function takeRoots({ id, result }) {
+  if (id !== `roots-${asked}`) return
+  openFolders = (result?.roots ?? []).flatMap((r) => { try { return [fileURLToPath(r.uri)] } catch { return [] } })
+  gotRoots?.()
+}
+
 function handleRequest(req) {
   const { id, method, params = {} } = req
+  if (method === 'initialize') asksRoots = Boolean(params.capabilities?.roots)
+  if (asksRoots && /^notifications\/(initialized|roots\/list_changed)$/.test(method)) askRoots()
   // Notifications have no id
   if (id === undefined || id === null) return
 
@@ -107,7 +139,7 @@ function handleRequest(req) {
           tools: { listChanged: false },
           resources: { subscribe: false, listChanged: false },
         },
-        serverInfo: { name: 'loupe', version: '0.14.1' },
+        serverInfo: { name: 'loupe', version: '0.15.0' },
       })
     }
     if (method === 'ping') return ok(id, {})
@@ -203,7 +235,10 @@ rl.on('line', (line) => {
   const trimmed = line.trim()
   if (!trimmed) return
   try {
-    handleRequest(JSON.parse(trimmed))
+    const msg = JSON.parse(trimmed)
+    if (!msg.method) takeRoots(msg)
+    else if (msg.method === 'tools/call') rootsKnown.then(() => handleRequest(msg))
+    else handleRequest(msg)
   } catch (e) {
     process.stderr.write(`loupe-mcp parse error: ${e.message}\n`)
   }

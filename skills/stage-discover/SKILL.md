@@ -24,14 +24,15 @@ Contract: `${CLAUDE_PLUGIN_ROOT}/docs/pipeline.md` §1. Inputs: `run.json` (mode
    - `node "${CLAUDE_PLUGIN_ROOT}/scripts/patterns.mjs" conventions . --json <run>/conventions.json` — the house style Fix must follow.
    - `node "${CLAUDE_PLUGIN_ROOT}/scripts/owners.mjs" <the screens' source files> --repo . --json <run>/owners.json` — the prime developers, for Handoff.
    Identify the stack with `${CLAUDE_PLUGIN_ROOT}/docs/frameworks.md` (dev server, routes, how a change lands, caveats such as shadow DOM, canvas, hydration).
-4. **Reach the app.** `cdp pages`. Nothing answers → follow the profile's `start` rule: start it only when `allowed`, otherwise tell the user exactly how and stop. With a dev server running and no browser on the port, `cdp launch <url>`. Write `url` and `viewports` to `run.json`: the profile's `desktop` and `mobile` capture sizes (default `1440x900` and `390x844`) and `sizes`, every size the fit sweep checks (default `390x844 768x1024 1280x800 1280x640 1440x900`).
-5. **Write `scope.md`** — the only list Review works from, one line per screen-id (screen plus state):
+4. **Reach the app.** `cdp pages`. Nothing answers → follow the profile's `start` rule: start it only when `allowed`, otherwise tell the user exactly how and stop. With a dev server running and no browser on the port, `cdp launch <url>`. 
+5. **Which sizes.** The user decides what to optimise for, not Loupe. Take them from this run's words ("only mobile", "the 420px panel"), else the brief's `sizes`. Neither says → **ask before capturing**: "Which screen sizes should this work best at?" (multi-select: Phone 390 × 844 · Tablet 768 × 1024 · Laptop 1280 × 800 · Large desktop 1440 × 900, or their own), then save the answer to `brief.json` → `sizes` and the profile's `viewports` with the table in `loupe:stage-onboard` → *Sizes → the profile*, so it is asked once. Autonomous: use the defaults and name them in the staging plan. Write `url` and `viewports` to `run.json`: the profile's `desktop` and `mobile` capture sizes (default `1440x900` and `390x844`) and `sizes`, every size the fit sweep checks (default `390x844 768x1024 1280x800 1280x640 1440x900`).
+6. **Write `scope.md`** — the only list Review works from, one line per screen-id (screen plus state):
    ```
    # Scope — <run>
    - [ ] settings-safety · Settings › Safety · hash:/settings · cdp click "text=Safety" · primary
    - [ ] editor-create-empty · Editor › Create (empty) · hash:/agents · cdp click "text=New agent"
    ```
-   Write hash routes as `hash:/route` (what `cdp nav` takes; a bare `#/route` on the command line is rewritten by Git Bash), paths as `/path`. Include the states worth seeing: empty / filled / error / loading, create vs edit dialogs, tabs, long content. `primary` marks the screens that get `cdp a11y` in an audit (every screen in a11y mode).
+   Write hash routes as `hash:/route` (what `cdp nav` takes; a bare `#/route` on the command line is rewritten by Git Bash), paths as `/path`. Include the states worth seeing: empty / filled / error / loading, create vs edit dialogs, tabs, long content — and **each interactive piece that opens** (menu, dialog, select, sheet, popover), as its own screen-id: closed components are never seen. On a phone include what only exists there (the menu drawer). `primary` marks the screens that get `cdp a11y` in an audit (every screen in a11y mode).
 
 ## Done
 

@@ -20,6 +20,8 @@
 // A finding's `viewport` is a width ("390") or a size ("390x844"); a size
 // outside run.json's viewports is a warning, and a finding on a per-size check
 // (R6–R10, I6–I10, L9–L13) without one is a warning — those hold at one size.
+// `alsoAt` lists the other sizes the same finding shows at, so `mark` draws it there
+// too; `screens[].judged` is a sentence per size.
 // Exit 1 on errors; warnings don't fail.
 import { existsSync, readFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
@@ -61,6 +63,7 @@ const screens = new Set((data.screens ?? []).map((s) => s.id))
 for (const s of data.screens ?? []) {
   if (!s.id) errors.push('a screen has no id')
   for (const [w, p] of Object.entries(s.shots ?? {})) if (!existsSync(join(dir, p))) warnings.push(`screen ${s.id}: shot ${w} not found at ${p}`)
+  if (s.judged != null && (typeof s.judged !== 'object' || Array.isArray(s.judged) || Object.entries(s.judged).some(([k, v]) => !/^\d+x\d+$/.test(k) || typeof v !== 'string'))) errors.push(`screen ${s.id}: judged must be { "390x844": "one sentence", … }`)
   if (s.scroll != null) {
     if (!Array.isArray(s.scroll)) errors.push(`screen ${s.id}: scroll must be an array of shot paths`)
     else for (const p of s.scroll) {
@@ -106,6 +109,13 @@ for (const [i, f] of (data.findings ?? []).entries()) {
     if (!(typeof f.viewport === 'string' || typeof f.viewport === 'number') || !/^\d+(x\d+)?$/.test(v)) errors.push(`${at}: viewport ${JSON.stringify(f.viewport)} must be a width ("390") or WxH ("390x844")`)
     else if (runSizes.length && !runSizes.some((s) => s === v || s.split('x')[0] === v)) warnings.push(`${at}: viewport ${v} is not one of run.json's sizes (${runSizes.join(', ')})`)
   } else if (PER_SIZE.has(rub)) warnings.push(`${at}: ${rub} is judged per size — give the finding a viewport ("390x844")`)
+  if (f.alsoAt != null) {
+    if (!Array.isArray(f.alsoAt) || f.alsoAt.some((v) => !/^\d+(x\d+)?$/.test(String(v)))) errors.push(`${at}: alsoAt must be a list of sizes, e.g. ["390x844"]`)
+    else {
+      if (f.viewport == null) warnings.push(`${at}: alsoAt without a viewport — leave both out for a finding that holds at every size`)
+      for (const v of f.alsoAt.map(String)) if (runSizes.length && !runSizes.some((s) => s === v || s.split('x')[0] === v)) warnings.push(`${at}: alsoAt ${v} is not one of run.json's sizes (${runSizes.join(', ')})`)
+    }
+  }
   if (f.status && !['open', 'approved', 'declined', 'fixed', 'wontfix'].includes(f.status)) errors.push(`${at}: unknown status "${f.status}"`)
 }
 // feedback.json — optional; the gallery writes it.

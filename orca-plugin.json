@@ -2,7 +2,7 @@
   "manifestVersion": 2,
   "id": "loupe",
   "name": "Loupe",
-  "version": "0.14.1",
+  "version": "0.15.0",
   "description": "Visual design and UI QA beside your Claude chat: marked screenshots, findings you approve or deny, and notes you draw on the image, sent straight back to the session.",
   "author": { "name": "Traves Theberge" },
   "repository": "https://github.com/Traves-Theberge/loupe",

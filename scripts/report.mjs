@@ -940,7 +940,9 @@ export function renderReport(file, { out, live = false, url, data, nav = '', fee
           .map((p) => [p, isAbsolute(p) ? p : existsSync(join(dir, p)) ? join(dir, p) : join(statesDir, basename(p))])
           .filter(([, abs]) => existsSync(abs))
           .map(([p, abs]) => ({ abs, src: asset(abs), state: basename(p, '.png').replace(`${s.id}-${name}-`, '') }))
-        return { name, selector: j.selector, shots, quiet: Array.isArray(j.noVisibleChange) ? j.noVisibleChange : [] }
+        // Plain :focus with nothing drawn is right when :focus-visible has it covered.
+        const same = Array.isArray(j.noVisibleChange) ? j.noVisibleChange : []
+        return { name: j.viewport ? `${name.replace(/-\d{3,}(x\d+)?$/, '')} · ${j.viewport}` : name, selector: j.selector, shots, quiet: same.filter((x) => x !== 'focus' || same.includes('focus-visible')) }
       })
       .filter(Boolean)
 
@@ -964,7 +966,7 @@ export function renderReport(file, { out, live = false, url, data, nav = '', fee
       `<span>${esc(f.severity ?? 'unrated')}</span>`,
       ev.rubric ? `<span class="mono">${esc(ev.rubric)}</span>` : '',
       f.axis ? `<span>${esc(f.axis)}</span>` : '',
-      f.viewport ? `<span class="mono">at ${esc(String(f.viewport))}</span>` : '',
+      f.viewport ? `<span class="mono">at ${esc([f.viewport, ...(Array.isArray(f.alsoAt) ? f.alsoAt : [])].join(', '))}</span>` : '',
       c && (c.name || c.file) ? `<span class="comp" title="${esc(c.file ?? '')}">${c.name ? `<b>&lt;${esc(c.name)}&gt;</b>` : ''}${c.file ? ` ${esc(shortFile(c.file))}` : ''}</span>` : '',
       f.needsDecision ? '<span class="flag">needs your decision</span>' : '',
       f.regression ? '<span class="flag reg">regression</span>' : '',
@@ -1039,6 +1041,7 @@ export function renderReport(file, { out, live = false, url, data, nav = '', fee
       <div class="viewer">${viewer}</div>
       <div>
         ${s.works?.length ? `<div class="works"><h3>What works</h3><ul>${s.works.map((w) => `<li>${esc(w)}</li>`).join('')}</ul></div>` : ''}
+        ${s.judged && Object.keys(s.judged).length ? `<div class="works"><h3>At each size</h3><ul>${Object.entries(s.judged).map(([k, v]) => `<li><b class="mono">${esc(k)}</b> ${esc(String(v))}</li>`).join('')}</ul></div>` : ''}
         ${mine.length ? `<h3>Findings</h3><ol class="fl">${mine.map(card).join('')}</ol>` : '<p class="empty">Nothing found on this screen.</p>'}
         <div class="yours-list"></div>
       </div>
@@ -1063,6 +1066,12 @@ export function renderReport(file, { out, live = false, url, data, nav = '', fee
     ? `<section class="block" id="broken"><h3>Broken underneath</h3><p class="lede" style="margin:-6px 0 14px;font-size:14px">What failed behind the screens while Loupe watched. Each one is a candidate for rubric D8.</p><ul class="rows">${broken
         .map((r) => `<li><span class="k${r.quiet ? ' quiet' : ''}">${esc(r.k)}</span><span class="v"${r.title ? ` title="${esc(r.title)}"` : ''}>${esc(r.v)}</span><span class="w">${esc([r.w, r.where].filter(Boolean).join(' · '))}</span></li>`)
         .join('')}</ul></section>`
+    : ''
+
+  // Each kind of control against its published standard (components standards, judged in Critique).
+  const kinds = (readJson(join(dir, 'standards.json'))?.kinds ?? []).filter((k) => k.verdict)
+  const standardsHtml = kinds.length
+    ? `<section class="block" id="standards"><h3>Components against their standard</h3><ul class="rows">${kinds.map((k) => `<li><span class="k quiet">${esc(k.kind.replaceAll('-', ' '))}</span><span class="v">${esc(k.verdict)} ${(k.findings ?? []).map((id) => `<a href="#${esc(id)}">${esc(id)}</a>`).join(' ')}<small>${(k.read ?? []).filter((r) => /^https?:/.test(r?.url ?? '')).map((r) => `<a href="${esc(r.url)}" target="_blank" rel="noopener">${esc(r.url.replace(/^https?:\/\/(www\.)?/, ''))}</a>`).join(' · ')}</small></span><span class="w"></span></li>`).join('')}</ul></section>`
     : ''
 
   const fits = fitsOf(dir, screens.map((s) => s.id))
@@ -1114,6 +1123,7 @@ ${stepper(run, data, decideLine)}
 <section class="block" aria-label="Summary">${counts}${index}</section>
 ${brokenHtml}
 ${fitsHtml}
+${standardsHtml}
 ${changesHtml}
 ${screens.map((s, i) => section(s, i === 0 && !brokenHtml && !changesHtml && !fitsHtml)).join('')}
 ${table}

@@ -6,7 +6,7 @@ Loupe is dual-targeted for **Google Antigravity** and **Claude Code**. This file
 
 ## 1. The 5-Step Public Workflow & Native Intent Routing
 
-Loupe surfaces **5 numbered slash commands** in exact lifecycle order (all other 22 skills are hidden from `/` via `user-invocable: false` + `disable-slash-command: true` and invoked automatically by the agent):
+Loupe surfaces **5 numbered slash commands** in exact lifecycle order (all other 36 skills are hidden from `/` via `user-invocable: false` + `disable-slash-command: true` and invoked automatically by the agent):
 
 | Step / Command | User Intent | Routes To | Primary Output in Antigravity Chat |
 | --- | --- | --- | --- |
@@ -34,7 +34,8 @@ Always use Loupe's built-in zero-dependency Node 22+ scripts (`node "<plugin_roo
 | **Research** | `research.mjs` | `node "<root>/scripts/research.mjs" <url1> <url2> --viewports 390x844,768x1024,1440x900 --for "<screens>"` | Captures live screenshots + per-viewport `styles-<vp>.json` + `ref.json` in an isolated browser (port `9333`); use `--target sidebar` for `420x900,1440x900` |
 | **Review / Fix** | `cdp.mjs` | `node "<root>/scripts/cdp.mjs" <launch\|pages\|nav\|reload\|wait\|viewport\|shot\|inventory\|click\|measure\|eval\|styles\|a11y\|mark\|close>` | Core Chrome DevTools driver (use `"hash:/route"` on Windows/Git Bash; `mark` draws numbered badges + `.json` sidecars) |
 | **Review** | `scroll.mjs` | `node "<root>/scripts/scroll.mjs" <list\|capture> ...` | Captures every scroll position of the page and scrollable inner panels |
-| **Review** | `components.mjs` | `node "<root>/scripts/components.mjs" <map\|states\|usage> ...` | Maps DOM elements to source components, forces hover/focus/active states, and inspects props/variants/call sites |
+| **Review / Critique** | `components.mjs` | `node "<root>/scripts/components.mjs" sweep <run> <screen-id>` · `standards <run>` · `<map\|states\|usage> ...` | `sweep`: every control in every state at desktop and mobile, one contact sheet per size. `standards`: the published pattern, keys and rules per kind — read the sources, record the verdict |
+| **Review / Critique** | `coverage.mjs` | `node "<root>/scripts/coverage.mjs" <run> --stage <review\|critique>` | Lists every missing size, component state, standard and mobile mark with its command — **a stage isn't done until it exits 0** |
 | **Review / Fix** | `health.mjs` | `node "<root>/scripts/health.mjs" <run>/health-<id>.json --reload --seconds 6` | Watches failed network requests, sockets, console errors, and uncaught exceptions (D6 / D8) |
 | **Review** | `fit.mjs` | `node "<root>/scripts/fit.mjs" sweep <run> <screen-id>` (or `--viewport 420x900`) | Runs fit, tooltip, and control sweeps across every size in `viewports.sizes` (R6–R10, I6–I10, T7) |
 | **Review** | `controls.mjs` | `node "<root>/scripts/controls.mjs" ...` | Safely exercises menus, tabs, disclosures, and filter inputs (never presses guarded actions) |

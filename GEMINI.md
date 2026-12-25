@@ -9,10 +9,10 @@ Loupe is a **native Google Antigravity plugin + sidecar UI extension** (also dua
 
 ## Key Antigravity / Gemini Rules
 
-1. **5-step numbered workflow:** Surface only `/loupe:1-setup`, `/loupe:2-research`, `/loupe:3-inspect`, `/loupe:4-improve`, `/loupe:5-verify`. Keep all other 22 skills hidden (`user-invocable: false` + `disable-slash-command: true`) and invoke them automatically from natural language.
+1. **5-step numbered workflow:** Surface only `/loupe:1-setup`, `/loupe:2-research`, `/loupe:3-inspect`, `/loupe:4-improve`, `/loupe:5-verify`. Keep all other 36 skills hidden (`user-invocable: false` + `disable-slash-command: true`) and invoke them automatically from natural language.
 2. **Always use Loupe's built-in scripts (`scripts/*.mjs`):**
    - Research & library docs: `node "<plugin_root>/scripts/research.mjs" --detect-stack .` + `research.mjs <urls...> --viewports 390x844,768x1024,1440x900` (never regress to default presets; pull official docs for detected UI libraries).
-   - Live capture & checks: `cdp.mjs`, `scroll.mjs`, `components.mjs`, `health.mjs`, `fit.mjs`, `controls.mjs`, `discover.mjs`, `patterns.mjs`, `owners.mjs`, `validate.mjs`, `report.mjs`, `clean.mjs`.
+   - Live capture & checks: `cdp.mjs`, `scroll.mjs`, `components.mjs` (`sweep`, `standards`), `coverage.mjs`, `health.mjs`, `fit.mjs`, `controls.mjs`, `discover.mjs`, `patterns.mjs`, `owners.mjs`, `validate.mjs`, `report.mjs`, `clean.mjs`.
    - Sidecar & bidirectional feedback: `gallery.mjs .loupe` (auto-routes to `[Loupe](sidecar://loupe/gallery/)`) + `feedback.mjs read|wait|ack <run>`.
 3. **Return screenshots directly in chat:** Always embed captured screenshots, marked PNGs, reference images, and before → after pairs inline (`![caption](file:///...)`) wrapped in structured Markdown tables, alongside `[Loupe](sidecar://loupe/gallery/)` when the sidecar is running.
 4. **Windows PowerShell:** Use PowerShell syntax in `run_command` (no `&&` in Windows PowerShell 5.1) and pass hash routes as `"hash:/route"`.

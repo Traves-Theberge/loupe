@@ -2,6 +2,33 @@
 
 From `git log --oneline`, newest first.
 
+## 0.15.0 — 2026-12-25
+
+Reviews stop skipping things: **components, standards and the phone**.
+
+- **Every interactive component, in every state, on desktop and phone.** `components.mjs sweep <run> <screen-id>` finds each kind of control and puts all their states on one image per size. It was a manual loop, and it got skipped.
+- **Each control is held to its published standard.** `components.mjs standards <run>` lists the pattern, keys, rules and sources for the kinds a screen uses, plus your UI library's docs. Critique must read them and write a verdict. The worker can now open web pages.
+- **The phone is judged first and marked too.** A finding seen at several sizes lists them in `alsoAt` and is drawn on each screenshot; every size gets a written verdict, shown in the report.
+- **Loupe asks which sizes to optimise for**, once, and remembers.
+- **Nine craft skills** with thresholds, sources and fixes: typography, layout, colour, accessibility, components, responsive, forms, motion and content. Thirteen new rubric checks go with them.
+- **`coverage.mjs` fails a stage that skipped something** and prints the command for each missing piece. Real gaps need a recorded reason.
+- **Headless screenshots are several times faster.** A focus ring drawn by a wrapper no longer counts as "no visible change".
+
+## 0.14.2 — 2026-12-25
+
+Loupe in **many projects at once**, a polished side panel, and bugs found by stress-testing it.
+
+- **The panel always shows the project you are in.** In Orca a focused project without a review shows as empty (it showed the last project Loupe ran on), a `.loupe` further inside a monorepo is found, and a workspace on another machine shows nothing. In Antigravity the open folder decides (MCP roots, else the folder it started in), not the last project used in any window.
+- **Each project gets its own browser gallery:** `gallery.mjs` takes the next free port instead of opening another project's.
+- **Feedback reaches that project's session.** Projects running side by side no longer overwrite each other's record of it (`scripts/lib/lock.mjs`).
+- **A back arrow** leads from a review to the list of every run and project, and from another project back to the current one. An empty project offers the others right away; two with the same name show the folder above.
+- **An answer is never lost:** when a save fails, the panel says "Not saved yet" and tries again until it is in. Before, it stayed ticked on screen and was missing from `feedback.json`.
+- **Checking for updates is cheap:** it read every file under `.loupe` every two seconds (seconds of work in a project with thousands); now only the run list and the open run.
+- **Live updates no longer stop** while a text field or the size picker has focus (so "applied by Loupe" arrives after sending a note with Enter).
+- **Look and feel:** details line up under their title and the fix is labelled; section headings stay in view and count what is left; slim scrollbars and a matching picker; a short motion when a finding opens or is decided; Send stays quiet until there is something to send.
+- **Parallel runs close their own browsers.** Launches were recorded in a shared list without a lock, so one run could drop another's entry and `cdp close` then refused it.
+- **While Claude works** the panel says what it is doing, with placeholders; an empty project and a failed load say what to do next.
+
 ## 0.14.1 — 2026-12-24
 
 The side panel, refined on a realistic run (several screens, real marks).

@@ -1,0 +1,36 @@
+---
+name: craft-content
+description: Loupe craft — Words and empty states. Judge and improve labels, headings, help, errors, empty states and tone. Load in every critique; the words are part of the design.
+user-invocable: false
+disable-slash-command: true
+---
+
+# Craft · Content
+
+Read only the words on the shot, top to bottom. Do they tell someone new what this is and what to do next?
+
+The project's own system (`.loupe/system.json`) wins over every number here. Open the source before resting a finding on it, and put its URL in `evidence.source`.
+
+## Judge
+
+| Look for | Threshold and how to measure | Rubric | Source |
+| --- | --- | --- | --- |
+| **Plain and specific** | common words, active voice, sentence case | I14 | https://primer.style/product/getting-started/foundations/content/ |
+| **Buttons name the action** | "Delete project", not "Yes" | I14 | https://design-system.service.gov.uk/components/button/ |
+| **Links make sense alone** | never "click here" or "learn more" ×5 | I14 | https://www.w3.org/WAI/WCAG22/Understanding/link-purpose-in-context.html |
+| **Empty states** — say what goes here, teach, and offer the first step | an empty table with only "No data" fails | I3 | https://www.nngroup.com/articles/empty-state-interface-design/ |
+| **Errors** — what happened and how to fix it | no codes alone, no blame | I13, I5 | https://design-system.service.gov.uk/components/error-message/ |
+| **One name per thing** | "workspace" and "project" for the same object | I14 | https://www.nngroup.com/articles/ten-usability-heuristics/ |
+| **Nothing said twice** | a hint repeating its label | X2 | craft |
+| **True** | the words match what the control does | I4 | craft |
+
+## On a phone
+
+- Long labels wrap or are cut first here: shorten the words before shrinking the type.
+- Put the useful word first; the end is what gets truncated.
+
+## Fix
+
+- Offer the exact new words in `fix`, not "improve copy".
+- Keep the product's own terms and voice from the brief.
+- Cut a sentence before rewriting it.

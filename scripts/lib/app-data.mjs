@@ -29,6 +29,29 @@ export const projectName = (rootPath) => {
   return b === '.loupe' ? basename(dirname(rootPath)) || rootPath : b
 }
 
+/** One spelling per folder: Windows paths differ by case and slashes. */
+export const rootKey = (root) => {
+  const p = resolve(root).replaceAll('\\', '/').replace(/\/+$/, '')
+  return process.platform === 'win32' ? p.toLowerCase() : p
+}
+export const isInside = (folder, path) => rootKey(path).startsWith(rootKey(folder) + '/')
+
+const newestRun = (root) => {
+  try { return readdirSync(join(root, 'runs'), { withFileTypes: true }).filter((d) => d.isDirectory()).map((d) => d.name).sort().at(-1) ?? '' } catch { return '' }
+}
+/**
+ * The .loupe of the project in `folder`: its own, or one of the `known` ones further in
+ * (an app in a monorepo), whichever ran last. When there is none yet, where it would be —
+ * never another project's.
+ */
+export function rootIn(folder, known = []) {
+  const own = join(resolve(folder), '.loupe')
+  return [own, ...known.filter((p) => isInside(folder, p) && rootKey(p) !== rootKey(own))]
+    .filter((p) => existsSync(p))
+    .map((p) => [newestRun(p), p])
+    .sort(([a], [b]) => b.localeCompare(a))[0]?.[1] ?? own
+}
+
 /** The active workspace and the recent ones, remembered in `files` (first file wins, all are written). */
 export function createStore(files) {
   const loadState = () => {
@@ -114,9 +137,12 @@ export function getRunPayload({ root = null, run: runId = null, recent = [], inl
     return dataUrl ? { path, dataUrl } : null
   }
 
-  const projects = [...new Set([activeRoot, ...recent].filter((p) => p && existsSync(p)))].map((p) => ({
+  const roots = [...new Map([activeRoot, ...recent].filter((p) => p && existsSync(p)).map((p) => [rootKey(p), p])).values()]
+  // Two projects may share a folder name: then the folder above tells them apart.
+  const nameOf = (p) => (roots.filter((x) => projectName(x) === projectName(p)).length > 1 ? `${basename(dirname(dirname(p)))}/${projectName(p)}` : projectName(p))
+  const projects = roots.map((p) => ({
     root: p,
-    name: projectName(p),
+    name: nameOf(p),
     runs: listRuns(p).length,
     active: p === activeRoot,
   }))
@@ -143,7 +169,7 @@ export function getRunPayload({ root = null, run: runId = null, recent = [], inl
   }
 
   if (!activeRoot || !id) {
-    return { root: activeRoot, project: projectName(activeRoot), projects, runs, run: null, refs }
+    return { root: activeRoot, project: activeRoot ? nameOf(activeRoot) : '', projects, runs, run: null, refs }
   }
 
   const runDir = join(activeRoot, 'runs', id)
@@ -202,7 +228,7 @@ export function getRunPayload({ root = null, run: runId = null, recent = [], inl
 
   return {
     root: activeRoot,
-    project: projectName(activeRoot),
+    project: activeRoot ? nameOf(activeRoot) : '',
     projects,
     runs,
     refs,
@@ -282,24 +308,22 @@ export function readImage({ root, path, offset = 0 }) {
   return { mime: MIME_IMG[extname(abs).toLowerCase()], data: buf.toString('base64'), next: from + buf.length < size ? from + buf.length : null }
 }
 
-/** Changes when anything the panel shows changes: any file, or Loupe acknowledging feedback — but not the user's own saves. */
-export function versionOf(root) {
-  let newest = 0
-  let count = 0
-  const applied = []
-  const walk = (dir, depth) => {
-    if (depth > 4 || !existsSync(dir)) return
-    for (const e of readdirSync(dir, { withFileTypes: true })) {
-      const p = join(dir, e.name)
-      if (e.isDirectory()) { walk(p, depth + 1); continue }
-      if (e.name === 'feedback.json') { applied.push(readJson(p)?.appliedAt ?? ''); continue }
-      if (e.name.startsWith('feedback.')) continue // a save in flight, or the waiter's heartbeat
-      count += 1
-      try { newest = Math.max(newest, statSync(p).mtimeMs) } catch {}
-    }
-  }
-  if (root) walk(root, 0)
-  return `${Math.round(newest)}:${count}:${applied.sort().at(-1) ?? ''}`
+/**
+ * Changes whenever what the panel shows does: the list of runs and references, and the
+ * open run's pictures. Asked every two seconds, so it never walks the whole folder (a
+ * busy project's holds thousands of files). Of feedback.json only `appliedAt` counts:
+ * the panel writes the rest itself.
+ */
+export function versionOf(root, run = null) {
+  if (!root) return ''
+  const list = (dir) => { try { return readdirSync(dir, { withFileTypes: true }) } catch { return [] } }
+  const at = (p) => { try { return Math.round(statSync(p).mtimeMs) } catch { return 0 } }
+  const runs = list(join(root, 'runs')).filter((d) => d.isDirectory()).map((d) => d.name).sort()
+  const refs = list(join(root, 'references')).filter((d) => d.isDirectory()).map((d) => d.name)
+  const dir = join(root, 'runs', runs.includes(run) ? run : runs.at(-1) ?? '')
+  const pictures = !runs.length ? [] : ['shots', 'marked'].flatMap((d) => list(join(dir, d)).map((f) => at(join(dir, d, f.name))))
+  const files = [...runs.flatMap((r) => ['run.json', 'findings.json'].map((f) => join(root, 'runs', r, f))), ...refs.map((r) => join(root, 'references', r, 'ref.json'))].map(at)
+  return [Math.max(0, ...files, ...pictures), runs.length, refs.length, pictures.length, files.filter(Boolean).length, (runs.length && readJson(join(dir, 'feedback.json'))?.appliedAt) || ''].join(':')
 }
 
 /** True while `feedback.mjs wait` watches this run: it wakes the agent itself, so nothing else should. */

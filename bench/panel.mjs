@@ -18,7 +18,7 @@ import { createServer } from 'node:http'
 import { tmpdir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
 import { createInterface } from 'node:readline'
-import { fileURLToPath } from 'node:url'
+import { fileURLToPath, pathToFileURL } from 'node:url'
 import { promisify } from 'node:util'
 import { crc32, deflateSync } from 'node:zlib'
 import { connect, wait } from '../scripts/lib/cdp-connect.mjs'
@@ -91,6 +91,8 @@ async function drive(host, port, serve) {
     console.log(`${pass ? 'PASS' : 'FAIL'}  [${host}] ${name}${!pass && note !== '' ? `  — ${typeof note === 'string' ? note : JSON.stringify(note)}` : ''}`)
   }
   const dir = join(tmp, host, 'app'), other = join(tmp, host, 'other')
+  const bare = join(tmp, host, 'bare'), mono = join(tmp, host, 'mono') // never reviewed; reviewed in a folder further in
+  mkdirSync(bare, { recursive: true })
   const loupe = sample(dir)
   sample(other)
   const runDir = join(loupe, 'runs', NEW)
@@ -106,13 +108,14 @@ async function drive(host, port, serve) {
       host: {
         call: async (m, p) => {
           if (m === 'workspace.readContext') return { workspaceId: world.focus }
-          if (m === 'workspace.list') return { workspaces: [{ id: 'w1', path: dir, hostId: 'local' }, { id: 'w2', path: other, hostId: null }, { id: 'w3', path: '/far/away', hostId: 'ssh:x' }] }
+          if (m === 'workspace.list') return { workspaces: [{ id: 'w1', path: dir, hostId: 'local' }, { id: 'w2', path: other, hostId: null }, { id: 'w3', path: '/far/away', hostId: 'ssh:x' }, { id: 'w4', path: bare, hostId: 'local' }, { id: 'w5', path: mono, hostId: 'local' }] }
           if (m === 'agents.list') return { agents: [] }
           throw new Error(`unexpected ${m} ${JSON.stringify(p)}`)
         },
       },
     }, { ...orcaLib, orcaCli: async (args) => { if (args[1] === 'list') return { agents: world.agents }; world.sent.push(args); return {} } })
     answer = async ({ name, args }) => {
+      if (world.down) throw new Error('worker stopped')
       const out = await handlers[name](args)
       world.biggest = Math.max(world.biggest, JSON.stringify(out).length)
       return out
@@ -200,7 +203,7 @@ async function drive(host, port, serve) {
     check('its finding is outlined', await until(`document.querySelectorAll('.mk').length === 1`))
     await shot('1-open')
     const images = await run(`[...document.querySelectorAll('.tools option')].map((o) => o.textContent)`)
-    check('one picker for every screen and size, none twice', [...images].sort().join() === 'Settings · 1440,Settings · 390,Team members · 1440', images)
+    check('one picker for every screen and size, none twice', [...images].sort().join() === '1440 · Settings,1440 · Team members,390 · Settings', images)
     const pick = (text) => run(`(() => { const s = document.querySelector('.tools select'); s.value = [...s.options].find((o) => o.textContent === ${JSON.stringify(text)}).value; s.dispatchEvent(new Event('change')) })()`)
     await click(q('[data-k="after"]'))
     check('After shows the latest fix cycle (c10 over c2)', await until(`${picture} === 1440`), await run(picture))
@@ -208,7 +211,7 @@ async function drive(host, port, serve) {
     check('at the same place, to compare', zoom > 1, zoom)
     await click(q('[data-k="after"]'))
     check('and back to before', await until(`${picture} === 1200`), await run(picture))
-    await pick('Settings · 390')
+    await pick('390 · Settings')
     check('picks another size', await until(`${picture} === 390`))
     await click(q('[data-k="row:F3"]'))
     check('a finding opens on its own screen', await until(`${picture} === 1000 && document.querySelector('.mk.on')?.title === 'F3'`))
@@ -257,6 +260,14 @@ async function drive(host, port, serve) {
     check('verdicts and a note are saved', feedback()?.verdicts?.F2?.decision === 'approve' && feedback()?.verdicts?.F3?.note === 'on purpose', feedback()?.verdicts)
     await shot('2-answered')
 
+    if (host === 'orca') {
+      world.down = true
+      await type(', really')
+      check('a failed save says so', await until(`document.querySelector('#status').textContent.includes('Not saved')`))
+      world.down = false
+      check('and is saved once it can be', (await settle(() => feedback()?.verdicts?.F3?.note === 'on purpose, really', 8000)) && (await until(`!document.querySelector('#status').textContent.includes('Not saved')`)), feedback()?.verdicts?.F3)
+    }
+
     // ---- 4 · an edit, then straight to another run
     await click(q('[data-k="row:F1"]'))
     await key('y')
@@ -265,6 +276,7 @@ async function drive(host, port, serve) {
     await wait(500)
     check('the last edit went to the run it was made in', feedback()?.verdicts?.F1?.decision === 'approve' && !feedback(OLD), { new: feedback()?.verdicts, old: feedback(OLD) })
     await click(q('#runBtn'))
+    check('back leads to every run and project', await run(`document.querySelector('.title').textContent === 'Reviews' && document.querySelectorAll('#sheet .list-row').length >= 2 && document.querySelector('#work').hidden`))
     await shot('3-runs')
     await click(byText('.list-row', `review ${NEW}`))
     check('and back, with everything as it was', await until(`document.querySelector('.title')?.textContent.includes('${NEW}') && document.querySelectorAll('.row.yes').length === 2 && document.querySelectorAll('.row.no').length === 1`))
@@ -287,8 +299,9 @@ async function drive(host, port, serve) {
       delete process.env.ORCA_AGENT_SESSION_ID
       await click(q('#sendBtn'))
       check('knows the session that ran Loupe', (await settle(() => world.sent.length === 2)) && world.sent[1][2] === 'orca_session_id:s1', world.sent[1])
+      await click(q('#noteInput'))
       await exec('node', [script('feedback.mjs'), 'ack', runDir])
-      check('shows "applied" by itself', await until(`document.querySelector('#status').textContent.includes('applied by Loupe')`))
+      check('shows "applied" by itself, even with the cursor in a field', await until(`document.querySelector('#status').textContent.includes('applied by Loupe')`))
       const waiter = exec('node', [script('feedback.mjs'), 'wait', runDir, '--timeout', '20'], { env: { ...process.env, ...id } })
       await settle(() => existsSync(join(runDir, 'feedback.waiting')))
       await click(q('#sendBtn'))
@@ -321,11 +334,65 @@ async function drive(host, port, serve) {
       world.focus = 'w2'
       await run(`__fire('workspace.changed', { context: { workspaceId: 'w2' } })`)
       check('moves with the focused workspace', await until(`document.querySelector('.sub')?.textContent.includes('other') && document.querySelector('.title').textContent.includes('${NEW}')`), await run(`document.querySelector('.sub')?.textContent`))
+      const focus = async (id) => { world.focus = id; await run(`__fire('workspace.changed', { context: { workspaceId: '${id}' } })`) }
+      await focus('w4')
+      check('a project never reviewed shows as empty, not as the last project used', await until(`document.querySelector('#list').innerText.includes('Nothing reviewed in bare yet') && !document.querySelector('.row')`), await run(`document.body.innerText.slice(0, 160)`))
+      check('and offers the projects that have one', await until(`[...document.querySelectorAll('#list .list-row')].map((e) => e.querySelector('.name').textContent).sort().join() === 'app,other'`), await run(`document.querySelector('#list').innerText`))
+      await run(`[...document.querySelectorAll('#list .list-row')].find((e) => e.textContent.startsWith('other')).click()`)
+      await until(`document.querySelector('.sub').textContent.startsWith('other')`)
+      await click(q('#runBtn'))
+      await click(byText('.list-row', 'Go to the current project'))
+      check('from another project, back to the current one', await until(`document.querySelector('#list').innerText.includes('Nothing reviewed in bare yet')`))
+      sample(bare)
+      check('and fills in when Loupe runs there', await until(`document.querySelector('.title').textContent.includes('${NEW}') && document.querySelector('.sub').textContent.startsWith('bare')`))
+      const web = sample(join(mono, 'apps', 'app'))
+      process.env.ORCA_AGENT_SESSION_ID = 's9'
+      orcaLib.rememberSession(web)
+      delete process.env.ORCA_AGENT_SESSION_ID
+      await focus('w5')
+      check('finds a review inside a monorepo, and tells same-named projects apart', await until(`document.querySelector('.sub').textContent.startsWith('apps/app')`), await run(`document.querySelector('.sub').textContent`))
+      world.agents = [{ kind: 'chat', orcaSessionId: 's9', agent: 'claude', state: 'working', title: 'Mono' }, { kind: 'chat', orcaSessionId: 's1', agent: 'claude', state: 'working', title: 'Redesign' }]
+      const sentBefore = world.sent.length
+      await answer({ name: 'loupe_send', args: { run: NEW, message: 'hi' } })
+      check('feedback goes to the session of the project shown', world.sent[sentBefore]?.[2] === 'orca_session_id:s9' && world.sent[sentBefore][3].includes('/mono/apps/app/'), world.sent[sentBefore])
+      await focus('w3')
+      check('a workspace on another machine shows no other project', await until(`!document.querySelector('.row') && document.querySelector('#list').innerText.includes('Nothing reviewed')`))
+      await focus('w2')
+      await until(`document.querySelector('.sub').textContent.includes('other') && ${picture} === 1200`)
       check('every answer fits Orca\'s 1 MiB', world.biggest < 1024 * 1024, world.biggest)
       const refused = async (name, args) => answer({ name, args }).then(() => false, () => true)
       check('refuses paths outside .loupe images', (await refused('loupe_get_image', { root: loupe, path: 'runs/../../secret.png' })) && (await refused('loupe_get_image', { root: loupe, path: `runs/${NEW}/run.json` })) && (await refused('loupe_get_run', { root: tmp })))
       await run(`document.documentElement.classList.replace('dark', 'light'), __fire('theme', {})`)
       check('follows the theme', (await run(`document.documentElement.dataset.theme`)) === 'light')
+    }
+
+    // ---- 7 · several projects at once (Antigravity, browser)
+    if (host === 'mcp') {
+      const opened = (roots, cwd) => new Promise((done) => {
+        const p = spawn('node', [script('mcp-server.mjs'), `--data_dir=${join(tmp, host, 'data')}`], { cwd, env: { ...process.env, TMP: join(tmp, host), TEMP: join(tmp, host), TMPDIR: join(tmp, host) }, stdio: ['pipe', 'pipe', 'inherit'] })
+        const say = (m) => p.stdin.write(JSON.stringify({ jsonrpc: '2.0', ...m }) + '\n')
+        createInterface({ input: p.stdout }).on('line', (l) => {
+          const m = JSON.parse(l)
+          if (m.method === 'roots/list') say({ id: m.id, result: { roots: roots.map((r) => ({ uri: pathToFileURL(r).href })) } })
+          if (m.id === 2) { p.kill(); done(m.result.structuredContent) }
+        })
+        say({ id: 1, method: 'initialize', params: { capabilities: roots ? { roots: {} } : {} } })
+        say({ method: 'notifications/initialized' })
+        say({ id: 2, method: 'tools/call', params: { name: 'loupe_open', arguments: {} } })
+      })
+      // `app` is the last project used; each window must still get its own.
+      check('the open folder decides, not the last project used', (await opened([other], root)).project === 'other')
+      check('also when it was never reviewed', (await opened([bare], root)).project === 'bare')
+      check('without that, the folder it runs in', (await opened(null, other)).project === 'other')
+      const galleries = []
+      const start = (cwd) => new Promise((done) => {
+        const p = spawn('node', [script('gallery.mjs'), '.loupe', '--standalone', '--no-open'], { cwd, env: { ...process.env, LOUPE_GALLERY_PORT: String(serve + 40), LOUPE_ORCA_STATE: join(tmp, host, 'orca.json'), TMP: join(tmp, host), TEMP: join(tmp, host), TMPDIR: join(tmp, host) }, stdio: ['ignore', 'pipe', 'inherit'] })
+        galleries.push(p)
+        p.stdout.once('data', (d) => done(String(d)))
+      })
+      const first = await start(dir), second = await start(other), again = await start(other)
+      galleries.forEach((p) => p.kill())
+      check('each project gets its own browser gallery, once', first.includes(`:${serve + 40}/`) && second.includes(`:${serve + 41}/`) && again.includes('already running') && again.includes(`:${serve + 41}/`), { first, second, again })
     }
 
     // ---- 8 · narrow, and quiet

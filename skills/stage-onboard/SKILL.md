@@ -17,7 +17,7 @@ Run this when `.loupe/brief.json` doesn't exist (or the user says "set up loupe"
 
 Spend a minute so the questions are informed: read the profile if any, `package.json`, the design doc and tokens (a quick pass of `loupe:ground-system` §1), the router for the screen list, and take one desktop screenshot of the app's main screen if it's reachable. You'll use these to make the questions concrete ("I see a settings page, a chat and a dashboard — which matter?").
 
-## The intake (one round, max 4 questions)
+## The intake (one round of 4 questions, then references)
 
 Use AskUserQuestion (Claude Code) or `ask_question` (Antigravity) when available; each question must stand on its own.
 
@@ -25,11 +25,27 @@ Use AskUserQuestion (Claude Code) or `ask_question` (Antigravity) when available
    *Find what's wrong* (audit) · *Make it clean and polished* (polish) · *Rethink a screen* (redesign) · *Fix something specific* (fix) · *Check accessibility* (a11y).
 2. **Where** — the screens that matter most, from the routes you found (multi-select, plus "everything").
 3. **The feel** — the direction they're after, multi-select: *calm & minimal* · *dense & powerful* · *friendly & warm* · *bold & expressive* · *native-app polish* — and anything that bugs them today (free text via "Other").
-4. **References** — products whose UI they'd like this to learn from. Offer 3–4 well-known, public exemplars *suited to the screens they picked* (see the list below) plus "I'll paste a link or image" and "No references". Recommend the one closest to their stated feel.
+4. **Sizes** — "Which screen sizes should this work best at?", multi-select: *Phone (390 × 844)* · *Tablet (768 × 1024)* · *Laptop (1280 × 800)* · *Large desktop (1440 × 900)*; "Other" takes their own (a 420px side panel, 360 × 800). Say what the code suggests — breakpoints, a viewport meta, an Electron window's minimum size — and put "(Recommended)" on the one it points to. **Never skip this one.**
+
+**Then, in a second short round: references** — products whose UI they'd like this to learn from. Offer 3–4 well-known, public exemplars *suited to the screens they picked* (see the list below) plus "I'll paste a link or image" and "No references". Recommend the one closest to their stated feel. Ask it together with the constraints check below when that is needed.
 
 Then, for each reference chosen: capture and measure it with **`loupe:ground-references`** (separate headless browser, public pages only), and **show it to the user** — start/connect the gallery (Summary §3; references appear in `[Loupe](sidecar://loupe/gallery/)` or `http://127.0.0.1:4477/refs`) — then confirm **what to borrow / avoid** in one short follow-up, offering the traits you observed as options.
 
 Optionally a last check, only if unclear from the code: **constraints** — "anything that must not change?" (brand colours, a layout the team loves, a component library), and whether Loupe may start the app itself.
+
+## Sizes → the profile
+
+| They pick | `mobile` | `desktop` | Added to `sizes` |
+| --- | --- | --- | --- |
+| Phone | `390x844` | | `390x844` |
+| Tablet | | | `768x1024` |
+| Laptop | | `1280x800` | `1280x800 1280x640` |
+| Large desktop | | `1440x900` | `1440x900` |
+| Their own (a side panel, a kiosk, `360x800`) | when under 600 wide | otherwise | as given |
+
+`mobile` and `desktop` are the two sizes that get screenshots, component sheets and marks; every size in `sizes` gets the fit sweep and a written verdict. With only small sizes picked, set `desktop` to the largest of them; with only large ones, set `mobile` to the smallest. Large desktop wins over Laptop for `desktop`.
+
+Write them to `brief.json` → `sizes` and `.claude/loupe.json` → `viewports`. Nobody to ask (autonomous, "just do it"): use all four with Phone and Large desktop captured, and say so in the recap.
 
 ## Reference starting points (suggest, never impose)
 
@@ -55,6 +71,7 @@ Pick by the user's feel too: *calm & minimal* → Linear, Vercel; *dense & power
   "task": ["polish"],
   "screens": ["settings", "editors"],
   "feel": ["calm & minimal"],
+  "sizes": ["390x844", "768x1024", "1440x900"],
   "bugs": "forms feel rough; too many lines and boxes",
   "references": ["linear-settings", "stripe-checkout"],
   "constraints": ["keep the dark theme and the cyan accent"]
@@ -69,4 +86,4 @@ Pick by the user's feel too: *calm & minimal* → Linear, Vercel; *dense & power
 
 Done when `brief.json` parses, the profile has `url` and `cdp`, the system model exists, and each chosen reference has `borrow` and `avoid`. Inside a run, set this step `done` (note: `brief written`).
 
-The **onboarding recap** in the standard format (`${CLAUDE_PLUGIN_ROOT}/docs/summary-format.md` §5) — task, screens, feel, references with what to borrow and avoid, constraints, the design-system digest — and the next step, which is usually to start the run they asked for right away ("Starting the polish of Settings now"). Later runs read the brief in Discovery: the *feel* and *references* steer the critique, the *constraints* are never proposed against.
+The **onboarding recap** in the standard format (`${CLAUDE_PLUGIN_ROOT}/docs/summary-format.md` §5) — task, screens, feel, sizes, references with what to borrow and avoid, constraints, the design-system digest — and the next step, which is usually to start the run they asked for right away ("Starting the polish of Settings now"). Later runs read the brief in Discovery: the *feel* and *references* steer the critique, the *constraints* are never proposed against.

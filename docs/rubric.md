@@ -44,6 +44,8 @@ Each check says what to look for, the threshold where one exists, and how to mea
 | L11 | Toolbars collapse | when a toolbar or action row wraps to a second line or runs past the edge (`fit` → `past-edge` with a flex-row cause), its secondary actions go into a "More" menu; the primary stays visible | M |
 | L12 | Mobile forms: one column, reachable actions | at 390: forms single-column with full-width inputs (no side-by-side fields under ~160px each); on a form taller than the window, the submit and cancel actions stay reachable — a sticky footer or repeated at the top — not only at the very end | M |
 | L13 | Wide screens use the space | at 1440 and up: body text lines under ~75ch (measure with `cdp measure` — width ÷ font size × ~2); a single narrow column with more than half the window empty, or full-width prose, should take a max-width, a second column or a side panel | L |
+| L14 | What matters comes first and biggest | squint at the shot: the group and the thing people came for are still obvious; on a phone they are in the first screen | M |
+| L15 | Seen order is DOM order | the shot read top to bottom matches `a11y.focus.order`; `order` and grid placement do not rearrange meaning | M |
 
 ## T · Typography & hierarchy
 
@@ -57,6 +59,9 @@ Each check says what to look for, the threshold where one exists, and how to mea
 | T6 | Line height | body 1.4–1.7; headings 1.1–1.3; no clipped descenders | L |
 | T7 | Truncation is deliberate | important values (names, amounts, errors) never truncated without a reveal | M |
 | T8 | Numbers align | tabular numerals and right alignment in tables and counters | L |
+| T9 | Text survives zoom and spacing | nothing cut or overlapping at 200% text, or with line height 1.5×, paragraph spacing 2×, letter spacing 0.12× and word spacing 0.16× the font size (`cdp eval` to set them, then `fit`) | M |
+| T10 | Headings wrap well | no single word left on the last line at any checked size | L |
+| T11 | Few families | at most two type families, each with one job (monospace for code not counted) | L |
 
 ## C · Colour, contrast & polish
 
@@ -69,6 +74,8 @@ Each check says what to look for, the threshold where one exists, and how to mea
 | C5 | Depth is consistent | one elevation scale; shadows and borders not both doing the same job | L |
 | C6 | Borders earn their place | no box inside a box inside a box; separation by space first, hairlines second, boxes last | M |
 | C7 | States are designed | hover, focus, active, selected and error states exist and differ visibly; `states/<screen-id>-<component>.json` → `noVisibleChange` containing `hover` (or `active`) on an interactive component, or `controls` → `hover` / `active` false, is a C7 finding — not when its severity is `info` (a selected or checked option, where hover changing nothing is expected) | M |
+| C8 | Colour in proportion | mostly neutral, some support, a little accent (about 60 / 30 / 10); greys share one temperature | M |
+| C9 | Every theme is designed | when the app has light and dark, both are captured and pass C1–C8 and A1 | M |
 
 ## R · Responsiveness & clipping
 
@@ -99,6 +106,10 @@ Each check says what to look for, the threshold where one exists, and how to mea
 | I8 | Safe controls do what they say | `controls` → `switchesPanel` (a tab shows its panel), `opensRegion` (a disclosure opens its region), `narrows` (typing in a filter narrows a list near it — any list in the closest main or section, or a "no results" message; severity `unknown` means the list it filters wasn't found, check by hand, not a finding). Guarded controls (`notExercised: "guarded — …"`) are judged from their states only, never pressed | H |
 | I9 | Inputs fit their size | `controls` → `label` (not a placeholder alone — that is A3), `placeholderFits`, `widthFits` (inside the window and its container); `mobileFontSize` under 16px at a phone width is info (iOS zooms the page on focus) — a finding only when the brief targets phones | M |
 | I10 | Icon-only controls explain themselves | `controls` → `tooltip` on an icon-only control: a real tooltip on hover and focus, not a native `title` (`tooltips` → `native-title`); its accessible name is A3 | M |
+| I11 | Component follows its standard | roles, keys and rules for its kind in `standards.json` (`components standards <run>`), and the project library's own page | M |
+| I12 | Motion explains, briefly | transitions 100–500 ms with a purpose, from one or two tokens; no layout jump when content loads; INP ≤ 200 ms | L |
+| I13 | Forms prevent and explain errors | rules stated before the field; an error next to it, in words, with the fix; typed content kept; `autocomplete` on personal fields | M |
+| I14 | Words are plain and specific | buttons name their action, links make sense alone, one name per thing, sentence case | L |
 
 ## X · Over-complexity
 
@@ -154,5 +165,7 @@ Measured with `cdp a11y` — run it on every screen in **a11y** mode and on prim
 | A11 | Information not by colour alone | 1.4.1 | by eye (C2) | M |
 | A12 | Reflow at 320px without loss | 1.4.10 | `cdp shot <file> 320x720` + `cdp --viewport 320x720 overflow` | M |
 | A13 | Motion respects reduced-motion | 2.3.3 | emulate `prefers-reduced-motion` (`cdp eval` on media queries) and look | L |
+| A14 | Status changes are announced | 4.1.3 | saving, results and errors use `role=status` / `role=alert` or a live region (`cdp eval`), without moving focus | M |
+| A15 | No drag-only actions | 2.5.7 | anything done by dragging can be done with single presses | M |
 
 Automated checks find perhaps a third of real accessibility problems. Say so in an a11y summary, and list what was checked only by eye.

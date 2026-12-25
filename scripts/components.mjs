@@ -14,6 +14,21 @@
 //       shot per state (<out-prefix>-<state>.png) plus the computed style
 //       differences between them. Prop-driven states (disabled, loading,
 //       error, empty) come from Storybook stories or call sites — see `usage`.
+//   node scripts/components.mjs sweep <run> <screen-id> [--sizes 1440x900,390x844] [--variants 4]
+//       The states step for a whole screen in one command: finds one of every
+//       kind of interactive component on it (button, input, select, tab, switch,
+//       menu button, row action… lib/component-kinds.mjs), up to --variants
+//       different looks of each, and does what `states` does for all of them at
+//       the run's desktop and mobile sizes. With a modal open, only what is in it.
+//       Writes states/<screen-id>-<kind>[-<w>].json and shots, one contact sheet
+//       per size (states/<screen-id>-sheet-<w>.png), sweep-<screen-id>-<w>.json, and
+//       merges <run>/components.json. Presses nothing. No hover at phone widths.
+//   node scripts/components.mjs standards <run> [--repo .]
+//       Write <run>/standards.json: every kind the run met, with the published
+//       standard it is held to (keyboard, states, rules, links) and the project's
+//       own library docs. Critique fills in `read`, `verdict` and `findings`; a
+//       second run adds new kinds and keeps what was filled in.
+//       `standards button tab …` prints those kinds instead. No browser needed.
 //   node scripts/components.mjs usage <ComponentName> [repo]
 //       How to invoke it: its declared props (TS interface/type, React
 //       propTypes, Vue defineProps, Angular @Input, Svelte export let / $props),
@@ -22,21 +37,25 @@
 //   Output: JSON on stdout; `--json out.json` (or a positional out.json for
 //   map) also writes it. `states` always writes <out-prefix>.json beside its
 //   shots. --help prints this; usage errors exit 2.
-import { readFileSync, readdirSync } from 'node:fs'
+import { existsSync, readFileSync, readdirSync } from 'node:fs'
 import { basename, join, relative, resolve } from 'node:path'
-import { NEXT_FRAME, args, capture, clipOf, connect, helpOrUsage, jsonOut, main, requireNode22, restoreScrolled, scrolledNow, target, usageError, wait, writeFile, writeJson } from './lib/cdp-connect.mjs'
+import { NEXT_FRAME, PAGE_HELPERS, args, capture, captureSizes, clipOf, connect, decodePng, emulate, encodePng, fontsReady, helpOrUsage, holdViewport, holderFor, jsonOut, loadProfile, main, parseSize, releaseHolders, requireNode22, restoreScrolled, scrolledNow, settle, sizeKey, target, usageError, wait, writeFile, writeJson } from './lib/cdp-connect.mjs'
+import { KINDS, kindOf, pickKinds, unpickKinds } from './lib/component-kinds.mjs'
 
 requireNode22()
-const usageText = 'usage: components.mjs map [out.json] [--repo <dir>] | states <selector> <out-prefix> | usage <ComponentName> [repo]   [--json out.json] [--port N] [--page TEXT]'
+const usageText = 'usage: components.mjs map [out.json] [--repo <dir>] | states <selector> <out-prefix> | sweep <run> <screen-id> [--sizes WxH,WxH] [--variants 4] | standards <run | kind…> [--repo <dir>] | usage <ComponentName> [repo]   [--json out.json] [--port N] [--page TEXT]'
 const a = args()
 helpOrUsage(a, usageText)
 const repoDir = a.flag('repo', '')
 const tgt = target(a)
 const jsonFlag = a.flag('json', '')
 const [cmd] = a.argv
-if (!['map', 'states', 'usage'].includes(cmd)) usageError(usageText, cmd ? `unknown command "${cmd}"` : '')
+if (!['map', 'states', 'sweep', 'standards', 'usage'].includes(cmd)) usageError(usageText, cmd ? `unknown command "${cmd}"` : '')
 const out = jsonFlag || (cmd === 'map' ? jsonOut(a) : '')
 const rest = a.argv.slice(1)
+const sizesFlag = a.flag('sizes', '')
+const variants = Math.max(1, Number(a.flag('variants', 4)) || 4)
+const ALL_STATES = { default: [], hover: ['hover'], focus: ['focus'], 'focus-visible': ['focus', 'focus-visible'], active: ['active', 'hover'] }
 const SKIP = new Set(['node_modules', '.git', 'dist', 'build', '.next', '.nuxt', '.svelte-kit', '.output', 'coverage', '.loupe'])
 
 // ---------------------------------------------------------------- usage (repo)
@@ -98,7 +117,43 @@ if (cmd === 'usage') {
   process.exit()
 }
 
+// ---------------------------------------------------------------- standards
+if (cmd === 'standards') {
+  if (!rest.length) usageError(usageText, `standards needs a run folder, or kinds: ${KINDS.map((k) => k.kind).join(' ')}`)
+  const entry = (k) => ({ kind: k.kind, sources: k.sources, keys: k.keys, states: k.states, rules: k.rules })
+  if (rest.every(kindOf)) {
+    const list = rest.map((r) => entry(kindOf(r)))
+    if (out) writeJson(out, list)
+    console.log(JSON.stringify(list, null, 1))
+    process.exit()
+  }
+  const runDir = rest[0]
+  if (!existsSync(runDir)) usageError(usageText, `"${runDir}" is neither a run folder nor a kind (${KINDS.map((k) => k.kind).join(' ')})`)
+  const read = (f, d) => { try { return JSON.parse(readFileSync(join(runDir, f), 'utf8')) } catch { return d } }
+  const index = read('components.json', {})
+  const old = read('standards.json', {})
+  const met = [...new Set(Object.values(index).map((e) => e.kind).filter(kindOf))]
+  if (!met.length) { console.error(`no component kinds in ${join(runDir, 'components.json')} — run "components.mjs sweep ${runDir} <screen-id>" first`); process.exit(1) }
+  const { detectDesignStack } = await import('./research.mjs')
+  const { libraries } = detectDesignStack(repoDir || '.')
+  const kinds = met.map((name) => {
+    const was = (old.kinds ?? []).find((x) => x.kind === name) ?? {}
+    const entries = Object.entries(index).filter(([, e]) => e.kind === name)
+    return { ...entry(kindOf(name)), seenOn: [...new Set(entries.flatMap(([, e]) => e.screens ?? []))], notSeen: kindOf(name).states.filter((st) => !entries.some(([, e]) => e.states?.[st])),
+      read: was.read ?? [], verdict: was.verdict ?? '', findings: was.findings ?? [] }
+  })
+  writeJson(join(runDir, 'standards.json'), { how: 'For each kind: open at least one source (and the library page), list what you opened in `read` as { url, learned }, judge every rule and key against the shots and controls files, then set `verdict` to one sentence and `findings` to the ids it led to ([] when it meets the standard).', libraries: libraries.map(({ name, docs, components }) => ({ name, docs, components })), kinds })
+  const todo = kinds.filter((k) => !k.verdict || !k.read.length).map((k) => k.kind)
+  console.log(`${join(runDir, 'standards.json').replaceAll('\\', '/')} · ${kinds.length} kinds${libraries.length ? ` · library: ${libraries.map((l) => `${l.name} ${l.components ?? l.docs}`).join(', ')}` : ''}`)
+  for (const k of kinds) console.log(`  ${k.kind.padEnd(14)} ${todo.includes(k.kind) ? 'to judge' : 'judged  '}  ${k.sources[0]}`)
+  process.exit()
+}
+
 // ---------------------------------------------------------------- browser commands
+if (cmd === 'sweep') {
+  if (!rest[0] || !rest[1]) usageError(usageText, 'sweep needs <run> <screen-id>')
+  if (!existsSync(rest[0])) usageError(usageText, `no run folder at ${rest[0]}`)
+}
 await main(async () => {
   const conn = await connect(tgt)
   try {
@@ -129,53 +184,252 @@ await main(async () => {
     } else if (cmd === 'states') {
       const [sel, prefix] = rest
       if (!sel || !prefix) usageError(usageText, 'states needs <selector> <out-prefix>')
-      await conn.call('DOM.enable'); await conn.call('CSS.enable')
       // Mark the element (CSS or text=…, the nearest interactive ancestor for text) so DOM and page agree on it.
       const found = await conn.evaluate(`(() => { const s = ${JSON.stringify(sel)}; let el = null; if (s.startsWith('text=')) { const w = s.slice(5).trim(); for (const e of document.querySelectorAll('body *')) if ((e.textContent||'').replace(/\\s+/g, ' ').trim() === w && (!el || el.contains(e))) el = e; if (el) el = el.closest('a,button,input,select,textarea,summary,label,[role=button],[role=link],[role=tab],[role=switch],[role=checkbox],[role=radio],[role=menuitem],[role=option],[tabindex]') ?? el } else { try { const all = [...document.querySelectorAll(s)]; el = all.find((e) => e.getBoundingClientRect().width > 0) ?? all[0] ?? null } catch {} } if (!el) return false; el.setAttribute('data-loupe-state', '1'); return true })()`)
       if (!found) throw new Error(`nothing matches ${sel}`)
-      const { root } = await conn.call('DOM.getDocument', { depth: -1 })
-      const nodeId = (await conn.call('DOM.querySelector', { nodeId: root.nodeId, selector: '[data-loupe-state]' })).nodeId
-      // Every scroll position (the page's and its panels') as it is now — put back afterwards.
-      await conn.evaluate(`window.__loupeStatesScroll = (${scrolledNow.toString()})()`)
-      // Brought into view instantly (smooth scrolling would move it after it is measured); the crop is
-      // in document pixels (clipOf), which is what Page.captureScreenshot's clip means.
-      const box = async () => {
-        await conn.evaluate("document.querySelector('[data-loupe-state]').scrollIntoView({ block: 'center', inline: 'nearest', behavior: 'instant' })")
-        await conn.evaluate(NEXT_FRAME)
-        return conn.evaluate(`(() => { const el = document.querySelector('[data-loupe-state]'); const cs = getComputedStyle(el); return { clip: (${clipOf.toString()})(el, 12), style: { color: cs.color, background: cs.backgroundColor, backgroundImage: cs.backgroundImage, border: cs.borderColor, outline: cs.outlineStyle + ' ' + cs.outlineWidth + ' ' + cs.outlineColor, shadow: cs.boxShadow, textDecoration: cs.textDecorationLine, transform: cs.transform, opacity: cs.opacity, cursor: cs.cursor } } })()`)
-      }
-      const states = { default: [], hover: ['hover'], focus: ['focus'], 'focus-visible': ['focus', 'focus-visible'], active: ['active', 'hover'] }
-      const results = {}
-      const shots = []
-      try {
-        for (const [state, forced] of Object.entries(states)) {
-          await conn.call('CSS.forcePseudoState', { nodeId, forcedPseudoClasses: forced })
-          // Transitions off while forced, so each read sees the end state.
-          await conn.evaluate(`(() => { const el = document.querySelector('[data-loupe-state]'); el.style.setProperty('transition', 'none', 'important') })()`)
-          await wait(120)
-          const b = await box()
-          const png = await capture(conn, { clip: { ...b.clip, scale: 1 } })
-          const file = `${prefix}-${state}.png`
-          writeFile(file, png); shots.push(file)
-          results[state] = b.style
-        }
-      } finally {
-        await conn.call('CSS.forcePseudoState', { nodeId, forcedPseudoClasses: [] })
-        await conn.evaluate("(() => { const el = document.querySelector('[data-loupe-state]'); if (el) { el.style.removeProperty('transition'); el.removeAttribute('data-loupe-state') } })()")
-        await conn.evaluate(`(${restoreScrolled.toString()})(window.__loupeStatesScroll || []); delete window.__loupeStatesScroll`).catch(() => {})
-      }
-      const changes = {}
-      for (const [state, style] of Object.entries(results)) if (state !== 'default') changes[state] = Object.fromEntries(Object.entries(style).filter(([k, v]) => v !== results.default[k]))
-      const noVisibleChange = Object.entries(changes).filter(([, d]) => !Object.keys(d).length).map(([s]) => s)
-      const result = { selector: sel, shots, changes, noVisibleChange }
+      const result = { selector: sel, ...(await forceStates(conn, prefix, ALL_STATES)) }
       writeJson(`${prefix}.json`, result)
       if (out && out !== `${prefix}.json`) writeJson(out, result)
       console.log(JSON.stringify(result, null, 1))
+    } else if (cmd === 'sweep') {
+      await sweep(conn, rest[0], rest[1])
     }
   } finally {
     conn.close()
   }
 })
+
+// ---------------------------------------------------------------- states
+// Force each state on the element marked data-loupe-state, crop a shot of each and
+// compare the computed styles. Presses nothing; scroll positions are put back.
+async function forceStates(conn, prefix, states) {
+  await conn.call('DOM.enable'); await conn.call('CSS.enable')
+  const { root } = await conn.call('DOM.getDocument', { depth: -1 })
+  const nodeId = (await conn.call('DOM.querySelector', { nodeId: root.nodeId, selector: '[data-loupe-state]' })).nodeId
+  // Every scroll position (the page's and its panels') as it is now — put back afterwards.
+  await conn.evaluate(`window.__loupeStatesScroll = (${scrolledNow.toString()})()`)
+  // Brought into view instantly (smooth scrolling would move it after it is measured); the crop is
+  // in document pixels (clipOf), which is what Page.captureScreenshot's clip means.
+  const box = async () => {
+    await conn.evaluate("document.querySelector('[data-loupe-state]').scrollIntoView({ block: 'center', inline: 'nearest', behavior: 'instant' })")
+    await conn.evaluate(NEXT_FRAME)
+    return conn.evaluate(`(() => { const el = document.querySelector('[data-loupe-state]'); const cs = getComputedStyle(el); return { clip: (${clipOf.toString()})(el, 12), style: { color: cs.color, background: cs.backgroundColor, backgroundImage: cs.backgroundImage, border: cs.borderColor, outline: cs.outlineStyle + ' ' + cs.outlineWidth + ' ' + cs.outlineColor, shadow: cs.boxShadow, textDecoration: cs.textDecorationLine, transform: cs.transform, opacity: cs.opacity, cursor: cs.cursor } } })()`)
+  }
+  const results = {}, images = {}
+  const shots = []
+  try {
+    for (const [state, forced] of Object.entries(states)) {
+      await conn.call('CSS.forcePseudoState', { nodeId, forcedPseudoClasses: forced })
+      // Transitions off while forced, so each read sees the end state.
+      await conn.evaluate(`(() => { const el = document.querySelector('[data-loupe-state]'); el.style.setProperty('transition', 'none', 'important') })()`)
+      await wait(120)
+      const b = await box()
+      const png = await capture(conn, { clip: { ...b.clip, scale: 1 } })
+      const file = `${prefix}-${state}.png`
+      writeFile(file, png); shots.push(file)
+      images[state] = decodePng(png)
+      results[state] = b.style
+    }
+  } finally {
+    await conn.call('CSS.forcePseudoState', { nodeId, forcedPseudoClasses: [] })
+    await conn.evaluate("(() => { const el = document.querySelector('[data-loupe-state]'); if (el) { el.style.removeProperty('transition'); el.removeAttribute('data-loupe-state') } })()")
+    await conn.evaluate(`(${restoreScrolled.toString()})(window.__loupeStatesScroll || []); delete window.__loupeStatesScroll`).catch(() => {})
+  }
+  return { shots, ...compare(results, images) }
+}
+
+// The sweep's version, many at once: a headless page can take a second to draw each
+// screenshot, so every component that is in view together shares one per state and is
+// cropped out of it. targets: [{ sel, prefix, states }] → [{ shots, changes, noVisibleChange }].
+async function forceMany(conn, targets) {
+  await conn.call('DOM.enable'); await conn.call('CSS.enable')
+  const { root } = await conn.call('DOM.getDocument', { depth: -1 })
+  for (const t of targets) { t.nodeId = (await conn.call('DOM.querySelector', { nodeId: root.nodeId, selector: t.sel })).nodeId; t.shots = []; t.styles = {}; t.images = {} }
+  const live = targets.filter((t) => t.nodeId)
+  await conn.evaluate(`window.__loupeStatesScroll = (${scrolledNow.toString()})()`)
+  const force = (list, pseudo) => Promise.all(list.map((t) => conn.call('CSS.forcePseudoState', { nodeId: t.nodeId, forcedPseudoClasses: pseudo(t) })))
+  // Transitions off while forced, so each read sees the end state.
+  await conn.evaluate(`(() => { const st = document.createElement('style'); st.id = 'loupe-still'; st.textContent = '[data-loupe-kind],[data-loupe-kind-disabled],[data-loupe-kind] *{transition:none!important}'; document.head.append(st) })()`)
+  try {
+    let left = live
+    while (left.length) {
+      // Bring the next one into view; take along the others that are wholly visible there and don't touch.
+      const batch = await conn.evaluate(`((sels) => {
+        const first = document.querySelector(sels[0]); if (!first) return [0]
+        first.scrollIntoView({ block: 'center', inline: 'nearest', behavior: 'instant' })
+        const PAD = 12, taken = [], ok = []
+        sels.forEach((s, i) => {
+          const el = document.querySelector(s); if (!el) return
+          const r = el.getBoundingClientRect(), b = [r.left - PAD, r.top - PAD, r.right + PAD, r.bottom + PAD]
+          if (i) {
+            if (r.top < 0 || r.left < 0 || r.right > innerWidth || r.bottom > innerHeight) return
+            const hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2)
+            if (!hit || !(el.contains(hit) || hit.contains(el))) return
+            if (taken.some((t) => b[0] < t[2] && b[2] > t[0] && b[1] < t[3] && b[3] > t[1])) return
+          }
+          taken.push(b); ok.push(i)
+        })
+        return ok
+      })(${JSON.stringify(left.map((t) => t.sel))})`)
+      const now = batch.map((i) => left[i])
+      left = left.filter((t) => !now.includes(t))
+      for (const state of new Set(now.flatMap((t) => Object.keys(t.states)))) {
+        const list = now.filter((t) => t.states[state])
+        await force(now, (t) => t.states[state] ?? [])
+        await conn.evaluate(NEXT_FRAME)
+        const boxes = await conn.evaluate(`((sels) => ({ vw: innerWidth, els: sels.map((s) => { const el = document.querySelector(s); if (!el) return null; const r = el.getBoundingClientRect(), cs = getComputedStyle(el); return { x: r.left - 12, y: r.top - 12, r: r.right + 12, b: r.bottom + 12, style: { color: cs.color, background: cs.backgroundColor, backgroundImage: cs.backgroundImage, border: cs.borderColor, outline: cs.outlineStyle + ' ' + cs.outlineWidth + ' ' + cs.outlineColor, shadow: cs.boxShadow, textDecoration: cs.textDecorationLine, transform: cs.transform, opacity: cs.opacity, cursor: cs.cursor } } }) }))(${JSON.stringify(list.map((t) => t.sel))})`)
+        const im = decodePng(await capture(conn))
+        const k = im.width / boxes.vw
+        list.forEach((t, i) => {
+          const b = boxes.els[i]
+          if (!b) return
+          const file = `${t.prefix}-${state}.png`
+          t.images[state] = crop(im, b.x * k, b.y * k, b.r * k, b.b * k)
+          writeFile(file, encodePng(t.images[state])); t.shots.push(file); t.styles[state] = b.style
+        })
+      }
+      await force(now, () => [])
+    }
+  } finally {
+    await force(live, () => []).catch(() => {})
+    await conn.evaluate(`document.getElementById('loupe-still')?.remove(); (${restoreScrolled.toString()})(window.__loupeStatesScroll || []); delete window.__loupeStatesScroll`).catch(() => {})
+  }
+  return targets.map((t) => ({ shots: t.shots, ...compare(t.styles, t.images) }))
+}
+// What each state changes against default; the ones that change nothing. The pixels have the last
+// word: a focus ring drawn by a wrapper (:focus-within) leaves the control's own styles alone.
+function compare(styles, images) {
+  const changes = {}
+  if (styles.default) for (const [state, style] of Object.entries(styles)) if (state !== 'default') changes[state] = Object.fromEntries(Object.entries(style).filter(([k, v]) => v !== styles.default[k]))
+  for (const [state, d] of Object.entries(changes)) if (!Object.keys(d).length && images.default && differs(images.default, images[state])) d.around = 'drawn around it, not by its own styles'
+  return { changes, noVisibleChange: Object.entries(changes).filter(([, d]) => !Object.keys(d).length).map(([s]) => s) }
+}
+function differs(a, b) {
+  if (!a || !b) return false
+  if (a.width !== b.width || a.height !== b.height) return true
+  let n = 0
+  for (let i = 0; i < a.width * a.height; i++) if ([0, 1, 2].some((c) => Math.abs(a.px[i * a.bpp + c] - b.px[i * b.bpp + c]) > 8) && ++n > 3) return true
+  return false
+}
+function crop(im, x0, y0, x1, y1) {
+  const l = Math.max(0, Math.floor(x0)), t = Math.max(0, Math.floor(y0))
+  const width = Math.max(1, Math.min(im.width, Math.ceil(x1)) - l), height = Math.max(1, Math.min(im.height, Math.ceil(y1)) - t)
+  const px = Buffer.alloc(width * height * 3)
+  for (let y = 0; y < height; y++) for (let x = 0; x < width; x++) {
+    const s = ((t + y) * im.width + l + x) * im.bpp, d = (y * width + x) * 3
+    px[d] = im.px[s]; px[d + 1] = im.px[s + 1]; px[d + 2] = im.px[s + 2]
+  }
+  return { width, height, bpp: 3, px }
+}
+
+// ---------------------------------------------------------------- sweep
+// One of every kind of interactive component on screen, every state, at the desktop
+// and mobile sizes — the step that used to be done by hand and so got skipped.
+async function sweep(conn, runDir, screen) {
+  const readJson = (f, d) => { try { return JSON.parse(readFileSync(f, 'utf8')) } catch { return d } }
+  const profile = loadProfile()
+  const run = readJson(join(runDir, 'run.json'), {})
+  const [desktop, mobile] = captureSizes(profile, run)
+  const sizes = sizesFlag ? sizesFlag.split(',').map((x) => x.trim()) : [...new Set([desktop, mobile])]
+  if (sizes.some((x) => !parseSize(x))) usageError(usageText, '--sizes must be WxH,WxH')
+  const index = readJson(join(runDir, 'components.json'), {})
+  const held = holderFor(conn.port, conn.page.id)
+  if (held) releaseHolders(conn.port, conn.page.id)
+  const lines = [], files = []
+  try {
+    for (const size of sizes) {
+      const w = sizeKey(size, sizes)
+      const phone = parseSize(size)[0] < 600
+      const emu = await emulate(conn, size)
+      const rows = []
+      try {
+        await fontsReady(conn)
+        await settle(conn, 200, 1500)
+        const picks = await conn.evaluate(`(() => { ${PAGE_HELPERS} return (${pickKinds.toString()})(${JSON.stringify(KINDS.map(({ kind, match }) => ({ kind, match })))}, ${variants}) })()`)
+        // Hover means nothing under a finger.
+        const list = phone ? { default: [], 'focus-visible': ['focus', 'focus-visible'], active: ['active'] } : ALL_STATES
+        // The desktop files keep the plain name; other sizes add their width.
+        const targets = picks.flatMap((p) => {
+          p.file = size === desktop ? p.id : `${p.id}-${w}`
+          const prefix = join(runDir, 'states', `${screen}-${p.file}`)
+          const off = { p, sel: `[data-loupe-kind-disabled="${p.disabled ? p.kind : p.id}"]`, prefix, states: { disabled: [] } }
+          return p.onlyDisabled ? [off] : [{ p, sel: `[data-loupe-kind="${p.id}"]`, prefix, states: list }, ...(p.disabled ? [off] : [])]
+        })
+        const done = await forceMany(conn, targets)
+        for (const p of picks) {
+          const mine = done.filter((_, i) => targets[i].p === p)
+          const r = { shots: mine.flatMap((d) => d.shots), changes: mine[0].changes, noVisibleChange: mine[0].noVisibleChange }
+          if (!mine[0].shots.length) { p.missed = 'it left the page while the sweep ran'; continue }
+          const name = p.file, prefix = join(runDir, 'states', `${screen}-${name}`)
+          const rel = r.shots.map((f) => `states/${basename(f)}`)
+          const seen = [...new Set([...(p.onlyDisabled ? [] : Object.keys(list)), ...(p.disabled ? ['disabled'] : []), ...p.is])]
+          const doc = { selector: p.selector, kind: p.kind, name: p.name, viewport: size, count: p.count, shots: rel, changes: r.changes, noVisibleChange: r.noVisibleChange, seen }
+          writeJson(`${prefix}.json`, doc)
+          rows.push({ id: p.id, file: `states/${screen}-${name}.json`, ...doc, moreLooks: p.moreLooks || undefined })
+          const e = index[p.id] ??= { file: '', kind: p.kind, screens: [], selector: p.selector, states: {}, notSeen: [] }
+          e.kind ??= p.kind
+          e.screens = [...new Set([...(e.screens ?? []), screen])]
+          e.states ??= {}
+          for (const st of seen) {
+            const shot = rel.find((f) => f.endsWith(`-${st}.png`)) ?? rel[0]
+            if (size === desktop || !e.states[st]) e.states[st] = { ...e.states[st], shot, changes: st === 'default' ? false : st in r.changes ? !r.noVisibleChange.includes(st) : true }
+          }
+          e.notSeen = kindOf(p.kind).states.filter((st) => !e.states[st])
+        }
+        await conn.evaluate(`(${unpickKinds.toString()})()`)
+        const missed = picks.filter((p) => p.missed).map((p) => ({ id: p.id, why: p.missed }))
+        const sheet = rows.length ? `states/${screen}-sheet-${w}.png` : null
+        if (sheet) writeFile(join(runDir, sheet), contactSheet(rows.map((r) => r.shots.map((f) => decodePng(readFileSync(join(runDir, f)))))))
+        const file = `sweep-${screen}-${w}.json`
+        writeJson(join(runDir, file), { screen, size, sheet, components: rows, ...(missed.length ? { missed } : {}) })
+        files.push(file)
+        lines.push(`${size} · ${rows.length} component${rows.length === 1 ? '' : 's'}${sheet ? ` · read ${join(runDir, sheet).replaceAll('\\', '/')} (one row each, states left to right)` : ' · nothing interactive on screen'}`)
+        rows.forEach((r, i) => lines.push(`  row ${i + 1}  ${r.id} "${r.name}"${r.count > 1 ? ` ×${r.count}` : ''} — ${r.shots.map((f) => f.match(/-(default|hover|focus-visible|focus|active|disabled)\.png$/)?.[1]).join(', ')}${same(r).length ? ` · LOOKS THE SAME: ${same(r).join(', ')}` : ''}${r.moreLooks ? ` · ${r.moreLooks} more looks not captured (--variants)` : ''}`))
+        missed.forEach((m) => lines.push(`  missed ${m.id}: ${m.why}`))
+      } finally {
+        await conn.evaluate(`(${unpickKinds.toString()})()`).catch(() => {})
+        await emu.release().catch(() => {})
+      }
+    }
+  } finally {
+    if (held) await holdViewport(conn, held.size, Math.max(1, Math.round((Date.parse(held.until) - Date.now()) / 60000)), join(import.meta.dirname, 'cdp.mjs'))
+  }
+  writeJson(join(runDir, 'components.json'), index)
+  const kinds = [...new Set(Object.values(index).map((e) => e.kind).filter(Boolean))]
+  if (out) writeJson(out, { screen, files, kinds })
+  console.log(lines.join('\n'))
+  const gaps = kinds.filter((k) => Object.values(index).some((e) => e.kind === k && e.screens?.includes(screen))).map((k) => [k, neverSeen(index, k)]).filter(([, l]) => l.length).map(([k, l]) => `${k}: ${l.join(', ')}`)
+  if (gaps.length) console.log(`not on screen — get them from Storybook or safely, else leave them in notSeen:\n  ${gaps.join('\n  ')}`)
+}
+
+// Plain :focus with nothing drawn is right when :focus-visible has it covered; hover on a text field is a nicety.
+function same(r) { return r.noVisibleChange.filter((s) => !(s === 'focus' && !r.noVisibleChange.includes('focus-visible')) && !(r.kind === 'input' && ['hover', 'active'].includes(s))) }
+// The states of a kind that no look of it was ever seen in.
+function neverSeen(index, kind) { return kindOf(kind).states.filter((st) => !Object.values(index).some((e) => e.kind === kind && e.states?.[st])) }
+
+// Every state of every component in one image, so nothing needs opening one by one.
+// Rows are components, columns their states; cells are cropped, never scaled.
+function contactSheet(rows) {
+  const PAD = 12, MAXW = 340, MAXH = 150
+  const cell = (im) => ({ im, w: Math.min(im.width, MAXW), h: Math.min(im.height, MAXH) })
+  const grid = rows.map((r) => r.filter(Boolean).map(cell))
+  const width = Math.max(...grid.map((r) => r.reduce((n, c) => n + c.w + PAD, PAD)))
+  const height = grid.reduce((n, r) => n + Math.max(1, ...r.map((c) => c.h)) + PAD, PAD)
+  const px = Buffer.alloc(width * height * 3, 0x80)
+  let y = PAD
+  for (const r of grid) {
+    let x = PAD
+    for (const { im, w, h } of r) {
+      for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) {
+        const s = (j * im.width + i) * im.bpp, d = ((y + j) * width + x + i) * 3
+        px[d] = im.px[s]; px[d + 1] = im.px[s + 1]; px[d + 2] = im.px[s + 2]
+      }
+      x += w + PAD
+    }
+    y += Math.max(1, ...r.map((c) => c.h)) + PAD
+  }
+  return encodePng({ width, height, px })
+}
 
 // Node side: components declared in the repo with their prop names, for matching
 // minified builds. Props come from destructuring (`function X({ a, b })`), or
