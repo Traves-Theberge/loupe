@@ -102,6 +102,10 @@ export function captureSizes(profile = {}, run = {}) {
   const pick = (k, d) => [run.viewports?.[k], profile.viewports?.[k], d].find((x) => parseSize(String(x ?? '')))
   return [pick('desktop', '1440x900'), pick('mobile', '390x844')]
 }
+// A width a finger uses: under 600px, unless the profile's viewports.touch is false — a
+// narrow panel in a desktop app has a mouse, hover and all.
+let touch
+export const isTouchWidth = (w) => w < 600 && (touch ??= loadProfile().viewports?.touch !== false)
 // The short name of a size in file names: its width, or WxH when an earlier
 // size in the list already has that width (1280x800 → 1280, then 1280x640 → 1280x640).
 export function sizeKey(size, sizes = DEFAULT_SIZES) {
@@ -322,7 +326,7 @@ export async function emulate(conn, size) {
       const w = await conn.evaluate('innerWidth').catch(() => null)
       if (w === wh[0]) return { held: true, release: async () => {} }
       console.error(`note: the viewport hold at ${size} was not in effect (page is ${w}px wide) — applying ${size} for this command; run "cdp.mjs viewport ${size}" again to re-hold it`)
-      await conn.call('Emulation.setDeviceMetricsOverride', { width: wh[0], height: wh[1], deviceScaleFactor: 1, mobile: wh[0] < 600 })
+      await conn.call('Emulation.setDeviceMetricsOverride', { width: wh[0], height: wh[1], deviceScaleFactor: 1, mobile: isTouchWidth(wh[0]) })
       await conn.call('Emulation.setPageScaleFactor', { pageScaleFactor: 1 })
       await wait(300)
       return { held: false, release: async () => { await conn.call('Emulation.clearDeviceMetricsOverride') } }
@@ -332,7 +336,7 @@ export async function emulate(conn, size) {
   const [width, height] = wh
   // The page's own scroll positions, taken before the resize can clamp them; put back on release.
   await conn.evaluate(`window.__loupeScrollOwn = (${scrolledNow.toString()})()`).catch(() => 0)
-  await conn.call('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: width < 600 })
+  await conn.call('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: isTouchWidth(width) })
   // A mobile override can inherit a zoomed-in page scale from the real window (seen in Electron) — reset it.
   await conn.call('Emulation.setPageScaleFactor', { pageScaleFactor: 1 })
   await wait(300)
@@ -413,7 +417,7 @@ function clickTarget(target, never, opts) {
   if (target.startsWith('text=')) {
     const want = target.slice(5).trim().toLowerCase()
     const all = [...document.querySelectorAll('a,button,[role=button],[role=tab],[role=menuitem],[role=menuitemradio],[role=menuitemcheckbox],[role=link],[role=option],[role=radio],[role=switch],[role=checkbox],summary,label')]
-    const named = (c) => [(c.textContent || '').replace(/\s+/g, ' ').trim().toLowerCase(), (c.getAttribute('aria-label') || '').trim().toLowerCase()].includes(want)
+    const named = (c) => [textOf(c).toLowerCase(), (c.textContent || '').replace(/\s+/g, ' ').trim().toLowerCase(), (c.getAttribute('aria-label') || '').trim().toLowerCase()].includes(want)
     el = all.find((c) => named(c) && visible(c)) ?? all.find(named) ?? null
     // A control whose label is split across children ("Advanced" + "Capture width…"):
     // find the text the way measure and mark do, then press the control around it.
@@ -577,6 +581,8 @@ export function guardOf(el, never, opts = {}) {
   if (!risky.test(label) && !submits) return { refused: false, label }
   const ownHit = !!own && own.test(label)
   if (!submits && !ownHit) {
+    // A row or header that unfolds is named by its content; pressing it only opens or closes it.
+    if (el.hasAttribute('aria-expanded') && !el.hasAttribute('aria-haspopup') && label.split(' ').length > 2) return { refused: false, label, exempt: 'only opens or closes' }
     const otherWords = (rest) => !risky.test(rest)
     const send = label.match(/^send\b(.*)\bto (the )?(chat|composer|prompt|input|editor|clipboard|draft|message box)$/i)
     if (send && otherWords(send[1])) return { refused: false, label, exempt: 'attaches to a draft — nothing is sent until the user sends it' }
@@ -668,8 +674,56 @@ export function clipOf(el, pad = 0) {
   const x = Math.max(0, r.left + scrollX - pad), y = Math.max(0, r.top + scrollY - pad)
   return { x, y, width: Math.max(1, r.right + scrollX + pad - x), height: Math.max(1, r.bottom + scrollY + pad - y) }
 }
+// The words of an element as they are read out: aria-hidden parts (a shortcut hint, an icon
+// letter) left out, and a space between boxes, so "Approve" + "Y" is not "ApproveY".
+// Serialised into the page.
+export function textOf(el) {
+  let t = ''
+  const walk = (n) => {
+    if (n.nodeType === 3) { t += n.textContent; return }
+    if (n.nodeType !== 1 || n.getAttribute('aria-hidden') === 'true' || /^(script|style)$/i.test(n.tagName)) return
+    const box = n !== el && getComputedStyle(n).display !== 'inline'
+    if (box) t += ' '
+    n.childNodes.forEach(walk)
+    if (box) t += ' '
+  }
+  walk(el)
+  return t.replace(/\s+/g, ' ').trim()
+}
+// Can the focus ring this element shows right now be seen? A ring outside the element is
+// drawn, but lost where the window or a scrolling ancestor cuts it off: at least two sides
+// must be left. Serialised into the page.
+export function ringSeen(el) {
+  const c = getComputedStyle(el), r = el.getBoundingClientRect()
+  const outline = c.outlineStyle === 'none' ? 0 : parseFloat(c.outlineWidth) || 0
+  if (!outline && (c.boxShadow === 'none' || /inset/.test(c.boxShadow))) return true
+  const out = outline ? (parseFloat(c.outlineOffset) || 0) + outline / 2 : 1
+  if (out <= 0) return true
+  let [x0, y0, x1, y1] = [0, 0, innerWidth, innerHeight]
+  if (c.position !== 'fixed') for (let a = el.parentElement; a && a !== document.body && a !== document.documentElement; a = a.parentElement) {
+    const s = getComputedStyle(a)
+    if (s.overflowX !== 'visible' || s.overflowY !== 'visible') { const b = a.getBoundingClientRect(); x0 = Math.max(x0, b.left); y0 = Math.max(y0, b.top); x1 = Math.min(x1, b.right); y1 = Math.min(y1, b.bottom) }
+    if (s.position === 'fixed') break
+  }
+  const cx = r.left + r.width / 2, cy = r.top + r.height / 2
+  if (cx < x0 || cx > x1 || cy < y0 || cy > y1) return true // scrolled away: nothing to say about it
+  return [r.top - out >= y0, r.bottom + out <= y1, r.left - out >= x0, r.right + out <= x1].filter(Boolean).length >= 2
+}
+// An element's size to a pointer: its box, or a larger ::before / ::after laid over it to take
+// presses. Serialised into the page.
+export function hitSize(el) {
+  const r = el.getBoundingClientRect()
+  let [w, h] = [r.width, r.height]
+  const own = getComputedStyle(el)
+  if (own.position !== 'static' && own.overflow === 'visible') for (const p of ['::before', '::after']) {
+    const c = getComputedStyle(el, p)
+    if (c.content === 'none' || c.content === 'normal' || c.position !== 'absolute' || c.pointerEvents === 'none') continue
+    w = Math.max(w, parseFloat(c.width) || 0); h = Math.max(h, parseFloat(c.height) || 0)
+  }
+  return { w, h }
+}
 // An expression that defines the helpers, for composing page-side code.
-export const PAGE_HELPERS = `const elementPath = ${elementPath.toString()}; const findElement = ${findElement.toString()}; const clipOf = ${clipOf.toString()}; const guardOf = ${guardOf.toString()}; const selectorFor = ${selectorFor.toString()};`
+export const PAGE_HELPERS = `const elementPath = ${elementPath.toString()}; const findElement = ${findElement.toString()}; const clipOf = ${clipOf.toString()}; const textOf = ${textOf.toString()}; const hitSize = ${hitSize.toString()}; const ringSeen = ${ringSeen.toString()}; const guardOf = ${guardOf.toString()}; const selectorFor = ${selectorFor.toString()};`
 
 // Run a command body; LoupeError exits with its own code, anything else with 1.
 export async function main(fn) {

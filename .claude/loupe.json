@@ -1,0 +1,8 @@
+{
+  "$comment": "Loupe on Loupe: node bench/panel-host.mjs <a project with .loupe/runs> 4720, then cdp launch the url.",
+  "url": "http://127.0.0.1:4720/",
+  "cdp": { "port": 9700, "page": "Loupe" },
+  "verify": ["node bench/panel.mjs", "node bench/feedback.mjs"],
+  "components": "assets/mcp-app.html",
+  "viewports": { "desktop": "420x900", "mobile": "218x900", "sizes": ["218x900", "340x900", "420x900", "760x900"], "touch": false }
+}

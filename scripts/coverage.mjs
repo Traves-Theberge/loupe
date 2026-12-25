@@ -56,6 +56,7 @@ export function coverage(runDir, { stage, profile = {} } = {}) {
     }
     for (const size of sizes) {
       const k = sizeKey(size, sizes)
+      if (!capture.includes(size)) add(`${s.id}:shot:${k}`, has(`shots/${s.id}-${k}.png`), `fit sweep <run> ${s.id} --sizes ${size}`)
       add(`${s.id}:fit:${k}`, ['fit', 'tooltips', 'controls'].every((f) => has(`${f}-${s.id}-${k}.json`)), `fit sweep <run> ${s.id} --sizes ${size}`)
     }
     if (parts) for (const size of capture) add(`${s.id}:states:${sizeKey(size, capture)}`, has(`sweep-${s.id}-${sizeKey(size, capture)}.json`), `components sweep <run> ${s.id}`)

@@ -26,7 +26,7 @@ Every script is standalone ESM Node 22+ with zero npm dependencies (`--help` pri
 | --- | --- | --- | --- |
 | `discover.mjs` | Discover | `node scripts/discover.mjs . --json <run>/discover.json` | Maps framework, routes, tokens, components, design docs, Storybook |
 | `research.mjs` | Research, System | `node scripts/research.mjs --detect-stack .` / `node scripts/research.mjs <urls...> --viewports 390x844,768x1024,1440x900` | Detects 18 UI libraries + official docs; batch-captures references across all target screen sizes with per-viewport CSS tokens |
-| `cdp.mjs` | All browser stages | `node scripts/cdp.mjs [--port 9222] <launch\|pages\|nav\|reload\|wait\|viewport\|shot\|inventory\|click\|measure\|eval\|styles\|a11y\|mark\|close>` | Core DevTools driver; `mark` draws numbered finding overlays + `.json` sidecars |
+| `cdp.mjs` | All browser stages | `node scripts/cdp.mjs [--port 9222] <launch\|pages\|nav\|reload\|wait\|viewport\|shot\|inventory\|click\|key\|type\|measure\|eval\|styles\|a11y\|mark\|close>` | Core DevTools driver; `mark` draws numbered finding overlays + `.json` sidecars |
 | `scroll.mjs` | Review | `node scripts/scroll.mjs <list\|capture> ...` | Captures full-page and scrollable-panel positions |
 | `components.mjs` | Review, Critique, Explain | `node scripts/components.mjs sweep <run> <screen-id>` / `standards <run>` / `<map\|states\|usage> ...` | `sweep` captures every kind of control in every state at desktop and mobile with a contact sheet; `standards` writes the published pattern, keys and rules per kind; maps DOM → source, props, call sites |
 | `coverage.mjs` | Review, Critique | `node scripts/coverage.mjs <run> --stage <review\|critique>` | Fails while a screenshot, size, component state, standard or mobile mark is missing, and names the command for each |
@@ -56,7 +56,7 @@ skills/                       # 5 public numbered commands (1-setup..5-verify) +
 agents/worker.md              # Autonomous worker prompt (Review, Critique, Fix)
 scripts/                      # 18 zero-dependency Node 22+ CLI tools + lib/ (cdp-connect, app-data: shared by both panels, orca, lock: for files several projects share)
 docs/                         # pipeline.md · rubric.md · references.md · frameworks.md · summary-format.md
-bench/                        # Deterministic fixtures, feedback.mjs (21 checks), panel.mjs (both panel hosts), tools.mjs, adherence.mjs
+bench/                        # Deterministic fixtures, feedback.mjs (21 checks), panel.mjs (both panel hosts), panel-host.mjs (the panel in a plain browser, to review it), tools.mjs, adherence.mjs
 ```
 
 ### When modifying Loupe itself

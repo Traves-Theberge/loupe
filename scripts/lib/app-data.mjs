@@ -99,6 +99,8 @@ export function listRuns(root) {
           low: findings.filter((f) => f.severity === 'low').length,
           total: findings.length,
         },
+        decided: fb ? findings.filter((f) => fb.verdicts?.[f.id]).length : 0,
+        sent: Boolean(fb?.submittedAt),
         feedbackCount: fb ? Object.keys(fb.verdicts ?? {}).length + (fb.marks?.length ?? 0) : 0,
       }
     })
@@ -185,11 +187,13 @@ export function getRunPayload({ root = null, run: runId = null, recent = [], inl
   const screens = (findingsDoc.screens ?? []).map((s) => {
     const images = []
     const addImg = (relPath, absPath, viewport, marked, label = String(viewport || '')) => {
-      const pic = picture(absPath)
+      const bare = join(dirname(absPath), 'clean', basename(absPath))
+      const clean = marked && isImage(bare)
+      const pic = picture(clean ? bare : absPath)
       if (!pic) return
       const sidecar = marked ? readJson(absPath.replace(/\.png$/i, '.json')) : null
       const boxes = Array.isArray(sidecar) ? sidecar : Array.isArray(sidecar?.marks) ? sidecar.marks : []
-      images.push({ rel: relPath.replaceAll('\\', '/'), viewport: String(viewport || ''), label, marked, ...pic, boxes })
+      images.push({ rel: relPath.replaceAll('\\', '/'), viewport: String(viewport || ''), label, marked, clean, ...pic, boxes })
     }
 
     // Prefer marked images; fall back to raw shots

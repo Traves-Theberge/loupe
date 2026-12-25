@@ -87,7 +87,8 @@ function findScrollables() {
     if (r.width < 40 || r.height < 40 || r.bottom < 0 || r.top > innerHeight) continue
     const key = `loupe-scroll-${n++}`
     el.setAttribute('data-loupe-scroll', key)
-    const label = el.getAttribute('aria-label') || el.querySelector('h1,h2,h3,[role=heading]')?.textContent?.trim().slice(0, 24) || `area${n}`
+    // Its id first: a heading can change with the state, and before and after could not be paired.
+    const label = (/^[a-z][\w-]{1,30}$/i.test(el.id) && !/\d{3}|^radix|^headlessui/.test(el.id) ? el.id : '') || el.getAttribute('aria-label') || el.querySelector('h1,h2,h3,[role=heading]')?.textContent?.trim().slice(0, 24) || `area${n}`
     let name = label.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || `area${n}`
     // Two panels with the same heading still get their own files.
     if (out.some((o) => o.name === name)) name += `-${n}`

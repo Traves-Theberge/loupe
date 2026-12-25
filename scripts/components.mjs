@@ -39,7 +39,7 @@
 //   shots. --help prints this; usage errors exit 2.
 import { existsSync, readFileSync, readdirSync } from 'node:fs'
 import { basename, join, relative, resolve } from 'node:path'
-import { NEXT_FRAME, PAGE_HELPERS, args, capture, captureSizes, clipOf, connect, decodePng, emulate, encodePng, fontsReady, helpOrUsage, holdViewport, holderFor, jsonOut, loadProfile, main, parseSize, releaseHolders, requireNode22, restoreScrolled, scrolledNow, settle, sizeKey, target, usageError, wait, writeFile, writeJson } from './lib/cdp-connect.mjs'
+import { NEXT_FRAME, PAGE_HELPERS, args, capture, captureSizes, clipOf, connect, decodePng, emulate, encodePng, fontsReady, helpOrUsage, holdViewport, holderFor, isTouchWidth, jsonOut, loadProfile, main, parseSize, releaseHolders, requireNode22, restoreScrolled, scrolledNow, settle, sizeKey, target, usageError, wait, writeFile, writeJson } from './lib/cdp-connect.mjs'
 import { KINDS, kindOf, pickKinds, unpickKinds } from './lib/component-kinds.mjs'
 
 requireNode22()
@@ -302,6 +302,10 @@ function compare(styles, images) {
   const changes = {}
   if (styles.default) for (const [state, style] of Object.entries(styles)) if (state !== 'default') changes[state] = Object.fromEntries(Object.entries(style).filter(([k, v]) => v !== styles.default[k]))
   for (const [state, d] of Object.entries(changes)) if (!Object.keys(d).length && images.default && differs(images.default, images[state])) d.around = 'drawn around it, not by its own styles'
+  // Styled but not to be seen: a focus ring the window or a scrolling box cuts off.
+  const ring = changes['focus-visible']
+  if (ring && images.default && images['focus-visible'] && !differs(images.default, images['focus-visible'])) changes['focus-visible'] = {}
+  if (changes.active && images.hover && Object.keys(changes.active).length && !differs(images.hover, images.active)) changes.active.sameAsHover = true
   return { changes, noVisibleChange: Object.entries(changes).filter(([, d]) => !Object.keys(d).length).map(([s]) => s) }
 }
 function differs(a, b) {
@@ -339,7 +343,7 @@ async function sweep(conn, runDir, screen) {
   try {
     for (const size of sizes) {
       const w = sizeKey(size, sizes)
-      const phone = parseSize(size)[0] < 600
+      const phone = isTouchWidth(parseSize(size)[0])
       const emu = await emulate(conn, size)
       const rows = []
       try {
@@ -347,13 +351,14 @@ async function sweep(conn, runDir, screen) {
         await settle(conn, 200, 1500)
         const picks = await conn.evaluate(`(() => { ${PAGE_HELPERS} return (${pickKinds.toString()})(${JSON.stringify(KINDS.map(({ kind, match }) => ({ kind, match })))}, ${variants}) })()`)
         // Hover means nothing under a finger.
-        const list = phone ? { default: [], 'focus-visible': ['focus', 'focus-visible'], active: ['active'] } : ALL_STATES
+        const forced = phone ? { default: [], 'focus-visible': ['focus', 'focus-visible'], active: ['active'] } : ALL_STATES
+        const statesOf = (p) => (kindOf(p.kind).whole ? { default: [] } : forced)
         // The desktop files keep the plain name; other sizes add their width.
         const targets = picks.flatMap((p) => {
           p.file = size === desktop ? p.id : `${p.id}-${w}`
           const prefix = join(runDir, 'states', `${screen}-${p.file}`)
           const off = { p, sel: `[data-loupe-kind-disabled="${p.disabled ? p.kind : p.id}"]`, prefix, states: { disabled: [] } }
-          return p.onlyDisabled ? [off] : [{ p, sel: `[data-loupe-kind="${p.id}"]`, prefix, states: list }, ...(p.disabled ? [off] : [])]
+          return p.onlyDisabled ? [off] : [{ p, sel: `[data-loupe-kind="${p.id}"]`, prefix, states: statesOf(p) }, ...(p.disabled ? [off] : [])]
         })
         const done = await forceMany(conn, targets)
         for (const p of picks) {
@@ -362,7 +367,7 @@ async function sweep(conn, runDir, screen) {
           if (!mine[0].shots.length) { p.missed = 'it left the page while the sweep ran'; continue }
           const name = p.file, prefix = join(runDir, 'states', `${screen}-${name}`)
           const rel = r.shots.map((f) => `states/${basename(f)}`)
-          const seen = [...new Set([...(p.onlyDisabled ? [] : Object.keys(list)), ...(p.disabled ? ['disabled'] : []), ...p.is])]
+          const seen = [...new Set([...(p.onlyDisabled ? [] : Object.keys(statesOf(p))), ...(p.disabled ? ['disabled'] : []), ...p.is])]
           const doc = { selector: p.selector, kind: p.kind, name: p.name, viewport: size, count: p.count, shots: rel, changes: r.changes, noVisibleChange: r.noVisibleChange, seen }
           writeJson(`${prefix}.json`, doc)
           rows.push({ id: p.id, file: `states/${screen}-${name}.json`, ...doc, moreLooks: p.moreLooks || undefined })
@@ -384,7 +389,7 @@ async function sweep(conn, runDir, screen) {
         writeJson(join(runDir, file), { screen, size, sheet, components: rows, ...(missed.length ? { missed } : {}) })
         files.push(file)
         lines.push(`${size} · ${rows.length} component${rows.length === 1 ? '' : 's'}${sheet ? ` · read ${join(runDir, sheet).replaceAll('\\', '/')} (one row each, states left to right)` : ' · nothing interactive on screen'}`)
-        rows.forEach((r, i) => lines.push(`  row ${i + 1}  ${r.id} "${r.name}"${r.count > 1 ? ` ×${r.count}` : ''} — ${r.shots.map((f) => f.match(/-(default|hover|focus-visible|focus|active|disabled)\.png$/)?.[1]).join(', ')}${same(r).length ? ` · LOOKS THE SAME: ${same(r).join(', ')}` : ''}${r.moreLooks ? ` · ${r.moreLooks} more looks not captured (--variants)` : ''}`))
+        rows.forEach((r, i) => lines.push(`  row ${i + 1}  ${r.id} "${r.name}"${r.count > 1 ? ` ×${r.count}` : ''} — ${r.shots.map((f) => f.match(/-(default|hover|focus-visible|focus|active|disabled)\.png$/)?.[1]).join(', ')}${same(r).length ? ` · LOOKS THE SAME: ${same(r).join(', ')}` : ''}${r.changes.active?.sameAsHover ? ' · pressed looks like hover' : ''}${r.moreLooks ? ` · ${r.moreLooks} more looks not captured (--variants)` : ''}`))
         missed.forEach((m) => lines.push(`  missed ${m.id}: ${m.why}`))
       } finally {
         await conn.evaluate(`(${unpickKinds.toString()})()`).catch(() => {})

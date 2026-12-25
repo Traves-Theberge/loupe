@@ -1,0 +1,9 @@
+{
+  "created": "2026-12-25",
+  "task": ["polish"],
+  "screens": ["list", "finding", "annotate", "reviews", "empty", "decided", "light"],
+  "feel": ["calm & minimal", "native-app polish"],
+  "sizes": ["218x900", "340x900", "420x900", "760x900"],
+  "references": ["linear", "things3", "figma-ui3", "raycast"],
+  "constraints": ["Works in Orca's sidebar and as an MCP App", "Follows the host's theme"]
+}

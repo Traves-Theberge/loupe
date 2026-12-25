@@ -50,7 +50,7 @@
 import { resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import {
-  PAGE_HELPERS, args, connect, domPress, emulate, heldSize, helpOrUsage, jsonOut, loadProfile, main, neverPattern, parseSize, requireNode22,
+  isTouchWidth, PAGE_HELPERS, args, connect, domPress, emulate, heldSize, helpOrUsage, jsonOut, loadProfile, main, neverPattern, parseSize, requireNode22,
   restoreScrolled, scrolledNow, settle, target, usageError, wait, writeJson,
 } from './lib/cdp-connect.mjs'
 
@@ -62,7 +62,7 @@ const RUBRIC = {
   name: ['A3', 'high'], label: ['A3', 'high'], focusVisible: ['A7', 'high'], hover: ['C7', 'medium'], active: ['C7', 'low'], disabledLooksDisabled: ['C4', 'medium'],
   target: ['A5', 'medium'], tooltip: ['I10', 'medium'], placeholderFits: ['I9', 'low'], widthFits: ['I9', 'medium'], mobileFontSize: ['I9', 'info'],
   opens: ['I6', 'high'], fits: ['I6', 'high'], notClipped: ['I6', 'high'], readable: ['I6', 'medium'], arrowKeys: ['I7', 'medium'], escapeCloses: ['I7', 'medium'],
-  focusReturns: ['I7', 'medium'], closed: ['I7', 'medium'], switchesPanel: ['I8', 'high'], opensRegion: ['I8', 'high'], narrows: ['I8', 'high'], restored: ['I8', 'info'],
+  focusReturns: ['I7', 'medium'], oneStop: ['I7', 'medium'], closed: ['I7', 'medium'], switchesPanel: ['I8', 'high'], opensRegion: ['I8', 'high'], narrows: ['I8', 'high'], restored: ['I8', 'info'],
 }
 
 // ------------------------------------------------------------------ in the page
@@ -91,7 +91,7 @@ function ctlList(scope, never, W, H, max) {
     if (el.labels?.length) { const t = [...el.labels].map((l) => l.textContent).join(' ').replace(/\s+/g, ' ').trim(); if (t) return { name: t, via: 'label' } }
     const field = ['input', 'textarea', 'select'].includes(tag) && !['button', 'submit', 'reset', 'image'].includes(type)
     if (!field) {
-      const t = (el.textContent || '').replace(/\s+/g, ' ').trim()
+      const t = textOf(el)
       if (t) return { name: t, via: 'text' }
       const img = el.querySelector('img[alt]:not([alt=""])')?.alt || el.querySelector('svg title')?.textContent
       if (img) return { name: img.trim(), via: 'image' }
@@ -137,13 +137,14 @@ function ctlList(scope, never, W, H, max) {
     // Target size (WCAG 2.5.8): 24×24, or a 24px circle on its centre clear of every other target; a link inside a sentence is exempt.
     const inline = kind === 'link' && [...(el.parentElement?.childNodes ?? [])].some((n) => n.nodeType === 3 && n.textContent.trim())
     let target = { pass: true, w: Math.round(r.width), h: Math.round(r.height) }
-    if (!inline && (r.width < 24 || r.height < 24)) {
+    const hit = hitSize(el)
+    if (!inline && (hit.w < 24 || hit.h < 24)) {
       const cx = r.left + r.width / 2, cy = r.top + r.height / 2
       const near = rects.findIndex((o, j) => { if (j === i || list[j].contains(el) || el.contains(list[j])) return false; const dx = Math.max(o.left - cx, 0, cx - o.right), dy = Math.max(o.top - cy, 0, cy - o.bottom); return Math.hypot(dx, dy) < 12 })
       target = { pass: near < 0, w: Math.round(r.width), h: Math.round(r.height), spaced: near < 0, ...(near >= 0 ? { crowdedBy: selectorFor(list[near]) } : {}) }
     } else if (inline) target.inline = true
     const d = { i, selector: selectorFor(el), cls: el.getAttribute('class') || '', kind, name: nm.name.slice(0, 80), nameVia: nm.via, tag, role, iconOnly, tip, disabled, isSelected: selected, box: [r.left, r.top, r.width, r.height].map(Math.round), target,
-      signature: [tag, kind, el.getAttribute('class') || '', role, el.id, String(!!el.checked), ...['aria-selected', 'aria-pressed', 'aria-checked', 'aria-current', 'data-state', 'data-active'].map((a) => el.getAttribute(a) ?? '')].join('|'), guard: g.refused ? `guarded — ${g.reason}` : realSetting ? 'guarded — a real setting, never toggled' : '',
+      signature: [tag, kind, el.getAttribute('class') || '', el.parentElement?.getAttribute('class') || '', role, el.id, String(!!el.checked), ...['aria-expanded', 'aria-selected', 'aria-pressed', 'aria-checked', 'aria-current', 'data-state', 'data-active'].map((a) => el.getAttribute(a) ?? '')].join('|'), guard: g.refused ? `guarded — ${g.reason}` : realSetting ? 'guarded — a real setting, never toggled' : '',
       expanded: el.getAttribute('aria-expanded'), controls: el.getAttribute('aria-controls') || '', selected: el.getAttribute('aria-selected'), opacity: Number(c.opacity), cursor: c.cursor, color: c.color, background: c.backgroundColor, border: c.borderTopColor, filter: c.filter }
     if (field) {
       const ph = el.getAttribute('placeholder') || ''
@@ -158,6 +159,9 @@ function ctlList(scope, never, W, H, max) {
       d.input = { placeholder: ph.slice(0, 80), placeholderWidth: Math.round(phw), room: Math.round(avail), fontSize: parseFloat(c.fontSize), right: Math.round(r.right), left: Math.round(r.left), container: br ? Math.round(inner) : null, type: type || kind,
         filter: kind === 'input' && !disabled && !el.readOnly && (type === 'search' || role === 'searchbox' || /search|filter|find/i.test([el.getAttribute('placeholder'), el.getAttribute('aria-label'), el.name, el.id, nm.name].join(' '))) }
     }
+    // A radio group is one Tab stop; the arrows move inside it.
+    const group = role === 'radio' && tag !== 'input' && el.closest('[role=radiogroup]')
+    if (group) { const all = [...group.querySelectorAll('[role=radio]')]; d.radio = { first: all[0] === el, stops: all.filter((x) => x.tabIndex >= 0).length } }
     if (kind === 'select') d.options = [...el.options].map((o) => o.textContent.trim()).slice(0, 40)
     return d
   })
@@ -410,24 +414,29 @@ async function looks(conn, i, parts = false) {
   if (!el) return null
   const ups = [await nodeOf(conn, `window.__loupeCtl[${i}].parentElement`), await nodeOf(conn, `window.__loupeCtl[${i}].parentElement?.parentElement`)].filter(Boolean)
   const read = () => conn.evaluate(`(() => { const rowOf = ${rowOf.toString()}; return (${ctlLook.toString()})(${i}, ${parts}) })()`)
+  // What is inside it: a row whose arrow lights up on hover does answer, though its own box doesn't.
+  const inner = () => conn.evaluate(`JSON.stringify([...window.__loupeCtl[${i}].querySelectorAll('*')].slice(0, 40).map((e) => { const c = getComputedStyle(e); return [c.color, c.backgroundColor, c.borderColor, c.opacity, c.transform, c.textDecorationLine, c.boxShadow, c.visibility, c.fill].join() }))`)
   const force = async (classes, within) => {
     await conn.call('CSS.forcePseudoState', { nodeId: el, forcedPseudoClasses: classes })
     for (const u of ups) await conn.call('CSS.forcePseudoState', { nodeId: u, forcedPseudoClasses: within ? ['focus-within'] : [] })
     await wait(40)
   }
-  const base = await read()
-  const res = {}
+  const base = await read(), baseIn = await inner()
+  const res = {}, within = {}
   try {
-    await force(['hover']); res.hover = await read()
-    await force(['active', 'hover']); res.active = await read()
-    await force(['focus', 'focus-visible'], true); res.focus = await read()
+    await force(['hover']); res.hover = await read(); within.hover = await inner()
+    await force(['active', 'hover']); res.active = await read(); within.active = await inner()
+    await force(['focus', 'focus-visible'], true); res.focus = await read(); res.seen = await conn.evaluate(`(() => { ${PAGE_HELPERS} return ringSeen(window.__loupeCtl[${i}]) })()`)
   } finally {
     await force([], false).catch(() => {})
   }
   const ring = [...diff(base.el, res.focus.el, RING_KEYS).map((k) => k), ...base.up.flatMap((u, n) => diff(u, res.focus.up[n], RING_KEYS).map((k) => `wrapper ${n + 1} ${k}`))]
+  // A ring the window or a scroller cuts away is no ring, unless something else changes too.
+  const cut = ring.length > 0 && !res.seen && ring.every((k) => k === 'outline' || k === 'shadow')
   // Track and thumb: the control itself, its thumb children and pseudo-elements.
   const own = (a, b) => [...diff(a.el, b.el), ...(a.thumb ?? []).flatMap((t, n) => diff(t, b.thumb?.[n]).map((k) => `thumb ${k}`))]
-  const out = { hover: own(base, res.hover), active: own(base, res.active), focusVisible: ring, base: base.el }
+  const out = { hover: own(base, res.hover), active: own(base, res.active), focusVisible: cut ? [] : ring, ringCut: cut, base: base.el }
+  for (const st of ['hover', 'active']) if (!out[st].length && within[st] !== baseIn) out[st].push('something inside it')
   if (parts && (!out.hover.length || !out.active.length)) {
     // Hovering the switch hovers its row too: force :hover on the closest label or row and look again.
     const row = await nodeOf(conn, `(() => { const rowOf = ${rowOf.toString()}; return rowOf(window.__loupeCtl[${i}]) })()`)
@@ -467,7 +476,7 @@ export async function runControls(conn, size, { never = neverPattern(loadProfile
     }
     const twinKey = (c) => [c.tag, c.kind, c.cls, c.role].join('|')
     const enabledTwin = (c) => list.controls.find((o) => !o.disabled && twinKey(o) === twinKey(c))
-    const isTouch = W < 600
+    const isTouch = isTouchWidth(W)
     const pop = (i) => conn.evaluate(`(() => { ${PAGE_HELPERS} const POPUPS = ${JSON.stringify(POPUPS)}; return (${popNow.toString()})(${i}, ${W}, ${H}) })()`)
     const markPop = (i) => conn.evaluate(`(() => { const POPUPS = ${JSON.stringify(POPUPS)}; return (${popMark.toString()})(${i}) })()`)
     let menus = 0, tabsDone = new Set(), discs = 0, filters = 0
@@ -483,7 +492,7 @@ export async function runControls(conn, size, { never = neverPattern(loadProfile
         // A selected or checked option: hover changing nothing is by design — info, not a failure.
         const unchanged = (plain) => (c.isSelected ? { info: true, selected: true, detail: 'selected — no hover change is expected' } : { detail: plain })
         if (!['input', 'textarea', 'select'].includes(c.kind)) checks.hover = { pass: lk.hover.length > 0, changes: lk.hover, ...(lk.hover.length ? {} : unchanged('hover looks exactly like the default')) }
-        checks.focusVisible = { pass: lk.focusVisible.length > 0, changes: lk.focusVisible, ...(lk.focusVisible.length ? {} : { detail: 'keyboard focus shows no ring or change — on the control or the two boxes around it' }) }
+        checks.focusVisible = { pass: lk.focusVisible.length > 0, changes: lk.focusVisible, ...(lk.focusVisible.length ? {} : { detail: lk.ringCut ? 'its focus ring is drawn outside it, where the window or a scrolling box cuts it off — draw it inside (a negative outline-offset)' : 'keyboard focus shows no ring or change — on the control or the two boxes around it' }) }
         if (!['input', 'textarea', 'select', 'link'].includes(c.kind)) checks.active = { pass: lk.active.length > 0, changes: lk.active, ...(lk.active.length ? {} : unchanged('pressed looks exactly like the default')) }
       }
       if (c.disabled) {
@@ -492,6 +501,7 @@ export async function runControls(conn, size, { never = neverPattern(loadProfile
         if (twin) { const same = twin.opacity === c.opacity && twin.color === c.color && twin.background === c.background && twin.border === c.border && twin.cursor === c.cursor && twin.filter === c.filter; checks.disabledLooksDisabled = { pass: !same, twin: twin.selector, ...(same ? { detail: `disabled, but it looks exactly like the enabled ${twin.name || twin.kind}` } : {}) } }
         else checks.disabledLooksDisabled = { pass: plain ? null : true, ...(plain ? { detail: 'no enabled twin to compare with; full opacity and a pointer cursor' } : {}) }
       }
+      if (c.radio?.first) checks.oneStop = { pass: c.radio.stops === 1, stops: c.radio.stops, ...(c.radio.stops === 1 ? {} : { detail: `${c.radio.stops} Tab stops in one radio group — only the checked one should be, and the arrow keys move between them` }) }
       checks.target = { ...c.target, ...(c.target.pass ? {} : { detail: `${c.target.w}×${c.target.h}, under 24×24 and crowded by ${c.target.crowdedBy}` }) }
       // inputs
       if (c.input) {

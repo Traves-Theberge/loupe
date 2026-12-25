@@ -371,6 +371,7 @@
       ],
       "expect": "stdout",
       "match": "^true"
-    }
+    },
+    { "command": "fit", "viewport": "390x844", "expect": "findings", "match": "\"kind\":\"clipped\"[^}]*#pan", "negate": true }
   ]
 }

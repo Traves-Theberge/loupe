@@ -2,6 +2,29 @@
 
 From `git log --oneline`, newest first.
 
+## 0.16.0 — 2026-12-25
+
+Loupe reviewed **its own side panel**. The panel was redesigned from the findings, and the gaps the review hit in Loupe's tools were fixed.
+
+**The panel**
+
+- **New colour, type and layout.** Findings are drawn as thin outlines in their severity colour on a clean screenshot. `cdp mark` now keeps that unmarked view in `marked/clean/`.
+- **Drawing gets the whole panel**, with a whole-page zoom; a press makes a box, and the note opens beside it. Escape keeps what you wrote.
+- **Undo for a single answer**, Z / Ctrl+Z, and arrow keys, J / K, Enter and Escape throughout.
+- **The list of reviews** shows how much of each is decided; references open in place; an empty project offers the request to send.
+
+**The tools**
+
+- **`cdp key` and `cdp type`** press real keys and say where focus lands, refused where a click would be.
+- **`--media`** shows a screen with reduced motion, dark, light or more contrast.
+- **The keyboard walk starts at the top of the page** and says when it did not reach every control. Zero stops used to pass.
+- **A focus ring that is cut off** by the window or a scrolling box no longer counts as visible.
+- **New checks:** field edges under 3:1, more than one Tab stop in a radio group, dialogs as a component, pressed that looks like hover.
+- **Rings and hit areas drawn with `::before` or `::after`** are measured, not reported as missing or too small.
+- **A title only counts when it holds the text that is cut.** Names leave out `aria-hidden` hints ("Approve", not "ApproveY").
+- **Every size gets a screenshot**, and `coverage.mjs` fails without it.
+- **`viewports.touch: false`** for narrow screens that are not phones.
+
 ## 0.15.0 — 2026-12-25
 
 Reviews stop skipping things: **components, standards and the phone**.

@@ -32,6 +32,7 @@ const good = () => {
   for (const id of ['home', 'home-menu']) {
     for (const f of ['inventory', 'components', 'styles', 'health']) files[`${f}-${id}.json`] = {}
     for (const w of [390, 1440]) { files[`shots/${id}-${w}.png`] = 'x'; files[`scroll-${id}-${w}.json`] = {}; files[`sweep-${id}-${w}.json`] = {} }
+    files[`shots/${id}-768.png`] = 'x'
     for (const w of [390, 768, 1440]) for (const f of ['fit', 'tooltips', 'controls']) files[`${f}-${id}-${w}.json`] = {}
   }
   return files
@@ -91,7 +92,7 @@ try {
   check(`the ${crafts.length} craft skills cite checks that exist`, crafts.length === 9 && !bad.length, bad.join(' '))
   const worker = readFileSync(join(root, 'agents', 'worker.md'), 'utf8')
   check('the worker loads every craft skill and can open pages', crafts.every((s) => worker.includes(`loupe:${s}`)) && /tools:.*WebFetch/.test(worker))
-  check('every kind has a source, keys and states', KINDS.every((x) => x.sources.length && x.keys && x.states.length > 4 && x.rules.length))
+  check('every kind has a source, keys and states', KINDS.every((x) => x.sources.length && x.keys && (x.whole || x.states.length > 4) && x.rules.length))
 } finally {
   rmSync(tmp, { recursive: true, force: true })
 }

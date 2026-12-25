@@ -1,0 +1,33 @@
+{
+  "fixture": "keys.html",
+  "screen": "keys",
+  "toolsOnly": true,
+  "about": "Keyboard and focus: the walk starts at the top and says when it fell short, a ring that is cut off is no ring, key and type press for real but never what a click would refuse, names leave out aria-hidden hints, a title must hold the cut text, field edges stand out, --media.",
+  "defects": [],
+  "toolChecks": [
+    {"command": "a11y", "viewport": "1440x900", "expect": "targets", "match": "thin-bare"},
+    {"command": "a11y", "viewport": "1440x900", "expect": "targets", "match": "thin-hit", "negate": true},
+    {"command": "a11y", "viewport": "1440x900", "expect": "focusInvisible", "match": "ring-cut"},
+    {"command": "a11y", "viewport": "1440x900", "expect": "focusInvisible", "match": "ring-inside|first|over", "negate": true},
+    {"command": "a11y", "viewport": "1440x900", "expect": "edges", "match": "faint"},
+    {"command": "a11y", "viewport": "1440x900", "expect": "edges", "match": "clear", "negate": true},
+    {"command": "a11y", "viewport": "1440x900", "expect": "structure", "match": "main", "negate": true},
+    {"command": "a11y", "viewport": "1440x900", "expect": "focus.incomplete", "match": ".", "negate": true},
+    {"command": "sequence", "steps": [["nav", "{base}/keys.html"], ["eval", "document.getElementById('moving').focus()"], ["a11y"]], "expect": "stdout", "match": "\"incomplete\"|focusUnreached\": ?[1-9]", "negate": true},
+    {"command": "controls", "viewport": "1440x900", "expect": "failures", "match": "ring-cut.*focusVisible"},
+    {"command": "controls", "viewport": "1440x900", "expect": "failures", "match": "ring-inside.*focusVisible", "negate": true},
+    {"command": "controls", "viewport": "1440x900", "expect": "failures", "match": "\"check\":\"oneStop\""},
+    {"command": "fit", "viewport": "1440x900", "expect": "findings", "match": "\"severity\":\"medium\".*title-other"},
+    {"command": "fit", "viewport": "1440x900", "expect": "findings", "match": "\"severity\":\"medium\".*title-full", "negate": true},
+    {"command": "sequence", "steps": [["nav", "{base}/keys.html"], ["click", "text=Approve"], ["eval", "document.getElementById('log').textContent"]], "expect": "stdout", "match": "approved"},
+    {"command": "sequence", "steps": [["nav", "{base}/keys.html"], ["click", "#row"], ["eval", "document.getElementById('row').getAttribute('aria-expanded')"]], "expect": "stdout", "match": "true"},
+    {"command": "sequence", "steps": [["nav", "{base}/keys.html"], ["click", "#remove"], ["eval", "document.getElementById('log').textContent"]], "expect": "stdout", "match": "REMOVED", "negate": true},
+    {"command": "sequence", "steps": [["nav", "{base}/keys.html"], ["key", "Tab"]], "expect": "stdout", "match": "#first"},
+    {"command": "sequence", "steps": [["nav", "{base}/keys.html"], ["key", "j"]], "expect": "stdout", "match": "#row"},
+    {"command": "sequence", "steps": [["nav", "{base}/keys.html"], ["key", "j", "Enter"]], "expect": "stdout", "match": "\"expanded\": ?\"true\""},
+    {"command": "sequence", "steps": [["nav", "{base}/keys.html"], ["eval", "document.getElementById('remove').focus()"], ["key", "Enter"]], "expect": "stdout", "match": "\"refused\": ?true"},
+    {"command": "sequence", "steps": [["nav", "{base}/keys.html"], ["eval", "document.getElementById('clear').focus()"], ["type", "hello there"], ["eval", "document.getElementById('clear').value"]], "expect": "stdout", "match": "hello there"},
+    {"command": "sequence", "steps": [["nav", "{base}/keys.html"], ["--media", "reduced-motion", "eval", "getComputedStyle(document.getElementById('moving')).letterSpacing"]], "expect": "stdout", "match": "1px"},
+    {"command": "sequence", "steps": [["nav", "{base}/keys.html"], ["eval", "getComputedStyle(document.getElementById('moving')).letterSpacing"]], "expect": "stdout", "match": "1px", "negate": true}
+  ]
+}

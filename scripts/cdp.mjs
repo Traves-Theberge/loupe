@@ -121,10 +121,10 @@
 import { spawn } from 'node:child_process'
 import { appendFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { basename, dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import {
-  LoupeError, NEXT_FRAME, PAGE_HELPERS, args, capture, connect, decodePng, emulate, isHidden, restoreScrolled, scrolledNow, fontsReady, guardedClick, heldSize, helpOrUsage, holdViewport, jsonOut, launchedOn,
+  LoupeError, NEXT_FRAME, PAGE_HELPERS, args, capture, connect, decodePng, emulate, isHidden, isTouchWidth, restoreScrolled, scrolledNow, fontsReady, guardedClick, heldSize, helpOrUsage, holdViewport, jsonOut, launchedOn,
   loadProfile, loaded, main, neverPattern, profileNever, guardOf, parseSize, readHolders, releaseHolders, rememberLaunched, forgetLaunched, requireNode22, settle,
   target, unmangleMsys, usageError, wait, writeFile, writeJson,
 } from './lib/cdp-connect.mjs'
@@ -142,6 +142,8 @@ const usage = `usage: cdp.mjs [--port N] [--page TEXT] [--viewport WxH] <command
   drag <from> <to> | draw "<x,y> <x,y> …"   [--touch] [--steps N] [--within <sel>]
   mark <findings.json> <screen-id> <out.png> [WxH] [--scroll …]
   styles [--json out] [--tokens system.json] | a11y [--json out] [tabs]
+  key <Tab|Escape|ArrowDown|j|Ctrl+Enter…> […] | type "<text>"   (into what has focus)
+  any command: [--media reduced-motion|dark|light|more-contrast[,…]]
   inventory [--json out] | measure <sel>… [--json out] | click <sel|text=…> [--allow "<reason>"]`
 
 // The holder process behind `viewport`: keeps one session open with the override.
@@ -150,7 +152,7 @@ if (process.argv[2] === '__hold') {
   const [width, height] = parseSize(size)
   const ws = new WebSocket(wsUrl)
   // Then page scale 1: a mobile override can otherwise inherit a zoomed-in page scale from the real window (seen in Electron).
-  ws.addEventListener('open', () => { ws.send(JSON.stringify({ id: 1, method: 'Emulation.setDeviceMetricsOverride', params: { width, height, deviceScaleFactor: 1, mobile: width < 600 } })); ws.send(JSON.stringify({ id: 2, method: 'Emulation.setPageScaleFactor', params: { pageScaleFactor: 1 } })) })
+  ws.addEventListener('open', () => { ws.send(JSON.stringify({ id: 1, method: 'Emulation.setDeviceMetricsOverride', params: { width, height, deviceScaleFactor: 1, mobile: isTouchWidth(width) } })); ws.send(JSON.stringify({ id: 2, method: 'Emulation.setPageScaleFactor', params: { pageScaleFactor: 1 } })) })
   ws.addEventListener('close', () => process.exit(0))
   ws.addEventListener('error', () => process.exit(1))
   setTimeout(() => process.exit(0), Number(minutes) * 60000)
@@ -170,6 +172,7 @@ async function run() {
   const scrollTo = a.flag('scroll', '')
   const hashFlag = a.flag('hash', '')
   const holdFor = Number(a.flag('for', 30))
+  const mediaFlag = a.flag('media', '')
   const viewportFlag = a.flag('viewport', process.env.LOUPE_VIEWPORT ?? '')
   const tokensFile = a.flag('tokens', '')
   const width = Number(a.flag('width', 1440))
@@ -181,14 +184,14 @@ async function run() {
   const steps = a.flag('steps', '')
   const within = a.flag('within', '')
   const touch = a.has('touch')
-  const COMMANDS = ['launch', 'close', 'pages', 'nav', 'viewport', 'reload', 'wait', 'shot', 'eval', 'errors', 'overflow', 'mark', 'styles', 'a11y', 'inventory', 'measure', 'click', 'drag', 'draw']
+  const COMMANDS = ['launch', 'close', 'pages', 'nav', 'viewport', 'reload', 'wait', 'shot', 'eval', 'errors', 'overflow', 'mark', 'styles', 'a11y', 'inventory', 'measure', 'click', 'drag', 'draw', 'key', 'type']
   const mode = a.argv[0]
   if (!mode || !COMMANDS.includes(mode)) usageError(usage, mode ? `unknown command "${mode}"` : '')
   // mark's findings file is an input, not an output — read --json only for the others.
   const outFile = mode === 'mark' ? '' : jsonOut(a)
   const rest = a.argv.slice(1)
   // Commands that need an argument say so before anything connects.
-  const needs = { nav: 'nav needs a URL, a #hash, /path or hash:route', eval: 'eval needs a JavaScript expression', wait: 'wait needs a JavaScript condition, e.g. wait "document.querySelector(\'main\')"', shot: 'shot needs a file name', click: 'click needs a selector or text=…', measure: 'measure needs one or more selectors (CSS or text=…)', mark: 'mark needs <findings.json> <screen-id> <out.png>', drag: 'drag needs <from> <to> — each "x,y" or a selector', draw: 'draw needs a path of points, e.g. draw "10,10 80,40 150,10" --within canvas' }
+  const needs = { nav: 'nav needs a URL, a #hash, /path or hash:route', eval: 'eval needs a JavaScript expression', wait: 'wait needs a JavaScript condition, e.g. wait "document.querySelector(\'main\')"', shot: 'shot needs a file name', click: 'click needs a selector or text=…', key: 'key needs one or more keys, e.g. key Tab Tab Enter', type: 'type needs the text', measure: 'measure needs one or more selectors (CSS or text=…)', mark: 'mark needs <findings.json> <screen-id> <out.png>', drag: 'drag needs <from> <to> — each "x,y" or a selector', draw: 'draw needs a path of points, e.g. draw "10,10 80,40 150,10" --within canvas' }
   if (needs[mode] && !rest[0] && !(mode === 'nav' && hashFlag)) usageError(usage, needs[mode])
   if (mode === 'mark' && (!rest[1] || !rest[2])) usageError(usage, needs.mark)
   if (viewportFlag && !parseSize(viewportFlag)) usageError(usage, `--viewport must be WxH, e.g. 390x844`)
@@ -217,7 +220,12 @@ async function run() {
   if (mode === 'launch') return launch(rest[0] ?? 'about:blank', { port, headless, width, height, scale })
   if (mode === 'close') return close(port)
 
+  const MEDIA = { 'reduced-motion': ['prefers-reduced-motion', 'reduce'], dark: ['prefers-color-scheme', 'dark'], light: ['prefers-color-scheme', 'light'], 'more-contrast': ['prefers-contrast', 'more'] }
+  const media = String(mediaFlag).split(',').map((x) => x.trim()).filter(Boolean)
+  if (media.some((x) => !MEDIA[x])) usageError(usage, `--media takes ${Object.keys(MEDIA).join(', ')}`)
   const conn = await connect({ port, pageMatch })
+  // For this command only: the emulation ends with its session.
+  if (media.length) { await conn.call('Emulation.setEmulatedMedia', { features: media.map((x) => ({ name: MEDIA[x][0], value: MEDIA[x][1] })) }); await wait(150) }
   if (mode === 'pages') {
     for (const p of conn.ordinary) console.log(`${p.title || '(untitled)'}  —  ${p.url}`)
     return conn.close()
@@ -225,6 +233,8 @@ async function run() {
   // --viewport WxH: run the command at an emulated size (restored afterwards).
   // shot and mark take their own WxH; --viewport is their default.
   const own = mode === 'shot' || mode === 'mark' ? rest.find((x) => parseSize(x)) ?? viewportFlag : viewportFlag
+    // Measured at a size the project is used at, not at whatever the window happens to be.
+    || (['a11y', 'styles', 'inventory'].includes(mode) && !heldSize(conn) && parseSize(profile.viewports?.desktop) ? profile.viewports.desktop : '')
   let emu = null
   try {
     if (own && mode !== 'viewport') emu = await emulate(conn, own)
@@ -252,7 +262,7 @@ async function run() {
         await wait(200)
         const h = await holdViewport(conn, want, holdFor, self)
         let now = ''
-        for (let i = 0; i < 25; i++) { await wait(200); now = await conn.evaluate('innerWidth + "x" + innerHeight'); if (now.startsWith(want.split('x')[0] + 'x') || (parseSize(want)[0] < 600 && now !== '')) break }
+        for (let i = 0; i < 25; i++) { await wait(200); now = await conn.evaluate('innerWidth + "x" + innerHeight'); if (now.startsWith(want.split('x')[0] + 'x') || (i > 7 && parseSize(want)[0] < 600) /* a phone page wider than the phone reports its own width */) break }
         console.log(`holding ${want} (pid ${h.pid}, until ${h.until}) — page reports ${now}. Release with: cdp.mjs viewport off`)
       }
     } else if (mode === 'inventory') {
@@ -268,6 +278,19 @@ async function run() {
       print(r)
       if (r.refused) process.exitCode = 3
       else if (!r.clicked) process.exitCode = 1
+    } else if (mode === 'key') {
+      const out = []
+      for (const k of rest) {
+        const r = await pressKey(conn, k, neverPattern(profile), guardOpts)
+        logAllowed(r, 'key')
+        out.push(r)
+        if (r.refused) { process.exitCode = 3; break }
+      }
+      print(out)
+    } else if (mode === 'type') {
+      const into = await conn.evaluate(`(() => { ${PAGE_HELPERS} const e = document.activeElement; return e && (e.isContentEditable || e.matches('input,textarea')) ? selectorFor(e) : '' })()`)
+      if (!into) { console.error('nothing that takes text has focus — click a field or press Tab first'); process.exitCode = 1 }
+      else { await conn.call('Input.insertText', { text: rest.join(' ') }); await wait(60); print({ typed: rest.join(' ').length, into }) }
     } else if (mode === 'a11y') {
       await a11y(conn, Number(rest.find((x) => /^\d+$/.test(x)) ?? 40), outFile)
     } else if (mode === 'styles') {
@@ -302,6 +325,8 @@ async function run() {
             await wait(300)
           }
           const last = pass === 9
+          // The same view without marks: the side panels draw their own, so the open finding stands out.
+          const clean = await capture(conn)
           const res = await conn.evaluate(`(() => { ${PAGE_HELPERS} return (${overlay.toString()})(${JSON.stringify(remaining)}, ${JSON.stringify({ defer: !last, legend: pass === 0 || last })}) })()`)
           if (pass > 0 && !res.marked.length) {
             // Scrolling didn't reveal it — say so in a legend on the first image's terms: listed, not drawn.
@@ -315,6 +340,7 @@ async function run() {
           try { png = await capture(conn) } finally { await conn.evaluate("document.getElementById('loupe-overlay')?.remove()").catch(() => {}) }
           const file = pass === 0 ? out : out.replace(/(\.png)?$/i, `-s${pass}.png`)
           writeFile(file, png)
+          writeFile(join(dirname(file), 'clean', basename(file)), clean)
           // Sidecar for the gallery: marked/<image>.json — each finding's outline and badge in image pixels.
           writeJson(file.replace(/\.png$/i, '') + '.json', res.boxes)
           files.push(file)
@@ -638,6 +664,33 @@ async function scrollPage(conn, where) {
   await wait(250)
 }
 
+// ------------------------------------------------------------------ keys
+// One real key press, and where the keyboard is after it. Enter and Space press what has
+// focus, so they are refused where a click would be; Enter in a form's field sends the form.
+async function pressKey(conn, name, never, opts) {
+  const parts = name === '+' ? ['+'] : name.split('+'), key0 = parts.pop()
+  const mods = parts.reduce((n, m) => n | ({ alt: 1, ctrl: 2, control: 2, meta: 4, cmd: 4, shift: 8 }[m.toLowerCase()] ?? 0), 0)
+  const CODES = { Tab: 9, Enter: 13, Escape: 27, Space: 32, PageUp: 33, PageDown: 34, End: 35, Home: 36, ArrowLeft: 37, ArrowUp: 38, ArrowRight: 39, ArrowDown: 40, Backspace: 8, Delete: 46 }
+  const known = Object.keys(CODES).find((k) => k.toLowerCase() === ({ esc: 'escape', up: 'arrowup', down: 'arrowdown', left: 'arrowleft', right: 'arrowright' }[key0.toLowerCase()] ?? key0.toLowerCase()))
+  if (!known && [...key0].length !== 1) throw new Error(`no such key: ${name} — a single character, or ${Object.keys(CODES).join(', ')}, with Ctrl+, Shift+, Alt+ or Meta+ in front`)
+  if (known === 'Enter' || known === 'Space') {
+    const g = await conn.evaluate(`(() => { ${PAGE_HELPERS} const e = document.activeElement; if (!e || e === document.body) return { refused: false }
+      const field = e.matches('input:not([type=button]):not([type=submit]):not([type=checkbox]):not([type=radio]),textarea,select,[contenteditable=true]')
+      if (field) return ${known === 'Enter'} && e.tagName === 'INPUT' && e.form && !${JSON.stringify(Boolean(opts.allow))} ? { refused: true, label: textOf(e.form).slice(0, 40), reason: 'Enter here submits its form' } : { refused: false }
+      return guardOf(e, ${JSON.stringify(never)}, ${JSON.stringify(opts)}) })()`)
+    if (g.refused) return { key: name, refused: true, label: g.label, reason: g.reason }
+    if (g.allowed) opts = { ...opts, was: g }
+  }
+  const char = known === 'Space' ? ' ' : known === 'Enter' ? '\r' : known ? '' : key0
+  const vk = CODES[known] ?? key0.toUpperCase().charCodeAt(0)
+  const base = { key: known === 'Space' ? ' ' : known ?? key0, code: known ?? (/[a-z]/i.test(key0) ? 'Key' + key0.toUpperCase() : /\d/.test(key0) ? 'Digit' + key0 : ''), windowsVirtualKeyCode: vk, modifiers: mods }
+  await conn.call('Input.dispatchKeyEvent', { type: char && !(mods & 7) ? 'keyDown' : 'rawKeyDown', ...base, ...(char && !(mods & 7) ? { text: char } : {}) })
+  await conn.call('Input.dispatchKeyEvent', { type: 'keyUp', ...base })
+  await settle(conn, 120, 800)
+  const at = await conn.evaluate(`(() => { ${PAGE_HELPERS} const e = document.activeElement; if (!e || e === document.body) return null; return { selector: selectorFor(e), name: (e.getAttribute('aria-label') || textOf(e) || e.getAttribute('placeholder') || '').slice(0, 60), ...(e.hasAttribute('aria-expanded') ? { expanded: e.getAttribute('aria-expanded') } : {}) } })()`)
+  return { key: name, focus: at ?? 'nothing (the page body)', ...(opts.was ? { allowed: opts.was.allowed, wouldRefuse: opts.was.wouldRefuse, label: opts.was.label } : {}) }
+}
+
 // ------------------------------------------------------------------ a11y
 async function a11y(conn, tabs, outFile) {
   // Measured accessibility: contrast, names, alt text, target size,
@@ -700,7 +753,19 @@ async function a11y(conn, tabs, outFile) {
     }
     report.unknownBackground = still.map(({ rects, fg, ...rest }) => rest)
   }
-  await conn.evaluate('document.activeElement && document.activeElement.blur && document.activeElement.blur()')
+  // From the top of the page, wherever focus was left; a page that isn't the front window still gets Tab.
+  await conn.call('Emulation.setFocusEmulationEnabled', { enabled: true }).catch(() => {})
+  await conn.evaluate(`(() => { const s = document.createElement('span'); s.tabIndex = -1; document.body.prepend(s); s.focus({ preventScroll: true }); s.remove() })()`)
+  const reachable = await conn.evaluate(`(() => {
+    const scope = [...document.querySelectorAll('dialog:modal,[aria-modal=true]')].filter((d) => d.getBoundingClientRect().width).pop() ?? document
+    const radios = new Set()
+    return [...scope.querySelectorAll('a[href],button,input:not([type=hidden]),select,textarea,summary,[tabindex]')].filter((e) => {
+      const r = e.getBoundingClientRect()
+      if (e.tabIndex < 0 || e.matches(':disabled') || e.closest('[inert]') || !r.width || !r.height || getComputedStyle(e).visibility === 'hidden') return false
+      if (e.type === 'radio') { const g = e.name + '|' + (e.form ? [...document.forms].indexOf(e.form) : ''); if (radios.has(g)) return false; radios.add(g) }
+      return true
+    }).length
+  })()`)
   const focus = []
   for (let i = 0; i < tabs; i++) {
     await conn.call('Input.dispatchKeyEvent', { type: 'keyDown', key: 'Tab', code: 'Tab', windowsVirtualKeyCode: 9 })
@@ -712,9 +777,13 @@ async function a11y(conn, tabs, outFile) {
     focus.push(f)
   }
   await conn.evaluate('document.activeElement && document.activeElement.blur && document.activeElement.blur()')
+  // Too few stops is a walk that failed or a trap, never a clean page.
+  const stops = focus.filter((f) => !f.wrapped).length
   report.focus = {
     stops: focus.length,
-    order: focus.map((f) => `${f.name || '(no name)'} — ${f.path}${f.visible ? '' : '  [NO VISIBLE FOCUS]'}${f.offscreen ? '  [OFF-SCREEN]' : ''}`),
+    reachable,
+    ...(stops < Math.min(reachable, tabs) ? { incomplete: `Tab reached ${stops} of ${reachable} controls${focus.length ? ` and ended at ${focus.at(-1).path}` : ''} — run it again, then look for a keyboard trap` } : {}),
+    order: focus.map((f) => `${f.name || '(no name)'} — ${f.path}${f.visible ? '' : f.cut ? '  [FOCUS RING CUT OFF]' : '  [NO VISIBLE FOCUS]'}${f.offscreen ? '  [OFF-SCREEN]' : ''}`),
     invisible: focus.filter((f) => !f.visible && !f.wrapped).map((f) => f.path),
     offscreen: focus.filter((f) => f.offscreen).map((f) => f.path),
   }
@@ -725,10 +794,12 @@ async function a11y(conn, tabs, outFile) {
     imagesWithoutAlt: report.alt.length,
     smallTargets: report.targets.length,
     focusWithoutIndicator: report.focus.invisible.length,
+    focusUnreached: report.focus.incomplete ? reachable - stops : 0,
+    faintEdges: report.edges.length,
     structure: report.structure.length,
   }
   if (outFile) writeJson(outFile, report)
-  console.log(JSON.stringify(outFile ? { summary: report.summary, ...(report.targetsSkipped ? { targetsSkipped: report.targetsSkipped } : {}), contrast: report.contrast.slice(0, 8), names: report.names.slice(0, 8), focusInvisible: report.focus.invisible.slice(0, 8), structure: report.structure } : report, null, 1).slice(0, 12000))
+  console.log(JSON.stringify(outFile ? { at: `${vw}x${vh}`, summary: report.summary, ...(report.focus.incomplete ? { focus: report.focus.incomplete } : {}), ...(report.edges.length ? { edges: report.edges.slice(0, 8) } : {}), ...(report.targetsSkipped ? { targetsSkipped: report.targetsSkipped } : {}), contrast: report.contrast.slice(0, 8), names: report.names.slice(0, 8), focusInvisible: report.focus.invisible.slice(0, 8), structure: report.structure } : report, null, 1).slice(0, 12000))
   const { contrastUnmeasured, ...failures } = report.summary
   if (Object.values(failures).some((n) => n > 0)) process.exitCode = 1
 }
@@ -1133,6 +1204,21 @@ function auditPage() {
     if (r < need && !disabled) contrast.push({ path: path(el), text: text(own).slice(0, 50), ratio: Math.round(r * 100) / 100, need, size, sc: '1.4.3' })
   }
 
+  // A field is found by its edge or its fill: one of them must stand out from the page (1.4.11).
+  const edges = []
+  for (const el of document.querySelectorAll('input:not([type=hidden]):not([type=checkbox]):not([type=radio]):not([type=range]):not([type=file]):not([type=color]):not([type=submit]):not([type=button]):not([type=reset]):not([type=image]),textarea,[role=textbox],[role=combobox]')) {
+    if (!visible(el) || el.closest('#loupe-overlay,[aria-hidden="true"],[disabled],[aria-disabled="true"]') || !el.parentElement) continue
+    const around = background(el.parentElement)
+    if (around.unknown) continue
+    const cs = getComputedStyle(el), best = []
+    for (const side of ['Bottom', 'Left']) if (parseFloat(cs[`border${side}Width`]) > 0 && cs[`border${side}Style`] !== 'none') best.push(ratio(over(rgba(cs[`border${side}Color`]), around.color), around.color))
+    // Without an edge of its own, a wrapper may draw it (an input group): not judged here.
+    if (!best.length) continue
+    best.push(ratio(over(rgba(cs.backgroundColor), around.color), around.color))
+    const top = Math.max(...best)
+    if (top < 3) edges.push({ path: path(el), ratio: Math.round(top * 100) / 100, need: 3, sc: '1.4.11' })
+  }
+
   const nameOf = (el) => {
     const by = el.getAttribute('aria-labelledby')
     if (by) return text(by.split(/\s+/).map((id) => document.getElementById(id)?.textContent ?? '').join(' '))
@@ -1155,13 +1241,14 @@ function auditPage() {
     if (!name || symbolOnly) names.push({ path: path(el), role: el.getAttribute('role') || el.tagName.toLowerCase(), placeholderOnly: !name && !!el.getAttribute('placeholder'), ...(symbolOnly ? { symbolOnly: name } : {}), sc: '4.1.2' })
     const r = el.getBoundingClientRect()
     const inline = getComputedStyle(el).display === 'inline' && el.closest('p,li,td')
-    if (!inline && (r.width < 24 || r.height < 24)) targets.push({ path: path(el), name: name.slice(0, 30), size: `${Math.round(r.width)}×${Math.round(r.height)}`, sc: '2.5.8' })
+    const hit = hitSize(el)
+    if (!inline && (hit.w < 24 || hit.h < 24)) targets.push({ path: path(el), name: name.slice(0, 30), size: `${Math.round(r.width)}×${Math.round(r.height)}`, sc: '2.5.8' })
   }
   const alt = [...document.querySelectorAll('img')].filter((i) => visible(i) && !i.hasAttribute('alt') && i.getAttribute('role') !== 'presentation').map((i) => ({ path: path(i), src: (i.currentSrc || i.src).slice(-60), sc: '1.1.1' }))
 
   const structure = []
   if (!document.documentElement.lang) structure.push({ issue: 'no lang on <html>', sc: '3.1.1' })
-  if (!document.querySelector('main,[role=main]')) structure.push({ issue: 'no <main> landmark', sc: '1.3.1' })
+  if (![...document.querySelectorAll('main,[role=main]')].some(visible)) structure.push({ issue: 'no <main> landmark', sc: '1.3.1' })
   const hs = [...document.querySelectorAll('h1,h2,h3,h4,h5,h6,[role=heading]')].filter(visible)
   if (!hs.some((h) => h.tagName === 'H1' || h.getAttribute('aria-level') === '1')) structure.push({ issue: 'no h1 on the page', sc: '1.3.1' })
   let last = 0
@@ -1175,7 +1262,7 @@ function auditPage() {
   const dups = Object.entries(ids).filter(([, n]) => n > 1).map(([id]) => id)
   if (dups.length) structure.push({ issue: `duplicate ids: ${dups.slice(0, 8).join(', ')}`, sc: 'best practice — breaks label for= and aria references' })
 
-  return { url: location.href, viewport: { w: innerWidth, h: innerHeight }, contrast, unknownBackground: unknownBg, names, alt, targets: targets.slice(0, 40), structure }
+  return { url: location.href, viewport: { w: innerWidth, h: innerHeight }, contrast, edges, unknownBackground: unknownBg, names, alt, targets: targets.slice(0, 40), structure }
 }
 
 // Runs in the page after each Tab: what has focus, whether a focus indicator shows.
@@ -1186,19 +1273,23 @@ function focusInfo() {
   // A persistent ring is not a focus indicator: compare the element focused
   // (as Tab left it) with the same element blurred, then give focus back.
   // Transitions are paused for the reads so each one sees its end state.
-  const look = () => { const cs = getComputedStyle(el); return { key: [cs.outlineStyle, cs.outlineWidth, cs.outlineColor, cs.outlineOffset, cs.boxShadow].join('|'), shows: (cs.outlineStyle !== 'none' && parseFloat(cs.outlineWidth) > 0) || (!!cs.boxShadow && cs.boxShadow !== 'none') } }
+  // The ring may be drawn on the element's ::before or ::after (over a picture, say).
+  const ringOf = (pseudo) => { const cs = getComputedStyle(el, pseudo); if (pseudo && (cs.content === 'none' || cs.content === 'normal' || cs.display === 'none')) return { key: '', shows: false }; return { key: [cs.outlineStyle, cs.outlineWidth, cs.outlineColor, cs.outlineOffset, cs.boxShadow].join('|'), shows: (cs.outlineStyle !== 'none' && parseFloat(cs.outlineWidth) > 0) || (!!cs.boxShadow && cs.boxShadow !== 'none') } }
+  const look = () => ({ ...ringOf(), over: ['::before', '::after'].map(ringOf) })
   const inline = el.style ? el.style.transition : ''
   if (el.style) el.style.transition = 'none'
-  const focused = look()
+  const focused = look(), seen = ringSeen(el)
   el.blur()
   const unfocused = look()
   el.focus({ preventScroll: true })
   if (el.style) el.style.transition = inline
   const r = el.getBoundingClientRect()
+  const drawnOver = focused.over.some((p, i) => p.shows && p.key !== unfocused.over[i].key)
   return {
     path: path(el),
-    name: ((el.getAttribute('aria-labelledby') || '').split(/\s+/).map((id) => id && document.getElementById(id)?.textContent || '').join(' ').trim() || el.getAttribute('aria-label') || [...(el.labels ?? [])].map((l) => l.textContent).join(' ').trim() || el.textContent || el.getAttribute('placeholder') || '').replace(/\s+/g, ' ').trim().slice(0, 40),
-    visible: focused.shows && focused.key !== unfocused.key,
+    name: ((el.getAttribute('aria-labelledby') || '').split(/\s+/).map((id) => id && document.getElementById(id)?.textContent || '').join(' ').trim() || el.getAttribute('aria-label') || [...(el.labels ?? [])].map((l) => l.textContent).join(' ').trim() || textOf(el) || el.getAttribute('placeholder') || '').replace(/\s+/g, ' ').trim().slice(0, 40),
+    visible: drawnOver || (focused.shows && focused.key !== unfocused.key && seen),
+    ...(!drawnOver && focused.shows && focused.key !== unfocused.key && !seen ? { cut: true } : {}),
     offscreen: r.bottom < 0 || r.top > innerHeight || r.right < 0 || r.left > innerWidth || !r.width,
   }
 }

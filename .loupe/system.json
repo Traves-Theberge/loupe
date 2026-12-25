@@ -1,0 +1,17 @@
+{
+  "source": "assets/mcp-app.html (:root variables; Orca's theme variables win when hosted there)",
+  "spacing": [0, 2, 4, 6, 8, 12, 16, 24],
+  "radii": [4, 6, 8, 12, 999],
+  "fontSizes": [12, 13, 14],
+  "controlHeights": [28, 32],
+  "colors": [],
+  "rules": [
+    "Colours come from the host's theme variables; no fixed palette of our own beyond severity (high, medium, low), ok, and the picture's shade",
+    "One solid button per view",
+    "Controls are 28px high in rows and 32px in the bar at the bottom; nothing pressable is under 24px",
+    "A narrow panel in a desktop app: mouse and keyboard, 218 to 760px wide; hover is a bonus, never the only way in",
+    "The screenshot leads, the findings list is quiet, the answer is always in reach",
+    "Sentence case, plain words, no jargon and no internal names",
+    "Motion 100-300ms, only to show what changed; off with reduced motion"
+  ]
+}

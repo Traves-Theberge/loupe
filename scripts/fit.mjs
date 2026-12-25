@@ -11,7 +11,7 @@
 //                           document's scroll width past it (a tab strip that makes a
 //                           390px page 855px wide)
 //         clipped           content cut off sideways: overflow hidden or clip, more
-//                           inside, and no text-overflow ellipsis
+//                           inside, and no text-overflow ellipsis (not a picture you pan and zoom)
 //         dialog-too-big    a dialog or sheet taller or wider than the window
 //         dialog-footer-unreachable  a footer button that stays off screen even after
 //                           scrolling it into view (its Save is out of reach)
@@ -55,12 +55,13 @@
 //   is { kind, severity (high|medium|low|info), rubric, selector, name, detail,
 //   measured } — the selector resolves with `cdp mark`. Exit 0 always (a check that
 //   finds things is not a failure); 1 on errors, 2 on usage.
-import { existsSync, readFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import {
   LoupeError, NEXT_FRAME, PAGE_HELPERS, args, connect, emulate, fontsReady, heldSize, helpOrUsage, holderFor, holdViewport, isHidden, jsonOut, loadProfile, loaded, main, neverPattern,
   parseSize, profileSizes, releaseHolders, requireNode22, restoreScrolled, scrolledNow, settle, sizeKey, target, usageError, wait, writeJson,
+  capture,
 } from './lib/cdp-connect.mjs'
 import { runControls } from './controls.mjs'
 
@@ -185,6 +186,8 @@ export function fitPage(W, H) {
     if (!['hidden', 'clip'].includes(c.overflowX) || el.clientWidth <= 40) continue
     if (el.scrollWidth <= el.clientWidth + 1 || c.textOverflow === 'ellipsis' || (c.webkitLineClamp && c.webkitLineClamp !== 'none') || c.scrollSnapType !== 'none') continue
     if (el.matches(DIALOG) || el.closest('[data-radix-popper-content-wrapper],[role=tooltip]')) continue
+    // A picture, map or canvas you pan and zoom is cropped on purpose: its cursor says so, and its content is placed with a transform.
+    if (/grab|zoom|move|crosshair/.test(c.cursor) && [...el.children].some((k) => cs(k).transform !== 'none')) continue
     out.push({ kind: 'clipped', severity: 'medium', rubric: 'R6', selector: selectorFor(el), name: nameOf(el),
       detail: `${el.scrollWidth - el.clientWidth}px of its content is cut off sideways (overflow-x: ${c.overflowX}, no ellipsis) — wrap it, let it scroll, or truncate with an ellipsis and a way to read the rest`,
       measured: { content: el.scrollWidth, box: el.clientWidth } })
@@ -231,8 +234,14 @@ export function fitPage(W, H) {
     const within = (a) => a && (a === row || row.contains(a))
     const ups = []
     for (let a = el; a && within(a); a = a.parentElement) ups.push(a)
-    const titled = ups.find((a) => (a.getAttribute('title') || '').trim())
-    const tip = el.closest('[data-slot=tooltip-trigger],[data-radix-tooltip-trigger],[data-tooltip],[data-tip],[aria-describedby]')
+    // A title or tooltip only helps when it holds the text that is cut.
+    const flat = (t) => (t || '').replace(/\s+/g, ' ').trim().toLowerCase(), says = (t) => flat(t).includes(flat(full))
+    const titled = ups.find((a) => says(a.getAttribute('title')))
+    const other = !titled && ups.find((a) => flat(a.getAttribute('title')))
+    const tipped = el.closest('[data-slot=tooltip-trigger],[data-radix-tooltip-trigger],[data-tooltip],[data-tip],[aria-describedby]')
+    const tipText = tipped && (tipped.getAttribute('data-tooltip') || tipped.getAttribute('data-tip') || (tipped.getAttribute('aria-describedby') || '').split(/\s+/).map((id) => document.getElementById(id)?.textContent ?? '').join(' ').trim())
+    // Its words may only be in the page once it opens: then it gets the benefit of the doubt.
+    const tip = tipped && (!tipText || says(tipText)) ? tipped : null
     const label = el.closest('[aria-label]')?.getAttribute('aria-label') ?? ''
     // The label itself (or what it sits in, inside the row) opens something: a disclosure, a popup, a link.
     const opener = ups.find((a) => a.matches('[aria-expanded],[aria-haspopup]') || (a.matches('a[href],[role=link]')))
@@ -241,7 +250,7 @@ export function fitPage(W, H) {
     const fullText = titled ? 'title' : tip ? 'tooltip' : label && label.length >= full.length ? 'aria-label' : opener ? (opener.matches('[aria-expanded],[aria-haspopup]') ? 'expands' : 'link') : rowControl ? 'row-control' : 'none'
     const how = { title: 'its title', tooltip: 'its tooltip', 'aria-label': 'its aria-label', expands: `the control it sits in, which opens (${opener?.matches('[aria-haspopup]') ? 'aria-haspopup' : 'aria-expanded'})`, link: 'the link it sits in', 'row-control': `its row's "${rowControl ? tagOf(rowControl).slice(0, 30) || selectorFor(rowControl) : ''}" control` }[fullText]
     return { kind: 'truncated', severity: fullText === 'none' ? 'medium' : 'info', rubric: 'T7', selector: selectorFor(el), name: full.slice(0, 60),
-      detail: fullText === 'none' ? `cut with ${ell ? 'an ellipsis' : 'a line clamp'} and nothing shows the rest — add a title or tooltip, or let it wrap` : `cut with ${ell ? 'an ellipsis' : 'a line clamp'}; the rest can be read through ${how}`,
+      detail: fullText === 'none' ? `cut with ${ell ? 'an ellipsis' : 'a line clamp'} and ${other ? 'its title says something else' : 'nothing shows the rest'} — add a title or tooltip, or let it wrap` : `cut with ${ell ? 'an ellipsis' : 'a line clamp'}; the rest can be read through ${how}`,
       measured: { chars: full.length, shown: ell ? el.clientWidth : el.clientHeight, needs: ell ? el.scrollWidth : el.scrollHeight, fullText, ...(rowControl ? { control: selectorFor(rowControl) } : {}) } }
   })
   cuts.sort((a, b) => (a.measured.fullText === 'none' ? 0 : 1) - (b.measured.fullText === 'none' ? 0 : 1))
@@ -551,6 +560,12 @@ async function sweep(conn, runDir, screen, { sizes, skip, max, never, reload = n
       try {
         if (doReload) { await reloadHere(conn, place.href); row.reloaded = true }
         else await settle(conn, 200, 1500)
+        // A size nobody photographed is a size nobody looked at: keep a picture of each one.
+        const shot = join(runDir, 'shots', `${screen}-${key}.png`)
+        if (!existsSync(shot)) {
+          mkdirSync(join(runDir, 'shots'), { recursive: true })
+          try { writeFileSync(shot, await capture(conn)); row.files.push(`shots/${screen}-${key}.png`) } catch (e) { console.error(`${size}: no picture — ${e.message}`) }
+        }
         const fit = await runFit(conn, size)
         writeJson(join(runDir, `fit-${screen}-${key}.json`), fit)
         row.files.push(`fit-${screen}-${key}.json`)

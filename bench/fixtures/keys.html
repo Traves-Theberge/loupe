@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Keys fixture</title>
+<style>
+  body { margin: 0; font: 16px/1.5 system-ui, sans-serif; color: #1a1a1a; background: #fff }
+  main { padding: 24px; display: grid; gap: 16px; justify-items: start }
+  button, input { font: inherit; min-height: 32px; padding: 4px 12px; color: #1a1a1a }
+  button { background: #eee; border: 1px solid #666 }
+  :focus-visible { outline: 2px solid #0645ad; outline-offset: 2px }
+  /* Its ring is drawn outside a box that cuts everything off. */
+  #over { position: relative; outline: 0 }
+  #over::after { content: ''; position: absolute; inset: 0 }
+  #over:focus-visible::after { box-shadow: inset 0 0 0 2px #0645ad }
+  .thin { position: relative; min-height: 0; height: 16px; padding: 0 12px; border: 0; font-size: 11px; line-height: 16px }
+  #thin-hit::after { content: ''; position: absolute; inset: -6px 0 }
+  .cutter { overflow: hidden; width: 200px }
+  .cutter button { width: 100%; display: block; border: 0 }
+  .cutter.ok button { outline-offset: -3px }
+  #faint { border: 1px solid #ddd; background: #fff }
+  #clear { border: 1px solid #666; background: #fff }
+  #moving { transition: none }
+  @media (prefers-reduced-motion: reduce) { #moving { letter-spacing: 1px } }
+  kbd { display: inline-block }
+  .short { width: 90px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; margin: 0 }
+</style>
+</head>
+<body>
+<main>
+  <h1>Keys</h1>
+  <button id="first">First</button>
+  <div class="cutter"><button id="ring-cut">Ring cut off</button></div>
+  <div class="cutter ok"><button id="ring-inside">Ring inside</button></div>
+  <label>Faint <input id="faint"></label>
+  <label>Clear <input id="clear"></label>
+  <button id="approve"><span>Approve</span><kbd aria-hidden="true">Y</kbd></button>
+  <button id="row" aria-expanded="false">F3 Delete button is too close to Save</button>
+  <button id="remove">Delete account</button>
+  <div role="radiogroup" aria-label="Size"><button role="radio" aria-checked="true" id="r1">Small</button><button role="radio" aria-checked="false" id="r2">Large</button></div>
+  <p class="short" id="title-other" title="Open">The whole sentence that is cut</p>
+  <p class="short" id="title-full" title="The whole sentence that is cut">The whole sentence that is cut</p>
+  <p id="log" role="status">nothing yet</p>
+  <button class="thin" id="thin-hit">Thin, larger to press</button>
+  <button class="thin" id="thin-bare">Thin</button>
+  <button id="over">Ring drawn over it</button>
+  <button id="moving">Moving</button>
+</main>
+<main hidden></main>
+<script>
+  const log = document.getElementById('log')
+  addEventListener('keydown', (e) => { if (e.key === 'j') { document.getElementById('row').focus(); log.textContent = 'j pressed' } })
+  document.getElementById('approve').onclick = () => { log.textContent = 'approved' }
+  document.getElementById('remove').onclick = () => { log.textContent = 'REMOVED' }
+  document.getElementById('row').onclick = (e) => { const b = e.currentTarget; b.setAttribute('aria-expanded', String(b.getAttribute('aria-expanded') !== 'true')) }
+</script>
+</body>
+</html>

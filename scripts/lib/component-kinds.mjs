@@ -16,6 +16,10 @@ const FORCED = ['default', 'hover', 'focus', 'focus-visible', 'active']
 const TARGET = { text: 'target at least 24×24 CSS px, or spaced so a 24px circle on it touches no other target; aim for 44×44 on phones', source: `${WCAG}target-size-minimum.html` }
 
 export const KINDS = [
+  // The box itself: judged as a whole, no hover or press.
+  { kind: 'dialog', whole: true, match: 'dialog[open], [role=dialog], [role=alertdialog]', states: ['default'], sources: [`${APG}dialog-modal/`],
+    keys: 'focus moves inside when it opens; Tab stays inside; Escape closes; focus returns to what opened it — try it with cdp key',
+    rules: [{ text: 'it has a name, and what is behind it is dimmed and out of reach (showModal, or aria-modal with inert)', source: `${APG}dialog-modal/` }, { text: 'one clear main action, and a visible way out', source: null }, { text: 'it sits by what it is about, and covers no more than it must', source: null }] },
   { kind: 'switch', match: '[role=switch]', states: [...FORCED, 'on', 'disabled'], sources: [`${APG}switch/`],
     keys: 'Space toggles; Enter may too',
     rules: [{ text: 'role switch with aria-checked; the label stays the same when it flips', source: `${APG}switch/` }, { text: 'on and off differ by more than colour', source: `${WCAG}use-of-color.html` }, TARGET] },
@@ -77,8 +81,8 @@ export function pickKinds(kinds, variants) {
     return r.right > 0 && r.bottom + scrollY > 0 && r.left < Math.max(innerWidth, document.documentElement.scrollWidth)
   }
   const off = (el) => el.matches(':disabled,[aria-disabled=true]')
-  const name = (el) => (el.getAttribute('aria-label') || el.labels?.[0]?.textContent || el.textContent || el.getAttribute('placeholder') || el.getAttribute('title') || el.name || '').replace(/\s+/g, ' ').trim().slice(0, 60)
-  const look = (el) => { const cs = getComputedStyle(el); return [cs.backgroundColor, cs.borderTopWidth, cs.borderTopColor, cs.color, cs.fontSize, cs.borderRadius, /[\p{L}\p{N}]/u.test(el.textContent) ? 't' : 'i'].join('|') }
+  const name = (el) => (el.getAttribute('aria-label') || el.labels?.[0]?.textContent || textOf(el) || el.getAttribute('placeholder') || el.getAttribute('title') || el.name || '').replace(/\s+/g, ' ').trim().slice(0, 60)
+  const look = (el) => { const cs = getComputedStyle(el); return [el.tagName === 'TEXTAREA' ? 'area' : '', cs.backgroundColor, cs.borderTopWidth, cs.borderTopColor, cs.color, cs.fontSize, cs.borderRadius, /[\p{L}\p{N}]/u.test(el.textContent) ? 't' : 'i'].join('|') }
   // Native checkboxes and radios are often hidden behind a styled label: use what the user sees.
   const shown = (el) => (seen(el) ? el : el.matches('input[type=checkbox],input[type=radio]') && el.labels?.[0] && seen(el.labels[0]) ? el.labels[0] : null)
   for (const e of document.querySelectorAll('[data-loupe-kind],[data-loupe-kind-disabled]')) { e.removeAttribute('data-loupe-kind'); e.removeAttribute('data-loupe-kind-disabled') }
@@ -87,7 +91,10 @@ export function pickKinds(kinds, variants) {
   // What the element is in right now — a selected tab, a checked box — so those states count as seen.
   const now = (el) => [['selected', '[aria-selected=true]'], ['checked', ':checked:not(option):not(select),[aria-checked=true]'], ['on', '[role=switch][aria-checked=true]'], ['mixed', '[aria-checked=mixed]'], ['current', '[aria-current]:not([aria-current=false])'], ['open', '[aria-expanded=true]'], ['error', '[aria-invalid=true]'], ['loading', '[aria-busy=true]']].filter(([, q]) => el.matches(q)).map(([n]) => n).concat(el.matches('input,textarea') && !el.matches('[type=checkbox],[type=radio],[type=range]') && el.value ? ['filled'] : [])
   const groups = new Map()
-  for (const el of (modal ?? document).querySelectorAll(kinds.map((k) => k.match).join(','))) {
+  const all = kinds.map((k) => k.match).join(',')
+  // One that something else covers can't be photographed: prefer one that is in the open.
+  const open = (el) => { const r = el.getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + r.height / 2, hit = x >= 0 && y >= 0 && x < innerWidth && y < innerHeight ? document.elementFromPoint(x, y) : el; return !hit || el.contains(hit) || hit.contains(el) }
+  for (const el of [...(modal?.matches(all) ? [modal] : []), ...(modal ?? document).querySelectorAll(all)]) {
     const kind = kinds.find((k) => el.matches(k.match)).kind
     const vis = shown(el)
     if (!vis) continue
@@ -97,8 +104,8 @@ export function pickKinds(kinds, variants) {
     if (off(el)) { g.disabled ??= vis; continue }
     const is = now(el), l = look(vis) + is
     const entry = g.looks.get(l)
-    if (entry) entry.count++
-    else g.looks.set(l, { el: vis, count: 1, name: name(el), is })
+    if (entry) { entry.count++; if (!entry.open && open(vis)) Object.assign(entry, { el: vis, name: name(el), open: true }) }
+    else g.looks.set(l, { el: vis, count: 1, name: name(el), is, open: open(vis) })
   }
   const out = []
   for (const g of groups.values()) {

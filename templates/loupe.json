@@ -30,6 +30,7 @@
     }
   ],
   "viewports": {
+    "$comment": "Widths under 600 are treated as a phone (touch). For a side panel or a desktop window that narrow, add \"touch\": false.",
     "desktop": "1440x900",
     "mobile": "390x844",
     "sizes": [

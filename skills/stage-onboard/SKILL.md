@@ -43,7 +43,7 @@ Optionally a last check, only if unclear from the code: **constraints** — "any
 | Large desktop | | `1440x900` | `1440x900` |
 | Their own (a side panel, a kiosk, `360x800`) | when under 600 wide | otherwise | as given |
 
-`mobile` and `desktop` are the two sizes that get screenshots, component sheets and marks; every size in `sizes` gets the fit sweep and a written verdict. With only small sizes picked, set `desktop` to the largest of them; with only large ones, set `mobile` to the smallest. Large desktop wins over Laptop for `desktop`.
+`mobile` and `desktop` are the two sizes that get screenshots, component sheets and marks; every size in `sizes` gets the fit sweep and a written verdict. A narrow size that is **not a phone** (a side panel, a small desktop window) also gets `viewports.touch: false`, so it is measured with a mouse and not as a touch screen. With only small sizes picked, set `desktop` to the largest of them; with only large ones, set `mobile` to the smallest. Large desktop wins over Laptop for `desktop`.
 
 Write them to `brief.json` → `sizes` and `.claude/loupe.json` → `viewports`. Nobody to ask (autonomous, "just do it"): use all four with Phone and Large desktop captured, and say so in the recap.
 

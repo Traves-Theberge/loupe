@@ -82,6 +82,7 @@ Every stage reads exactly what the stage before it wrote, and writes exactly wha
   notes.md                                  first impressions and measurements per screen — review
   findings.json                             the findings (validated)                     — critique, elicit, fix
   marked/<screen-id>-<width>[-s<n>].png     findings drawn on the screen                 — critique (mark)
+  marked/clean/<screen-id>-<width>[-s<n>].png the same view without the marks (the side panel draws its own) — critique (mark)
   marked/<screen-id>-<width>[-s<n>].json    sidecar: [{ id, x, y, w, h, badge, cut?, ambiguous? }] in image pixels — critique (mark)
   report.html                               the run, browsable                           — summary, fix
   feedback.json                             the user's own marks (U1…) and verdicts, from the gallery — user → elicit, fix
@@ -197,7 +198,7 @@ The front door writes this list as `steps`, all `pending`. `onboard` is prepende
 - **Purpose.** Gather every piece of evidence the critique will judge: every screen and state, every scroll position, every component state, and whether what's behind the UI works.
 - **Inputs.** `scope.md`; `run.json` → `viewports`; `.loupe/system.json`; the profile's `safety`.
 - **Outputs (per screen-id in scope).**
-  - `shots/<screen-id>-<width>.png` at both widths.
+  - `shots/<screen-id>-<width>.png` at every size in `viewports.sizes` (the fit sweep takes any that are missing).
   - `scroll-<screen-id>-<width>.json` and, when any area hides content, `shots/<screen-id>-scroll-<width>-<area>-<NN>.png`.
   - `inventory-<screen-id>.json`, `styles-<screen-id>.json`, `components-<screen-id>.json`.
   - `states/<screen-id>-<component>-<state>.png` and `states/<screen-id>-<component>.json` (both written by `components states`) — written for every interactive component by one `components sweep`, at desktop and mobile, with `sweep-<screen-id>-<w>.json` and a contact sheet per size.

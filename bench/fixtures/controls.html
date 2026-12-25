@@ -145,6 +145,9 @@
     <button id="restart">Restart</button>
     <form onsubmit="window.__clicks.push('SUBMITTED'); return false"><button class="primary" id="save">Save</button></form>
   </section>
+  <!-- only the arrow inside answers the pointer: that is a hover state -->
+  <style>#inside{background:none;border:0;padding:8px 12px}#inside i{font-style:normal;color:#5b6270}#inside:hover i{color:#111}#inside:active i{color:#1d4ed8}</style>
+  <button id="inside" type="button">All reviews <i>›</i></button>
 </main>
 <script>
   window.__clicks = []
