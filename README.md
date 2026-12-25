@@ -5,7 +5,7 @@
 </p>
 
 <p>
-  <img src="https://img.shields.io/badge/version-0.13.0-111215?style=flat-square&labelColor=0a0b0d" alt="Version 0.13.0">
+  <img src="https://img.shields.io/badge/version-0.14.0-111215?style=flat-square&labelColor=0a0b0d" alt="Version 0.14.0">
   <img src="https://img.shields.io/badge/node-22%2B-111215?style=flat-square&labelColor=0a0b0d" alt="Node 22+">
   <img src="https://img.shields.io/badge/dependencies-0-059669?style=flat-square&labelColor=0a0b0d" alt="Zero Dependencies">
   <img src="https://img.shields.io/badge/Antigravity_%2B_Claude_Code-native-111215?style=flat-square&labelColor=0a0b0d" alt="Google Antigravity and Claude Code">
@@ -59,7 +59,20 @@ ln -s "$(pwd)" ~/.gemini/config/plugins/loupe
 /plugin install loupe@loupe
 ```
 
-> Uses the live local browser gallery (`http://127.0.0.1:4477/`) and self-contained `report.html` for visual review, annotations, and `feedback.json`.
+> **In Orca**, add the sidebar panel below. Elsewhere it uses the live local browser gallery (`http://127.0.0.1:4477/`) and self-contained `report.html` for visual review, annotations, and `feedback.json`.
+
+### Orca Sidebar (with Claude Code)
+
+```bash
+orca plugin install Traves-Theberge/loupe    # or, from a clone: orca plugin dev load .
+```
+
+Orca lists the access it asks for and prints the command that approves it. **Loupe** then sits in the right sidebar:
+
+- **Follows your work:** shows the focused workspace's newest run and updates as Claude captures, critiques and fixes.
+- **Answers the right session:** **Send feedback** goes to the Claude chat or idle terminal that ran Loupe, and asks when it can't tell which. It never types into a terminal that is busy or waiting on a question.
+- **Quick to answer:** `J` / `K` move between findings, `Y` / `N` approve or deny, `A` draws a note on the screenshot. The title opens past runs, workspaces and references.
+- **Same panel as Antigravity:** one page (`assets/mcp-app.html`), same `feedback.json`.
 
 ---
 
@@ -145,6 +158,8 @@ Built to inspect real apps with real data:
 ```text
 plugin.json               Antigravity native plugin manifest
 mcp_config.json           Antigravity native MCP App server config (loupe_open)
+orca-plugin.json          Orca sidebar plugin manifest (panel: assets/mcp-app.html)
+orca/worker.mjs           Orca plugin worker: run data, feedback, messaging the Claude session
 .claude-plugin/           Claude Code plugin + marketplace manifests
 rules/AGENTS.md           Antigravity always-on runtime rules & tool matrix
 AGENTS.md                 Universal agent guide (plus CLAUDE.md & GEMINI.md)
@@ -154,9 +169,9 @@ skills/                   Public (5): 1-setup · 2-research · 3-inspect · 4-im
                           fix · a11y · gallery · explain · add-reference · learn-system · handoff ·
                           clean · bench · improve · stage-* · ground-*
 agents/worker.md          Autonomous worker prompt (Review, Critique, Fix)
-scripts/                  17 zero-dependency Node 22+ ESM tools + lib/cdp-connect.mjs
+scripts/                  17 zero-dependency Node 22+ ESM tools + lib/ (cdp-connect · app-data · orca)
 docs/                     pipeline.md · rubric.md · references.md · frameworks.md · summary-format.md
-bench/                    Fixtures, tools.mjs, feedback.mjs (21 checks), adherence.mjs
+bench/                    Fixtures, tools.mjs, feedback.mjs (21 checks), panel.mjs (Orca + MCP panel), adherence.mjs
 templates/loupe.json      Project profile template
 assets/                   logo.png · banner.png · mcp-app.html · pipeline.{svg,png} · example.{svg,png} · examples/
 ```
@@ -166,6 +181,8 @@ assets/                   logo.png · banner.png · mcp-app.html · pipeline.{sv
 ```bash
 node --check scripts/*.mjs            # verify all CLI scripts
 node bench/feedback.mjs               # 21/21 end-to-end Chromium feedback checks
+node bench/panel.mjs                  # the side panel end to end, as Orca and as an MCP App host
+orca plugin test .                    # the Orca worker against Orca's stand-in host
 node scripts/render-assets.mjs        # regenerate @2x monochrome PNGs from assets/*.svg
 ```
 

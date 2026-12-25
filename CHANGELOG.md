@@ -2,6 +2,19 @@
 
 From `git log --oneline`, newest first.
 
+## 0.14.0 — 2026-12-24
+
+Loupe in **Orca's sidebar**, answering the Claude session that ran it.
+
+- **Orca plugin (`orca-plugin.json`, `orca/worker.mjs`).** The Antigravity inspector page now also runs as an Orca panel: it follows the focused workspace and its newest run, updates live, and uses Orca's theme. Images travel in slices (Orca caps an answer at 1 MiB).
+- **Send feedback reaches the right session.** `gallery.mjs` and `feedback.mjs wait` record the Orca session they run in; the panel messages that chat, or types into that terminal only when its agent is idle. Unsure which: it asks. While `feedback.mjs wait` is running it alone wakes the agent (`feedback.waiting`).
+- **`gallery.mjs` opens the Orca panel** when the plugin is approved, else the browser as before (`--standalone` forces the browser).
+- **Panel fixes, in Antigravity too:** every screen, size and after-fix shot can be picked (only the first image was reachable); `A` / `Escape` toggle annotating, as the button said; an edit made just before switching runs is no longer lost; a failed save says so instead of claiming success; a screen no longer shows images of another whose id starts the same; answering keeps scroll and focus; captures show before the critique; a finding's id shows it on the screenshot; `sent` / `applied by Loupe` in the dock.
+- **The panel, redesigned**, in both hosts. The screenshot leads; each finding is a state circle, a title and one quiet line; one opens at a time, with the screenshot moved and dimmed around it. Approving goes on to the next undecided finding, denying asks why. The dock says how many are decided. Runs, workspaces and references are behind the title. Works from 200px (Orca's sidebar is about 220px) and goes side by side from 640px. `J` / `K` move, `Y` / `N` answer, press the screenshot to zoom, drag to pan. Learned from Frame.io, Things 3, Tide Guide and Figma's UI3.
+- **`research.mjs` fails on a dead address** (exit 1, nothing saved) instead of keeping a picture of the browser's error page. A reference folder can hold a `ui.png`, the product itself, which the panel shows before the captured page.
+- **One data layer** for both panels: `scripts/lib/app-data.mjs`.
+- **Bench:** `bench/panel.mjs` drives the panel with real input in both hosts; `orca plugin test .` runs the worker against Orca's stand-in host.
+
 ## 0.13.0 — 2026-12-24
 
 Native **Google Antigravity** plugin + sidecar UI extension, Architectural Monochrome Inspector sidebar, bidirectional feedback loop, multi-size reference research with UI-library doc detection, and a focused 5-step public `/` command surface (preserving 100% Claude Code compatibility).

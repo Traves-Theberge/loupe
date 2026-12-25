@@ -52,6 +52,7 @@ const cdp = (...a) => exec('node', [join(scripts, 'cdp.mjs'), '--port', String(p
 
 // ------------------------------------------------------------------ the sample run
 const project = mkdtempSync(join(tmpdir(), 'loupe-feedback-'))
+process.env.LOUPE_ORCA_STATE = join(project, 'orca.json') // never point Orca's panel at the sample
 const id = '20261214-0900-feedback'
 const runDir = join(project, '.loupe', 'runs', id)
 for (const d of ['shots', 'marked']) mkdirSync(join(runDir, d), { recursive: true })

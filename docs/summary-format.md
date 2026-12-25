@@ -23,6 +23,8 @@ Open: http://127.0.0.1:4477/  (live — updates as Loupe works)
 Report: file:///…/.loupe/runs/<run>/report.html
 ```
 
+  In Orca, when `gallery` printed `Orca sidebar`, the first line is `Open: the Loupe panel in Orca's right sidebar  (live — updates as Loupe works)`.
+
 If no browser can open: `No browser here — open the report file above, or the paths below.`
 
 **Image paths** — absolute, in backticks, one per line, labelled by screen and width: `` Settings › Safety (1440) — `C:\…\marked\settings-safety-1440.png` ``. Only for the screens the summary talks about.

@@ -14,8 +14,10 @@
 //     prints the feedback and exits 0. Exit 124 on timeout.
 //   - `ack` records `appliedAt` in <run>/feedback.json so the gallery / side
 //     pane immediately shows that Loupe received and applied the feedback.
-import { existsSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
-import { join, resolve } from 'node:path'
+import { existsSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
+import { dirname, join, resolve } from 'node:path'
+import { WAITING } from './lib/app-data.mjs'
+import { rememberSession } from './lib/orca.mjs'
 
 const args = process.argv.slice(2)
 const usage = 'usage: feedback.mjs <read|wait|ack> <run-dir> [--timeout 1800] [--poll 600] [--json]'
@@ -114,8 +116,22 @@ if (hasPendingSubmission(initial)) {
   process.exit(0)
 }
 
+// While this waits, a heartbeat in the run folder tells Orca's panel that
+// submitting will wake the agent by itself, so it doesn't also send a message.
+const beat = join(runDir, WAITING)
+let lastBeat = 0
+const heartbeat = () => {
+  if (Date.now() - lastBeat < 3000 || !existsSync(runDir)) return
+  lastBeat = Date.now()
+  try { writeFileSync(beat, String(process.pid)) } catch {}
+}
+process.on('exit', () => rmSync(beat, { force: true }))
+for (const s of ['SIGINT', 'SIGTERM', 'SIGHUP']) process.on(s, () => process.exit(130))
+rememberSession(dirname(dirname(runDir)))
+
 const deadline = Date.now() + timeoutSec * 1000
 const tick = () => {
+  heartbeat()
   const fb = readFeedback()
   if (fb?.submittedAt && fb.submittedAt !== baseline && hasPendingSubmission(fb)) {
     printFeedback(fb)
@@ -127,4 +143,4 @@ const tick = () => {
   }
   setTimeout(tick, pollMs)
 }
-setTimeout(tick, pollMs)
+tick()

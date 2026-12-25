@@ -247,7 +247,7 @@ The front door writes this list as `steps`, all `pending`. `onboard` is prepende
 
 ## User feedback — `feedback.json` (written by the gallery or Antigravity sidecar, any time after Summary)
 
-The user can mark up screenshots and answer findings directly in the live gallery (browser or Antigravity's `[Loupe](sidecar://loupe/gallery/)` side pane): drag a box on an image and write a note (kind `issue` / `idea` / `keep`), **approve** / **deny** findings (with optional notes, individually or in bulk), add an optional general note, and click **Send feedback to Loupe**. The gallery's local server saves it:
+The user can mark up screenshots and answer findings directly in the live gallery (browser, Antigravity's `[Loupe](sidecar://loupe/gallery/)` side pane, or the Loupe panel in Orca's sidebar): drag a box on an image and write a note (kind `issue` / `idea` / `keep`), **approve** / **deny** findings (with optional notes, individually or in bulk), add an optional general note, and click **Send feedback to Loupe**. The gallery's local server saves it:
 
 ```json
 {
@@ -261,7 +261,7 @@ The user can mark up screenshots and answer findings directly in the live galler
 }
 ```
 
-Box coordinates are image pixels of `image`. A verdict or mark is the user's own decision: it outranks Loupe's recommendation and is never re-asked. Use `feedback read <run>` to inspect it, `feedback wait <run>` to wake automatically when the user clicks **Send feedback to Loupe**, and `feedback ack <run>` to record `appliedAt` so the UI shows **"applied by Loupe"**.
+Box coordinates are image pixels of `image`. A verdict or mark is the user's own decision: it outranks Loupe's recommendation and is never re-asked. Use `feedback read <run>` to inspect it, `feedback wait <run>` to wake automatically when the user clicks **Send feedback to Loupe**, and `feedback ack <run>` to record `appliedAt` so the UI shows **"applied by Loupe"**. While `feedback wait` runs it keeps `<run>/feedback.waiting` fresh; Orca's panel then leaves waking the agent to it, and otherwise messages the session that last ran `gallery` or `feedback wait` on this `.loupe`.
 
 ## 5 · Elicit — `loupe:stage-elicit`
 

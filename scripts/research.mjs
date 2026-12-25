@@ -252,12 +252,14 @@ if (isMain) {
     cdp('launch', 'about:blank', '--headless')
     for (const t of targets) {
       const dir = join(outDir, t.slug)
-      mkdirSync(dir, { recursive: true })
       const stylesPath = join(dir, 'styles.json')
       const refPath = join(dir, 'ref.json')
       try {
         cdp('nav', t.url)
         try { cdp('wait', "document.readyState==='complete'", '8000') } catch {}
+        // A dead host leaves the browser's own error page up, which would otherwise be captured as the reference.
+        if (/chrome-error:/.test(cdp('eval', 'location.href'))) throw new Error('the site did not load (check the address)')
+        mkdirSync(dir, { recursive: true })
         const shots = {}
         const measuredByViewport = {}
         for (const vp of viewports) {

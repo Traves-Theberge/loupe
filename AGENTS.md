@@ -48,22 +48,26 @@ Every script is standalone ESM Node 22+ with zero npm dependencies (`--help` pri
 plugin.json                   # Antigravity native plugin manifest (keep synced with .claude-plugin/plugin.json)
 .claude-plugin/               # Claude Code plugin + marketplace manifests
 rules/AGENTS.md               # Antigravity always-on plugin runtime rules
+orca-plugin.json              # Orca sidebar plugin manifest (its panel is assets/mcp-app.html, shared with Antigravity)
+orca/worker.mjs               # Orca plugin worker (same handler names as the MCP tools) + worker.test.mjs
 sidecars/gallery/             # Antigravity native auxiliary side-pane extension (sidecar.json + server.mjs)
 skills/                       # 5 public numbered commands (1-setup..5-verify) + 22 hidden internal/utility skills
 agents/worker.md              # Autonomous worker prompt (Review, Critique, Fix)
-scripts/                      # 15 zero-dependency Node 22+ CLI tools + lib/cdp-connect.mjs
+scripts/                      # 15 zero-dependency Node 22+ CLI tools + lib/ (cdp-connect, app-data: shared by both panels, orca)
 docs/                         # pipeline.md · rubric.md · references.md · frameworks.md · summary-format.md
-bench/                        # Deterministic fixtures, feedback.mjs (21 checks), tools.mjs, adherence.mjs
+bench/                        # Deterministic fixtures, feedback.mjs (21 checks), panel.mjs (both panel hosts), tools.mjs, adherence.mjs
 ```
 
 ### When modifying Loupe itself
 
 - **Keep zero npm dependencies** and Node 22+ ESM compatibility across all `scripts/` and `sidecars/`.
 - **Preserve dual-provider compatibility:**
-  - Keep both `plugin.json` (Antigravity) and `.claude-plugin/plugin.json` (Claude Code) valid and in sync.
+  - Keep `plugin.json` (Antigravity), `.claude-plugin/plugin.json` (Claude Code) and `orca-plugin.json` (Orca) valid and at the same version.
+  - `assets/mcp-app.html` runs in both Orca (`window.orca`) and MCP App hosts; an Orca answer must stay under 1 MiB, so images go through `loupe_get_image`.
   - Hide any non-public skill with **both** `user-invocable: false` (Claude Code) and `disable-slash-command: true` (Antigravity).
   - Scope Antigravity side-pane CSS strictly under `body.sidecar` in `scripts/report.mjs` so standalone `report.html` and Claude Code's browser gallery stay untouched.
 - **Verify before finishing:**
   - `node --check scripts/*.mjs` and `node --check sidecars/gallery/server.mjs`
   - `node bench/feedback.mjs` (must pass **21/21**)
+  - `node bench/panel.mjs` and `orca plugin test .` after changing the panel, `scripts/lib/app-data.mjs`, `scripts/mcp-server.mjs` or `orca/` (all must pass)
   - `node scripts/fit.mjs --viewport 420x900` against the sidecar UI when changing `scripts/report.mjs` (must report `clean: true`)

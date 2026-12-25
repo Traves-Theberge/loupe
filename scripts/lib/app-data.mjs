@@ -1,0 +1,308 @@
+// Loupe — what the side panels know about a .loupe folder: its runs, one run's
+// screenshots, findings and feedback, and how feedback is saved. Shared by the
+// Antigravity MCP App (scripts/mcp-server.mjs) and Orca's plugin worker
+// (orca/worker.mjs); same files and feedback.json schema as scripts/gallery.mjs
+// and scripts/feedback.mjs. No side effects on import.
+import { closeSync, existsSync, mkdirSync, openSync, readdirSync, readFileSync, readSync, renameSync, statSync, writeFileSync } from 'node:fs'
+import { basename, dirname, extname, isAbsolute, join, normalize, relative, resolve, sep } from 'node:path'
+
+/** Heartbeat file `feedback.mjs wait` keeps fresh in the run folder. */
+export const WAITING = 'feedback.waiting'
+
+const KINDS = ['issue', 'idea', 'keep']
+const DECISIONS = ['approve', 'deny']
+const MIME_IMG = { '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.webp': 'image/webp', '.svg': 'image/svg+xml' }
+
+export const readJson = (p) => {
+  try { return JSON.parse(readFileSync(p, 'utf8')) } catch { return null }
+}
+
+const safeJoin = (base, rel) => {
+  let p
+  try { p = normalize(join(base, decodeURIComponent(rel))) } catch { return null }
+  return p.startsWith(base + sep) || p === base ? p : null
+}
+
+export const projectName = (rootPath) => {
+  if (!rootPath) return ''
+  const b = basename(rootPath)
+  return b === '.loupe' ? basename(dirname(rootPath)) || rootPath : b
+}
+
+/** The active workspace and the recent ones, remembered in `files` (first file wins, all are written). */
+export function createStore(files) {
+  const loadState = () => {
+    const docs = files.map((f) => readJson(f) ?? {})
+    const usable = (p) => typeof p === 'string' && p.length > 0 && existsSync(p)
+    const recent = [...new Set(docs.flatMap((d) => (Array.isArray(d.recent) ? d.recent : [])).filter(usable))].slice(0, 12)
+    return { root: [...docs.map((d) => d.root), resolve('.loupe'), ...recent].find(usable) ?? null, recent }
+  }
+  const saveState = (nextRoot) => {
+    const root = resolve(nextRoot)
+    const doc = { root, recent: [root, ...loadState().recent.filter((p) => p !== root)].slice(0, 12), updated: new Date().toISOString() }
+    for (const f of files) {
+      try {
+        mkdirSync(dirname(f), { recursive: true })
+        writeFileSync(f, JSON.stringify(doc, null, 2))
+      } catch {}
+    }
+    return doc
+  }
+  return { loadState, saveState }
+}
+
+export function listRuns(root) {
+  if (!root) return []
+  const dir = join(root, 'runs')
+  if (!existsSync(dir)) return []
+  return readdirSync(dir, { withFileTypes: true })
+    .filter((d) => d.isDirectory())
+    .map((d) => {
+      const id = d.name
+      const runDir = join(dir, id)
+      const run = readJson(join(runDir, 'run.json')) ?? {}
+      const data = readJson(join(runDir, 'findings.json'))
+      const fb = readJson(join(runDir, 'feedback.json'))
+      const findings = data?.findings ?? []
+      return {
+        id,
+        request: run.request ?? data?.request ?? id,
+        mode: run.mode ?? data?.mode ?? 'audit',
+        stage: run.stage ?? (data ? 'summary' : 'review'),
+        created: run.created ?? null,
+        counts: {
+          high: findings.filter((f) => f.severity === 'high').length,
+          medium: findings.filter((f) => f.severity === 'medium').length,
+          low: findings.filter((f) => f.severity === 'low').length,
+          total: findings.length,
+        },
+        feedbackCount: fb ? Object.keys(fb.verdicts ?? {}).length + (fb.marks?.length ?? 0) : 0,
+      }
+    })
+    .sort((a, b) => b.id.localeCompare(a.id))
+}
+
+const isImage = (abs) => {
+  try { return extname(abs).toLowerCase() in MIME_IMG && statSync(abs).isFile() } catch { return false }
+}
+
+function imgDataUri(absPath) {
+  if (!absPath || !existsSync(absPath)) return null
+  try {
+    const stat = statSync(absPath)
+    if (!stat.isFile() || stat.size > 4 * 1024 * 1024) return null
+    const mime = MIME_IMG[extname(absPath).toLowerCase()] ?? 'image/png'
+    return `data:${mime};base64,${readFileSync(absPath).toString('base64')}`
+  } catch {
+    return null
+  }
+}
+
+/**
+ * Everything the inspector draws for one run. `inline: false` leaves image bytes out
+ * (Orca caps an answer at 1 MiB); the page then asks for each image with readImage().
+ */
+export function getRunPayload({ root = null, run: runId = null, recent = [], inline = true } = {}) {
+  const activeRoot = root ? resolve(root) : null
+  const runs = listRuns(activeRoot)
+  const id = runId && runs.some((r) => r.id === runId) ? runId : runs[0]?.id ?? null
+  const picture = (abs) => {
+    if (!isImage(abs)) return null
+    const path = relative(activeRoot, abs).replaceAll('\\', '/')
+    if (!inline) return { path, v: Math.round(statSync(abs).mtimeMs), dataUrl: null }
+    const dataUrl = imgDataUri(abs)
+    return dataUrl ? { path, dataUrl } : null
+  }
+
+  const projects = [...new Set([activeRoot, ...recent].filter((p) => p && existsSync(p)))].map((p) => ({
+    root: p,
+    name: projectName(p),
+    runs: listRuns(p).length,
+    active: p === activeRoot,
+  }))
+
+  // Load references from .loupe/references/
+  const refs = []
+  if (activeRoot && existsSync(join(activeRoot, 'references'))) {
+    for (const d of readdirSync(join(activeRoot, 'references'), { withFileTypes: true }).filter((x) => x.isDirectory())) {
+      const base = join(activeRoot, 'references', d.name)
+      const ref = readJson(join(base, 'ref.json')) ?? {}
+      const files = readdirSync(base)
+      // `ui.png`: the product itself, when the captured page is only its marketing site.
+      const img = files.find((f) => /^ui\.(png|jpe?g|webp)$/.test(f)) ?? files.find((f) => /^(desktop|420x900|1440x900|mobile)\.(png|jpe?g|webp)$/.test(f)) ?? files.find((f) => /\.(png|jpe?g|webp)$/.test(f))
+      refs.push({
+        slug: d.name,
+        name: ref.name ?? d.name,
+        source: ref.source ?? '',
+        viewports: ref.viewports ?? [],
+        borrow: ref.borrow ?? [],
+        avoid: ref.avoid ?? [],
+        image: img ? picture(join(base, img)) : null,
+      })
+    }
+  }
+
+  if (!activeRoot || !id) {
+    return { root: activeRoot, project: projectName(activeRoot), projects, runs, run: null, refs }
+  }
+
+  const runDir = join(activeRoot, 'runs', id)
+  const runMeta = readJson(join(runDir, 'run.json')) ?? { run: id, mode: 'audit', request: id, steps: [] }
+  const findingsDoc = readJson(join(runDir, 'findings.json')) ?? { run: id, screens: [], findings: [] }
+  const fb = readJson(join(runDir, 'feedback.json')) ?? { updated: null, marks: [], verdicts: {}, note: '', submittedAt: null, appliedAt: null }
+
+  const markedDir = join(runDir, 'marked')
+  const shotsDir = join(runDir, 'shots')
+  const markedFiles = existsSync(markedDir) ? readdirSync(markedDir) : []
+  const shotFiles = existsSync(shotsDir) ? readdirSync(shotsDir) : []
+
+  const screens = (findingsDoc.screens ?? []).map((s) => {
+    const images = []
+    const addImg = (relPath, absPath, viewport, marked, label = String(viewport || '')) => {
+      const pic = picture(absPath)
+      if (!pic) return
+      const sidecar = marked ? readJson(absPath.replace(/\.png$/i, '.json')) : null
+      const boxes = Array.isArray(sidecar) ? sidecar : Array.isArray(sidecar?.marks) ? sidecar.marks : []
+      images.push({ rel: relPath.replaceAll('\\', '/'), viewport: String(viewport || ''), label, marked, ...pic, boxes })
+    }
+
+    // Prefer marked images; fall back to raw shots
+    // (the rest of the name must be a size, or screen `a` would also claim screen `a-b`'s images)
+    const foundMarked = markedFiles.filter((f) => f.startsWith(`${s.id}-`) && /^\d+(x\d+)?(-s\d+)?\.png$/.test(f.slice(s.id.length + 1)))
+    for (const f of foundMarked) {
+      const vw = f.slice(s.id.length + 1, -4)
+      addImg(`marked/${f}`, join(markedDir, f), vw, true)
+    }
+    if (!images.length) {
+      for (const [vw, rel] of Object.entries(s.shots ?? {})) {
+        const abs = isAbsolute(rel) ? rel : join(runDir, rel)
+        addImg(rel, abs, vw, false)
+      }
+    }
+    // What Fix left behind: the newest cycle's shot at each width.
+    const after = {}
+    for (const f of shotFiles) {
+      const m = f.startsWith(`${s.id}-c`) && f.slice(s.id.length).match(/^-c(\d+)-(\d+)\.png$/)
+      if (m && Number(m[1]) > (after[m[2]]?.cycle ?? 0)) after[m[2]] = { cycle: Number(m[1]), file: f }
+    }
+    for (const [vw, { file }] of Object.entries(after)) addImg(`shots/${file}`, join(shotsDir, file), vw, false, `After ${vw}`)
+
+    return { ...s, images }
+  })
+
+  // Before the critique there are no screens yet: show the captures as they arrive.
+  if (!screens.length) {
+    const images = shotFiles.filter((f) => /\.(png|jpe?g|webp)$/i.test(f)).sort().slice(inline ? -6 : -60).flatMap((f) => {
+      const pic = picture(join(shotsDir, f))
+      const label = f.replace(/\.\w+$/, '')
+      return pic ? [{ rel: `shots/${f}`, viewport: label.match(/-(\d+(?:x\d+)?)$/)?.[1] ?? '', label, marked: false, ...pic, boxes: [] }] : []
+    })
+    if (images.length) screens.push({ id: 'captured', name: 'Captured so far', images })
+  }
+
+  return {
+    root: activeRoot,
+    project: projectName(activeRoot),
+    projects,
+    runs,
+    refs,
+    run: {
+      id,
+      meta: runMeta,
+      screens,
+      findings: findingsDoc.findings ?? [],
+      feedback: fb,
+    },
+  }
+}
+
+/** Write the user's verdicts, marks and note to <run>/feedback.json; throws a sentence on anything malformed. */
+export function saveFeedback({ root, run: runId, marks = [], verdicts = {}, note = '', submitted = false }) {
+  const activeRoot = root ? resolve(root) : null
+  if (!activeRoot) throw new Error('No active .loupe workspace')
+  const runs = listRuns(activeRoot)
+  const id = runId || runs[0]?.id
+  if (!id || !/^[\w.-]+$/.test(id)) throw new Error('Invalid or missing run id')
+  const runDir = join(activeRoot, 'runs', id)
+  if (!existsSync(runDir)) throw new Error(`Run not found: ${id}`)
+
+  const text = (v, max) => (typeof v === 'string' ? v.slice(0, max) : '')
+  const iso = (v) => (typeof v === 'string' && !Number.isNaN(Date.parse(v)) ? new Date(v).toISOString() : new Date().toISOString())
+
+  const seen = new Set()
+  const outMarks = (Array.isArray(marks) ? marks : []).slice(0, 500).map((m, i) => {
+    const mid = text(m.id, 12)
+    if (!/^U\d{1,5}$/.test(mid) || seen.has(mid)) throw new Error(`Mark ${i + 1} needs a unique id like U1`)
+    seen.add(mid)
+    const mnote = text(m.note, 2000).trim()
+    if (!mnote) throw new Error(`${mid} needs a note`)
+    const kind = KINDS.includes(m.kind) ? m.kind : 'issue'
+    const image = text(m.image, 300).replaceAll('\\', '/')
+    if (!image || image.startsWith('/') || image.split('/').includes('..') || !safeJoin(runDir, image)) throw new Error(`${mid}: invalid image path`)
+    const b = m.box ?? {}
+    const box = Object.fromEntries(['x', 'y', 'w', 'h'].map((k) => [k, Math.round(Number(b[k]))]))
+    return { id: mid, screen: text(m.screen, 200), viewport: text(String(m.viewport ?? ''), 12), image, box, kind, note: mnote, at: iso(m.at) }
+  })
+
+  const outVerdicts = {}
+  for (const [fid, v] of Object.entries(verdicts && typeof verdicts === 'object' ? verdicts : {})) {
+    if (!/^[\w.-]{1,40}$/.test(fid)) continue
+    if (!v || !DECISIONS.includes(v.decision)) continue
+    outVerdicts[fid] = { decision: v.decision, note: text(v.note, 2000), at: iso(v.at) }
+  }
+
+  const now = new Date().toISOString()
+  const existing = readJson(join(runDir, 'feedback.json')) ?? {}
+  const doc = { updated: now, marks: outMarks, verdicts: outVerdicts }
+  const cleanNote = text(note, 4000).trim()
+  if (cleanNote) doc.note = cleanNote
+  if (submitted) doc.submittedAt = now
+  else if (existing.submittedAt) doc.submittedAt = existing.submittedAt
+  if (existing.appliedAt) doc.appliedAt = existing.appliedAt
+
+  const file = join(runDir, 'feedback.json')
+  const tmp = `${file}.${process.pid}.tmp`
+  writeFileSync(tmp, JSON.stringify(doc, null, 2))
+  renameSync(tmp, file)
+  return { ok: true, run: id, marks: outMarks.length, verdicts: Object.keys(outVerdicts).length, updated: now, submittedAt: doc.submittedAt ?? null, appliedAt: doc.appliedAt ?? null }
+}
+
+const CHUNK = 480 * 1024 // a multiple of 3, so base64 chunks join without padding
+
+/** One slice of an image under .loupe/runs or .loupe/references, base64. `next` is null on the last. */
+export function readImage({ root, path, offset = 0 }) {
+  const rel = String(path ?? '')
+  const abs = root && /^(runs|references)\//.test(rel) && !rel.split(/[\\/]/).includes('..') ? join(resolve(root), rel) : null
+  if (!abs || !isImage(abs)) throw new Error(`No such image: ${rel}`)
+  const { size } = statSync(abs)
+  const from = Math.max(0, Math.floor(Number(offset) || 0))
+  const buf = Buffer.alloc(Math.min(CHUNK, Math.max(0, size - from)))
+  const fd = openSync(abs, 'r')
+  try { readSync(fd, buf, 0, buf.length, from) } finally { closeSync(fd) }
+  return { mime: MIME_IMG[extname(abs).toLowerCase()], data: buf.toString('base64'), next: from + buf.length < size ? from + buf.length : null }
+}
+
+/** Changes when anything the panel shows changes: any file, or Loupe acknowledging feedback — but not the user's own saves. */
+export function versionOf(root) {
+  let newest = 0
+  let count = 0
+  const applied = []
+  const walk = (dir, depth) => {
+    if (depth > 4 || !existsSync(dir)) return
+    for (const e of readdirSync(dir, { withFileTypes: true })) {
+      const p = join(dir, e.name)
+      if (e.isDirectory()) { walk(p, depth + 1); continue }
+      if (e.name === 'feedback.json') { applied.push(readJson(p)?.appliedAt ?? ''); continue }
+      if (e.name.startsWith('feedback.')) continue // a save in flight, or the waiter's heartbeat
+      count += 1
+      try { newest = Math.max(newest, statSync(p).mtimeMs) } catch {}
+    }
+  }
+  if (root) walk(root, 0)
+  return `${Math.round(newest)}:${count}:${applied.sort().at(-1) ?? ''}`
+}
+
+/** True while `feedback.mjs wait` watches this run: it wakes the agent itself, so nothing else should. */
+export function isAwaited(root, run) {
+  try { return Date.now() - statSync(join(root, 'runs', run, WAITING)).mtimeMs < 15000 } catch { return false }
+}

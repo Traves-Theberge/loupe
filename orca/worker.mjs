@@ -1,0 +1,122 @@
+// Loupe — Orca plugin worker. The panel (assets/mcp-app.html) calls these handlers
+// with plugin.request, under the same names as the Antigravity MCP App's tools.
+//
+// Which .loupe it shows: the one the panel asks for, else the focused workspace's,
+// else the last one Loupe ran on.
+// "Send feedback" goes to the agent session that ran Loupe there: a chat through
+// `orca agent send`, a terminal agent by typing into its idle terminal.
+import { existsSync } from 'node:fs'
+import { join, resolve } from 'node:path'
+import { getRunPayload, isAwaited, projectName, readImage, saveFeedback, versionOf } from '../scripts/lib/app-data.mjs'
+import * as orcaLib from '../scripts/lib/orca.mjs'
+
+const AGENTS = ['claude', 'antigravity'] // the agents Loupe is a plugin for
+
+/** One line, no control characters: this text may be typed into a terminal. */
+const oneLine = (s) => String(s ?? '').replace(/[\p{Cc}\p{Cf}\u2028\u2029]+/gu, ' ').replace(/ {2,}/g, ' ').trim().slice(0, 2000)
+
+export function createHandlers(orca, { orcaCli, lastRoot, sessionFor, rootKey } = orcaLib) {
+  const call = (method, params = {}) => orca.host.call(method, params)
+
+  const workspaces = async () => {
+    const { workspaces: all } = await call('workspace.list')
+    return all.filter((w) => w.path && (!w.hostId || w.hostId === 'local'))
+  }
+
+  const focusedRoot = async (all) => {
+    const ctx = await call('workspace.readContext').catch(() => null)
+    const here = ctx?.workspaceId && all.find((w) => w.id === ctx.workspaceId)
+    return here ? join(here.path, '.loupe') : null
+  }
+
+  /** The root to show, and every workspace that has a .loupe. */
+  const locate = async (asked) => {
+    const all = await workspaces().catch(() => [])
+    const known = [...all.map((w) => join(w.path, '.loupe')), lastRoot()].filter((p) => p && existsSync(p))
+    const recent = [...new Map(known.map((p) => [rootKey(p), resolve(p)])).values()]
+    if (asked) {
+      const root = recent.find((p) => rootKey(p) === rootKey(asked))
+      if (!root) throw new Error('That workspace has no .loupe folder any more')
+      return { root, recent, all }
+    }
+    const focused = await focusedRoot(all)
+    const last = lastRoot()
+    const root = focused && existsSync(focused) ? resolve(focused) : last && existsSync(last) ? resolve(last) : null
+    return { root, recent, all }
+  }
+
+  /** Agents that could take the feedback, in the workspace that holds `root`. */
+  const agentsFor = async (root, all) => {
+    const ws = all.find((w) => rootKey(join(w.path, '.loupe')) === rootKey(root))
+    if (!ws) return []
+    const none = (what) => (e) => { orca.log?.(`could not list ${what}: ${e.message}`); return { agents: [] } }
+    const [listed, open] = await Promise.all([
+      orcaCli(['agent', 'list', '--worktree', `path:${ws.path}`]).catch(none('chats')),
+      call('agents.list', { workspaceId: ws.id }).catch(none('terminal agents')),
+    ])
+    const chats = listed.agents.filter((a) => a.kind === 'chat' && a.orcaSessionId)
+      .map((a) => ({ id: `chat:${a.orcaSessionId}`, agent: a.agent, title: a.title || 'Chat', state: a.state }))
+    const terminals = open.agents.filter((a) => a.terminalId)
+      .map((a) => ({ id: `terminal:${a.terminalId}`, agent: a.agent, title: a.title || 'Terminal', state: a.state }))
+    return [...chats, ...terminals].filter((a) => AGENTS.includes(a.agent))
+  }
+
+  return {
+    async loupe_get_run({ root: asked, run } = {}) {
+      const { root, recent } = await locate(asked)
+      return { ...getRunPayload({ root, run, recent, inline: false }), version: versionOf(root) }
+    },
+
+    async loupe_get_image({ root: asked, path, offset } = {}) {
+      const { root } = await locate(asked)
+      return readImage({ root, path, offset })
+    },
+
+    /** `focused` is the root the panel would show if nothing were picked. */
+    async loupe_get_version({ root: asked } = {}) {
+      const { root } = await locate(asked)
+      return { root, version: versionOf(root) }
+    },
+
+    async loupe_save_feedback(input = {}) {
+      const { root } = await locate(input.root)
+      return saveFeedback({ ...input, root })
+    },
+
+    /** Tell the agent its feedback is in. Answers { delivered, via } or { choices } or { delivered: false, reason }. */
+    async loupe_send({ root: asked, run, message, target } = {}) {
+      const { root, all } = await locate(asked)
+      if (!root || !/^[\w.-]+$/.test(String(run)) || !existsSync(join(root, 'runs', run))) throw new Error('No such run')
+      if (isAwaited(root, run)) return { delivered: true, via: 'waiting' }
+      const agents = await agentsFor(root, all)
+      const ran = sessionFor(root)
+      const pick = target
+        ? agents.find((a) => a.id === target)
+        : agents.find((a) => (ran?.chat && a.id === `chat:${ran.chat}`) || (ran?.terminal && a.id === `terminal:${ran.terminal}`)) ?? (agents.length === 1 ? agents[0] : null)
+      if (!pick) return agents.length && !target ? { delivered: false, choices: agents } : { delivered: false, reason: 'none' }
+
+      const text = oneLine(`${message} (saved in ${join(root, 'runs', run, 'feedback.json').replaceAll('\\', '/')})`)
+      const [, kind, id] = /^(chat|terminal):(.+)$/s.exec(pick.id)
+      if (kind === 'chat') {
+        await orcaCli(['agent', 'send', `orca_session_id:${id}`, text], 20000) // a busy chat queues it
+        return { delivered: true, via: 'chat', title: pick.title }
+      }
+      // Only an idle prompt may be typed into: Enter on a permission question would answer it.
+      if (pick.state !== 'done') return { delivered: false, reason: 'busy', title: pick.title }
+      const { accepted } = await call('terminal.sendText', { terminalId: id, text, enter: true })
+      return accepted ? { delivered: true, via: 'terminal', title: pick.title } : { delivered: false, reason: 'busy', title: pick.title }
+    },
+  }
+}
+
+export default function activate(orca) {
+  for (const [name, handler] of Object.entries(createHandlers(orca))) {
+    orca.panels.handle(name, async (input) => handler(input ?? {}))
+  }
+  orca.log(`ready${lastRootName()}`)
+}
+
+const lastRootName = () => {
+  const root = orcaLib.lastRoot()
+  return root ? ` · last run on ${projectName(root)}` : ''
+}

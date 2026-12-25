@@ -33,6 +33,7 @@ import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, statSync,
 import { tmpdir } from 'node:os'
 import { basename, dirname, extname, isAbsolute, join, normalize, relative, resolve, sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { openPanel, rememberSession } from './lib/orca.mjs'
 import { esc, fitsOf, openInBrowser, pngSize, progress, renderReport, shell, stepper } from './report.mjs'
 
 const TYPES = { '.html': 'text/html; charset=utf-8', '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.webp': 'image/webp', '.svg': 'image/svg+xml', '.json': 'application/json', '.md': 'text/plain; charset=utf-8', '.css': 'text/css' }
@@ -454,7 +455,19 @@ if (isMain) {
     }
   }
 
-  if (!routedToSidecar) {
+  // In an Orca session with the Loupe plugin on, the panel in Orca's right sidebar is the gallery.
+  rememberSession(root)
+  let routedToOrca = false
+  if (!routedToSidecar && !standalone && !hasExplicitPort) {
+    const panel = await openPanel({ show: shouldOpen })
+    if (panel) {
+      console.log(`loupe gallery (Orca sidebar): the Loupe panel${shouldOpen ? ' is open' : ' is ready'} in Orca's right sidebar  (serving ${root})`)
+      console.log('for a browser tab as well: gallery.mjs .loupe --standalone')
+      routedToOrca = true
+    }
+  }
+
+  if (!routedToSidecar && !routedToOrca) {
     const server = createGalleryServer({ root, port, sidecar: false })
 
     server.on('error', async (err) => {
