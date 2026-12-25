@@ -206,7 +206,7 @@ async function drive(host, port, serve) {
     check('the title says what was reviewed', await run(`document.querySelector('.title').textContent`) === 'Settings', await run(`document.querySelector('.title').textContent`))
     check('one solid button at a time', await run(`[...document.querySelectorAll('.btn.go')].filter((b) => b.offsetParent).length`) === 1)
     const images = await run(`[...document.querySelectorAll('.tools option')].map((o) => o.textContent)`)
-    check('one picker for every screen and size, none twice', [...images].sort().join() === 'Desktop 1440 · Settings,Desktop 1440 · Team members,Phone 390 · Settings', images)
+    check('one picker for every screen and size, none twice', [...images].sort().join('|') === 'Desktop 1440, Settings|Desktop 1440, Team members|Phone 390, Settings', images)
     const pick = (text) => run(`(() => { const s = document.querySelector('.tools select'); s.value = [...s.options].find((o) => o.textContent === ${JSON.stringify(text)}).value; s.dispatchEvent(new Event('change')) })()`)
     await click(q('[data-k="after"]'))
     check('After shows the latest fix cycle (c10 over c2)', await until(`${picture} === 1440`), await run(picture))
@@ -214,11 +214,11 @@ async function drive(host, port, serve) {
     check('at the same place, to compare', zoom > 1, zoom)
     await click(q('[data-k="after"]'))
     check('and back to before', await until(`${picture} === 1200`), await run(picture))
-    await pick('Phone 390 · Settings')
+    await pick('Phone 390, Settings')
     check('picks another size', await until(`${picture} === 390`))
     check('and the open finding stays open on it', await until(`document.querySelector('.row.open')?.id === 'finding-F1' && document.querySelector('.mk.on')?.dataset.id === 'F1'`))
     await click(q('[data-k="row:F3"]'))
-    check('a finding opens on its own screen', await until(`${picture} === 1000 && document.querySelector('.mk.on')?.title.startsWith('F3 · ')`))
+    check('a finding opens on its own screen', await until(`${picture} === 1000 && document.querySelector('.mk.on')?.title.startsWith('F3: ')`))
     await click(q('[data-k="row:F1"]'))
     await until(`${picture} === 1200`)
 
@@ -518,6 +518,26 @@ async function drive(host, port, serve) {
       const [pic, list] = await run(`['#stage', '#list'].map((s) => { const r = document.querySelector(s).getBoundingClientRect(); return Math.round(r.height) })`)
       check(`the picture and the findings share ${width}px`, pic >= 100 && list >= 300, { pic, list })
       await shot(`5-${width}`)
+    }
+    if (host === 'mcp') {
+      // A short panel and one question left, the last: that is what the review opens on.
+      await conn.call('Emulation.setDeviceMetricsOverride', { width: 340, height: 520, deviceScaleFactor: 1, mobile: false })
+      await click(q('#runBtn'))
+      await click(byText('.list-row', 'the next review'))
+      await until(`document.querySelector('.title')?.textContent === 'the next review'`)
+      await wait(400)
+      writeFileSync(join(runDir, 'feedback.json'), JSON.stringify({ marks: [], verdicts: Object.fromEntries(['F1', 'F2', 'F3'].map((id) => [id, { decision: 'approve', note: '' }])), note: '' }))
+      await click(q('#runBtn'))
+      await click(byText('.list-row', `review ${NEW}`))
+      const seen = `(() => { const o = document.querySelector('.row.open'); if (o?.id !== 'finding-F4') return false; const r = o.querySelector('button').getBoundingClientRect(), l = document.querySelector('#list').getBoundingClientRect(); return r.top >= l.top && r.bottom <= l.bottom })()`
+      const where = `(() => { const o = document.querySelector('.row.open'); return [o?.id, o?.getBoundingClientRect().top, document.querySelector('#list').scrollTop] })()`
+      check('a review opens on its next question, in view', await until(seen, 4000), await run(where))
+      await click(q('#runBtn'))
+      await click(q('#runBtn'))
+      check('it is still there after a look at the list', await run(seen), await run(where))
+      await key('a')
+      await key('Escape')
+      check('and after drawing', await run(seen), await run(where))
     }
     const errors = await run('__errors')
     check('no script errors', errors.length === 0, errors)

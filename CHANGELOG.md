@@ -2,6 +2,16 @@
 
 From `git log --oneline`, newest first.
 
+## 0.18.2 — 2026-12-25
+
+The side panel, checked with 0.18's own `stress.mjs` and `tells.mjs`.
+
+- **A review opens on its next question, in view.** With many answers given it used to open at the top, with the current finding out of sight.
+- **The list stays where you left it** after a look at the other reviews, or after drawing.
+- **The header gives the review's state its own place**, on the right, and long project names can be read on hover.
+- **Commas instead of dots** between words, and three lines for a title on the narrowest panel.
+- The list no longer jumps when the first screenshot arrives.
+
 ## 0.18.1 — 2026-12-25
 
 The side panel, in its rarer states, and a browser that could be left open.
