@@ -7,7 +7,7 @@ import { createHash } from 'node:crypto'
 import { existsSync, readFileSync, realpathSync } from 'node:fs'
 import { rm } from 'node:fs/promises'
 import { createServer } from 'node:net'
-import { basename, dirname, isAbsolute, join, relative, resolve } from 'node:path'
+import { basename, dirname, isAbsolute, join, posix, relative, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { connect, loadProfile, loaded, readLaunched, wait, writeJson } from './cdp-connect.mjs'
 
@@ -151,7 +151,7 @@ export function checkApp(doc, { project, remote = false } = {}) {
 
 const settings = (project) => {
   const profile = loadProfile(project)
-  return { profile, remote: profile.safety?.remoteApp === true, file: words(profile.app) || DEFAULT_FILE, named: Boolean(words(profile.app)) }
+  return { profile, remote: profile.safety?.remoteApp === true, file: words(profile.app) || DEFAULT_FILE, named: Boolean(words(profile.app)) && posix.normalize(words(profile.app)) !== DEFAULT_FILE } // the template names the usual file before anyone wrote it
 }
 const cacheKey = (app) => hash(app.url ?? '', app.screensFrom?.expression ?? '')
 

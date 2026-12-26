@@ -16,6 +16,7 @@
     "npm test",
     "npm run build"
   ],
+  "app": ".loupe/app.json",
   "designDoc": "DESIGN.md",
   "components": "src/components/ui",
   "system": ".loupe/system.json",

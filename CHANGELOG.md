@@ -9,6 +9,17 @@ From `git log --oneline`, newest first.
 - **Fairer scoring:** equivalent checks count, and real faults nobody planted are listed apart from unexplained findings.
 - Fixed: `fit --tooltips` reported an empty error slot under a field as a tooltip that never opens.
 
+## 0.19.0 — 2026-12-25
+
+The whole app on one board.
+
+- **`/app` in the gallery** shows every screen and state of a project in one searchable list: one at a time, or a whole group as a grid, at any of the project's sizes. The address remembers the place.
+- **It is live:** a changed file reloads the app at the same place. When the app isn't running, or a page fails, the board says so and how to start it.
+- **The playbook** at `/app/playbook`: the design system, journeys, documents, API operations, and checks as text to copy. Opening it never runs a command.
+- **Findings on their screens**, with the last review's date, and a link from each finding back to its screen.
+- **Reviews use the same list:** `app.mjs scope <run>` writes `scope.md` from `.loupe/app.json`, a long list by group with the choice recorded, and `coverage.mjs` fails for a chosen screen that wasn't captured.
+- **New:** `app.mjs` (`check`, `list`, `init`, `scope`), `gallery.mjs --app`, and the hidden skill `loupe:app` for "show me the whole app" and "where do I change this". The side panels say how much of the app was reviewed.
+
 ## 0.18.2 — 2026-12-25
 
 The side panel, checked with 0.18's own `stress.mjs` and `tells.mjs`.

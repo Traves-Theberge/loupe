@@ -68,7 +68,7 @@ Each stage has its own skill and exact scripts — always use Loupe's built-in t
 
 **Craft skills** — `loupe:craft-usability`, `craft-simplicity`, `craft-navigation`, `craft-data`, `craft-qa`, `craft-build`, `craft-redesign`, `craft-typography`, `craft-layout`, `craft-colour`, `craft-accessibility`, `craft-components`, `craft-responsive`, `craft-forms`, `craft-motion`, `craft-content`: thresholds, sources, how to measure and how to fix. Critique and Fix load them; load the matching one yourself for a direct question ("is this type scale any good?").
 
-Natural-language utilities (also callable without slash commands): explain a component or finding (`loupe:explain`), check WCAG 2.2 AA (`loupe:a11y`), fix one named defect (`loupe:fix`), open the gallery (`loupe:gallery`), add one reference (`loupe:add-reference`), learn design tokens (`loupe:learn-system`), write owner handoff (`loupe:handoff`), or tidy up (`loupe:clean`).
+Natural-language utilities (also callable without slash commands): show the whole app live, or say which file a screen comes from (`loupe:app`), explain a component or finding (`loupe:explain`), check WCAG 2.2 AA (`loupe:a11y`), fix one named defect (`loupe:fix`), open the gallery (`loupe:gallery`), add one reference (`loupe:add-reference`), learn design tokens (`loupe:learn-system`), write owner handoff (`loupe:handoff`), or tidy up (`loupe:clean`).
 
 ## 5. Delegating
 

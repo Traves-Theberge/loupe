@@ -8,7 +8,7 @@ For the complete Antigravity runtime rules, tool mappings, sidecar bridge, and r
 
 ## 1. The 5-Step Public Workflow
 
-Both Claude Code and Antigravity expose the same **5 numbered slash commands** in exact workflow order (all other 43 skills carry `user-invocable: false` + `disable-slash-command: true` and are invoked automatically by the agent):
+Both Claude Code and Antigravity expose the same **5 numbered slash commands** in exact workflow order (all other 44 skills carry `user-invocable: false` + `disable-slash-command: true` and are invoked automatically by the agent):
 
 1. `/loupe:1-setup` — Guided project brief, target screens, design-system model, profile (`skills/1-setup/SKILL.md`)
 2. `/loupe:2-research` — Detect project UI library/design system docs, search fresh award-winning apps online, capture all target screen sizes, write borrow/avoid + plan (`skills/2-research/SKILL.md`)
@@ -25,6 +25,7 @@ Every script is standalone ESM Node 22+ with zero npm dependencies (`--help` pri
 | Script | Stage(s) | Exact Usage | Role |
 | --- | --- | --- | --- |
 | `discover.mjs` | Discover | `node scripts/discover.mjs . --json <run>/discover.json` | Maps framework, routes, tokens, components, design docs, Storybook |
+| `app.mjs` | Discover, Gallery | `node scripts/app.mjs <check\|list\|init> [project]` / `scope <run> [--group <name>]… [--all]` | The project's whole app as one list (`.loupe/app.json`): checks it, prints it, and writes a run's `scope.md` from it |
 | `research.mjs` | Research, System | `node scripts/research.mjs --detect-stack .` / `node scripts/research.mjs <urls...> --viewports 390x844,768x1024,1440x900` | Detects 18 UI libraries + official docs; batch-captures references across all target screen sizes with per-viewport CSS tokens |
 | `cdp.mjs` | All browser stages | `node scripts/cdp.mjs [--port 9222] <launch\|pages\|nav\|reload\|wait\|viewport\|shot\|inventory\|click\|key\|type\|measure\|eval\|styles\|a11y\|mark\|close>` | Core DevTools driver; `mark` draws numbered finding overlays + `.json` sidecars |
 | `scroll.mjs` | Review | `node scripts/scroll.mjs <list\|capture> ...` | Captures full-page and scrollable-panel positions |
@@ -37,7 +38,7 @@ Every script is standalone ESM Node 22+ with zero npm dependencies (`--help` pri
 | `stress.mjs` | Review, Fix | `node scripts/stress.mjs <run> <screen-id> [--rtl]` | Real content: text as long as a translation, one long word, the reader's spacing, 200% zoom; reports only what that breaks and puts the page back |
 | `validate.mjs` | Critique, Elicit, Fix | `node scripts/validate.mjs <run>/findings.json` | Validates schema, rubric IDs, axes, and selectors |
 | `report.mjs` | Summary, Fix | `node scripts/report.mjs <run>/findings.json` | Builds `<run>/report.html` + provides the shared Architectural Monochrome UI for the gallery & Antigravity sidecar |
-| `gallery.mjs` | Summary, Gallery | `node scripts/gallery.mjs .loupe [--port 4477] [--standalone]` | Auto-routes to running Antigravity sidecar (`POST /__root`) or launches standalone browser gallery on `127.0.0.1:4477` |
+| `gallery.mjs` | Summary, Gallery | `node scripts/gallery.mjs .loupe [--port 4477] [--standalone] [--app]` | Auto-routes to running Antigravity sidecar (`POST /__root`) or launches standalone browser gallery on `127.0.0.1:4477`. `--app` opens the app board at `/app`: every screen live, with its playbook and findings |
 | `feedback.mjs` | Elicit, Fix | `node scripts/feedback.mjs <read\|wait\|ack> <run>` | Bidirectional feedback CLI: reads verdicts/marks/note, waits for **Send feedback**, and records `appliedAt` |
 | `patterns.mjs` | Discover, Fix | `node scripts/patterns.mjs <conventions\|examples> ...` | Learns house style and retrieves matching repo examples before editing |
 | `owners.mjs` | Discover, Handoff | `node scripts/owners.mjs <files...> --repo . --json <run>/owners.json` | Resolves prime developers from `CODEOWNERS` + git history |
@@ -54,9 +55,9 @@ rules/AGENTS.md               # Antigravity always-on plugin runtime rules
 orca-plugin.json              # Orca sidebar plugin manifest (its panel is assets/mcp-app.html, shared with Antigravity)
 orca/worker.mjs               # Orca plugin worker (same handler names as the MCP tools) + worker.test.mjs
 sidecars/gallery/             # Antigravity native auxiliary side-pane extension (sidecar.json + server.mjs)
-skills/                       # 5 public numbered commands (1-setup..5-verify) + 43 hidden internal/utility skills
+skills/                       # 5 public numbered commands (1-setup..5-verify) + 44 hidden internal/utility skills
 agents/worker.md              # Autonomous worker prompt (Review, Critique, Fix)
-scripts/                      # 20 zero-dependency Node 22+ CLI tools + lib/ (cdp-connect, app-data: shared by both panels, orca, lock: for files several projects share)
+scripts/                      # 21 zero-dependency Node 22+ CLI tools + lib/ (cdp-connect, app-data: shared by both panels, orca, app-list · app-board · app-page · app-watch · app-findings · app-docs · app-playbook: the app board, lock: for files several projects share)
 docs/                         # expert.md (who Loupe is when it reviews) · pipeline.md · rubric.md · references.md · frameworks.md · summary-format.md
 bench/                        # Deterministic fixtures, feedback.mjs (21 checks), panel.mjs (both panel hosts), panel-host.mjs (the panel in a plain browser, to review it), tools.mjs, adherence.mjs
 ```
@@ -73,5 +74,6 @@ bench/                        # Deterministic fixtures, feedback.mjs (21 checks)
   - `node --check scripts/*.mjs` and `node --check sidecars/gallery/server.mjs`
   - `node bench/feedback.mjs` (must pass **21/21**)
   - `node bench/coverage.mjs` after changing `scripts/coverage.mjs`, the stage or `craft-*` skills, the worker or the rubric (all must pass)
+  - `node bench/app.mjs` after changing the app board (`scripts/app.mjs`, `scripts/lib/app-*.mjs`, `/app` in the gallery) or a version, a skill or a count in these documents (`--part <name>` runs one part)
   - `node bench/panel.mjs` and `orca plugin test .` after changing the panel, `scripts/lib/app-data.mjs`, `scripts/mcp-server.mjs` or `orca/` (all must pass)
   - `node scripts/fit.mjs --viewport 420x900` against the sidecar UI when changing `scripts/report.mjs` (must report `clean: true`)

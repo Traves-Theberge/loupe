@@ -82,6 +82,7 @@ Pick by the user's feel too: *calm & minimal* → Linear, Vercel; *dense & power
 
 - `users` and `tasks` are what the user said, or what the code and README show (then add `"inferred": true`). Never make up a persona.
 - The profile (`.claude/loupe.json`) — create or update it from `${CLAUDE_PLUGIN_ROOT}/templates/loupe.json`, filling `url`, `cdp`, `start` (with `allowed` — whether Loupe may start the app), `verify`, `references` and `system`; drop what doesn't apply.
+- **`.loupe/app.json`** — every screen and state of the app in one list, with `loupe:app` → *Writing the list*: `node "${CLAUDE_PLUGIN_ROOT}/scripts/app.mjs" init`, make it true, then `app.mjs check`. Name it as `app` in the profile. Reviews take their screens from it, and the board (`gallery.mjs .loupe --app`) shows them live. A quick start may leave it out: drop `app` from the profile, and offer it in the recap.
 - Build the design-system model with **`loupe:ground-system`** if it doesn't exist yet (`.loupe/system.json` with `spacing`, `radii`, `fontSizes`, `colors`).
 - Standing rules from the constraints go into `.loupe/decisions.json`.
 

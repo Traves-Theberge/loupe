@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Loupe bench — the app board: a whole app as one list, end to end.
 //
-//   node bench/app.mjs [--part reader|board|live|down|asked|playbook|findings|review|hosts] [--shots <dir>]
+//   node bench/app.mjs [--part reader|board|live|down|asked|playbook|findings|review|hosts|docs] [--shots <dir>]
 //
 // Builds a made-up app with 300 screens in a temp folder (bench/app-sample.mjs), and drives
 // the real scripts and the real gallery against it, in headless browsers of its own with real
@@ -15,7 +15,7 @@ import { fileURLToPath } from 'node:url'
 const here = dirname(fileURLToPath(import.meta.url))
 const argv = process.argv.slice(2)
 const opt = (n, d) => (argv.includes(`--${n}`) ? argv[argv.indexOf(`--${n}`) + 1] : d)
-const PARTS = ['reader', 'board', 'live', 'down', 'asked', 'playbook', 'findings', 'review', 'hosts'].filter((p) => existsSync(join(here, 'app', `${p}.mjs`)))
+const PARTS = ['reader', 'board', 'live', 'down', 'asked', 'playbook', 'findings', 'review', 'hosts', 'docs'].filter((p) => existsSync(join(here, 'app', `${p}.mjs`)))
 const part = opt('part', '')
 if (part && !PARTS.includes(part)) { console.error(`--part is one of ${PARTS.join(', ')}`); process.exit(2) }
 

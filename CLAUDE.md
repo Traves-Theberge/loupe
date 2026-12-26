@@ -8,7 +8,7 @@ See [`AGENTS.md`](AGENTS.md) for the full repository layout and cross-provider r
 
 ## 1. The 5-Step Public Slash Commands
 
-Only 5 numbered commands are surfaced in `/loupe:` (all other 43 skills have `user-invocable: false` + `disable-slash-command: true` and are invoked automatically by natural language):
+Only 5 numbered commands are surfaced in `/loupe:` (all other 44 skills have `user-invocable: false` + `disable-slash-command: true` and are invoked automatically by natural language):
 
 | Command | Step |
 | --- | --- |
@@ -29,6 +29,7 @@ Always call Loupe's built-in scripts rather than ad-hoc commands:
 | Discover | `discover.mjs` | `node "${CLAUDE_PLUGIN_ROOT}/scripts/discover.mjs" . --json <run>/discover.json` |
 | Discover / Fix | `patterns.mjs` | `node "${CLAUDE_PLUGIN_ROOT}/scripts/patterns.mjs" <conventions\|examples> ...` |
 | Discover / Handoff | `owners.mjs` | `node "${CLAUDE_PLUGIN_ROOT}/scripts/owners.mjs" <files...> --repo . --json <run>/owners.json` |
+| Discover / Gallery | `app.mjs` | `node "${CLAUDE_PLUGIN_ROOT}/scripts/app.mjs" <check\|list\|init>` · `scope <run> [--group <name>]… [--all]` (the whole app as one list, `.loupe/app.json`; the board is `gallery.mjs .loupe --app`) |
 | Research / System | `research.mjs` | `node "${CLAUDE_PLUGIN_ROOT}/scripts/research.mjs" --detect-stack .` · `node "${CLAUDE_PLUGIN_ROOT}/scripts/research.mjs" <urls...> --viewports 390x844,768x1024,1440x900` |
 | Review / Fix | `cdp.mjs` | `node "${CLAUDE_PLUGIN_ROOT}/scripts/cdp.mjs" <launch\|pages\|nav\|reload\|wait\|viewport\|shot\|inventory\|click\|key\|type\|measure\|eval\|styles\|a11y\|mark\|close>` |
 | Review | `scroll.mjs` | `node "${CLAUDE_PLUGIN_ROOT}/scripts/scroll.mjs" <list\|capture> ...` |
@@ -55,4 +56,4 @@ Always call Loupe's built-in scripts rather than ad-hoc commands:
 - **Never break Antigravity when editing Loupe:**
   - Keep root `plugin.json`, `rules/AGENTS.md`, and `sidecars/gallery/` in sync with `.claude-plugin/plugin.json`.
   - Any hidden skill must set both `user-invocable: false` and `disable-slash-command: true`.
-  - Verify `node bench/feedback.mjs` passes **21/21** after any gallery/report/feedback change, `node bench/coverage.mjs` after any change to the review stages, craft skills, worker or rubric, and `node bench/panel.mjs` after any side-panel change (it covers Orca and Antigravity).
+  - Verify `node bench/feedback.mjs` passes **21/21** after any gallery/report/feedback change, `node bench/coverage.mjs` after any change to the review stages, craft skills, worker or rubric, `node bench/app.mjs` after any change to the app board, a skill or a version, and `node bench/panel.mjs` after any side-panel change (it covers Orca and Antigravity).

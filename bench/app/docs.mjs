@@ -1,0 +1,30 @@
+// The instructions agree with the code and with each other: versions, counts, the hidden skill,
+// and every place that has to name the board. Files only.
+import { readdirSync, readFileSync } from 'node:fs'
+import { join } from 'node:path'
+import { root } from './sample.mjs'
+
+export default async function ({ check }) {
+  const read = (p) => readFileSync(join(root, p), 'utf8')
+  const version = JSON.parse(read('plugin.json')).version
+  const said = { '.claude-plugin/plugin.json': JSON.parse(read('.claude-plugin/plugin.json')).version, 'orca-plugin.json': JSON.parse(read('orca-plugin.json')).version, 'README.md': /badge\/version-([\d.]+)-/.exec(read('README.md'))[1], 'mcp-server.mjs': /name: 'loupe', version: '([\d.]+)'/.exec(read('scripts/mcp-server.mjs'))[1], 'mcp-app.html': /name: 'Loupe', version: '([\d.]+)'/.exec(read('assets/mcp-app.html'))[1], 'CHANGELOG.md': /^## (\d[\d.]+)/m.exec(read('CHANGELOG.md'))[1] }
+  check(`every version is ${version}`, Object.values(said).every((v) => v === version), said)
+
+  const skills = readdirSync(join(root, 'skills')), open = skills.filter((s) => /^\d-/.test(s)), hidden = skills.filter((s) => !/^\d-/.test(s))
+  const shown = hidden.filter((s) => { const t = read(`skills/${s}/SKILL.md`).split('---')[1]; return !/^user-invocable: false$/m.test(t) || !/^disable-slash-command: true$/m.test(t) })
+  check('every skill but the five is hidden in both apps', open.length === 5 && !shown.length, shown)
+  const counts = ['AGENTS.md', 'CLAUDE.md', 'GEMINI.md', 'README.md', 'rules/AGENTS.md'].flatMap((f) => [...read(f).matchAll(/(?:other (\d+) (?:skills|specialized))|(?:\+ (\d+) hidden)|(?:Hidden \((\d+)\))/g)].map((m) => [f, Number(m[1] ?? m[2] ?? m[3])]))
+  check(`every count of hidden skills is ${hidden.length}`, counts.length >= 6 && counts.every(([, n]) => n === hidden.length), counts)
+  const scripts = readdirSync(join(root, 'scripts')).filter((f) => f.endsWith('.mjs')).length
+  const tools = ['AGENTS.md', 'README.md', 'GEMINI.md'].flatMap((f) => [...read(f).matchAll(/(?:All (\d+) scripts)|(?:(\d+) zero-dependency Node)|(?:(\d+)-script)/g)].map((m) => [f, Number(m[1] ?? m[2] ?? m[3])]))
+  check(`every count of scripts is ${scripts}`, tools.length >= 4 && tools.every(([, n]) => n === scripts), tools)
+
+  const names = { 'AGENTS.md': ['app.mjs', '--app', '/app', 'bench/app.mjs'], 'rules/AGENTS.md': ['app.mjs', '--app', 'loupe:app', '/app'], 'CLAUDE.md': ['app.mjs', '--app', 'bench/app.mjs'], 'GEMINI.md': ['app.mjs', '--app'], 'README.md': ['app.mjs', '--app', '.loupe/app.json', 'bench/app.mjs'],
+    'docs/pipeline.md': ['app.mjs', '.loupe/app.json', 'screensFrom', '/app/playbook', '`app`', 'app scope <run>', 'in-scope', 'loupe:app'], 'templates/loupe.json': ['"app"'],
+    'skills/look/SKILL.md': ['loupe:app'], 'skills/stage-discover/SKILL.md': ['app.mjs', 'scope <run>', '--group'], 'skills/stage-review/SKILL.md': ['in-scope'], 'skills/stage-onboard/SKILL.md': ['.loupe/app.json', 'app.mjs'], 'skills/gallery/SKILL.md': ['--app'],
+    'skills/app/SKILL.md': ['show me the whole app', 'where do I change this', '--app', 'app.mjs', '.loupe/app.json'] }
+  const absent = Object.entries(names).flatMap(([f, xs]) => { const t = read(f); return xs.filter((x) => !t.includes(x)).map((x) => `${f}: ${x}`) })
+  check('every place that has to name the board does', !absent.length, absent)
+  check('the template is still JSON', !!JSON.parse(read('templates/loupe.json')).app)
+  check('Loupe names no project of its owner', !/raven ?post/i.test(['bench/app', 'scripts', 'scripts/lib', 'skills/app'].flatMap((d) => readdirSync(join(root, d), { withFileTypes: true }).filter((e) => e.isFile()).map((e) => (e.name === 'docs.mjs' ? '' : read(join(d, e.name))))).join('') + read('README.md') + read('CHANGELOG.md') + read('docs/pipeline.md')))
+}

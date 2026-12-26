@@ -6,7 +6,7 @@ Loupe is dual-targeted for **Google Antigravity** and **Claude Code**. This file
 
 ## 1. The 5-Step Public Workflow & Native Intent Routing
 
-Loupe surfaces **5 numbered slash commands** in exact lifecycle order (all other 43 skills are hidden from `/` via `user-invocable: false` + `disable-slash-command: true` and invoked automatically by the agent):
+Loupe surfaces **5 numbered slash commands** in exact lifecycle order (all other 44 skills are hidden from `/` via `user-invocable: false` + `disable-slash-command: true` and invoked automatically by the agent):
 
 | Step / Command | User Intent | Routes To | Primary Output in Antigravity Chat |
 | --- | --- | --- | --- |
@@ -17,7 +17,7 @@ Loupe surfaces **5 numbered slash commands** in exact lifecycle order (all other
 | **`/loupe:5-verify`** | Verify changes for regressions against the last run | `loupe:look` (`verify`) | Embedded before → after diff + fixed / open / regression summary |
 
 **Hidden natural-language utilities** (invoke automatically when asked in plain English):
-- `loupe:a11y` (WCAG 2.2 AA audit) · `loupe:fix` (single defect) · `loupe:gallery` (open side pane) · `loupe:explain` (explain component or `F3`) · `loupe:add-reference` (capture one URL/image) · `loupe:learn-system` (refresh `.loupe/system.json`) · `loupe:handoff` (draft owner note) · `loupe:clean` (close browsers, prune runs).
+- `loupe:app` ("show me the whole app", "where do I change this": the live board of every screen at `/app`) · `loupe:a11y` (WCAG 2.2 AA audit) · `loupe:fix` (single defect) · `loupe:gallery` (open side pane) · `loupe:explain` (explain component or `F3`) · `loupe:add-reference` (capture one URL/image) · `loupe:learn-system` (refresh `.loupe/system.json`) · `loupe:handoff` (draft owner note) · `loupe:clean` (close browsers, prune runs).
 
 ---
 
@@ -30,6 +30,7 @@ Always use Loupe's built-in zero-dependency Node 22+ scripts (`node "<plugin_roo
 | **Discover** | `discover.mjs` | `node "<root>/scripts/discover.mjs" . --json <run>/discover.json` | Maps frameworks, routes, token files, components, design docs, Storybook |
 | **Discover** | `patterns.mjs` | `node "<root>/scripts/patterns.mjs" conventions . --json <run>/conventions.json` | Extracts house style (imports, naming, exports, comment voice) |
 | **Discover** | `owners.mjs` | `node "<root>/scripts/owners.mjs" <files...> --repo . --json <run>/owners.json` | Finds prime developers from `CODEOWNERS` + git history |
+| **Discover / Gallery** | `app.mjs` | `node "<root>/scripts/app.mjs" <check\|list\|init> .` · `scope <run> [--group <name>]… [--all]` | The project's whole app as one list (`.loupe/app.json`): checks it, prints it, writes `scope.md` from it. **When the project has one, `scope.md` comes from it** |
 | **Research / System** | `research.mjs` | `node "<root>/scripts/research.mjs" --detect-stack .` | Detects 18 UI libraries/design systems (shadcn, Radix, Tailwind, MUI, Angular Material, etc.) and prints official docs/theming URLs |
 | **Research** | `research.mjs` | `node "<root>/scripts/research.mjs" <url1> <url2> --viewports 390x844,768x1024,1440x900 --for "<screens>"` | Captures live screenshots + per-viewport `styles-<vp>.json` + `ref.json` in an isolated browser (port `9333`); use `--target sidebar` for `420x900,1440x900` |
 | **Review / Fix** | `cdp.mjs` | `node "<root>/scripts/cdp.mjs" <launch\|pages\|nav\|reload\|wait\|viewport\|shot\|inventory\|click\|key\|type\|measure\|eval\|styles\|a11y\|mark\|close>` | Core Chrome DevTools driver (use `"hash:/route"` on Windows/Git Bash; `mark` draws numbered badges + `.json` sidecars) |
@@ -43,7 +44,7 @@ Always use Loupe's built-in zero-dependency Node 22+ scripts (`node "<plugin_roo
 | **Review / Fix** | `stress.mjs` | `node "<root>/scripts/stress.mjs" <run> <screen-id>` | Real content on primary screens: text as long as a translation, one long word, the reader's spacing, 200% zoom (I25, T9); puts the page back |
 | **Critique / Elicit / Fix** | `validate.mjs` | `node "<root>/scripts/validate.mjs" <run>/findings.json` | Validates schema, rubric IDs, axes, and selectors — **must print `valid` before marking or reporting** |
 | **Summary / Fix** | `report.mjs` | `node "<root>/scripts/report.mjs" <run>/findings.json` | Generates `<run>/report.html` (marked images, Fits grid, Before/After wipe slider, References) |
-| **Summary / Gallery** | `gallery.mjs` | `node "<root>/scripts/gallery.mjs" .loupe` | Connects the running Antigravity sidecar to `.loupe/` and prints `[Loupe](sidecar://loupe/gallery/)` (or launches standalone browser on port `4477`) |
+| **Summary / Gallery** | `gallery.mjs` | `node "<root>/scripts/gallery.mjs" .loupe` | Connects the running Antigravity sidecar to `.loupe/` and prints `[Loupe](sidecar://loupe/gallery/)` (or launches standalone browser on port `4477`). With `--app` it also prints the app board's address: **App** in the pane |
 | **Elicit / Fix** | `feedback.mjs` | `node "<root>/scripts/feedback.mjs" <read\|wait\|ack> <run>` | Reads verdicts/marks/note (`read`), wakes automatically when the user clicks **Send feedback** (`wait`), and marks `appliedAt` (`ack`) |
 | **Fix** | `patterns.mjs` | `node "<root>/scripts/patterns.mjs" examples "<what>" .` | Finds existing repo files to mirror before editing (prevents S6 regressions) |
 | **Cleanup** | `clean.mjs` | `node "<root>/scripts/clean.mjs" .loupe --keep-gallery` | Closes Loupe-launched browsers and prunes old runs while keeping the gallery/sidecar up |

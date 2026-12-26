@@ -19,6 +19,7 @@ Every stage reads exactly what the stage before it wrote, and writes exactly wha
 | `coverage` | `node "${CLAUDE_PLUGIN_ROOT}/scripts/coverage.mjs"` |
 | `validate` | `node "${CLAUDE_PLUGIN_ROOT}/scripts/validate.mjs"` |
 | `report` | `node "${CLAUDE_PLUGIN_ROOT}/scripts/report.mjs"` |
+| `app` | `node "${CLAUDE_PLUGIN_ROOT}/scripts/app.mjs"` |
 | `gallery` | `node "${CLAUDE_PLUGIN_ROOT}/scripts/gallery.mjs"` |
 | `feedback` | `node "${CLAUDE_PLUGIN_ROOT}/scripts/feedback.mjs"` |
 | `research` | `node "${CLAUDE_PLUGIN_ROOT}/scripts/research.mjs"` |
@@ -132,6 +133,7 @@ Created by the front door (`loupe:look`, or a mode call through it) the moment t
 | `stage` | each stage, on entry | the step `name` now running; `"done"` when the flow ends |
 | `steps` | look (the plan); each stage (its own entry) | ordered list of `{ name, status, note }`; `status` is `pending` · `running` · `done` · `skipped`; `note` is one short phrase (counts, cycle, why skipped) |
 | `instructions`, `references`, `url`, `viewports`, `previous` | discover | this run's own words (override the brief), references for this run (`keep`: also saved to the brief), where the app is, the sizes (`desktop` and `mobile` are captured; every size in `sizes` gets the fit sweep — from the profile, default the five above), the run verify compares with (verify only, else omitted) |
+| `app` | discover (`app scope`) | the choice from the app's own list: `listed`, `chosen`, `groups`, `left` (groups left out), `asked`; absent when the project has no `.loupe/app.json` |
 | `tips` | any stage that shows a tip | ids of tips already shown (see `summary-format.md` §0) |
 | `updated` | every write | ISO time of the last write |
 
@@ -175,7 +177,8 @@ The front door writes this list as `steps`, all `pending`. `onboard` is prepende
 - **Inputs.** `package.json`; the design doc and tokens (via `discover.mjs`); the router; one desktop shot of the main screen if reachable; the user's answers. Existing `.claude/loupe.json` if any.
 - **Outputs.**
   - `.loupe/brief.json` — `created`, `task[]` (modes), `screens[]`, `users[]`, `tasks[]` (who uses it, for what), `feel[]`, `sizes[]` (what the user wants it to work best at), `bugs`, `references[]` (slugs), `constraints[]`, `inferred` (true when nothing was asked).
-  - `.claude/loupe.json` — from `templates/loupe.json`: `url`, `cdp`, `start`, `build`, `verify`, `designDoc`, `components`, `system`, `references`, `routes`, `viewports`, `safety`, `cycles`.
+  - `.loupe/app.json` — every screen and state of the app (*The whole app*, below), when there is time for it.
+  - `.claude/loupe.json` — from `templates/loupe.json`: `app`, `url`, `cdp`, `start`, `build`, `verify`, `designDoc`, `components`, `system`, `references`, `routes`, `viewports`, `safety`, `cycles`.
   - `.loupe/system.json` and `system.md` (via ground-system), `.loupe/references/<slug>/` (via ground-references), `.loupe/decisions.json` (constraints as rules).
   - `run.json` → `onboard` step `done` (only inside a run).
 - **Tools.** Read, Glob, Grep, AskUserQuestion; `node "${CLAUDE_PLUGIN_ROOT}/scripts/discover.mjs" .`; `cdp launch <url>`; `cdp shot <file> 1440x900`; `gallery .loupe` (references at `/refs`).
@@ -190,6 +193,7 @@ The front door writes this list as `steps`, all `pending`. `onboard` is prepende
   - `run.json` → `instructions`, `references`, `url`, `viewports`, `previous` (verify).
   - `scope.md` — one checklist line per screen-id, the only list Review works from:
     `- [ ] <screen-id> · <Screen › part> · <route: /path or hash:/route> · <how to reach: cdp click "text=…"> · primary` (`primary` marks screens that get `a11y` in an audit).
+    When the project has `.loupe/app.json`, `app scope <run>` writes these lines from it (below, *The whole app*); lines for what only a click opens are added by hand.
     Then `## Tasks`, one to three lines: `- task: <task-id> · <what they want done> · <who> · starts <screen-id>`.
   - `discover.json`, `conventions.json`, `owners.json`.
 - **Tools.**
@@ -339,6 +343,38 @@ Box coordinates are image pixels of `image`. A verdict or mark is the user's own
 - **Tools.** `cdp --port 9333 launch <url> --headless`; `cdp --port 9333 shot <ref>/desktop.png 1440x900` and `… mobile.png 390x844`; `cdp --port 9333 styles <ref>/styles.json`; `cdp --port 9333 close`.
 - **Done when.** `ref.json` has non-empty `borrow`; images exist; the reference browser is closed.
 - **Shown to the user.** The progress line; the reference in the gallery's `/refs`; its borrow and avoid lists.
+
+## The whole app — `.loupe/app.json`
+
+- **Purpose.** One list of every screen and state, used by the board, the review's scope and coverage, so nothing is missed. Skill: `loupe:app`.
+- **Where.** The file `app` names in `.claude/loupe.json`; without one, `.loupe/app.json`.
+
+```json
+{
+  "name": "My app",
+  "url": "http://127.0.0.1:5173/",
+  "watch": ["src"],
+  "screens": [{ "group": "Home", "name": "Nothing set up yet", "path": "#sit=empty", "files": ["src/home.js"] }],
+  "system": "system.html",
+  "playbook": [{ "title": "The API", "file": "docs/api.yaml" }],
+  "journeys": [{ "name": "Add an agent", "steps": ["Open Agents", "Press Add an agent"], "start": "#view=agents" }],
+  "checks": [{ "name": "Every screen fits", "command": "./sweep.sh" }]
+}
+```
+
+| Field | Meaning |
+| --- | --- |
+| `url` | where the app runs; on this computer, unless the profile has `safety.remoteApp: true` |
+| `screens` | each `{ group, name, path, files?, id? }`; `path` is relative to `url` and stays at its address. The screen-id is made from group and name, so it stays the same while they do |
+| `screensFrom` | instead of `screens`: `{ "expression" }`, evaluated in the app's page in Loupe's own headless browser, giving the same objects. The result is kept in `.loupe/app-screens.json` |
+| `watch` | files and folders whose changes reload the board; without it `src`, `app`, `pages` and `public` |
+| `system` | a page of the app, or a `.md` file of the project; without it, `.loupe/system.md` |
+| `playbook`, `journeys`, `checks` | documents, step-by-step tasks, and commands shown as text. Loupe never runs a check |
+
+- **Every file** named must be inside the project; a link that leads out counts as outside. `app check` prints each problem as `code: sentence` and exits 1. No file → the list is guessed from the routes and marked so; a guess is never used as a review's scope.
+- **The board.** `gallery .loupe --app` → `/app` (`#screen=<id>&view=group&size=390x844`), `/app/playbook`, `/app/playbook/<n>`. It answers on 127.0.0.1 only, to its own pages only, and serves nothing of the project but the listed documents. The app runs in frames from its own address, so an app that forbids frames opens in a tab. A reload keeps the screen, size, search and scrolled group; what was typed or scrolled inside the app starts again.
+- **Findings.** A screen's open findings are those of its newest full review, plus those of later one-defect fixes; matched by screen-id, else by address. Fixed, declined and denied ones are not open.
+- **In a run.** `app scope <run>` writes `scope.md`; over 40 screens it needs `--group`, `--screen` or `--all`. `coverage` then wants `app-list` (the choice was made) and `<screen-id>:in-scope` for every chosen screen, also one added to the app since. A one-defect `fix` run needs neither.
 
 ## Explain — `loupe:explain`
 

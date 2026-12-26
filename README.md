@@ -5,7 +5,7 @@
 </p>
 
 <p>
-  <img src="https://img.shields.io/badge/version-0.18.2-111215?style=flat-square&labelColor=0a0b0d" alt="Version 0.18.2">
+  <img src="https://img.shields.io/badge/version-0.19.0-111215?style=flat-square&labelColor=0a0b0d" alt="Version 0.19.0">
   <img src="https://img.shields.io/badge/node-22%2B-111215?style=flat-square&labelColor=0a0b0d" alt="Node 22+">
   <img src="https://img.shields.io/badge/dependencies-0-059669?style=flat-square&labelColor=0a0b0d" alt="Zero Dependencies">
   <img src="https://img.shields.io/badge/Antigravity_%2B_Claude_Code-native-111215?style=flat-square&labelColor=0a0b0d" alt="Google Antigravity and Claude Code">
@@ -79,7 +79,7 @@ Orca lists the access it asks for and prints the command that approves it. **Lou
 
 ## The 5-Step Workflow
 
-Loupe surfaces **5 numbered slash commands** in exact lifecycle order in both Antigravity and Claude Code. All other 43 specialized, utility, pipeline, and maintainer skills are hidden from `/` (`user-invocable: false` + `disable-slash-command: true`) and invoked automatically from plain English.
+Loupe surfaces **5 numbered slash commands** in exact lifecycle order in both Antigravity and Claude Code. All other 44 specialized, utility, pipeline, and maintainer skills are hidden from `/` (`user-invocable: false` + `disable-slash-command: true`) and invoked automatically from plain English.
 
 | Step | Command | What it does | Edits code? |
 | --- | --- | --- | --- |
@@ -93,7 +93,19 @@ Loupe surfaces **5 numbered slash commands** in exact lifecycle order in both An
   <img src="assets/pipeline.png" alt="Loupe 5-step dual-provider workflow: 1-setup, 2-research, 3-inspect, 4-improve, 5-verify" width="100%">
 </p>
 
-**Natural-language utilities** (no slash command needed): ask to *"check WCAG accessibility"* (`a11y`), *"fix this overflowing button"* (`fix`), *"explain F3 / this component"* (`explain`), *"open the Loupe gallery"* (`gallery`), *"add linear.app as a reference"* (`add-reference`), *"refresh our design system"* (`learn-system`), *"write a handoff note for the owners"* (`handoff`), or *"clean up Loupe"* (`clean`). Say **"just do it"** on any run to run autonomously within the cycle cap.
+**Natural-language utilities** (no slash command needed): ask to *"show me the whole app"* or *"where do I change this"* (`app`), *"check WCAG accessibility"* (`a11y`), *"fix this overflowing button"* (`fix`), *"explain F3 / this component"* (`explain`), *"open the Loupe gallery"* (`gallery`), *"add linear.app as a reference"* (`add-reference`), *"refresh our design system"* (`learn-system`), *"write a handoff note for the owners"* (`handoff`), or *"clean up Loupe"* (`clean`). Say **"just do it"** on any run to run autonomously within the cycle cap.
+
+### The whole app on one board
+
+`.loupe/app.json` lists every screen and state of your app. `gallery.mjs .loupe --app` opens them at `/app`:
+
+- **Every screen in one searchable list**, one at a time or a whole group as a grid, at any of your sizes.
+- **Live:** it reloads when a watched file changes and keeps its place. When the app isn't running it says how to start it.
+- **Its playbook beside it:** the design system, journeys, documents, API operations, and checks as text to copy.
+- **Findings where they belong:** each screen shows what is open on it and when it was last reviewed.
+- **Nothing missed:** a review takes its screens from the same list, and isn't done while a chosen one wasn't captured.
+
+`app.mjs init` starts the list from your routes; `app.mjs check` says what is wrong with it. The format is in [`docs/pipeline.md`](docs/pipeline.md#the-whole-app--loupeappjson).
 
 ---
 
@@ -130,11 +142,11 @@ Every finding cites a numbered check from [`docs/rubric.md`](docs/rubric.md), yo
 
 ## Tool Matrix
 
-All 20 scripts under `scripts/` are standalone ESM Node 22+ tools with zero npm dependencies (`--help` prints usage). For full agent instructions and stage contracts, see [`AGENTS.md`](AGENTS.md), [`rules/AGENTS.md`](rules/AGENTS.md), [`CLAUDE.md`](CLAUDE.md), [`GEMINI.md`](GEMINI.md), and [`docs/pipeline.md`](docs/pipeline.md).
+All 21 scripts under `scripts/` are standalone ESM Node 22+ tools with zero npm dependencies (`--help` prints usage). For full agent instructions and stage contracts, see [`AGENTS.md`](AGENTS.md), [`rules/AGENTS.md`](rules/AGENTS.md), [`CLAUDE.md`](CLAUDE.md), [`GEMINI.md`](GEMINI.md), and [`docs/pipeline.md`](docs/pipeline.md).
 
 | Stage | Script | Purpose |
 | --- | --- | --- |
-| **Discover** | `discover.mjs` · `patterns.mjs` · `owners.mjs` | Maps framework/routes/tokens/components, extracts house conventions, resolves `CODEOWNERS` + git owners |
+| **Discover** | `app.mjs` · `discover.mjs` · `patterns.mjs` · `owners.mjs` | Lists the whole app and writes the review's scope from it, maps framework/routes/tokens/components, extracts house conventions, resolves `CODEOWNERS` + git owners |
 | **Research** | `research.mjs` | `--detect-stack` (18 UI libraries + official docs); batch-captures references across all target viewports with per-viewport `styles-<vp>.json` |
 | **Review** | `cdp.mjs` · `scroll.mjs` · `components.mjs` · `health.mjs` · `fit.mjs` · `controls.mjs` · `tells.mjs` · `stress.mjs` | Chrome DevTools driver, scroll captures, DOM→component mapping & state forcing, network/console health watch, per-size fit/tooltip/control sweeps, real-content stress (long text, 200% zoom) |
 | **Critique** | `components.mjs standards` · `coverage.mjs` · `validate.mjs` · `cdp.mjs mark` | Published standard per control; fails while a size, state or mobile mark is missing; schema & rubric validation; draws numbered finding overlays + `.json` sidecars |
@@ -166,11 +178,11 @@ rules/AGENTS.md           Antigravity always-on runtime rules & tool matrix
 AGENTS.md                 Universal agent guide (plus CLAUDE.md & GEMINI.md)
 sidecars/gallery/         Antigravity fallback sidecar extension
 skills/                   Public (5): 1-setup · 2-research · 3-inspect · 4-improve · 5-verify
-                          Hidden (43): look · audit · polish · redesign · research · setup · verify ·
+                          Hidden (44): look · app · audit · polish · redesign · research · setup · verify ·
                           fix · a11y · gallery · explain · add-reference · learn-system · handoff ·
                           clean · bench · improve · stage-* · ground-*
 agents/worker.md          Autonomous worker prompt (Review, Critique, Fix)
-scripts/                  20 zero-dependency Node 22+ ESM tools + lib/ (cdp-connect · app-data · orca)
+scripts/                  21 zero-dependency Node 22+ ESM tools + lib/ (cdp-connect · app-data · orca · app-*: the board)
 docs/                     expert.md · pipeline.md · rubric.md · references.md · frameworks.md · summary-format.md
 bench/                    Fixtures, tools.mjs, feedback.mjs (21 checks), coverage.mjs (nothing skipped), panel.mjs (Orca + MCP panel), panel-host.mjs (the panel in a browser), adherence.mjs
 templates/loupe.json      Project profile template
@@ -183,6 +195,7 @@ assets/                   logo.png · banner.png · mcp-app.html · pipeline.{sv
 node --check scripts/*.mjs            # verify all CLI scripts
 node bench/coverage.mjs                # a run that skipped a size, component, standard or phone mark fails
 node bench/feedback.mjs               # 21/21 end-to-end Chromium feedback checks
+node bench/app.mjs                    # the app board end to end, on a made-up app with 300 screens
 node bench/panel.mjs                  # the side panel end to end, as Orca and as an MCP App host
 orca plugin test .                    # the Orca worker against Orca's stand-in host
 node scripts/render-assets.mjs        # regenerate @2x monochrome PNGs from assets/*.svg

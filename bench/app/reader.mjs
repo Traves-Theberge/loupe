@@ -72,6 +72,10 @@ export default async function ({ check, ports }) {
     check('without app.json, the routes discover.mjs finds, marked as guessed', a.from === 'guessed' && a.guessed && a.screens.some((s) => s.path === '/loans' && s.guessed), a.screens)
     check('a guess leaves out routes that need a value', !a.screens.some((s) => /[:*]/.test(s.path)), a.screens)
 
+    g.write('.claude/loupe.json', { app: '.loupe/app.json', url: 'http://localhost:5173' })
+    a = await loadApp(g.dir)
+    check('a profile that names the usual file before it is written gets the guess too', a.guessed && !a.errors.length, a.errors)
+
     // ---- the command
     p.write('.claude/loupe.json', { app: '.loupe/app.json' })
     p.write('.loupe/app.json', { ...appJson(url), url: 'https://example.org/' })

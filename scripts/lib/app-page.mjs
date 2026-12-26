@@ -109,7 +109,7 @@ function drawAbout() {
   if (!group && s.files.length) $('about').append(el('span', { className: 'files' }, 'From ', el('span', { className: 'mono', textContent: s.files.join(', ') })))
   if (!group) {
     const day = s.review?.at && new Date(s.review.at).toLocaleDateString([], { day: 'numeric', month: 'short', year: 'numeric' })
-    $('about').append(s.review ? el('span', {}, 'Reviewed ', el('a', { href: '/run/' + encodeURIComponent(s.review.run) + '/', textContent: day || 'before' }), open(s).length ? '' : ', nothing open') : el('span', { textContent: 'Not reviewed yet' }))
+    $('about').append(s.review ? el('span', {}, 'Reviewed ', el('a', { href: '/run/' + encodeURIComponent(s.review.run) + '/', textContent: day || 'before' }), open(s).length ? ', ' + open(s).length + ' open' : ', nothing open') : el('span', { textContent: 'Not reviewed yet' }))
     for (const f of open(s).slice(0, 3)) $('about').append(el('a', { className: 'finding', title: f.title, href: '/run/' + encodeURIComponent(f.run) + '/#' + encodeURIComponent(f.id) }, el('span', { className: 'dot ' + f.severity }), f.title))
     if (open(s).length > 3) $('about').append(el('a', { href: '/run/' + encodeURIComponent(s.review.run) + '/', textContent: 'and ' + (open(s).length - 3) + ' more' }))
   }
