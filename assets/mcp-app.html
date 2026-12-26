@@ -1086,6 +1086,12 @@ container holding the app. Specify either width or maxWidth, and either height o
     const rows = state.payload?.run ? list : list.filter((p) => !p.active);
     return rows.some((p) => !p.active) ? [heading(title, null), el('div', { class: 'rows' }, ...rows.map((p) => line(p.name, p.runs + (p.runs === 1 ? ' review' : ' reviews'), p.active, () => open(p.root, null))))] : [];
   };
+  /** How much of the whole app was reviewed, and where findings are open. The live board is a page of the gallery. */
+  const appRows = () => {
+    const a = state.payload?.app;
+    return a ? [heading('The whole app', a.listed), el('p', { class: 'meta', style: 'margin:0;padding:0 12px 6px', text: a.reviewed + ' of ' + a.listed + ' screens reviewed, ' + a.open + (a.open === 1 ? ' open finding' : ' open findings') + '. To see them live, ask Claude to “show me the whole app”.' }),
+      el('div', { class: 'rows' }, ...a.screens.map((s) => { const r = line(s.name, s.open + (s.open === 1 ? ' open finding' : ' open findings'), false, () => { if (s.run === state.runId) { state.menu = false; render(); } else open(state.root, s.run); }); r.dataset.app = s.id; return r; }))] : [];
+  };
   function renderSheet() {
     const { runs = [], refs = [] } = state.payload ?? {};
     const out = [], learned = [];
@@ -1095,6 +1101,7 @@ container holding the app. Specify either width or maxWidth, and either height o
     if (runs.length) out.push(heading('Reviews in ' + state.payload.project, runs.length, folded ? el('button', { type: 'button', 'data-k': 'allRuns', 'aria-label': 'Show all reviews', text: 'Show all', onclick: () => { state.allRuns = true; render(); $('#sheet .list-row')?.focus({ preventScroll: true }); } }) : null), el('div', { class: 'rows' }, ...listed.map((r) =>
       line(r.request, commas(r.counts.total ? (r.decided ? r.decided + ' of ' + r.counts.total + ' decided' : r.counts.total + (r.counts.total === 1 ? ' finding' : ' findings')) + (r.sent ? ', sent' : '') : STAGE[r.stage], dayOf(r.id)), r.id === state.runId, () => { if (r.id === state.runId) { state.menu = false; render(); } else open(state.root, r.id === runs[0].id ? null : r.id); }, stateOf(r)))));
     out.push(...projectRows('Projects'));
+    out.push(...appRows());
     if (refs.length) learned.push(heading('References', refs.length), el('div', { class: 'rows' }, ...refs.map((r) => {
       const photo = (alt) => { const img = r.image ? el('img', { alt }) : null; if (img) showPicture(img, r.image, () => img.remove()); return img; };
       const points = (label, xs) => (xs?.length ? [el('h3', { text: label }), el('ul', {}, ...xs.map((x) => el('li', { text: x })))] : []);

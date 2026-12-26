@@ -9,6 +9,7 @@
 import { existsSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { getRunPayload, isAwaited, isInside, projectName, readImage, rootIn, saveFeedback, versionOf } from '../scripts/lib/app-data.mjs'
+import { appSummary } from '../scripts/lib/app-findings.mjs'
 import * as orcaLib from '../scripts/lib/orca.mjs'
 
 const AGENTS = ['claude', 'antigravity'] // the agents Loupe is a plugin for
@@ -65,7 +66,7 @@ export function createHandlers(orca, { orcaCli, lastRoot, knownRoots, sessionFor
       const { root, recent } = await locate(asked)
       // Read first: what is written while the review is read must still count as new.
       const version = versionOf(root, run)
-      return { ...getRunPayload({ root, run, recent, inline: false }), version }
+      return { ...getRunPayload({ root, run, recent, inline: false }), app: appSummary(root), version }
     },
 
     async loupe_get_image({ root: asked, path, offset } = {}) {

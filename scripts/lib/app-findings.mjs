@@ -1,7 +1,8 @@
 // Loupe — what the runs in .loupe say about each screen of the app: when it was last
 // reviewed, and what is still open. Files only.
 import { readdirSync, readFileSync, statSync } from 'node:fs'
-import { join } from 'node:path'
+import { dirname, join } from 'node:path'
+import { readApp } from './app-list.mjs'
 
 const readJson = (p) => { try { return JSON.parse(readFileSync(p, 'utf8')) } catch { return null } }
 const at = (p) => { try { return statSync(p).mtimeMs } catch { return 0 } }
@@ -55,4 +56,13 @@ export function reviewsOf(loupe, app) {
   }
   for (const r of out.values()) { delete r.settledBy; r.open.sort((a, b) => rank(a) - rank(b)) }
   return out
+}
+
+/** The whole app in a few numbers, for the side panels; null when the project has no list of its own. */
+export function appSummary(loupe) {
+  const app = loupe ? readApp(dirname(loupe)) : null
+  if (!app?.screens.length) return null
+  const seen = reviewsOf(loupe, app)
+  const found = app.screens.filter((s) => seen.get(s.id)?.open.length).map((s) => { const r = seen.get(s.id); return { id: s.id, name: `${s.group} › ${s.name}`, run: r.open[0].run, open: r.open.length, worst: r.open[0].severity } })
+  return { name: app.name, listed: app.screens.length, reviewed: seen.size, open: found.reduce((n, s) => n + s.open, 0), screens: found.sort((a, b) => rank({ severity: a.worst }) - rank({ severity: b.worst }) || b.open - a.open).slice(0, 8) }
 }

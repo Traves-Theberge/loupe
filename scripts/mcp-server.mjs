@@ -15,6 +15,7 @@ import { tmpdir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
 import { createInterface } from 'node:readline'
 import { fileURLToPath } from 'node:url'
+import { appSummary } from './lib/app-findings.mjs'
 import { createStore, getRunPayload, listRuns, projectName, rootIn, rootKey, saveFeedback } from './lib/app-data.mjs'
 
 const here = dirname(fileURLToPath(import.meta.url))
@@ -193,7 +194,7 @@ function handleRequest(req) {
         const st = loadState()
         const activeRoot = a.root ? resolve(a.root) : st.root
         if (a.root && existsSync(activeRoot)) saveState(activeRoot)
-        const payload = getRunPayload({ root: activeRoot, run: a.run, recent: st.recent })
+        const payload = { ...getRunPayload({ root: activeRoot, run: a.run, recent: st.recent }), app: appSummary(activeRoot) }
         return ok(id, {
           content: [{ type: 'text', text: `Loaded Loupe data for ${payload.project || 'workspace'}` }],
           structuredContent: payload,

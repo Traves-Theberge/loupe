@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Loupe — a live gallery of the current run, in the user's browser or Antigravity side pane.
 //
-//   node scripts/gallery.mjs [.loupe] [--port 4477] [--no-open] [--standalone]
+//   node scripts/gallery.mjs [.loupe] [--port 4477] [--no-open] [--standalone] [--app]
 //
 // Why it exists: the agent can read its screenshots, but in a terminal the
 // user cannot see them — Claude Code draws text, not images. So Loupe shows
@@ -28,13 +28,16 @@
 // it points the sidecar at this workspace's .loupe and exits 0. If a standalone
 // gallery is already running on the port it says so, opens it again (unless
 // --no-open) and exits 0, so calling it again is safe. Serves only .loupe,
-// only on 127.0.0.1. LOUPE_GALLERY_PORT sets the default port.
+// only on 127.0.0.1. --app opens the app board (/app) instead of the newest run; the
+// board shows live pages, which Orca's panel can't, so there it opens in the browser.
+// LOUPE_GALLERY_PORT sets the default port.
 import { createServer } from 'node:http'
 import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, statSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { basename, dirname, extname, isAbsolute, join, normalize, relative, resolve, sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { createBoard } from './lib/app-board.mjs'
+import { readApp } from './lib/app-list.mjs'
 import { openPanel, rememberSession, rootKey } from './lib/orca.mjs'
 import { esc, fitsOf, openInBrowser, pngSize, progress, renderReport, shell, stepper } from './report.mjs'
 
@@ -419,12 +422,12 @@ export async function readLiveSidecar() {
 const isMain = process.argv[1] && resolve(process.argv[1]) === resolve(fileURLToPath(import.meta.url))
 if (isMain) {
   const args = process.argv.slice(2)
-  const usage = 'usage: gallery.mjs [.loupe] [--port 4477] [--no-open] [--standalone]'
+  const usage = 'usage: gallery.mjs [.loupe] [--port 4477] [--no-open] [--standalone] [--app]'
   if (args.includes('--help')) {
     console.log(usage)
     process.exit(0)
   }
-  const unknown = args.filter((a) => a.startsWith('--') && !['--port', '--no-open', '--standalone'].includes(a))
+  const unknown = args.filter((a) => a.startsWith('--') && !['--port', '--no-open', '--standalone', '--app'].includes(a))
   if (unknown.length) {
     console.error(`unknown option ${unknown[0]}\n${usage}`)
     process.exit(2)
@@ -439,7 +442,15 @@ if (isMain) {
   const port = Number(flag('port', process.env.LOUPE_GALLERY_PORT ?? 4477))
   const shouldOpen = !args.includes('--no-open')
   let at = port
+  const showApp = args.includes('--app')
   const url = () => `http://127.0.0.1:${at}/`
+  // Under the app's own name for this computer, or the browser keeps its cookies from the frames.
+  const boardUrl = (port) => {
+    let host = '127.0.0.1'
+    try { if (new URL(readApp(dirname(root)).url).hostname === 'localhost') host = 'localhost' } catch {}
+    return `http://${host}:${port}/app`
+  }
+  const opened = () => { if (showApp) console.log(`app board: ${boardUrl(at)}`); if (shouldOpen) openInBrowser(showApp ? boardUrl(at) : url()) }
 
   // When an Antigravity Loupe sidecar is running and the caller didn't ask for a
   // specific port or standalone server, point the sidecar at this workspace's .loupe.
@@ -456,6 +467,7 @@ if (isMain) {
       if (r.ok) {
         console.log(`loupe gallery (Antigravity sidecar): http://127.0.0.1:${sidecar.port}/  (serving ${root})`)
         console.log('pane: [Loupe](sidecar://loupe/gallery/)')
+        if (showApp) console.log(`app board: http://127.0.0.1:${sidecar.port}/app  (App, in the pane)`)
         routedToSidecar = true
       }
     }
@@ -464,7 +476,7 @@ if (isMain) {
   // In an Orca session with the Loupe plugin on, the panel in Orca's right sidebar is the gallery.
   rememberSession(root)
   let routedToOrca = false
-  if (!routedToSidecar && !standalone && !hasExplicitPort) {
+  if (!routedToSidecar && !standalone && !hasExplicitPort && !showApp) {
     const panel = await openPanel({ show: shouldOpen })
     if (panel) {
       console.log(`loupe gallery (Orca sidebar): the Loupe panel${shouldOpen ? ' is open' : ' is ready'} in Orca's right sidebar  (serving ${root})`)
@@ -481,7 +493,7 @@ if (isMain) {
         const other = await fetch(url() + '__status', { signal: AbortSignal.timeout(2000) }).then((r) => r.json()).catch(() => null)
         if (other?.root && rootKey(other.root) === rootKey(root)) {
           console.log(`gallery already running: ${url()}`)
-          if (shouldOpen) openInBrowser(url())
+          opened()
           setTimeout(() => process.exit(0), 300)
           return
         }
@@ -500,7 +512,7 @@ if (isMain) {
     server.on('listening', () => {
       try { mkdirSync(loupeTmpDir, { recursive: true }); writeFileSync(join(loupeTmpDir, `gallery-${at}.pid`), String(process.pid)) /* per port: two galleries never overwrite each other's pid */ } catch {}
       console.log(`loupe gallery: ${url()}  (serving ${root})`)
-      if (shouldOpen) openInBrowser(url())
+      opened()
     })
     server.listen(at, '127.0.0.1')
   }
