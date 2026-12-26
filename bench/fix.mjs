@@ -37,6 +37,12 @@ const tasks = opt('tasks', Object.keys(TASKS).join(',')).split(',')
 const cdp = (p, ...a) => exec('node', [join(root, 'scripts', 'cdp.mjs'), '--port', String(p), ...a], { cwd: tmpdir(), encoding: 'utf8', maxBuffer: 1 << 26 }).then((r) => r.stdout)
 const tool = (name, ...a) => exec('node', [join(root, 'scripts', name), '--port', String(port), ...a], { cwd: tmpdir(), encoding: 'utf8', maxBuffer: 1 << 26 }).then((r) => JSON.parse(r.stdout), (e) => { try { return JSON.parse(e.stdout) } catch { return null } })
 
+// A busy computer can answer before the page has run its script: a picture taken then is of an empty page.
+async function open(url) {
+  await cdp(port, 'launch', url, '--headless')
+  await cdp(port, 'wait', "document.readyState === 'complete'")
+}
+
 function claude(prompt, args, cwd) {
   return new Promise((done) => {
     const child = spawn('claude', ['-p', prompt, '--output-format', 'stream-json', '--verbose', ...(model ? ['--model', model] : []), ...args], { cwd, stdio: ['ignore', 'pipe', 'pipe'] })
@@ -68,7 +74,7 @@ async function runTasks() {
       await exec('git', ['init', '-q'], { cwd: app })
       const server = await serveFixtures(serve, app)
       const url = `http://127.0.0.1:${serve}/index.html`
-      await cdp(port, 'launch', url, '--headless')
+      await open(url)
       const started = Date.now()
       console.log(`→ ${t}: running Loupe…`)
       const r = await claude(`/loupe:4-improve ${TASKS[t].mode} — ${TASKS[t].words}
@@ -98,7 +104,7 @@ async function measure(file, dir, name) {
   const server = await serveFixtures(serve, work)
   const m = {}
   try {
-    await cdp(port, 'launch', `http://127.0.0.1:${serve}/index.html`, '--headless')
+    await open(`http://127.0.0.1:${serve}/index.html`)
     for (const vp of ['390x844', '1440x900']) {
       await cdp(port, 'shot', join(dir, `${name}-${vp.split('x')[0]}.png`), vp)
       m[vp] = JSON.parse(JSON.parse(await cdp(port, '--viewport', vp, 'eval', COUNT)))
@@ -106,9 +112,14 @@ async function measure(file, dir, name) {
       m[vp].tells = (await tool('tells.mjs', '--viewport', vp))?.findings?.map((f) => f.kind)
     }
     const a = join(work, 'a11y.json')
-    await cdp(port, 'a11y', '--json', a, '30')
-    const j = JSON.parse(readFileSync(a, 'utf8'))
-    m.a11y = ['contrast', 'names', 'alt', 'targets'].reduce((n, k) => n + (j[k]?.length ?? 0), 0) + (j.focus?.invisible?.length ?? 0)
+    // It exits 1 when it finds something. Tab can stop early for no reason of the page's: look twice.
+    for (let i = 0; i < 2; i++) {
+      const out = await cdp(port, 'a11y', '--json', a, '30').catch((e) => { if (e.code === 1 && e.stdout) return e.stdout; throw e })
+      m.a11y = JSON.parse(out).summary
+      if (!m.a11y.focusUnreached) break
+      await cdp(port, 'reload')
+      await cdp(port, 'wait', "document.readyState === 'complete'")
+    }
   } finally {
     await cdp(port, 'close').catch(() => {})
     server.close(); server.closeAllConnections?.()
@@ -125,6 +136,7 @@ async function judge() {
   cpSync(join(root, 'scripts'), join(kit, 'scripts'), { recursive: true })
   const all = {}
   let cost = 0
+  const save = () => writeFileSync(opt('json', join(outs[1], 'judged.json')), JSON.stringify(all, null, 2))
   try {
     for (const t of tasks) {
       const truth = JSON.parse(readFileSync(join(here, 'fixtures', `${t}.truth.json`), 'utf8'))
@@ -137,7 +149,7 @@ async function judge() {
         cpSync(page, join(work, 'index.html'))
         const server = await serveFixtures(serve, work)
         const url = `http://127.0.0.1:${serve}/index.html`
-        await cdp(port, 'launch', url, '--headless')
+        await open(url)
         const r = await claude(`Test a web page as a careful QA engineer. ${truth.brief}
 It is at ${url}, open in a headless browser. Drive it only with: node ${slash(kit)}/scripts/cdp.mjs --port ${port} <command> (commands: nav, reload, shot <file.png> [WxH], click <selector|text=…> [--allow "test page"], type "<text>", key <key>, eval "<js>"; --help lists them). It is a throwaway page with no server: press anything, with --allow when refused. Save screenshots in ${slash(work)} and look at them at 390x844 and 1440x900, with every dialog and menu open too. Change no files but screenshots.
 1. For each of these faults, is it in the page as it is now? "left" (still there), "partly", or "gone". Check by using the page, not only by reading it:
@@ -149,7 +161,8 @@ Answer with JSON only: {"faults":{"<id>":"left|partly|gone"},"needs":[{"what":""
         await cdp(port, 'close').catch(() => {})
         server.close(); server.closeAllConnections?.()
         cost += r.cost
-        res.results.push({ measured: m, judged: jsonIn(r.result), raw: jsonIn(r.result) ? undefined : r.result })
+        res.results.push({ measured: m, judged: jsonIn(r.result), raw: jsonIn(r.result) ? undefined : r.result || r.error })
+        save()
         console.log(`  ${t} ${i ? 'B' : 'A'} judged · $${r.cost.toFixed(2)}`)
       }
       for (const order of [[0, 1], [1, 0]]) {
@@ -159,12 +172,13 @@ Answer with JSON only: {"faults":{"<id>":"left|partly|gone"},"needs":[{"what":""
           [...NO_LOUPE, '--add-dir', dir, '--allowedTools', 'Read'], dir)
         cost += r.cost
         const a = jsonIn(r.result), who = (x) => (x === 'one' ? 'AB'[order[0]] : x === 'two' ? 'AB'[order[1]] : 'same')
-        res.pairs.push(a ? { shownFirst: 'AB'[order[0]], better: who(a.better), better_made: who(a.better_made), why: a.why } : { raw: r.result })
+        res.pairs.push(a ? { shownFirst: 'AB'[order[0]], better: who(a.better), better_made: who(a.better_made), why: a.why } : { raw: r.result || r.error })
+        save()
       }
       res.shots = slash(shots)
+      save()
     }
   } finally { rmSync(kit, { recursive: true, force: true }) }
-  writeFileSync(opt('json', join(outs[1], 'judged.json')), JSON.stringify(all, null, 2))
   console.log(JSON.stringify(all, null, 1))
   console.log(`judging: $${cost.toFixed(2)}`)
 }
