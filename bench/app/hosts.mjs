@@ -6,6 +6,7 @@ import { request } from 'node:http'
 import { join } from 'node:path'
 import { createInterface } from 'node:readline'
 import { createGalleryServer } from '../../scripts/gallery.mjs'
+import { wait } from '../../scripts/lib/cdp-connect.mjs'
 import { appJson, browser, gallery, node, project, root, script, serveApp } from './sample.mjs'
 
 const raw = (port, path, headers) => new Promise((ok) => { const r = request({ port, host: '127.0.0.1', path, headers }, (res) => { res.resume(); ok(res.statusCode) }); r.on('error', () => ok(0)); r.end() })
@@ -21,6 +22,7 @@ export default async function ({ check, ports, shots }) {
   try {
     // ---- the command
     g = await gallery(p.loupe, ports.gallery, ['--app'])
+    for (const end = Date.now() + 5000; !/app board:/.test(g.out()) && Date.now() < end;) await wait(50)
     check('gallery --app says where the board is', g.out().includes(`app board: http://127.0.0.1:${ports.gallery}/app`), g.out())
     const again = await node(script('gallery.mjs'), [p.loupe, '--port', String(ports.gallery), '--no-open', '--app'], { env: { ...process.env, LOUPE_ORCA_STATE: join(p.dir, 'orca.json') } })
     check('and again when the gallery already runs', again.code === 0 && again.stdout.includes(`app board: http://127.0.0.1:${ports.gallery}/app`), again)
