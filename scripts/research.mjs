@@ -228,7 +228,7 @@ if (isMain) {
     process.exit(2)
   }
 
-  const cdp = (...a) => execFileSync(process.execPath, [cdpScript, '--port', port, ...a], { encoding: 'utf8' })
+  const cdp = (...a) => execFileSync(process.execPath, [cdpScript, '--port', port, ...a], { encoding: 'utf8', env: { ...process.env, LOUPE_PAGE: '', LOUPE_VIEWPORT: '' } }) // its own browser: the profile's page is not in it
 
   const summarizeStyles = (file) => {
     try {
@@ -259,6 +259,13 @@ if (isMain) {
         try { cdp('wait', "document.readyState==='complete'", '8000') } catch {}
         // A dead host leaves the browser's own error page up, which would otherwise be captured as the reference.
         if (/chrome-error:/.test(cdp('eval', 'location.href'))) throw new Error('the site did not load (check the address)')
+        // The name the site gives itself, not our folder's.
+        if (t.name === t.slug) {
+          try {
+            const own = JSON.parse(cdp('eval', `(() => { const site = document.querySelector('meta[property="og:site_name"]')?.content?.trim(); const host = location.hostname.replace(/[^a-z0-9]/gi, '').toLowerCase(); return site || document.title.split(/\\s+[–—|:·-]\\s+|:\\s+/).map((x) => x.trim()).find((x) => x && host.includes(x.replace(/[^a-z0-9]/gi, '').toLowerCase() || '-')) || '' })()`))
+            if (own && own.length <= 40) t.name = own
+          } catch {}
+        }
         mkdirSync(dir, { recursive: true })
         const shots = {}
         const measuredByViewport = {}
@@ -282,7 +289,7 @@ if (isMain) {
         const measured = measuredByViewport[largest] ?? Object.values(measuredByViewport)[0] ?? {}
         const existing = existsSync(refPath) ? (() => { try { return JSON.parse(readFileSync(refPath, 'utf8')) } catch { return {} } })() : {}
         const refDoc = {
-          name: existing.name || t.name,
+          name: (existing.name !== t.slug && existing.name) || t.name,
           source: t.url,
           added: existing.added || new Date().toISOString().slice(0, 10),
           viewports,

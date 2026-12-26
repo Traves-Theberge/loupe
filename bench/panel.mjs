@@ -367,6 +367,10 @@ async function drive(host, port, serve) {
     check('a review says how far it is', await run(`[...document.querySelectorAll('#sheet .list-row')].some((e) => e.textContent.includes('3 of 4 decided'))`), await run(`document.querySelector('#sheet').innerText`))
     await click(byText('.list-row', `review ${NEW}`))
     check('and back, with everything as it was', await until(`document.querySelector('.title')?.title.includes('${NEW}') && document.querySelectorAll('.row.yes').length === 2 && document.querySelectorAll('.row.no').length === 1`))
+    check('the keyboard lands on its open finding', await until(`document.activeElement?.closest('.row.open')`), await run(`document.activeElement?.outerHTML.slice(0, 80)`))
+    await key('?')
+    check('? lists the shortcuts', await until(`document.querySelector('dialog.pop')?.innerText.includes('approve, deny')`))
+    await key('Escape')
     await click(q('#runBtn'))
     check('references show their picture', await until(`(() => { const i = document.querySelector('.ref-card img'); return i?.complete && i.naturalWidth === 800 })()`))
     await click(q('#runBtn'))
@@ -422,6 +426,25 @@ async function drive(host, port, serve) {
     if (host === 'mcp') { await click(q('#runBtn')); await click(q('#refreshBtn')) }
     check('a fix under way is not called clean', await until(`document.querySelector('#list').innerText.includes('making the change') && !document.body.innerText.includes('Waiting for findings')`), await run(`document.body.innerText.slice(0, 300)`))
 
+    // A quick fix shows its plan, then before and after, then that it is done.
+    const refresh = async () => { if (host === 'mcp') { await click(q('#runBtn')); await click(q('#refreshBtn')) } }
+    const quick = (stage, review, fix) => writeFileSync(join(next, 'run.json'), JSON.stringify({ mode: 'fix', request: 'the next review', stage, steps: [{ name: 'discover', status: 'done', note: '1 screen · 2 states' }, { name: 'review', status: review, note: '' }, { name: 'fix', status: fix, note: 'cycle 1' }, { name: 'handoff', status: stage === 'done' ? 'skipped' : 'pending', note: '' }] }))
+    const plan = `[...document.querySelectorAll('.plan li')].map((e) => e.className).join()`
+    quick('fix', 'done', 'running')
+    await refresh()
+    check('it shows its steps, and which is under way', await until(`${plan} === 'done,done,now,next' && document.querySelector('.plan').innerText.includes('1 screen, 2 states') && document.querySelector('#sub').classList.contains('live')`), await run(plan))
+    await shot('6-plan')
+    writeFileSync(join(next, 'shots', 'home-c1-1440.png'), png(730, 450, [90, 80, 10]))
+    await refresh()
+    check('the result comes up by itself, with before to compare', await until(`${picture} === 730 && document.querySelector('[data-k="after"]')`), await run(picture))
+    check('the title is still the request', await run(`document.querySelector('.title').textContent`) === 'the next review')
+    quick('fix', 'done', 'done')
+    await refresh()
+    check('a change that is made is not still being made', await until(`document.querySelector('.stage-now').textContent === 'Fixed' && !document.querySelector('#sub').classList.contains('live') && document.querySelector('#list').innerText.includes('The change is made')`), await run(`document.querySelector('.stage-now').textContent`))
+    quick('done', 'done', 'done')
+    await refresh()
+    check('and a finished run says done', await until(`document.querySelector('.stage-now').textContent === 'Done' && !document.body.innerText.includes('Findings appear here')`), await run(`document.body.innerText.slice(0, 200)`))
+
     // ---- 7 · the focused workspace (Orca)
     if (host === 'orca') {
       await run(`__fire('workspace.changed', { context: { workspaceId: 'w1' } })`)
@@ -430,13 +453,13 @@ async function drive(host, port, serve) {
       check('moves with the focused workspace', await until(`document.querySelector('.sub')?.textContent.includes('other') && document.querySelector('.title').title.includes('${NEW}')`), await run(`document.querySelector('.sub')?.textContent`))
       const focus = async (id) => { world.focus = id; await run(`__fire('workspace.changed', { context: { workspaceId: '${id}' } })`) }
       await focus('w4')
-      check('a project never reviewed shows as empty, not as the last project used', await until(`document.querySelector('#list').innerText.includes('Nothing reviewed in bare yet') && !document.querySelector('.row')`), await run(`document.body.innerText.slice(0, 160)`))
+      check('a project never reviewed shows as empty, not as the last project used', await until(`document.querySelector('#list').innerText.includes('No reviews yet') && !document.querySelector('.row')`), await run(`document.body.innerText.slice(0, 160)`))
       check('and offers the projects that have one', await until(`[...document.querySelectorAll('#list .list-row')].map((e) => e.querySelector('.name').textContent).sort().join() === 'app,other'`), await run(`document.querySelector('#list').innerText`))
       await run(`[...document.querySelectorAll('#list .list-row')].find((e) => e.textContent.startsWith('other')).click()`)
       await until(`document.querySelector('.sub').textContent.startsWith('other')`)
       await click(q('#runBtn'))
       await click(byText('.list-row', 'Go to the current project'))
-      check('from another project, back to the current one', await until(`document.querySelector('#list').innerText.includes('Nothing reviewed in bare yet')`))
+      check('from another project, back to the current one', await until(`document.querySelector('#list').innerText.includes('No reviews yet')`))
       sample(bare)
       check('and fills in when Loupe runs there', await until(`document.querySelector('.title').title.includes('${NEW}') && document.querySelector('.sub').textContent.startsWith('bare')`))
       const web = sample(join(mono, 'apps', 'app'))
@@ -450,7 +473,7 @@ async function drive(host, port, serve) {
       await answer({ name: 'loupe_send', args: { run: NEW, message: 'hi' } })
       check('feedback goes to the session of the project shown', world.sent[sentBefore]?.[2] === 'orca_session_id:s9' && world.sent[sentBefore][3].includes('/mono/apps/app/'), world.sent[sentBefore])
       await focus('w3')
-      check('a workspace on another machine shows no other project', await until(`!document.querySelector('.row') && document.querySelector('#list').innerText.includes('Nothing reviewed')`))
+      check('a workspace on another machine shows no other project', await until(`!document.querySelector('.row') && document.querySelector('#list').innerText.includes('No reviews yet')`))
       await focus('w2')
       await until(`document.querySelector('.sub').textContent.includes('other') && ${picture} === 1200`)
       check('every answer fits Orca\'s 1 MiB', world.biggest < 1024 * 1024, world.biggest)

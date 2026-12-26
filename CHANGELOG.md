@@ -22,6 +22,19 @@ The whole app on one board.
 - **Reviews use the same list:** `app.mjs scope <run>` writes `scope.md` from `.loupe/app.json`, a long list by group with the choice recorded, and `coverage.mjs` fails for a chosen screen that wasn't captured.
 - **New:** `app.mjs` (`check`, `list`, `init`, `scope`), `gallery.mjs --app`, and the hidden skill `loupe:app` for "show me the whole app" and "where do I change this". The side panels say how much of the app was reviewed.
 
+## 0.18.3 — 2026-12-25
+
+The side panel: quick fixes, and the 33 approved findings of its own review checked one by one.
+
+- **A quick fix shows its plan**: each step, its note, and which one is under way. Its screenshots pair up as before and after, and a new result comes up by itself.
+- **The state in the header is true**: a finished step no longer pulses as if it were running, a finished run says "Done", and one with unanswered findings says "Ready for you".
+- **The shortcuts are one press away**: `?`, or Keys beside Undo.
+- **The empty page** shows what will appear instead of a search glyph.
+- **Rows answer the pointer** in light themes too, buttons have a visible edge, and titles get two lines on narrow panels.
+- **Sizes in words, widest first**: "Phone 320, scrolled" instead of "320-s1". References have readable names.
+- **Opening another review takes the keyboard along.**
+- **`research.mjs` works in a project whose profile names its page**, and names a reference after the site.
+
 ## 0.18.2 — 2026-12-25
 
 The side panel, checked with 0.18's own `stress.mjs` and `tells.mjs`.
