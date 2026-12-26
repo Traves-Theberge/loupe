@@ -85,6 +85,7 @@ export async function serveApp(dir, port) {
   const server = createServer((req, res) => {
     const path = new URL(req.url, 'http://x').pathname
     if (req.headers['sec-fetch-dest'] === 'iframe') state.hits.push(path)
+    if (state.mode === 'slow' && path === '/' && !req.headers['sec-fetch-dest']) return setTimeout(() => res.end('late'), 9000).unref()
     if (state.mode === 'broken') return res.writeHead(500).end('no')
     const headers = state.mode === 'unframed' ? { 'x-frame-options': 'DENY' } : {}
     try {

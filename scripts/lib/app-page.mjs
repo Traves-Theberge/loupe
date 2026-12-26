@@ -44,6 +44,7 @@ const $ = (id) => document.getElementById(id), ask = window.sidecar?.fetch ? win
 const el = (tag, props = {}, ...kids) => { const e = document.createElement(tag); for (const [k, v] of Object.entries(props)) k in e && k !== 'list' ? (e[k] = v) : e.setAttribute(k, v); e.append(...kids.filter((x) => x != null)); return e }
 const get = async (path) => { const r = await ask(path, { cache: 'no-store' }); if (!r.ok) throw new Error(String(r.status)); return r.json() }
 const app = document.querySelector('.app')
+const gone = () => !!problem && problem.code !== 'slow'
 let data = { screens: [], errors: [], warnings: [], sizes: [] }, at = 0, group = false, size = '', problem = null, seen = null
 
 // ---- the place, in the address: #screen=<id>&view=group&size=390x844
@@ -85,6 +86,7 @@ function drawOne() { $('one').replaceChildren(el('div', { className: 'page' }, f
 // ---- a whole group: a frame only while its card is near what is seen
 let watcher = null
 const fill = (view) => { const [w, h] = wh(size || '1440x900'); for (const f of view.children) Object.assign(f.style, { width: w + 'px', height: h + 'px', transform: 'scale(' + view.clientWidth / w + ')' }) }
+let scrolled = { group: '', top: 0 }
 function drawGrid() {
   watcher?.disconnect()
   const [w, h] = wh(size || '1440x900')
@@ -95,6 +97,7 @@ function drawGrid() {
     const view = el('div', { className: 'view', 'data-at': i }); view.style.aspectRatio = w + '/' + h
     return [el('div', { className: 'card' }, view, el('button', { type: 'button', textContent: s.name, onclick: () => { group = false; go(i) } }))]
   }))
+  $('grid').scrollTop = scrolled.group === data.screens[at].group ? scrolled.top : 0
   for (const v of $('grid').querySelectorAll('.view')) watcher.observe(v)
 }
 
@@ -117,13 +120,13 @@ function draw() {
   const some = data.screens.length > 0
   for (const id of ['prev', 'next', 'whole', 'size']) $(id).disabled = !some
   $('tab').hidden = $('about').hidden = !some
-  $('one').hidden = !some || group || !!problem; $('grid').hidden = !some || !group || !!problem
+  $('one').hidden = !some || group || gone(); $('grid').hidden = !some || !group || gone()
   $('whole').textContent = group ? 'Show one screen' : 'Show whole group'
   drawNotice(); drawList()
   if (!some) { $('one').replaceChildren(); return $('grid').replaceChildren() }
   $('tab').href = data.screens[at].url
   drawAbout()
-  if (problem) { watcher?.disconnect(); $('one').replaceChildren(); return $('grid').replaceChildren() }
+  if (gone()) { watcher?.disconnect(); $('one').replaceChildren(); return $('grid').replaceChildren() }
   if (group) { $('one').replaceChildren(); drawGrid() } else { watcher?.disconnect(); $('grid').replaceChildren(); drawOne() }
 }
 function go(i, push = true) { const n = data.screens.length; if (!n) return; at = (i + n) % n; keep(push); draw(); look() }
@@ -145,7 +148,7 @@ async function load() { take(await get('/app/data.json')) }
 // ---- live: a changed file loads the app again, at the same place. The new page is swapped in
 // once it has loaded, so nothing blinks.
 function reload() {
-  if (problem) return
+  if (gone()) return
   for (const old of document.querySelectorAll('#one iframe, #grid iframe')) {
     const s = data.screens[group ? old.parentElement.dataset.at : at], next = frame(s), box = old.parentElement
     if (old.dataset.old) { old.remove(); continue }
@@ -161,9 +164,10 @@ async function look() {
   try {
     const now = await get('/app/now.json?screen=' + encodeURIComponent(data.screens[at]?.id ?? ''))
     if (me !== looking) return
-    const was = problem; problem = now.problem
+    const was = problem, hid = gone(); problem = now.problem
     if (now.list !== data.list) await load()
-    else if (was?.message !== problem?.message) draw()
+    else if (hid !== gone()) draw()
+    else if (was?.message !== problem?.message) drawNotice()
     else if (seen !== null && seen !== now.stamp) reload()
     seen = now.stamp
     $('live').textContent = 'Live' + (now.last ? '. Last change ' + new Date(now.last.at).toLocaleTimeString() + ', ' + now.last.file : '')
@@ -172,6 +176,7 @@ async function look() {
   if (me === looking) setTimeout(() => me === looking && look(), 1000)
 }
 
+$('grid').onscroll = () => { if ($('grid').firstChild) scrolled = { group: data.screens[at].group, top: $('grid').scrollTop } }
 $('q').oninput = drawList
 $('q').onkeydown = (e) => { if (e.key === 'Enter') { const [first] = found(); if (first !== undefined) { app.classList.remove('listing'); go(first) } } }
 $('prev').onclick = () => go(at - 1); $('next').onclick = () => go(at + 1)

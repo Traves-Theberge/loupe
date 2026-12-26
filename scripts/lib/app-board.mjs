@@ -17,7 +17,8 @@ import { boardPage } from './app-page.mjs'
 import { createWatch } from './app-watch.mjs'
 
 const USUAL = ['src', 'app', 'pages', 'public'] // watched when app.json doesn't say
-const APART = 8000 // the page is asked for its list again at most this often
+const APART = 3000 // the page is asked for its list again at most this often
+const RETRY = 10000 // and after it couldn't say, although nothing changed
 
 const JSON_TYPE = 'application/json', HTML = 'text/html; charset=utf-8'
 
@@ -41,8 +42,9 @@ export function createBoard({ root, port, sidecar = false, nav = () => '', send 
     // Asked again after a change, and until the app runs. What was read before stays on show meanwhile.
     const key = JSON.stringify([app.url, app.screensFrom]), { changes } = watching(p, app).now()
     const asked = p.asked?.key === key ? p.asked : null
-    const again = !asked || asked.changes !== changes || (asked.app.errors[0]?.code === 'not-running' && (await check(p, app.url)).code !== 'not-running')
-    if (again && !p.asking && (!asked || Date.now() - asked.at > APART || asked.app.errors.length)) ask(p, key, changes)
+    const since = asked ? Date.now() - asked.at : Infinity, wrong = asked?.app.errors[0]?.code
+    const again = since > APART && (asked?.changes !== changes || (wrong === 'not-running' ? (await check(p, app.url)).code !== 'not-running' : wrong && since > RETRY))
+    if (again && !p.asking) ask(p, key, changes)
     if (!asked) return app
     return { ...app, pending: false, errors: asked.app.errors }
   }

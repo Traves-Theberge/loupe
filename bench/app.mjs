@@ -1,12 +1,12 @@
 #!/usr/bin/env node
 // Loupe bench — the app board: a whole app as one list, end to end.
 //
-//   node bench/app.mjs [--part reader|board|live|playbook|findings|review|hosts] [--shots <dir>]
+//   node bench/app.mjs [--part reader|board|live|down|asked|playbook|findings|review|hosts] [--shots <dir>]
 //
 // Builds a made-up app with 300 screens in a temp folder (bench/app-sample.mjs), and drives
 // the real scripts and the real gallery against it, in headless browsers of its own with real
 // input. Each part has its own ports and its own copy, so the parts run side by side; without
-// --part they all do, two at a time. Exit 1 if any check fails.
+// --part they all do, three at a time. Exit 1 if any check fails.
 import { spawn } from 'node:child_process'
 import { existsSync } from 'node:fs'
 import { dirname, join } from 'node:path'
@@ -15,16 +15,18 @@ import { fileURLToPath } from 'node:url'
 const here = dirname(fileURLToPath(import.meta.url))
 const argv = process.argv.slice(2)
 const opt = (n, d) => (argv.includes(`--${n}`) ? argv[argv.indexOf(`--${n}`) + 1] : d)
-const PARTS = ['reader', 'board', 'live', 'playbook', 'findings', 'review', 'hosts'].filter((p) => existsSync(join(here, 'app', `${p}.mjs`)))
+const PARTS = ['reader', 'board', 'live', 'down', 'asked', 'playbook', 'findings', 'review', 'hosts'].filter((p) => existsSync(join(here, 'app', `${p}.mjs`)))
 const part = opt('part', '')
 if (part && !PARTS.includes(part)) { console.error(`--part is one of ${PARTS.join(', ')}`); process.exit(2) }
 
 if (part) {
-  let n = 0, failed = 0
+  let n = 0, failed = 0, was = Date.now()
   const check = (name, ok, detail = '') => {
     n++
     if (!ok) failed++
-    console.log(`${ok ? 'pass' : 'FAIL'}  ${name}${ok || !detail ? '' : `  — ${typeof detail === 'string' ? detail : JSON.stringify(detail)}`}`)
+    const s = (Date.now() - was) / 1000
+    was = Date.now()
+    console.log(`${ok ? 'pass' : 'FAIL'}  ${name}${s > 3 ? ` (${s.toFixed(0)} s)` : ''}${ok || !detail ? '' : `  — ${typeof detail === 'string' ? detail : JSON.stringify(detail)}`}`)
   }
   const at = PARTS.indexOf(part)
   try {
@@ -50,6 +52,6 @@ const work = async () => {
     totals.push({ p, code, line: out.trim().split('\n').at(-1) })
   }
 }
-await Promise.all([work(), work()])
+await Promise.all([work(), work(), work()])
 console.log(`\napp: ${totals.filter((t) => !t.code).length} of ${totals.length} parts pass\n${totals.map((t) => `  ${t.line}`).join('\n')}`)
 process.exit(totals.some((t) => t.code) ? 1 : 0)

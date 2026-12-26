@@ -4,7 +4,8 @@
 // use this one list, so they can't disagree. No side effects on import.
 import { execFile, spawn } from 'node:child_process'
 import { createHash } from 'node:crypto'
-import { existsSync, readFileSync, realpathSync, rmSync } from 'node:fs'
+import { existsSync, readFileSync, realpathSync } from 'node:fs'
+import { rm } from 'node:fs/promises'
 import { createServer } from 'node:net'
 import { basename, dirname, isAbsolute, join, relative, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -204,19 +205,23 @@ export async function probe(url, ms = 2500) {
     const ancestors = /frame-ancestors([^;]*)/i.exec(r.headers.get('content-security-policy') ?? '')?.[1]
     if (r.headers.get('x-frame-options') || (ancestors && !/\*|localhost|127\.0\.0\.1/.test(ancestors))) return { ok: false, code: 'unframed', message: "The app doesn't allow being shown inside another page. Open its screens in a tab instead." }
     return { ok: true, code: '', message: '' }
-  } catch { return { ok: false, code: 'not-running', message: `The app isn't running at ${new URL(url).origin}.` } }
+  } catch (e) {
+    // Busy is not gone: a dev server can take a while over its first build.
+    if (e?.name === 'TimeoutError') return { ok: false, code: 'slow', message: `The app at ${new URL(url).origin} is taking a long time to answer.` }
+    return { ok: false, code: 'not-running', message: `The app isn't running at ${new URL(url).origin}.` }
+  }
 }
 
 /**
  * The screens of an app that uses screensFrom, asked of its own page in a headless browser
  * Loupe starts and closes; never evaluated here. Remembered in .loupe/app-screens.json.
  */
-export async function resolveScreens(project, { port = null, patience = 12000 } = {}) {
+export async function resolveScreens(project, { port = null, patience = 4000 } = {}) {
   const app = readApp(project)
   if (!app.screensFrom || app.errors.some((e) => !['page-error', 'not-local'].includes(e.code))) return app
   const fail = (code, message) => ({ ...app, screens: [], pending: false, errors: [{ code, message }] })
   const up = await probe(app.url)
-  if (!up.ok && up.code !== 'unframed') return fail(up.code, `${up.message}${app.start ? ` Start it with: ${app.start}` : ''}`)
+  if (!up.ok && !['unframed', 'slow'].includes(up.code)) return fail(up.code, `${up.message}${app.start ? ` Start it with: ${app.start}` : ''}`)
   const at = port ?? await freePort()
   let conn = null
   try {
@@ -240,7 +245,8 @@ export async function resolveScreens(project, { port = null, patience = 12000 } 
     conn?.close()
     const mine = readLaunched().find((b) => Number(b.port) === at)
     await cdp(at, 'close')
-    if (mine?.profile) { try { rmSync(mine.profile, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }) } catch {} }
+    // The browser lets go of its folder a moment after it ends; nobody has to wait for that.
+    if (mine?.profile) rm(mine.profile, { recursive: true, force: true, maxRetries: 8, retryDelay: 250 }).catch(() => {})
   }
 }
 
