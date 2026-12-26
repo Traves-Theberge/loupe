@@ -10,7 +10,8 @@
 //                   controls at every size; every interactive component in every
 //                   state at desktop and mobile (components sweep); inventory,
 //                   components, styles, health, tells; a11y and stress on primary screens; at
-//                   least one user task in scope.md
+//                   least one user task in scope.md; and when the project lists its whole app
+//                   (.loupe/app.json), every listed screen of the groups this run chose
 //         critique  review's list, plus: the standard behind each component kind read
 //                   and judged (standards.json), a verdict for each size
 //                   (screens[].judged), and a marked image wherever findings are —
@@ -23,9 +24,10 @@
 //   Reads files only; no browser. Exit 2 on usage.
 import { execFileSync } from 'node:child_process'
 import { existsSync, readFileSync, statSync, writeFileSync } from 'node:fs'
-import { join, resolve } from 'node:path'
+import { basename, dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { DEFAULT_SIZES, args, captureSizes, helpOrUsage, jsonOut, loadProfile, profileSizes, requireNode22, sizeKey, usageError, writeJson } from './lib/cdp-connect.mjs'
+import { readApp } from './lib/app-list.mjs'
 import { foundAt } from './lib/findings.mjs'
 
 const usage = 'usage: coverage.mjs <run> [--stage review|critique] [--json out.json] | skip <run> <item> "<reason>"'
@@ -58,6 +60,19 @@ export function tasksOf(runDir) {
 // The four questions of a cognitive walkthrough, asked at every step.
 export const STEP_QUESTIONS = ['tries', 'notices', 'connects', 'progress']
 
+// The project's own list of screens, held against this run's choice of them (run.json → app).
+function listed(runDir, run, inScope, add) {
+  if (run.mode === 'fix' || basename(dirname(resolve(runDir))) !== 'runs') return null
+  const app = readApp(resolve(runDir, '..', '..', '..'))
+  if (!app.from) return null
+  if (app.errors.length || app.pending) { add('app-list', false, app.pending ? 'app list --refresh, with the app running: its screens were never read' : `app check — ${app.errors[0].message}`); return null }
+  if (!run.app) { add('app-list', false, 'app scope <run> — take the screens from the app\'s own list'); return null }
+  const { groups = [], screens = [], all = false } = run.app.asked ?? {}
+  const chosen = app.screens.filter((s) => all || (!groups.length && !screens.length) || screens.includes(s.id) || groups.some((g) => g.toLowerCase() === s.group.toLowerCase()))
+  for (const s of chosen) add(`${s.id}:in-scope`, inScope.has(s.id), 'app scope <run>, then capture what it adds')
+  return { listed: app.screens.length, left: app.screens.length - chosen.length }
+}
+
 export function coverage(runDir, { stage, profile = {} } = {}) {
   const run = readJson(join(runDir, 'run.json'), {})
   const want = String(stage || run.stage || 'review').replace(/^(loupe:)?stage-/, '')
@@ -71,6 +86,7 @@ export function coverage(runDir, { stage, profile = {} } = {}) {
   const add = (item, ok, how) => items.push({ item, ok: !!ok, how })
   const has = (f) => existsSync(join(runDir, f))
   if (!screens.length) add('scope', false, 'write scope.md: one "- [ ] <screen-id> · <name> · <route> · <how to reach>" line per screen (stage-discover)')
+  const app = listed(runDir, run, new Set(screens.map((s) => s.id)), add)
   // A quick single-defect fix doesn't need every component; everything else does.
   const parts = run.mode !== 'fix'
   for (const s of screens) {
@@ -143,7 +159,7 @@ export function coverage(runDir, { stage, profile = {} } = {}) {
   const skipOf = (item) => skips.find((x) => (x.item.endsWith('*') ? item.startsWith(x.item.slice(0, -1)) : item === x.item))
   for (const it of items) if (!it.ok) { const k = skipOf(it.item); if (k) { it.skipped = k.reason; delete it.how } }
   const missing = items.filter((x) => !x.ok && !x.skipped)
-  return { run: run.run ?? '', stage: want, total: items.length, done: items.filter((x) => x.ok).length, missing, skipped: items.filter((x) => x.skipped).map(({ item, skipped }) => ({ item, reason: skipped })) }
+  return { ...(app ? { app } : {}), run: run.run ?? '', stage: want, total: items.length, done: items.filter((x) => x.ok).length, missing, skipped: items.filter((x) => x.skipped).map(({ item, skipped }) => ({ item, reason: skipped })) }
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
@@ -175,6 +191,7 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
     for (const [how, list] of by) console.log(`missing  ${list.join(' ')}\n         → ${how}`)
     const stale = staleSince(runDir)
     if (stale.length) console.log(`note     ${stale.length} UI file${stale.length === 1 ? '' : 's'} changed after the first capture (${stale.slice(0, 3).join(', ')}${stale.length > 3 ? '…' : ''}) — if that changes these screens, capture them again`)
+    if (r.app?.left) console.log(`note     ${r.app.left} of the app’s ${r.app.listed} screens were left out of this run — say so in the report`)
     for (const s of r.skipped) console.log(`skipped  ${s.item} — ${s.reason}`)
     console.log(`${r.missing.length ? 'INCOMPLETE' : 'complete'} — ${r.stage}: ${r.done} of ${r.total} done${r.skipped.length ? `, ${r.skipped.length} skipped with a reason` : ''}${r.missing.length ? `, ${r.missing.length} missing` : ''}`)
     if (r.missing.length) process.exitCode = 1
