@@ -5,6 +5,8 @@
 //   /app/data.json   the list, the sizes, what is wrong with app.json
 //   /app/now.json    asked every second: did a watched file or the list change, is the app
 //                    there, does ?screen=<id> open
+//   /app/playbook   the design system, journeys, documents and checks; /app/playbook/<n> one
+//                    document of app.json's list
 //
 // It answers only its own pages, serves nothing of the project but what app.json lists, and
 // never runs a command: `checks` and how to start the app are text to copy.
@@ -14,6 +16,7 @@ import { dirname, join } from 'node:path'
 import { profileSizes } from './cdp-connect.mjs'
 import { isLocalHost, loadApp, probe, readApp, resolveScreens } from './app-list.mjs'
 import { boardPage } from './app-page.mjs'
+import { documentPage, playbookPage } from './app-playbook.mjs'
 import { createWatch } from './app-watch.mjs'
 
 const USUAL = ['src', 'app', 'pages', 'public'] // watched when app.json doesn't say
@@ -100,6 +103,12 @@ export function createBoard({ root, port, sidecar = false, nav = () => '', send 
       const found = page ? await check(p, page) : null
       send(res, 200, JSON_TYPE, JSON.stringify({ stamp, last, list: listStamp(app), problem: found && !found.ok ? { code: found.code, message: found.message } : null }))
       return true
+    }
+    const m = /^\/app\/playbook(?:\/(\w+))?\/?$/.exec(path)
+    if (m && p) {
+      const app = await current(p), look = { nav: nav(), sidecar }
+      const page = m[1] ? documentPage(app, p.project, m[1], look) : { code: 200, html: playbookPage(app, p.project, look) }
+      if (page) { send(res, page.code, HTML, page.html); return true }
     }
     send(res, 404, 'text/plain', 'not found')
     return true

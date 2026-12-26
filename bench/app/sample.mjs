@@ -60,7 +60,7 @@ export const appJson = (url, more = {}) => ({
   screens: TOUR.map(([group, name, hash], i) => ({ group, name, path: `#${hash}`, ...(i < 25 ? { files: ['src/app.js', 'src/app.css'] } : {}) })),
   system: 'system.html',
   playbook: [{ title: 'Every control and what it calls', file: 'docs/controls.md' }, { title: 'The API', file: 'docs/api.yaml' }],
-  journeys: [{ name: 'Borrow a book', steps: ['Open Shelves', 'Press Borrow'], start: '#view=shelves&state=everyday' }],
+  journeys: [{ name: 'Borrow a book', steps: ['Open Shelves', 'Press Borrow'], start: '#view=shelves&state=all-everyday' }],
   checks: [{ name: 'Every screen fits', command: './sweep.sh' }],
   ...more,
 })
