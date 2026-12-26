@@ -14,6 +14,7 @@ import { createHash } from 'node:crypto'
 import { existsSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { profileSizes } from './cdp-connect.mjs'
+import { listedAs, reviewsOf, reviewStamp } from './app-findings.mjs'
 import { isLocalHost, loadApp, probe, readApp, resolveScreens } from './app-list.mjs'
 import { boardPage } from './app-page.mjs'
 import { documentPage, playbookPage } from './app-playbook.mjs'
@@ -70,7 +71,13 @@ export function createBoard({ root, port, sidecar = false, nav = () => '', send 
     p.probes.set(page, now)
     return now
   }
-  const listStamp = (app) => createHash('sha1').update(JSON.stringify([app.name, app.url, app.screens, app.errors, app.warnings, app.pending, app.profile?.viewports, app.start])).digest('hex').slice(0, 12)
+  /** What the runs say of each screen, read again only when a run changed. */
+  const reviews = (p, app) => {
+    const stamp = `${reviewStamp(root())}#${app.screens.length}`
+    if (p.reviews?.stamp !== stamp) p.reviews = { stamp, of: reviewsOf(root(), app) }
+    return p.reviews
+  }
+  const listStamp = (app, p) => createHash('sha1').update(JSON.stringify([app.name, app.url, app.screens, app.errors, app.warnings, app.pending, app.profile?.viewports, app.start, reviews(p, app).stamp])).digest('hex').slice(0, 12)
 
   /** Our own page on our own address, or nobody: a site that points its name here gets nothing. */
   const allowed = (req) => {
@@ -83,7 +90,7 @@ export function createBoard({ root, port, sidecar = false, nav = () => '', send 
     return req.headers['sec-fetch-site'] !== 'cross-site' || req.headers['sec-fetch-mode'] === 'navigate'
   }
 
-  return async function handle(req, res, path) {
+  async function handle(req, res, path) {
     if (path !== '/app' && !path.startsWith('/app/')) return false
     if (!allowed(req)) { send(res, 403, 'text/plain', 'only the gallery itself can read the app board'); return true }
     if (req.method !== 'GET' && req.method !== 'HEAD') { send(res, 405, 'text/plain', 'read-only'); return true }
@@ -92,7 +99,7 @@ export function createBoard({ root, port, sidecar = false, nav = () => '', send 
     if (path === '/app/data.json') {
       const app = p ? await current(p) : null
       const { profile = {}, screensFrom, ...rest } = app ?? { screens: [], errors: [{ code: 'no-project', message: 'No project is open here yet. Run Loupe in one and it shows up.' }], warnings: [] }
-      send(res, 200, JSON_TYPE, JSON.stringify({ ...rest, sizes: profileSizes(profile), list: app ? listStamp(app) : 'none' }))
+      send(res, 200, JSON_TYPE, JSON.stringify({ ...rest, screens: rest.screens.map((s) => ({ ...s, review: p ? reviews(p, app).of.get(s.id) ?? null : null })), sizes: profileSizes(profile), list: app ? listStamp(app, p) : 'none' }))
       return true
     }
     if (path === '/app/now.json') {
@@ -101,7 +108,7 @@ export function createBoard({ root, port, sidecar = false, nav = () => '', send 
       const id = new URL(req.url, 'http://x').searchParams.get('screen')
       const page = app.screens.find((s) => s.id === id)?.url
       const found = page ? await check(p, page) : null
-      send(res, 200, JSON_TYPE, JSON.stringify({ stamp, last, list: listStamp(app), problem: found && !found.ok ? { code: found.code, message: found.message } : null }))
+      send(res, 200, JSON_TYPE, JSON.stringify({ stamp, last, list: listStamp(app, p), problem: found && !found.ok ? { code: found.code, message: found.message } : null }))
       return true
     }
     const m = /^\/app\/playbook(?:\/(\w+))?\/?$/.exec(path)
@@ -113,4 +120,12 @@ export function createBoard({ root, port, sidecar = false, nav = () => '', send 
     send(res, 404, 'text/plain', 'not found')
     return true
   }
+
+  /** Where a run's screen is on the board, or null when the app's list doesn't have it. */
+  handle.linkTo = (screen) => {
+    const p = here()
+    const [s] = p ? listedAs(screen, p.guess ?? readApp(p.project)) : []
+    return s ? `/app#screen=${encodeURIComponent(s.id)}` : null
+  }
+  return handle
 }

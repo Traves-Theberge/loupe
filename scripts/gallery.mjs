@@ -267,7 +267,7 @@ ${shots.length ? `<section class="block" data-set><h3>Captured</h3><div class="t
       const inRefs = under(refsDir, abs)
       return inRefs ? `/refs/${inRefs.split(sep).map(encodeURIComponent).join('/')}` : null
     }
-    return renderReport(file, { out: join(runDir, 'report.html'), live: true, url: urlFor, nav: navHtml(), feedback: `/run/${encodeURIComponent(id)}/feedback`, sidecar })
+    return renderReport(file, { out: join(runDir, 'report.html'), live: true, url: urlFor, nav: navHtml(), feedback: `/run/${encodeURIComponent(id)}/feedback`, sidecar, board: board.linkTo })
   }
 
   const runsHtml = () => {

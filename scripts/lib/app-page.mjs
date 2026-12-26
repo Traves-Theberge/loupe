@@ -17,13 +17,14 @@ html,body{height:100%}body{overflow:hidden}
 #list summary{cursor:pointer;font-weight:600;font-size:13px;padding:7px 8px;border-radius:6px}#list summary span{font-weight:400;color:var(--mute);margin-left:6px;font-variant-numeric:tabular-nums}#list summary:hover{background:var(--sunk)}
 #list button{display:flex;align-items:baseline;gap:8px;width:100%;text-align:left;border:0;background:none;padding:5px 8px 5px 22px;min-height:30px;border-radius:6px;color:var(--fg2)}
 #list button:hover{background:var(--sunk)}#list button[aria-current=true]{background:var(--fg);color:var(--bg);font-weight:500}
-#list button .n{overflow-wrap:anywhere;min-width:0}#list p{padding:8px;color:var(--mute);font-size:13px;margin:0}
+#list button .n{overflow-wrap:anywhere;min-width:0}#list .found{margin-left:auto;flex:none;font-size:12px;font-weight:600;font-variant-numeric:tabular-nums;color:var(--mute)}#list .found.high{color:var(--high)}#list .found.medium{color:var(--medium)}#list [aria-current=true] .found{color:inherit}
+#list p{padding:8px;color:var(--mute);font-size:13px;margin:0}
 .stage{display:flex;flex-direction:column;min-width:0;min-height:0}
 .tools{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:10px 16px;border-bottom:1px solid var(--line)}
 .tools .end{margin-left:auto;font-size:12.5px;color:var(--mute);min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .tools a{font-size:13px;white-space:nowrap}#open-list{display:none}
 .about{padding:9px 16px;font-size:13px;color:var(--mute);display:flex;flex-wrap:wrap;gap:2px 18px;align-items:baseline;border-bottom:1px solid var(--line)}
-.about h1{font-size:14px;color:var(--fg)}.about .mono{color:var(--fg2);overflow-wrap:anywhere}
+.about h1{font-size:14px;color:var(--fg)}.about .finding{flex:0 1 auto;min-width:0;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--fg)}.about .dot{margin-right:7px}.about .mono{color:var(--fg2);overflow-wrap:anywhere}
 #notice{margin:16px;padding:14px 16px;border:1px solid var(--line2);border-radius:10px;background:var(--surface);font-size:14px;max-width:70ch}#notice p{margin:0 0 6px}#notice p:last-child{margin:0}#notice code{font-family:var(--mono);font-size:12.5px;background:var(--sunk);padding:3px 7px;border-radius:5px;margin-right:8px;overflow-wrap:anywhere}
 #one{flex:1;min-height:0;position:relative;overflow:hidden;background:var(--sunk)}
 #one .page{position:absolute;overflow:hidden;background:#fff}#one .page.sized{box-shadow:0 0 0 1px var(--line2)}#one iframe{position:absolute;inset:0;border:0;transform-origin:0 0;background:#fff}
@@ -36,7 +37,7 @@ html,body{height:100%}body{overflow:hidden}
   .app>.brand{flex-wrap:wrap;gap:4px 10px;padding:8px 12px}.app>.brand nav{gap:14px}
   .tools{padding:8px 12px;gap:6px}.tools button,.tools select{padding:5px 9px}.about{padding:7px 12px}#list button{min-height:40px;align-items:center}
 }
-@media (max-width:820px) and (max-height:900px){.about .files{display:none}}
+@media (max-width:820px){.about .files,.about .finding~.finding{display:none}}
 `
 
 const SCRIPT = String.raw`
@@ -66,7 +67,8 @@ function drawList() {
   if (!hits.length && data.screens.length) $('list').append(el('p', { textContent: 'No screen has those words.' }))
   showRow()
 }
-function row(i) { const s = data.screens[i]; return el('button', { type: 'button', 'data-id': s.id, 'aria-current': String(i === at), onclick: () => { app.classList.remove('listing'); go(i) } }, el('span', { className: 'n', textContent: s.name })) }
+function row(i) { const s = data.screens[i]; return el('button', { type: 'button', 'data-id': s.id, 'aria-current': String(i === at), ...(open(s).length ? { 'aria-label': s.name + ', ' + many(open(s).length) } : {}), onclick: () => { app.classList.remove('listing'); go(i) } }, el('span', { className: 'n', textContent: s.name }), open(s).length ? el('span', { className: 'found ' + open(s)[0].severity, textContent: open(s).length }) : null) }
+const open = (s) => s.review?.open ?? [], many = (n) => n + (n === 1 ? ' open finding' : ' open findings')
 const showRow = () => { const r = $('list').querySelector('[aria-current=true]'); if (r && r.offsetParent) { const a = r.getBoundingClientRect(), b = $('list').getBoundingClientRect(); if (a.top < b.top || a.bottom > b.bottom) $('list').scrollTop += a.top - b.top - b.height / 3 } }
 
 // ---- a page of the app, drawn at a size and scaled to its box
@@ -105,6 +107,12 @@ function drawAbout() {
   const s = data.screens[at]
   $('about').replaceChildren(el('h1', { textContent: group ? s.group : s.group + ' › ' + s.name }))
   if (!group && s.files.length) $('about').append(el('span', { className: 'files' }, 'From ', el('span', { className: 'mono', textContent: s.files.join(', ') })))
+  if (!group) {
+    const day = s.review?.at && new Date(s.review.at).toLocaleDateString([], { day: 'numeric', month: 'short', year: 'numeric' })
+    $('about').append(s.review ? el('span', {}, 'Reviewed ', el('a', { href: '/run/' + encodeURIComponent(s.review.run) + '/', textContent: day || 'before' }), open(s).length ? '' : ', nothing open') : el('span', { textContent: 'Not reviewed yet' }))
+    for (const f of open(s).slice(0, 3)) $('about').append(el('a', { className: 'finding', title: f.title, href: '/run/' + encodeURIComponent(f.run) + '/#' + encodeURIComponent(f.id) }, el('span', { className: 'dot ' + f.severity }), f.title))
+    if (open(s).length > 3) $('about').append(el('a', { href: '/run/' + encodeURIComponent(s.review.run) + '/', textContent: 'and ' + (open(s).length - 3) + ' more' }))
+  }
   if (data.guessed) $('about').append(el('span', { textContent: 'Guessed from the routes. Write .loupe/app.json to list what the app really has.' }))
 }
 const command = (text) => { const b = el('button', { type: 'button', textContent: 'Copy', onclick: async () => { try { await navigator.clipboard.writeText(text); b.textContent = 'Copied' } catch { b.textContent = 'Select it and copy' } } }); return el('p', {}, el('code', { textContent: text }), b) }

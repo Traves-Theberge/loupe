@@ -821,9 +821,10 @@ export function fitsOf(dir, screenIds = []) {
  *   url   (absolute file path) → href, for pages served elsewhere (the gallery); null hides the image
  *   data  the parsed findings, when the caller already has them
  *   nav   extra links for the top bar (the gallery's)
+ *   board  where a screen is on the app board: (screen) => URL or null (the gallery)
  *   feedback  URL to POST the user's feedback to (the gallery); without it, feedback.json is shown read-only
  */
-export function renderReport(file, { out, live = false, url, data, nav = '', feedback = null, sidecar = false } = {}) {
+export function renderReport(file, { out, live = false, url, data, nav = '', feedback = null, sidecar = false, board = null } = {}) {
   data = data ?? loadFindings(file)
   const dir = dirname(resolve(file))
   out = out ?? join(dir, 'report.html')
@@ -959,6 +960,7 @@ export function renderReport(file, { out, live = false, url, data, nav = '', fee
   }
   const vwLabel = (im) => [im.vw ? String(im.vw) : '', im.part].filter(Boolean).join(', ') + (im.marked ? '' : ', not marked')
 
+  const boardOf = new Map(board ? screens.map((s) => [s.id, board(s)]) : [])
   const tags = (f) => {
     const ev = f.evidence ?? {}
     const c = f.component && typeof f.component === 'object' ? f.component : f.component ? { name: String(f.component) } : null
@@ -972,6 +974,7 @@ export function renderReport(file, { out, live = false, url, data, nav = '', fee
       f.needsDecision ? '<span class="flag">needs your decision</span>' : '',
       f.regression ? '<span class="flag reg">regression</span>' : '',
       f.status === 'fixed' || f.status === 'approved' ? `<span class="flag ok">${esc(f.status)}</span>` : f.status && f.status !== 'open' ? `<span>${esc(f.status)}</span>` : '',
+      boardOf.get(f.screen) ? `<a class="on-board" href="${esc(boardOf.get(f.screen))}">See the screen in the app</a>` : '',
     ].join('')
   }
 
