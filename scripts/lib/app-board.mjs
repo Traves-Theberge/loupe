@@ -3,13 +3,21 @@
 //
 //   /app             the board: every screen in one list, one screen or a whole group
 //   /app/data.json   the list, the sizes, what is wrong with app.json
+//   /app/now.json    asked every second: did a watched file or the list change, is the app
+//                    there, does ?screen=<id> open
 //
 // It answers only its own pages, serves nothing of the project but what app.json lists, and
 // never runs a command: `checks` and how to start the app are text to copy.
-import { dirname } from 'node:path'
+import { createHash } from 'node:crypto'
+import { existsSync } from 'node:fs'
+import { dirname, join } from 'node:path'
 import { profileSizes } from './cdp-connect.mjs'
-import { isLocalHost, loadApp, readApp, resolveScreens } from './app-list.mjs'
+import { isLocalHost, loadApp, probe, readApp, resolveScreens } from './app-list.mjs'
 import { boardPage } from './app-page.mjs'
+import { createWatch } from './app-watch.mjs'
+
+const USUAL = ['src', 'app', 'pages', 'public'] // watched when app.json doesn't say
+const APART = 8000 // the page is asked for its list again at most this often
 
 const JSON_TYPE = 'application/json', HTML = 'text/html; charset=utf-8'
 
@@ -20,7 +28,7 @@ export function createBoard({ root, port, sidecar = false, nav = () => '', send 
     const loupe = root()
     if (!loupe) return null
     const project = dirname(loupe)
-    if (at?.project !== project) at = { project, guess: null, asked: null, asking: null }
+    if (at?.project !== project) { at?.watch?.close(); at = { project, guess: null, asked: null, asking: null, watch: null, probes: new Map() } }
     return at
   }
 
@@ -29,17 +37,35 @@ export function createBoard({ root, port, sidecar = false, nav = () => '', send 
     const app = readApp(p.project)
     if (!app.from) return (p.guess ??= await loadApp(p.project))
     p.guess = null
-    if (!app.screensFrom || !app.pending) return app
-    const key = JSON.stringify([app.url, app.screensFrom])
-    if (p.asked?.key === key) return p.asked.app
-    ask(p, key)
-    return app
+    if (!app.screensFrom || app.errors.some((e) => e.code !== 'not-local')) return app
+    // Asked again after a change, and until the app runs. What was read before stays on show meanwhile.
+    const key = JSON.stringify([app.url, app.screensFrom]), { changes } = watching(p, app).now()
+    const asked = p.asked?.key === key ? p.asked : null
+    const again = !asked || asked.changes !== changes || (asked.app.errors[0]?.code === 'not-running' && (await check(p, app.url)).code !== 'not-running')
+    if (again && !p.asking && (!asked || Date.now() - asked.at > APART || asked.app.errors.length)) ask(p, key, changes)
+    if (!asked) return app
+    return { ...app, pending: false, errors: asked.app.errors }
   }
-  const ask = (p, key) => {
-    p.asking ??= resolveScreens(p.project)
-      .catch((e) => ({ ...readApp(p.project), pending: false, errors: [{ code: 'no-browser', message: String(e?.message ?? e) }] }))
-      .then((app) => { p.asked = { key, app }; p.asking = null })
+  const ask = (p, key, changes) => {
+    p.asking = resolveScreens(p.project)
+      .catch((e) => ({ errors: [{ code: 'no-browser', message: String(e?.message ?? e) }] }))
+      .then((app) => { p.asked = { key, app, changes, at: Date.now() }; p.asking = null })
   }
+  const watching = (p, app) => {
+    const names = app.watch.length ? app.watch : USUAL.filter((d) => existsSync(join(p.project, d)))
+    if (p.watch?.names !== names.join('\n')) { p.watch?.close(); p.watch = createWatch(p.project, names) }
+    return p.watch
+  }
+  /** The app's answer for an address, remembered a few seconds: shorter while something is wrong. */
+  const check = async (p, url) => {
+    const page = url.replace(/#.*$/, ''), was = p.probes.get(page)
+    if (was && Date.now() - was.at < (was.ok ? 4000 : 1200)) return was
+    const now = { ...(await probe(page)), at: Date.now() }
+    if (p.probes.size > 200) p.probes.clear()
+    p.probes.set(page, now)
+    return now
+  }
+  const listStamp = (app) => createHash('sha1').update(JSON.stringify([app.name, app.url, app.screens, app.errors, app.warnings, app.pending, app.profile?.viewports, app.start])).digest('hex').slice(0, 12)
 
   /** Our own page on our own address, or nobody: a site that points its name here gets nothing. */
   const allowed = (req) => {
@@ -61,7 +87,16 @@ export function createBoard({ root, port, sidecar = false, nav = () => '', send 
     if (path === '/app/data.json') {
       const app = p ? await current(p) : null
       const { profile = {}, screensFrom, ...rest } = app ?? { screens: [], errors: [{ code: 'no-project', message: 'No project is open here yet. Run Loupe in one and it shows up.' }], warnings: [] }
-      send(res, 200, JSON_TYPE, JSON.stringify({ ...rest, sizes: profileSizes(profile) }))
+      send(res, 200, JSON_TYPE, JSON.stringify({ ...rest, sizes: profileSizes(profile), list: app ? listStamp(app) : 'none' }))
+      return true
+    }
+    if (path === '/app/now.json') {
+      if (!p) { send(res, 200, JSON_TYPE, JSON.stringify({ stamp: '', list: 'none', last: null, problem: null })); return true }
+      const app = await current(p), { stamp, last } = watching(p, app).now()
+      const id = new URL(req.url, 'http://x').searchParams.get('screen')
+      const page = app.screens.find((s) => s.id === id)?.url
+      const found = page ? await check(p, page) : null
+      send(res, 200, JSON_TYPE, JSON.stringify({ stamp, last, list: listStamp(app), problem: found && !found.ok ? { code: found.code, message: found.message } : null }))
       return true
     }
     send(res, 404, 'text/plain', 'not found')

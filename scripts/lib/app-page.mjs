@@ -44,7 +44,7 @@ const $ = (id) => document.getElementById(id), ask = window.sidecar?.fetch ? win
 const el = (tag, props = {}, ...kids) => { const e = document.createElement(tag); for (const [k, v] of Object.entries(props)) k in e && k !== 'list' ? (e[k] = v) : e.setAttribute(k, v); e.append(...kids.filter((x) => x != null)); return e }
 const get = async (path) => { const r = await ask(path, { cache: 'no-store' }); if (!r.ok) throw new Error(String(r.status)); return r.json() }
 const app = document.querySelector('.app')
-let data = { screens: [], errors: [], warnings: [], sizes: [] }, at = 0, group = false, size = ''
+let data = { screens: [], errors: [], warnings: [], sizes: [] }, at = 0, group = false, size = '', problem = null, seen = null
 
 // ---- the place, in the address: #screen=<id>&view=group&size=390x844
 const readPlace = () => { const q = new URLSearchParams(location.hash.slice(1)); return { id: q.get('screen'), group: q.get('view') === 'group', size: q.get('size') ?? '' } }
@@ -84,7 +84,7 @@ function drawOne() { $('one').replaceChildren(el('div', { className: 'page' }, f
 
 // ---- a whole group: a frame only while its card is near what is seen
 let watcher = null
-const fill = (view) => { const [w, h] = wh(size || '1440x900'), f = view.firstChild; if (f) Object.assign(f.style, { width: w + 'px', height: h + 'px', transform: 'scale(' + view.clientWidth / w + ')' }) }
+const fill = (view) => { const [w, h] = wh(size || '1440x900'); for (const f of view.children) Object.assign(f.style, { width: w + 'px', height: h + 'px', transform: 'scale(' + view.clientWidth / w + ')' }) }
 function drawGrid() {
   watcher?.disconnect()
   const [w, h] = wh(size || '1440x900')
@@ -107,23 +107,26 @@ function drawAbout() {
 const command = (text) => { const b = el('button', { type: 'button', textContent: 'Copy', onclick: async () => { try { await navigator.clipboard.writeText(text); b.textContent = 'Copied' } catch { b.textContent = 'Select it and copy' } } }); return el('p', {}, el('code', { textContent: text }), b) }
 function drawNotice() {
   const say = data.errors.map((e) => e.message)
+  if (problem) say.push(problem.message)
   if (data.pending) say.push('Reading the list of screens from the app…')
   $('notice').hidden = !say.length
   $('notice').replaceChildren(...say.map((t) => el('p', { textContent: t })))
+  if (problem?.code === 'not-running') $('notice').append(...(data.start ? [el('p', { textContent: 'Start it, and the screens appear here:' }), command(data.start)] : [el('p', { textContent: 'Start it the way you usually do. Put the command in .claude/loupe.json as start.command and it shows here.' })]))
 }
 function draw() {
   const some = data.screens.length > 0
   for (const id of ['prev', 'next', 'whole', 'size']) $(id).disabled = !some
   $('tab').hidden = $('about').hidden = !some
-  $('one').hidden = !some || group; $('grid').hidden = !some || !group
+  $('one').hidden = !some || group || !!problem; $('grid').hidden = !some || !group || !!problem
   $('whole').textContent = group ? 'Show one screen' : 'Show whole group'
   drawNotice(); drawList()
   if (!some) { $('one').replaceChildren(); return $('grid').replaceChildren() }
   $('tab').href = data.screens[at].url
   drawAbout()
+  if (problem) { watcher?.disconnect(); $('one').replaceChildren(); return $('grid').replaceChildren() }
   if (group) { $('one').replaceChildren(); drawGrid() } else { watcher?.disconnect(); $('grid').replaceChildren(); drawOne() }
 }
-function go(i, push = true) { const n = data.screens.length; if (!n) return; at = (i + n) % n; keep(push); draw() }
+function go(i, push = true) { const n = data.screens.length; if (!n) return; at = (i + n) % n; keep(push); draw(); look() }
 function goTo({ id, group: g, size: s }) { group = g; size = data.sizes.includes(s) ? s : ''; $('size').value = size; at = Math.max(0, data.screens.findIndex((x) => x.id === id)) }
 
 function take(next) {
@@ -137,7 +140,37 @@ function take(next) {
   if (data.screens.length) keep(false)
   draw()
 }
-async function load() { take(await get('/app/data.json')); if (data.pending) setTimeout(load, 700) }
+async function load() { take(await get('/app/data.json')) }
+
+// ---- live: a changed file loads the app again, at the same place. The new page is swapped in
+// once it has loaded, so nothing blinks.
+function reload() {
+  if (problem) return
+  for (const old of document.querySelectorAll('#one iframe, #grid iframe')) {
+    const s = data.screens[group ? old.parentElement.dataset.at : at], next = frame(s), box = old.parentElement
+    if (old.dataset.old) { old.remove(); continue }
+    old.dataset.old = '1'; next.style.cssText = old.style.cssText; next.style.visibility = 'hidden'
+    const swap = () => { next.style.visibility = ''; old.remove(); group ? next.parentElement && fill(box) : fitOne() }
+    next.onload = swap; setTimeout(swap, 5000)
+    box.append(next)
+  }
+}
+let looking = 0
+async function look() {
+  const me = ++looking
+  try {
+    const now = await get('/app/now.json?screen=' + encodeURIComponent(data.screens[at]?.id ?? ''))
+    if (me !== looking) return
+    const was = problem; problem = now.problem
+    if (now.list !== data.list) await load()
+    else if (was?.message !== problem?.message) draw()
+    else if (seen !== null && seen !== now.stamp) reload()
+    seen = now.stamp
+    $('live').textContent = 'Live' + (now.last ? '. Last change ' + new Date(now.last.at).toLocaleTimeString() + ', ' + now.last.file : '')
+    $('live').title = $('live').textContent
+  } catch { if (me === looking) $('live').textContent = $('live').title = "Not live: the gallery isn't answering. Start it again to go on." }
+  if (me === looking) setTimeout(() => me === looking && look(), 1000)
+}
 
 $('q').oninput = drawList
 $('q').onkeydown = (e) => { if (e.key === 'Enter') { const [first] = found(); if (first !== undefined) { app.classList.remove('listing'); go(first) } } }
@@ -146,7 +179,7 @@ $('whole').onclick = () => { group = !group; go(at) }
 $('size').onchange = (e) => { size = e.target.value; keep(false); draw() }
 $('open-list').onclick = () => { app.classList.toggle('listing'); if (app.classList.contains('listing')) { showRow(); $('q').focus() } }
 $('close-list').onclick = () => { app.classList.remove('listing'); $('open-list').focus() }
-addEventListener('popstate', () => { goTo(readPlace()); draw() })
+addEventListener('popstate', () => { goTo(readPlace()); draw(); look() })
 addEventListener('hashchange', () => { if (location.hash !== place()) { goTo(readPlace()); draw() } })
 addEventListener('resize', () => { fitOne(); document.querySelectorAll('#grid .view').forEach(fill) })
 addEventListener('keydown', (e) => {
@@ -156,7 +189,7 @@ addEventListener('keydown', (e) => {
   else if (e.key === 'j' || e.key === 'ArrowRight') go(at + 1)
   else if (e.key === 'k' || e.key === 'ArrowLeft') go(at - 1)
 })
-load().catch(() => { $('notice').hidden = false; $('notice').textContent = "The gallery isn't answering. Start it again: gallery.mjs .loupe --app" })
+load().catch(() => {}).then(look)
 `
 
 export const boardPage = ({ nav = '', sidecar = false } = {}) => `<!doctype html>
