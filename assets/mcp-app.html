@@ -125,8 +125,8 @@ svg{display:block;flex:none;fill:none;stroke:currentColor;stroke-width:1.75;stro
 .row{border-radius:8px;scroll-margin:32px 0 8px}
 .row>button{display:grid;grid-template-columns:16px minmax(0,1fr) auto;gap:0 8px;width:100%;padding:6px 8px;border-radius:8px;transition:background-color .12s}
 .row>button:focus-visible{outline-offset:-2px}
-.row>button:hover{background:color-mix(in srgb,var(--raise) 50%,transparent)}
-.row>button:active{background:var(--raise)}
+.row>button:hover{background:color-mix(in srgb,var(--fg) 5%,transparent)}
+.row>button:active{background:color-mix(in srgb,var(--fg) 9%,transparent)}
 .row.open{background:var(--open);margin:2px 0}
 .row.open>button:hover{background:color-mix(in srgb,var(--fg) 5%,transparent)}
 .row.open>button:active{background:color-mix(in srgb,var(--fg) 9%,transparent)}
@@ -155,7 +155,7 @@ svg{display:block;flex:none;fill:none;stroke:currentColor;stroke-width:1.75;stro
 .body h3+p{margin-top:2px}
 .acts{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
 .acts.answer{display:grid;grid-template-columns:1fr 1fr;max-width:240px}
-.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;height:28px;padding:0 12px;transition:background-color .12s,border-color .12s,transform .1s;border-radius:6px;border:1px solid var(--field);font-size:13px;font-weight:500;white-space:nowrap}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;height:28px;padding:0 12px;transition:background-color .12s,border-color .12s,transform .1s;border-radius:6px;border:1px solid color-mix(in srgb,var(--fg) 32%,var(--bg));font-size:13px;font-weight:500;white-space:nowrap}
 .btn:hover{background:var(--raise);border-color:var(--mute)}
 .btn:active{transform:scale(.97)}
 .btn kbd{font:400 12px var(--sans);opacity:.7}
@@ -171,7 +171,8 @@ svg{display:block;flex:none;fill:none;stroke:currentColor;stroke-width:1.75;stro
 .field::placeholder{color:var(--mute);opacity:1}
 .body .field{height:28px;margin-top:8px}
 .quiet{padding:24px 12px;color:var(--mute);max-width:46ch}
-.quiet>svg{margin-bottom:12px}
+.preview{padding-top:8px;mask-image:linear-gradient(#000,transparent)}
+.preview .ghost{animation:none}
 .quiet .btn{margin-top:16px;color:var(--fg)}
 .wait{margin:0;padding:12px 12px 0;color:var(--mute)}
 .ghost{display:flex;gap:8px;padding:8px 12px;animation:pulse 1.8s ease-in-out infinite}
@@ -189,12 +190,27 @@ svg{display:block;flex:none;fill:none;stroke:currentColor;stroke-width:1.75;stro
 .keys{display:grid;grid-template-columns:auto 1fr;gap:4px 12px;margin:4px 0 0;font-size:12px;line-height:20px}
 .keys kbd{font:500 12px/20px var(--sans);color:var(--fg)}
 
+.plan{list-style:none;margin:4px 0 0;padding:0 12px}
+.plan li{display:grid;grid-template-columns:16px minmax(0,1fr);gap:0 8px;padding:6px 0}
+.plan .name{display:inline;font-weight:400}
+.plan .meta{overflow-wrap:anywhere}
+.plan .done .state{background:var(--ok);border-color:var(--ok);color:var(--bg)}
+.plan .now .name{font-weight:600}
+.plan .now .state{border-color:var(--ok)}
+.plan .now .state::after{content:"";width:6px;height:6px;border-radius:50%;background:var(--ok);animation:pulse 1.6s ease-in-out infinite}
+.plan .next .name,.plan .skipped .name,.plan .done .name{color:var(--mute)}
+.plan .next .state,.plan .skipped .state{border-color:var(--field)}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+
 /* the answer, always in reach */
 .dock{position:relative;flex:none;padding:8px 12px 12px;border-top:1px solid var(--line)}
 .bar{position:absolute;left:0;top:-1px;height:2px;background:var(--ok);transition:width .2s}
 .said.bad{color:var(--high)}
 .said{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:24px;margin-bottom:4px;font-size:12px;color:var(--mute);font-variant-numeric:tabular-nums}
-.said button{flex:none;height:24px;padding:0 6px;margin-right:-6px;color:var(--fg)}
+.said .ends{flex:none;display:flex;gap:4px;margin-right:-6px}
+.said button{flex:none;min-width:24px;height:24px;padding:0 6px;text-align:center;color:var(--fg)}
+.said #keysBtn{color:var(--mute)}
+.said #keysBtn:hover{color:var(--fg)}
 .say{display:flex;gap:8px}
 .say .field{height:32px}
 .say .btn{height:32px;flex:none;font-variant-numeric:tabular-nums}
@@ -202,13 +218,13 @@ svg{display:block;flex:none;fill:none;stroke:currentColor;stroke-width:1.75;stro
 /* runs, workspaces, references */
 .list-row{display:block;width:100%;padding:6px 8px;border-radius:8px}
 .list-row .name{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
-.list-row:hover{background:color-mix(in srgb,var(--raise) 50%,transparent)}
+.list-row:hover{background:color-mix(in srgb,var(--fg) 5%,transparent)}
 .list-row[aria-current="true"]{background:var(--open)}
 .list-row[aria-current="true"]:hover{background:color-mix(in srgb,var(--fg) 6%,var(--open))}
 .list-row.has{display:grid;grid-template-columns:16px minmax(0,1fr);gap:0 8px}
 .list-row .state.part{background:linear-gradient(var(--mute),var(--mute)) no-repeat 0 100%/100% 50%}
 .list-row .state.done{background:var(--ok);border-color:var(--ok);color:var(--bg)}
-.list-row:active{background:var(--raise)}
+.list-row:active,.list-row[aria-current="true"]:active{background:color-mix(in srgb,var(--fg) 9%,transparent)}
 .list-row:focus-visible{outline-offset:-2px}
 .ref-card>.list-row{display:grid;grid-template-columns:40px minmax(0,1fr);gap:0 8px;align-items:center}
 .ref-card>.list-row img{width:40px;height:32px;object-fit:cover;object-position:top;border-radius:4px;background:var(--stage)}
@@ -248,6 +264,7 @@ svg{display:block;flex:none;fill:none;stroke:currentColor;stroke-width:1.75;stro
   #sheet>div+div .group{margin-top:0}
 }
 /* Orca's narrowest: words use the whole width */
+@media (max-width:339px){.title{white-space:normal;display:-webkit-box!important;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow-wrap:anywhere}}
 @media (max-width:299px){
   .tools:has([data-k=after]) .tool span,.tools [data-k=zoom] span,.acts .btn kbd{display:none}
   /* only an icon left: its words come up on hover and focus */
@@ -257,7 +274,7 @@ svg{display:block;flex:none;fill:none;stroke:currentColor;stroke-width:1.75;stro
   .row:not(.open) .name{-webkit-line-clamp:3}
   .body{padding-left:8px}.row.open .meta{margin-bottom:4px}
 }
-@media (prefers-reduced-motion:reduce){*,*::before{transition:none!important;animation:none!important}}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{transition:none!important;animation:none!important}}
 </style>
 </head>
 <body>
@@ -273,7 +290,7 @@ svg{display:block;flex:none;fill:none;stroke:currentColor;stroke-width:1.75;stro
 <div class="scroll" id="sheet" role="main" hidden></div>
 <footer class="dock" id="dock" hidden>
   <div class="bar"></div>
-  <div class="said"><span id="status" role="status"></span><button type="button" id="undoBtn" hidden>Undo</button></div>
+  <div class="said"><span id="status" role="status"></span><span class="ends"><button type="button" id="undoBtn" hidden>Undo</button><button type="button" id="keysBtn" data-k="keys" title="Keyboard shortcuts (?)">Keys</button></span></div>
   <div class="say">
     <input class="field" id="noteInput" aria-label="Note for Loupe" placeholder="Add a note…" maxlength="4000">
     <button type="button" class="btn go" id="sendBtn">Send</button>
@@ -393,7 +410,7 @@ container holding the app. Specify either width or maxWidth, and either height o
   // Two hosts, one page: Orca's plugin panel (its worker, orca/worker.mjs, answers under
   // the MCP tools' names), or an MCP App host such as Antigravity.
   const orca = window.orca?.plugin ? window.orca : null;
-  const app = orca ? null : new App({ name: 'Loupe', version: '0.18.2' }, {});
+  const app = orca ? null : new App({ name: 'Loupe', version: '0.18.3' }, {});
   const call = async (name, args = {}) => {
     // A request lost while the plugin restarts would otherwise be waited for forever.
     if (orca) return Promise.race([orca.plugin.request(name, args), new Promise((_, no) => setTimeout(() => no(new Error('Loupe did not answer')), 20000))]);
@@ -454,6 +471,9 @@ container holding the app. Specify either width or maxWidth, and either height o
       if (!data || mine !== loads) return;
       const sameRun = state.root === data.root && state.runId === (data.run?.id ?? null);
       if (!sameRun && saveTimer) saveNow(); // an edit made while this loaded belongs to the run being left
+      const afters = (p) => (p?.run?.screens ?? []).flatMap((x) => x.images.filter(isAfter).map((im) => ({ screen: x.id, rel: im.rel, key: im.rel + '@' + (im.v ?? '') })));
+      const seen = new Set(afters(state.payload).map((x) => x.key));
+      const fresh = sameRun && !data.run?.findings?.length ? afters(data).filter((x) => !seen.has(x.key)).at(-1) : null;
       state.payload = data;
       state.root = data.root;
       state.runId = data.run?.id ?? null;
@@ -472,6 +492,8 @@ container holding the app. Specify either width or maxWidth, and either height o
         };
         if ($('#noteInput').value !== fb.note) $('#noteInput').value = fb.note;
       }
+      // Watching a quick fix: its newest result comes up by itself.
+      if (fresh && !state.sel) { state.screenId = fresh.screen; state.imageRel = fresh.rel; view.mode = 'whole'; }
       const known = (id) => fb.marks.some((m) => m.id === id) || findings().some((f) => f.id === id);
       if (!sameRun) { state.dirty = false; document.body.classList.remove('drawing'); }
       const moved = !sameRun || (state.sel && !known(state.sel));
@@ -487,7 +509,8 @@ container holding the app. Specify either width or maxWidth, and either height o
       }
       render();
       // A review opens on its next question, not at the top of what was answered.
-      if (moved && !state.menu) { $('#list').scrollTop = 0; reveal(); }
+      if (moved && !state.menu) { $('#list').scrollTop = 0; reveal(); if (state.follow) ($('.row.open>button') ?? $('#runBtn')).focus({ preventScroll: true }); }
+      state.follow = false;
     } catch (e) {
       if (mine !== loads) return;
       $('#dock').hidden = true;
@@ -565,8 +588,11 @@ container holding the app. Specify either width or maxWidth, and either height o
   // ------------------------------------------------------------------ words
   const SEVERITY = [['high', 'High'], ['medium', 'Medium'], ['low', 'Low']];
   const AXIS = { layout: 'Layout', typography: 'Typography', colour: 'Colour', responsive: 'Responsive', intent: 'Intent', complexity: 'Complexity', dead: 'Broken', system: 'Design system', a11y: 'Accessibility' };
-  const STAGE = { onboard: 'Setting up', discover: 'Discovering', review: 'Capturing', critique: 'Critiquing', summary: 'Ready for you', elicit: 'Ready for you', fix: 'Fixing', handoff: 'Handing off' };
+  const STAGE = { onboard: 'Setting up', discover: 'Discovering', review: 'Capturing', critique: 'Critiquing', summary: 'Ready for you', elicit: 'Ready for you', fix: 'Fixing', handoff: 'Handing off', done: 'Done' };
+  const STEP = { onboard: 'Set up', discover: 'Find the screens', review: 'Take screenshots', critique: 'Look for problems', summary: 'Sum up', elicit: 'Your answers', fix: 'Make the change', handoff: 'Write the handoff' };
   const MODE = (m) => (m ? m[0].toUpperCase() + m.slice(1) : 'Run');
+  /** A reference saved under its folder name still gets a readable one. */
+  const refName = (r) => { const n = r.name === r.slug || !r.name ? r.slug.replace(/[-_]+/g, ' ') : r.name; return n[0].toUpperCase() + n.slice(1); };
   const dayOf = (id) => {
     const m = /^(\d{4})(\d\d)(\d\d)/.exec(id);
     return m ? new Date(+m[1], +m[2] - 1, +m[3]).toLocaleDateString(undefined, { month: 'short', day: 'numeric' }) : '';
@@ -575,7 +601,7 @@ container holding the app. Specify either width or maxWidth, and either height o
   const sizeName = (v) => {
     const m = /^(After )?(\d+)(?:x\d+)?(.*)$/.exec(String(v ?? ''));
     if (!m || state.payload?.run?.meta?.viewports?.touch === false) return String(v ?? '');
-    return (m[1] ?? '') + (m[2] < 600 ? 'Phone ' : m[2] < 1024 ? 'Tablet ' : 'Desktop ') + m[2] + m[3];
+    return (m[1] ?? '') + (m[2] < 600 ? 'Phone ' : m[2] < 1024 ? 'Tablet ' : 'Desktop ') + m[2] + String(m[3]).replace(/^-s(\d+)$/, (_, n) => (n === '1' ? ', scrolled' : ', scrolled ' + n));
   };
   const commas = (...parts) => parts.filter(Boolean).join(', ');
   const icon = (d, size = 14) => {
@@ -599,6 +625,16 @@ container holding the app. Specify either width or maxWidth, and either height o
   const ordered = () => {
     const known = SEVERITY.map(([s]) => s);
     return known.concat('other').flatMap((s) => findings().filter((f) => (known.includes(f.severity) ? f.severity : 'other') === s));
+  };
+  /** Where the run is, from its own plan: a step that is done is no longer under way. */
+  const progress = (run) => {
+    const steps = (Array.isArray(run?.meta?.steps) ? run.meta.steps : []).map((s) => ({ ...s, name: s?.name ?? s?.id })).filter((s) => STEP[s.name]);
+    const stage = run?.meta?.stage, over = (s) => s.status === 'done' || s.status === 'skipped';
+    if (stage === 'done' || (steps.length && steps.every(over))) return run.findings.some((f) => !verdict(f.id) && (!f.status || f.status === 'open')) ? { steps, stage: 'summary', label: STAGE.summary, live: false } : { steps, stage: 'done', label: STAGE.done, live: false };
+    const mine = steps.find((s) => s.name === stage), ended = mine && over(mine);
+    if (ended && stage === 'fix') return { steps, stage: 'fixed', label: 'Fixed', live: false };
+    if (ended && ['critique', 'summary', 'elicit'].includes(stage) && run.findings.length) return { steps, stage: 'summary', label: STAGE.summary, live: false };
+    return { steps, stage, label: STAGE[stage] ?? '', live: LIVE.includes(stage), note: mine?.note };
   };
   const verdict = (id) => fb.verdicts[id]?.decision;
   const current = () => {
@@ -727,7 +763,8 @@ container holding the app. Specify either width or maxWidth, and either height o
     const go = (scr, rel) => { state.screenId = scr; state.imageRel = rel; };
     const screens = shown(), pair = pairOf(c), base = isAfter(img) && pair ? pair : img;
     const option = (x, im) => el('option', { value: x.id + '|' + im.rel, title: x.name || x.id, text: commas(sizeName(im.label || im.viewport), screens.length > 1 ? short(x) : null) });
-    const picks = screens.flatMap((x) => x.images.filter((im) => !isAfter(im) || !pairOf({ screen: x, img: im })).map((im) => option(x, im)));
+    const wide = (im) => parseInt(String(im.viewport)) || 0;
+    const picks = screens.flatMap((x) => [...x.images].sort((a, b) => wide(b) - wide(a)).filter((im) => !isAfter(im) || !pairOf({ screen: x, img: im })).map((im) => option(x, im)));
     const select = el('select', { 'aria-label': 'Screenshot', 'data-k': 'picker', onchange: (e) => {
       const [scr, ...rel] = e.target.value.split('|');
       go(scr, rel.join('|'));
@@ -1020,7 +1057,7 @@ container holding the app. Specify either width or maxWidth, and either height o
     const list = $('#list');
     const run = state.payload?.run;
     if (!run) {
-      list.replaceChildren(el('div', { class: 'quiet' }, icon(LENS, 26), el('h2', { text: state.payload?.project ? 'Nothing reviewed in ' + state.payload.project + ' yet' : 'Nothing reviewed yet' }), el('p', { text: 'Ask Claude to “inspect the UI with Loupe”. Screenshots and findings appear here as it works.' }), askButton()), ...projectRows('Other projects'));
+      list.replaceChildren(el('div', { class: 'quiet' }, el('h2', { text: 'No reviews yet' }), el('p', { text: 'Ask Claude to “inspect the UI with Loupe”. Screenshots and findings appear here as it works.' }), askButton()), ...projectRows('Other projects'), el('div', { class: 'preview', 'aria-hidden': 'true' }, ...[1, 2, 3].map(() => el('div', { class: 'ghost' }, el('i')))));
       return;
     }
     const out = [];
@@ -1057,24 +1094,32 @@ container holding the app. Specify either width or maxWidth, and either height o
         reveal();
       } }) : null, !left.length), el('ul', { class: 'rows' }, ...items.map(findingRow)));
     }
-    if (!all.length && ['onboard', 'discover', 'review', 'critique'].includes(run.meta?.stage)) out.push(
-      el('p', { class: 'wait', role: 'status', text: run.meta.stage === 'critique' ? 'Claude is looking for problems. You can already draw notes on the screenshots.' : 'Claude is taking screenshots. They appear here as they come in.' }),
-      ...[1, 2, 3].map(() => el('div', { class: 'ghost', 'aria-hidden': 'true' }, el('i'))));
-    else if (!all.length && run.meta?.stage === 'fix') out.push(el('p', { class: 'wait', role: 'status', text: 'Claude is making the change. Before and after screenshots appear here.' }));
-    else if (!all.length) out.push(el('div', { class: 'quiet' }, el('p', { text: ['summary', 'elicit', 'handoff'].includes(run.meta?.stage) ? 'No findings. This one is clean.' : 'Findings appear here when the critique is done.' })));
+    const at = progress(run);
+    if (!all.length && ['onboard', 'discover', 'review', 'critique'].includes(at.stage)) out.push(
+      el('p', { class: 'wait', role: 'status', text: at.stage === 'critique' ? 'Claude is looking for problems. You can already draw notes on the screenshots.' : 'Claude is taking screenshots. They appear here as they come in.' }),
+      ...(at.steps.length ? [] : [1, 2, 3]).map(() => el('div', { class: 'ghost', 'aria-hidden': 'true' }, el('i'))));
+    else if (!all.length && (at.stage === 'fixed' || (at.stage === 'done' && at.steps.some((s) => s.name === 'fix')))) out.push(el('p', { class: 'wait', text: shown().some((x) => x.images.some(isAfter)) ? 'The change is made. Before and After above shows it.' : 'The change is made.' }));
+    else if (!all.length && at.stage === 'fix') out.push(el('p', { class: 'wait', role: 'status', text: 'Claude is making the change. Before and after screenshots appear here.' }));
+    else if (!all.length) out.push(el('div', { class: 'quiet' }, el('p', { text: ['summary', 'elicit', 'handoff', 'done'].includes(at.stage) ? 'No findings. This one is clean.' : 'Findings appear here when the critique is done.' })));
+    // Nothing to answer yet: the plan, and how far it is.
+    if (!all.length && at.steps.length) out.push(el('ol', { class: 'plan', 'aria-label': 'Steps' }, ...at.steps.map((s) => {
+      const now = at.live && s.name === at.stage, how = now ? 'now' : s.status === 'done' || at.stage === 'done' && s.status !== 'skipped' ? 'done' : s.status === 'skipped' ? 'skipped' : 'next';
+      return el('li', { class: how, 'aria-current': now ? 'step' : null }, el('span', { class: 'state' }, how === 'done' ? icon(CHECK) : null),
+        el('span', {}, el('span', { class: 'name', text: STEP[s.name] }), el('span', { class: 'sr', text: { now: ', under way', done: ', done', skipped: ', skipped', next: ', to do' }[how] }),
+          s.note || how === 'skipped' ? el('span', { class: 'meta', text: String(s.note || 'Skipped').replaceAll(' · ', ', ') }) : null));
+    })));
     const screens = run.screens ?? [], several = screens.length > 1;
     const says = screens.flatMap((x) => Object.entries(x.judged ?? {}).map(([size, text]) => [commas(several ? short(x) : null, sizeName(size.split('x')[0])), text]));
     const works = screens.flatMap((x) => x.works ?? []);
     if (says.length) out.push(heading('At each size', null), el('div', { class: 'about' }, el('dl', {}, ...says.flatMap(([t, d]) => [el('dt', { text: t }), el('dd', { text: d })]))));
     if (works.length) out.push(heading('What works', null), el('div', { class: 'about' }, el('ul', {}, ...works.map((t) => el('li', { text: t })))));
-    if (all.length) out.push(heading('Keys', null), el('div', { class: 'about' }, el('div', { class: 'keys' }, ...[['J K', 'next, previous'], ['Y N', 'approve, deny'], ['Z', 'undo'], ['A', 'draw a note'], ...(shown().some((x) => x.images.some(isAfter)) ? [['C', 'before and after']] : [])].flatMap(([k, t]) => [el('kbd', { text: k }), el('span', { text: t })]))));
     keep(list, out);
     drawn.sel = state.sel;
   }
 
   // ------------------------------------------------------------------ runs, workspaces, references
   const open = (root, run) => {
-    Object.assign(state, { undo: null, pickRoot: root, pickRun: run, screenId: null, imageRel: null, sel: null, menu: false });
+    Object.assign(state, { undo: null, pickRoot: root, pickRun: run, screenId: null, imageRel: null, sel: null, menu: false, follow: true });
     return loadRun();
   };
   const line = (title, meta, on, go, state) => el('button', { type: 'button', class: 'list-row' + (state ? ' has' : ''), 'aria-current': on ? 'true' : null, onclick: go }, state ?? null, el('span', {}, el('span', { class: 'name', text: title }), el('span', { class: 'meta', text: meta })));
@@ -1101,8 +1146,8 @@ container holding the app. Specify either width or maxWidth, and either height o
       const on = state.ref === r.slug, address = r.source?.replace(/^https?:\/\/(www\.)?/, '') ?? '', web = /^https?:/.test(r.source);
       return el('div', { class: 'ref-card' + (on ? ' open' : '') },
         el('button', { type: 'button', class: 'list-row', 'data-k': 'ref:' + r.slug, 'aria-expanded': String(on), onclick: () => { state.ref = on ? null : r.slug; const y = $('#sheet').scrollTop; render(); $('#sheet').scrollTop = y; } },
-          photo('') ?? el('span'), el('span', {}, el('span', { class: 'name', text: r.name }), address ? el('span', { class: 'meta', text: address.split('/')[0] }) : null)),
-        on ? el('div', {}, photo(r.name), ...points('Borrow', r.borrow), ...points('Avoid', r.avoid),
+          photo('') ?? el('span'), el('span', {}, el('span', { class: 'name', text: refName(r) }), address ? el('span', { class: 'meta', text: address.split('/')[0] }) : null)),
+        on ? el('div', {}, photo(refName(r)), ...points('Borrow', r.borrow), ...points('Avoid', r.avoid),
           web ? el('a', { href: r.source, target: '_blank', rel: 'noopener noreferrer', text: address, onclick: (e) => { if (!orca) { e.preventDefault(); app.openLink({ url: r.source }).catch(() => toast('Could not open the page')); } } }) : null) : null);
     })));
     if (!orca) out.push(el('div', { class: 'acts', style: 'padding:0 12px' }, el('button', { type: 'button', class: 'btn', id: 'refreshBtn', text: 'Refresh', onclick: () => { state.menu = false; loadRun(); } })));
@@ -1127,7 +1172,7 @@ container holding the app. Specify either width or maxWidth, and either height o
     // “sent” only when Claude has it.
     const missed = !state.dirty && !applied && state.missed === state.root + '|' + state.runId;
     $('#status').textContent = lost ? 'Not saved yet, trying again…' : missed ? 'Saved. Ask Claude to continue' : commas(total ? (done === total && total > 1 ? 'All ' + total : done + ' of ' + total) + ' decided' : fb.marks.length ? fb.marks.length + (fb.marks.length === 1 ? ' note' : ' notes') : null,
-      state.dirty ? null : applied ? 'applied by Loupe' : fb.submittedAt ? 'sent' : null) || (['onboard', 'discover', 'review', 'critique'].includes(run.meta?.stage) ? 'Waiting for findings' : 'Anything to add?');
+      state.dirty ? null : applied ? 'applied by Loupe' : fb.submittedAt ? 'sent' : null) || (['onboard', 'discover', 'review', 'critique'].includes(progress(run).stage) ? 'Waiting for findings' : 'Anything to add?');
     const sent = !state.dirty && fb.submittedAt;
     $('#sendBtn').textContent = sent ? (missed ? 'Try again' : 'Resend') : n ? 'Send ' + n : 'Send';
     $('#sendBtn').classList.toggle('go', Boolean(!sent && (n || fb.note.trim()) && !findings().some((f) => f.id === state.sel && !verdict(f.id))));
@@ -1135,7 +1180,7 @@ container holding the app. Specify either width or maxWidth, and either height o
   }
   /** What was reviewed: “Settings”, “Settings and Overview” — the request is on hover, and in the list. */
   const titleOf = (run) => {
-    const names = [...new Set((run.screens ?? []).filter((x) => x.id !== 'captured' && x.name).map((x) => x.name.split('›')[0].trim()))];
+    const names = [...new Set((run.screens ?? []).filter((x) => !x.captured && x.name).map((x) => x.name.split('›')[0].trim()))];
     return names.length === 0 ? run.meta?.request || run.id : names.length < 3 ? names.join(' and ') : names[0] + ' and ' + (names.length - 1) + ' more';
   };
   /** The list forgets where it stood while it is hidden, so that is kept here. */
@@ -1156,8 +1201,10 @@ container holding the app. Specify either width or maxWidth, and either height o
     $('#runBtn').title = state.menu ? 'Close the list (Esc)' : 'All reviews';
     $('#runBtn').setAttribute('aria-label', state.menu ? 'Reviews: close the list' : run ? title + ': back to all reviews' : title);
     $('.where').textContent = $('.where').title = state.menu ? 'All reviews and projects' : run ? commas(state.payload.project, dayOf(run.id)) : state.payload?.project || 'No project';
-    $('.stage-now').textContent = (!state.menu && run && STAGE[run.meta?.stage]) || '';
-    $('#sub').classList.toggle('live', !state.menu && LIVE.includes(run?.meta?.stage));
+    const at = !state.menu && run ? progress(run) : { label: '', live: false };
+    $('.stage-now').textContent = at.label;
+    $('.stage-now').title = at.note ?? '';
+    $('#sub').classList.toggle('live', at.live);
     $('#work').hidden = Boolean(state.menu);
     $('#sheet').hidden = !state.menu;
     if (state.menu) renderSheet();
@@ -1166,6 +1213,13 @@ container holding the app. Specify either width or maxWidth, and either height o
     if (focus) [...document.querySelectorAll('[data-k]')].find((n) => n.dataset.k === focus)?.focus({ preventScroll: true });
   }
   $('#undoBtn').addEventListener('click', () => { state.undo?.(); scheduleSave(); render(); });
+  const showKeys = () => {
+    const pop = dialog('Keyboard shortcuts',
+      el('div', { class: 'keys' }, ...[['J K', 'next, previous finding'], ['Y N', 'approve, deny'], ['Z', 'undo'], ['A', 'draw a note'], ...(shown().some((x) => x.images.some(isAfter)) ? [['C', 'before and after']] : []), ['?', 'this list']].flatMap(([k, t]) => [el('kbd', { text: k }), el('span', { text: t })])),
+      el('div', { class: 'acts end', style: 'margin-top:12px' }, el('button', { type: 'button', class: 'btn', text: 'Close', onclick: () => pop.remove() })));
+    $('.btn', pop).focus();
+  };
+  $('#keysBtn').addEventListener('click', showKeys);
   $('#runBtn').addEventListener('click', () => { state.menu = !state.menu; state.allRuns = false; render(); });
   addEventListener('keydown', (e) => {
     if (e.key.toLowerCase() === 'z' && !e.shiftKey && !e.altKey && state.undo && !state.menu && !$('.pop') && !/^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)) { e.preventDefault(); $('#undoBtn').click(); reveal(); return; }
@@ -1177,7 +1231,8 @@ container holding the app. Specify either width or maxWidth, and either height o
     const key = { ArrowDown: 'j', ArrowUp: 'k' }[e.key] ?? e.key.toLowerCase();
     if (drawing && key !== 'a') return;
     const all = ordered(), i = all.findIndex((f) => f.id === state.sel);
-    if (key === 'a' && current()) draw(!drawing);
+    if (e.key === '?' && !$('#dock').hidden) showKeys();
+    else if (key === 'a' && current()) draw(!drawing);
     else if (key === 'c' && $('[data-k="after"]')) $('[data-k="after"]').click();
     else if (key === 'j' || key === 'k') {
       const next = all[i < 0 ? 0 : Math.max(0, Math.min(all.length - 1, i + (key === 'j' ? 1 : -1)))];
@@ -1256,7 +1311,7 @@ container holding the app. Specify either width or maxWidth, and either height o
       const id = context?.workspaceId ?? null;
       const moved = workspace !== undefined && workspace !== id;
       workspace = id;
-      if (moved) open(null, null);
+      if (moved) { open(null, null); state.follow = false; } // the user is elsewhere: take no focus
     });
     loadRun();
     // Follow the run. Nothing is redrawn under a hand that is drawing or typing.

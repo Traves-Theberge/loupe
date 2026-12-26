@@ -220,14 +220,26 @@ export function getRunPayload({ root = null, run: runId = null, recent = [], inl
     return { ...s, images }
   })
 
-  // Before the critique there are no screens yet: show the captures as they arrive.
-  if (!screens.length) {
-    const images = shotFiles.filter((f) => /\.(png|jpe?g|webp)$/i.test(f)).sort().slice(inline ? -6 : -60).flatMap((f) => {
-      const pic = picture(join(shotsDir, f))
-      const label = f.replace(/\.\w+$/, '')
-      return pic ? [{ rel: `shots/${f}`, viewport: label.match(/-(\d+(?:x\d+)?)$/)?.[1] ?? '', label, marked: false, ...pic, boxes: [] }] : []
-    })
-    if (images.length) screens.push({ id: 'captured', name: 'Captured so far', images })
+  // Before the critique, and in a quick fix, no screen has pictures yet: show the captures as they arrive.
+  if (!screens.some((s) => s.images.length)) {
+    const files = shotFiles.filter((f) => /\.(png|jpe?g|webp)$/i.test(f)).sort()
+    // Named <screen>-<width>[-s<scroll>], or <screen>-c<cycle>-<width> after a fix: those are before and after.
+    const parts = (f) => { const m = /^(.+?)(?:-c(\d+))?-(\d+)(?:x\d+)?(-s\d+)?\.\w+$/.exec(f); return m ? { f, id: m[1], cycle: Number(m[2] ?? 0), width: m[3], scroll: m[4] ?? '' } : { f, id: 'captured' } }
+    const all = files.map(parts)
+    const newest = (x) => !x.cycle || !all.some((y) => y.id === x.id && y.width === x.width && y.cycle > x.cycle)
+    const groups = new Map()
+    for (const x of all.filter(newest).slice(inline ? -6 : -60)) {
+      const pic = picture(join(shotsDir, x.f))
+      if (!pic) continue
+      const label = x.width ? (x.cycle ? `After ${x.width}` : x.width + x.scroll) : x.f.replace(/\.\w+$/, '')
+      groups.set(x.id, [...(groups.get(x.id) ?? []), { rel: `shots/${x.f}`, viewport: x.width ?? '', label, marked: false, ...pic, boxes: [] }])
+    }
+    for (const [id, images] of groups) {
+      const words = id === 'captured' ? 'Captured so far' : id.replace(/[-_]+/g, ' ')
+      const known = screens.find((s) => s.id === id)
+      if (known) known.images = images
+      else screens.push({ id, name: words[0].toUpperCase() + words.slice(1), captured: true, images })
+    }
   }
 
   return {

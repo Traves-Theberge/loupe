@@ -75,7 +75,7 @@ function svgDimensions(svg) {
   return { w: Math.round(Number(w?.[1] ?? 1280)), h: Math.round(Number(h?.[1] ?? 720)) }
 }
 
-const cdp = (...a) => execFileSync(process.execPath, [cdpScript, '--port', port, ...a], { encoding: 'utf8' })
+const cdp = (...a) => execFileSync(process.execPath, [cdpScript, '--port', port, ...a], { encoding: 'utf8', env: { ...process.env, LOUPE_PAGE: '', LOUPE_VIEWPORT: '' } }) // its own browser: the profile's page is not in it
 const tmp = join(tmpdir(), `loupe-assets-${process.pid}`)
 mkdirSync(tmp, { recursive: true })
 mkdirSync(outDir, { recursive: true })
