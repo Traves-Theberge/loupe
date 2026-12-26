@@ -16,6 +16,7 @@
 //   /run/<id>/<file>         any file in the run (shots/, marked/, references…)
 //   GET  /run/<id>/feedback  the user's feedback for the run (feedback.json)
 //   POST /run/<id>/feedback  save it — same-origin JSON only, ≤ 256 kB, written atomically
+//   /app                     the project's whole app: every screen in one list (lib/app-board.mjs)
 //   /refs                    references (images, borrow / avoid)
 //   /refs/<slug>/...         reference files
 //   /__version               changes whenever anything in .loupe changes (pages poll it)
@@ -33,6 +34,7 @@ import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, statSync,
 import { tmpdir } from 'node:os'
 import { basename, dirname, extname, isAbsolute, join, normalize, relative, resolve, sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { createBoard } from './lib/app-board.mjs'
 import { openPanel, rememberSession, rootKey } from './lib/orca.mjs'
 import { esc, fitsOf, openInBrowser, pngSize, progress, renderReport, shell, stepper } from './report.mjs'
 
@@ -179,8 +181,8 @@ export function createGalleryServer({
 
   const navHtml = () => {
     const base = sidecar
-      ? '<a href="/">Latest</a><a href="/runs">Runs</a><a href="/refs">Refs</a><a href="/projects">Projects</a>'
-      : '<a href="/">Latest</a><a href="/runs">Runs</a><a href="/refs">References</a>'
+      ? '<a href="/">Latest</a><a href="/app">App</a><a href="/runs">Runs</a><a href="/refs">Refs</a><a href="/projects">Projects</a>'
+      : '<a href="/">Latest</a><a href="/app">App</a><a href="/runs">Runs</a><a href="/refs">References</a>'
     return base
   }
   const page = (title, body, crumb = '') => shell(title, body, { live: true, crumb, nav: navHtml(), sidecar })
@@ -333,6 +335,8 @@ ${shots.length ? `<section class="block" data-set><h3>Captured</h3><div class="t
     }))
   }
 
+  const board = createBoard({ root: currentRoot, port: currentPort, sidecar, nav: () => navHtml().replace('href="/app"', 'href="/app" aria-current="page"'), send })
+
   const server = createServer(async (req, res) => {
     const baseUrl = `http://127.0.0.1:${currentPort()}/`
     let path
@@ -358,6 +362,7 @@ ${shots.length ? `<section class="block" data-set><h3>Captured</h3><div class="t
         const resolved = updateRoot(next)
         return send(res, 200, TYPES['.json'], JSON.stringify({ ok: true, root: resolved, recent: recentRoots() }))
       }
+      if (await board(req, res, path)) return
       let m = path.match(/^\/run\/([^/]+)\/feedback$/)
       if (m) {
         const id = runId(m[1])
