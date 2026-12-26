@@ -8,6 +8,8 @@ From `git log --oneline`, newest first.
 - **New benchmark pages:** a task to walk, three screens that disagree, a cluttered page, and a second page with nothing wrong.
 - **Fairer scoring:** equivalent checks count, and real faults nobody planted are listed apart from unexplained findings.
 - Fixed: `fit --tooltips` reported an empty error slot under a field as a tooltip that never opens.
+- Fixed: `a11y` took the second of two buttons with the same path (cards, rows) for the end of the page. It skipped the focus checks on the rest and hinted at a keyboard trap.
+- **A fixing benchmark** (`bench/fix.mjs`): two versions of Loupe improve the same page, and judges who don't know which is which use and compare the results.
 
 ## 0.19.0 — 2026-12-25
 

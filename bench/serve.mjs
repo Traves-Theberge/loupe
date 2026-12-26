@@ -24,7 +24,8 @@ export const blind = (text, type) => {
   return text.replace(/<!--[\s\S]*?-->\n?/g, '').replace(/(<style[^>]*>)([\s\S]*?)(<\/style>)/g, (_, a, s, b) => a + css(s) + b).replace(/(<script[^>]*>)([\s\S]*?)(<\/script>)/g, (_, a, s, b) => a + js(s) + b)
 }
 
-export async function serveFixtures(port) {
+// `dir`: a project the fixing test works on (fix.mjs), served as it is on disk.
+export async function serveFixtures(port, dir = fixtures) {
   const server = createServer((req, res) => {
     const path = new URL(req.url, 'http://x').pathname
     if (path === '/api/ok') return res.writeHead(200, { 'content-type': TYPES.json }).end('{"ok":true}')
@@ -33,9 +34,9 @@ export async function serveFixtures(port) {
     const kind = name.split('.').pop()
     if (!(kind in TYPES) || name.endsWith('.truth.json')) return res.writeHead(404).end()
     let body
-    try { body = readFileSync(join(fixtures, name)) } catch { return res.writeHead(404).end() }
+    try { body = readFileSync(join(dir, name)) } catch { return res.writeHead(404).end() }
     res.writeHead(200, { 'content-type': TYPES[name.split('.').pop()] ?? 'application/octet-stream', 'cache-control': 'no-store' })
-    res.end(['html', 'css', 'js'].includes(kind) ? blind(body.toString('utf8'), kind) : body)
+    res.end(dir === fixtures && ['html', 'css', 'js'].includes(kind) ? blind(body.toString('utf8'), kind) : body)
   })
   await new Promise((resolve, reject) => { server.once('error', reject); server.listen(port, '127.0.0.1', resolve) })
   return server

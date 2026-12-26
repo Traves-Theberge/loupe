@@ -804,12 +804,13 @@ async function a11y(conn, tabs, outFile) {
     await conn.call('Input.dispatchKeyEvent', { type: 'keyDown', key: 'Tab', code: 'Tab', windowsVirtualKeyCode: 9 })
     await conn.call('Input.dispatchKeyEvent', { type: 'keyUp', key: 'Tab', code: 'Tab', windowsVirtualKeyCode: 9 })
     await wait(60)
-    const f = await conn.evaluate(`(() => { ${PAGE_HELPERS} return (${focusInfo.toString()})() })()`)
+    // Back at the first control itself: repeated cards and rows share a path.
+    const f = await conn.evaluate(`(() => { ${PAGE_HELPERS} const f = (${focusInfo.toString()})(); if (f) { if (${i === 0}) window.__loupeFirstStop = document.activeElement; f.first = window.__loupeFirstStop === document.activeElement } return f })()`)
     if (!f) break
-    if (focus.length && f.path === focus[0].path) { focus.push({ ...f, wrapped: true }); break }
+    if (focus.length && f.first) { focus.push({ ...f, wrapped: true }); break }
     focus.push(f)
   }
-  await conn.evaluate('document.activeElement && document.activeElement.blur && document.activeElement.blur()')
+  await conn.evaluate('delete window.__loupeFirstStop; document.activeElement && document.activeElement.blur && document.activeElement.blur()')
   // Too few stops is a walk that failed or a trap, never a clean page.
   const stops = focus.filter((f) => !f.wrapped).length
   report.focus = {

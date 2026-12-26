@@ -235,6 +235,8 @@
     }
   ],
   "toolChecks": [
+    { "command": "a11y", "expect": "focus.order", "match": "Settings", "min": 6 },
+    { "command": "a11y", "expect": "focus.incomplete", "match": "Tab reached", "negate": true },
     {
       "command": "a11y",
       "expect": "clean",
