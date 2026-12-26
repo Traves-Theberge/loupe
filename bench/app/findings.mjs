@@ -56,8 +56,10 @@ export default async function ({ check, ports, shots }) {
 
     await b.open(`${g.base}/app#screen=holds-saved`)
     await until(`document.querySelectorAll('#list button[data-id]').length === 300`)
+    const loads = app.state.hits.length
     p.write('.loupe/runs/20261216-0900-new/findings.json', { run: 'n', screens: screens('holds-saved'), findings: [finding('F1', 'holds-saved', 'high'), finding('F2', 'holds-saved')] })
     check('new findings appear while the board is open', await until(`document.querySelector('#list [data-id="holds-saved"] .found')?.textContent === '2'`, 6000), await badge('holds-saved'))
+    check('without loading the app again', app.state.hits.length === loads, `${app.state.hits.length - loads}`)
     for (const [w, h] of [[390, 844], [1280, 640]]) {
       await b.size(w, h); await b.open('about:blank'); await b.open(`${g.base}/app#screen=loans-overdue`)
       await until(`document.querySelector('#about .finding')`)

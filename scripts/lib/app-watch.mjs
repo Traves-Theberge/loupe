@@ -4,7 +4,7 @@ import { existsSync, readdirSync, statSync, watch } from 'node:fs'
 import { join, relative } from 'node:path'
 
 const SKIP = /(^|[\\/])(node_modules|\.git|\.loupe|\.next|\.nuxt|\.svelte-kit|\.turbo|\.cache|dist|coverage)([\\/]|$)|[~]$|\.(tmp|swp|log)$|\.tmp\./i
-const QUIET = 150, LONGEST = 1000
+const QUIET = 150, LONGEST = 1000, MOST = 20000
 
 export function createWatch(project, names) {
   const born = Date.now()
@@ -19,28 +19,38 @@ export function createWatch(project, names) {
   }
   const isFolder = (p) => { try { return statSync(p).isDirectory() } catch { return false } }
 
-  /** Where the system can't watch a whole folder: look at every file's time, now and then. */
-  const look = (dir) => {
-    const times = new Map()
-    const walk = (d, seen) => { for (const e of readdirSync(d, { withFileTypes: true })) { const p = join(d, e.name); if (SKIP.test(relative(project, p))) continue; if (e.isDirectory()) walk(p, seen); else { try { seen.set(p, statSync(p).mtimeMs) } catch {} } } return seen }
-    const first = walk(dir, times)
-    let was = first
-    const every = setInterval(() => { try { const now = walk(dir, new Map()); for (const [p, t] of now) if (was.get(p) !== t) settle(p); for (const p of was.keys()) if (!now.has(p)) settle(p); was = now } catch {} }, 2000)
-    every.unref()
-    return { close: () => clearInterval(every) }
+  const stateOf = (p) => { try { const st = statSync(p); return st.isFile() ? `${st.mtimeMs}:${st.size}` : '' } catch { return '' } }
+  const skipped = (p) => SKIP.test(relative(project, p))
+  const walk = (d, seen = new Map()) => {
+    let list = []
+    try { list = readdirSync(d, { withFileTypes: true }) } catch {}
+    for (const e of list) { const p = join(d, e.name); if (skipped(p) || seen.size > MOST) continue; if (e.isDirectory()) walk(p, seen); else seen.set(p, stateOf(p)) }
+    return seen
   }
+
   const start = (name) => {
     const at = join(project, name)
     if (!existsSync(at)) return null // not there yet: tried again at the next ask
     const folder = isFolder(at)
+    // What each file was: the system also reports a file that was only read, or saved unchanged in time and size.
+    const was = folder ? walk(at) : new Map([[at, stateOf(at)]])
+    const see = (p) => { const now = stateOf(p); if (now === (was.get(p) ?? '')) return; now ? was.set(p, now) : was.delete(p); settle(p) }
     try {
       const w = watch(at, { recursive: folder, persistent: false }, (_, file) => {
-        const p = folder ? (file ? join(at, String(file)) : at) : at
-        if (!SKIP.test(relative(project, p)) && !isFolder(p)) settle(p)
+        const p = folder && file ? join(at, String(file)) : at
+        if (skipped(p)) return
+        if (!isFolder(p)) see(p)
+        // A folder moved in or out brings its files with it.
+        else if (p !== at) for (const f of walk(p).keys()) see(f)
       })
       w.on('error', () => { w.close(); open.delete(name) })
       return w
-    } catch { return folder ? look(at) : null }
+    } catch {
+      // Where the system can't watch a whole folder: look at every file now and then.
+      const every = setInterval(() => { const now = folder ? walk(at) : new Map([[at, stateOf(at)]]); for (const p of new Set([...now.keys(), ...was.keys()])) see(p) }, 2000)
+      every.unref()
+      return { close: () => clearInterval(every) }
+    }
   }
   return {
     names: names.join('\n'),

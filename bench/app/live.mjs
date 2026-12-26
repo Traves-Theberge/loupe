@@ -1,5 +1,5 @@
 // The board while the project's files change.
-import { appendFileSync, mkdirSync, writeFileSync } from 'node:fs'
+import { appendFileSync, mkdirSync, utimesSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { wait } from '../../scripts/lib/cdp-connect.mjs'
 import { appJson, browser, gallery, project, serveApp } from './sample.mjs'
@@ -35,16 +35,20 @@ export default async function ({ check, ports }) {
     check('within about two seconds', took < 2600, `${took} ms`)
     check('and keeps the place: screen, size, search', await js(`document.querySelector('#list [aria-current=true]').dataset.id === 'loans-overdue' && document.getElementById('size').value === '1280x640' && document.getElementById('q').value === 'loans' && document.querySelectorAll('#one iframe').length === 1`))
     check('it names the file and when', await js(`/src\\/app\\.js/.test(document.getElementById('live').textContent) && /\\d:\\d\\d/.test(document.getElementById('live').textContent)`), await js(`document.getElementById('live').textContent`))
-    await wait(1500)
+    const when = new Date()
+    utimesSync(join(p.dir, 'src/app.js'), when, when) // a time without parts of a millisecond, to set again below
+    await wait(2500)
     const settled = loads()
     for (let i = 0; i < 12; i++) { appendFileSync(join(p.dir, 'src/app.css'), '\n'); await wait(20) }
+    for (const end = Date.now() + 8000; loads() === settled && Date.now() < end;) await wait(100)
     await wait(2600)
-    check('a burst of saves is one or two reloads, not twelve', loads() - settled >= 1 && loads() - settled <= 2, loads() - settled)
+    check('a burst of saves is one or two reloads, not twelve', loads() - settled >= 1 && loads() - settled <= 2, `${loads() - settled}`)
     const quiet = loads()
     mkdirSync(join(p.dir, 'src/node_modules/x'), { recursive: true }); writeFileSync(join(p.dir, 'src/node_modules/x/a.js'), '1')
     p.write('docs/other.md', 'x'); p.write('.loupe/runs/r1/run.json', {})
+    utimesSync(join(p.dir, 'src/app.js'), new Date(), when) // only read
     await wait(2200)
-    check('files it does not watch reload nothing', loads() === quiet, loads() - quiet)
+    check('files it does not watch, and files only read, reload nothing', loads() === quiet, loads() - quiet)
 
     // ---- the whole group keeps where it was scrolled to
     await b.open('about:blank'); await b.open(`${g.base}/app#screen=shelves-all-everyday&view=group`)

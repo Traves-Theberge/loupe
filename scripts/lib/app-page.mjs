@@ -124,16 +124,22 @@ function drawNotice() {
   $('notice').replaceChildren(...say.map((t) => el('p', { textContent: t })))
   if (problem?.code === 'not-running') $('notice').append(...(data.start ? [el('p', { textContent: 'Start it, and the screens appear here:' }), command(data.start)] : [el('p', { textContent: 'Start it the way you usually do. Put the command in .claude/loupe.json as start.command and it shows here.' })]))
 }
-function draw() {
+// What the frames show. News about anything else (a finding, a new screen) leaves them alone.
+let drawn = ''
+const showing = () => JSON.stringify(gone() ? null : group ? [size, data.screens.flatMap((s, i) => (s.group === data.screens[at].group ? [i, s.url, s.name] : []))] : data.screens[at].url)
+function draw(always = true) {
   const some = data.screens.length > 0
   for (const id of ['prev', 'next', 'whole', 'size']) $(id).disabled = !some
   $('tab').hidden = $('about').hidden = !some
   $('one').hidden = !some || group || gone(); $('grid').hidden = !some || !group || gone()
   $('whole').textContent = group ? 'Show one screen' : 'Show whole group'
   drawNotice(); drawList()
-  if (!some) { $('one').replaceChildren(); return $('grid').replaceChildren() }
+  if (!some) { drawn = ''; $('one').replaceChildren(); return $('grid').replaceChildren() }
   $('tab').href = data.screens[at].url
   drawAbout()
+  const want = showing(), same = want === drawn
+  drawn = want
+  if (same && !always) return false
   if (gone()) { watcher?.disconnect(); $('one').replaceChildren(); return $('grid').replaceChildren() }
   if (group) { $('one').replaceChildren(); drawGrid() } else { watcher?.disconnect(); $('grid').replaceChildren(); drawOne() }
 }
@@ -149,9 +155,9 @@ function take(next) {
   // The same screen under a new name keeps the place too.
   if (was && data.screens[at]?.id !== was.id) at = Math.max(0, data.screens.findIndex((s) => s.url === was.url))
   if (data.screens.length) keep(false)
-  draw()
+  return draw(false) !== false
 }
-async function load() { take(await get('/app/data.json')) }
+const load = async () => take(await get('/app/data.json')) // true when the frames were drawn anew
 
 // ---- live: a changed file loads the app again, at the same place. The new page is swapped in
 // once it has loaded, so nothing blinks.
@@ -173,10 +179,10 @@ async function look() {
     const now = await get('/app/now.json?screen=' + encodeURIComponent(data.screens[at]?.id ?? ''))
     if (me !== looking) return
     const was = problem, hid = gone(); problem = now.problem
-    if (now.list !== data.list) await load()
-    else if (hid !== gone()) draw()
-    else if (was?.message !== problem?.message) drawNotice()
-    else if (seen !== null && seen !== now.stamp) reload()
+    let fresh = false
+    if (now.list !== data.list) fresh = await load()
+    else if (hid !== gone()) { draw(); fresh = true } else if (was?.message !== problem?.message) drawNotice()
+    if (!fresh && seen !== null && seen !== now.stamp) reload()
     seen = now.stamp
     $('live').textContent = 'Live' + (now.last ? '. Last change ' + new Date(now.last.at).toLocaleTimeString() + ', ' + now.last.file : '')
     $('live').title = $('live').textContent
