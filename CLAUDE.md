@@ -45,6 +45,7 @@ Always call Loupe's built-in scripts rather than ad-hoc commands:
 | Summary / Gallery | `gallery.mjs` | `node "${CLAUDE_PLUGIN_ROOT}/scripts/gallery.mjs" .loupe` (opens `http://127.0.0.1:4477/` in Claude Code; routes to sidecar in Antigravity) |
 | Elicit / Fix | `feedback.mjs` | `node "${CLAUDE_PLUGIN_ROOT}/scripts/feedback.mjs" <read\|wait\|ack> <run>` |
 | Clean | `clean.mjs` | `node "${CLAUDE_PLUGIN_ROOT}/scripts/clean.mjs" .loupe --keep-gallery` |
+| Clean | `finish.mjs` | `node "${CLAUDE_PLUGIN_ROOT}/scripts/finish.mjs" .loupe` (the project is done: every run in one, the rest removed; only shows the plan without `--yes`) |
 
 ---
 
@@ -56,4 +57,4 @@ Always call Loupe's built-in scripts rather than ad-hoc commands:
 - **Never break Antigravity when editing Loupe:**
   - Keep root `plugin.json`, `rules/AGENTS.md`, and `sidecars/gallery/` in sync with `.claude-plugin/plugin.json`.
   - Any hidden skill must set both `user-invocable: false` and `disable-slash-command: true`.
-  - Verify `node bench/feedback.mjs` passes **21/21** after any gallery/report/feedback change, `node bench/coverage.mjs` after any change to the review stages, craft skills, worker or rubric, `node bench/app.mjs` after any change to the app board, a skill or a version, and `node bench/panel.mjs` after any side-panel change (it covers Orca and Antigravity).
+  - Verify `node bench/feedback.mjs` passes **21/21** after any gallery/report/feedback change, `node bench/coverage.mjs` after any change to the review stages, craft skills, worker or rubric, `node bench/app.mjs` after any change to the app board, a skill or a version, `node bench/finish.mjs` after any change to `finish.mjs` or `clean.mjs`, and `node bench/panel.mjs` after any side-panel change (it covers Orca and Antigravity).

@@ -18,7 +18,7 @@ Contract: `${CLAUDE_PLUGIN_ROOT}/docs/pipeline.md` §1. Inputs: `run.json` (mode
    - `references` — each URL or image attached now, captured with **`loupe:ground-references`**, as `{ slug, path, for: [screen-ids], keep }`; ask once whether to keep it for future runs (`keep: true` also adds it to the brief).
    - In verify mode, `previous` — the newest earlier run with a `findings.json`.
    If the request is vague ("make it better"), ask one question offering the brief's screens, the feel, and "attach a reference".
-2. **Yardsticks.** Read the profile, the brief (feel and references steer the critique; constraints are never proposed against) and `.loupe/decisions.json`. Load `.loupe/system.json`; missing, or older than the token files and design doc → run **`loupe:ground-system`**. Load the references whose `for` matches the screens in scope.
+2. **Yardsticks.** Read the profile, the brief (feel and references steer the critique; constraints are never proposed against) and `.loupe/decisions.json`. When a run's `run.json` has `finished`, read its `finished.md` too: what was turned down there, and why, isn't proposed again. Load `.loupe/system.json`; missing, or older than the token files and design doc → run **`loupe:ground-system`**. Load the references whose `for` matches the screens in scope.
 3. **The repo, in three calls:**
    - `node "${CLAUDE_PLUGIN_ROOT}/scripts/discover.mjs" . --json <run>/discover.json` — frameworks, scripts, routes, token sources, component folders, design docs, Storybook. Grep/Glob only for what it missed.
    - `node "${CLAUDE_PLUGIN_ROOT}/scripts/patterns.mjs" conventions . --json <run>/conventions.json` — the house style Fix must follow.

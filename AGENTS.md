@@ -42,7 +42,8 @@ Every script is standalone ESM Node 22+ with zero npm dependencies (`--help` pri
 | `feedback.mjs` | Elicit, Fix | `node scripts/feedback.mjs <read\|wait\|ack> <run>` | Bidirectional feedback CLI: reads verdicts/marks/note, waits for **Send feedback**, and records `appliedAt` |
 | `patterns.mjs` | Discover, Fix | `node scripts/patterns.mjs <conventions\|examples> ...` | Learns house style and retrieves matching repo examples before editing |
 | `owners.mjs` | Discover, Handoff | `node scripts/owners.mjs <files...> --repo . --json <run>/owners.json` | Resolves prime developers from `CODEOWNERS` + git history |
-| `clean.mjs` | Fix, Clean | `node scripts/clean.mjs .loupe [--keep 5] [--keep-gallery] [--dry-run]` | Closes Loupe-launched browsers, cleans temp profiles, prunes old runs |
+| `clean.mjs` | Fix, Clean | `node scripts/clean.mjs .loupe [--keep 5] [--keep-gallery] [--dry-run]` | Closes this project's Loupe browsers (another project's stay open; `--everything` closes all), cleans temp profiles, prunes old runs except those with open findings |
+| `finish.mjs` | Clean | `node scripts/finish.mjs .loupe [--yes] [--anyway] [--keep-gallery]` | The project is done: folds every run into one `<stamp>-finished` run (final pictures, open findings, decisions and why), checks it, then removes the rest. Only shows the plan without `--yes` |
 
 ---
 
@@ -57,7 +58,7 @@ orca/worker.mjs               # Orca plugin worker (same handler names as the MC
 sidecars/gallery/             # Antigravity native auxiliary side-pane extension (sidecar.json + server.mjs)
 skills/                       # 5 public numbered commands (1-setup..5-verify) + 44 hidden internal/utility skills
 agents/worker.md              # Autonomous worker prompt (Review, Critique, Fix)
-scripts/                      # 21 zero-dependency Node 22+ CLI tools + lib/ (cdp-connect, app-data: shared by both panels, orca, app-list · app-board · app-page · app-watch · app-findings · app-docs · app-playbook: the app board, lock: for files several projects share)
+scripts/                      # 22 zero-dependency Node 22+ CLI tools + lib/ (cdp-connect, app-data: shared by both panels, orca, app-list · app-board · app-page · app-watch · app-findings · app-docs · app-playbook: the app board, finished: every run folded into one, lock: for files several projects share)
 docs/                         # expert.md (who Loupe is when it reviews) · pipeline.md · rubric.md · references.md · frameworks.md · summary-format.md
 bench/                        # Deterministic fixtures, feedback.mjs (21 checks), panel.mjs (both panel hosts), panel-host.mjs (the panel in a plain browser, to review it), tools.mjs, adherence.mjs
 ```
@@ -74,6 +75,7 @@ bench/                        # Deterministic fixtures, feedback.mjs (21 checks)
   - `node --check scripts/*.mjs` and `node --check sidecars/gallery/server.mjs`
   - `node bench/feedback.mjs` (must pass **21/21**)
   - `node bench/coverage.mjs` after changing `scripts/coverage.mjs`, the stage or `craft-*` skills, the worker or the rubric (all must pass)
+  - `node bench/finish.mjs` after changing `finish.mjs`, `clean.mjs` or `scripts/lib/finished.mjs`
   - `node bench/app.mjs` after changing the app board (`scripts/app.mjs`, `scripts/lib/app-*.mjs`, `/app` in the gallery) or a version, a skill or a count in these documents (`--part <name>` runs one part)
   - `node bench/panel.mjs` and `orca plugin test .` after changing the panel, `scripts/lib/app-data.mjs`, `scripts/mcp-server.mjs` or `orca/` (all must pass)
   - `node scripts/fit.mjs --viewport 420x900` against the sidecar UI when changing `scripts/report.mjs` (must report `clean: true`)

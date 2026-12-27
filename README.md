@@ -5,7 +5,7 @@
 </p>
 
 <p>
-  <img src="https://img.shields.io/badge/version-0.19.0-111215?style=flat-square&labelColor=0a0b0d" alt="Version 0.19.0">
+  <img src="https://img.shields.io/badge/version-0.20.0-111215?style=flat-square&labelColor=0a0b0d" alt="Version 0.20.0">
   <img src="https://img.shields.io/badge/node-22%2B-111215?style=flat-square&labelColor=0a0b0d" alt="Node 22+">
   <img src="https://img.shields.io/badge/dependencies-0-059669?style=flat-square&labelColor=0a0b0d" alt="Zero Dependencies">
   <img src="https://img.shields.io/badge/Antigravity_%2B_Claude_Code-native-111215?style=flat-square&labelColor=0a0b0d" alt="Google Antigravity and Claude Code">
@@ -142,7 +142,7 @@ Every finding cites a numbered check from [`docs/rubric.md`](docs/rubric.md), yo
 
 ## Tool Matrix
 
-All 21 scripts under `scripts/` are standalone ESM Node 22+ tools with zero npm dependencies (`--help` prints usage). For full agent instructions and stage contracts, see [`AGENTS.md`](AGENTS.md), [`rules/AGENTS.md`](rules/AGENTS.md), [`CLAUDE.md`](CLAUDE.md), [`GEMINI.md`](GEMINI.md), and [`docs/pipeline.md`](docs/pipeline.md).
+All 22 scripts under `scripts/` are standalone ESM Node 22+ tools with zero npm dependencies (`--help` prints usage). For full agent instructions and stage contracts, see [`AGENTS.md`](AGENTS.md), [`rules/AGENTS.md`](rules/AGENTS.md), [`CLAUDE.md`](CLAUDE.md), [`GEMINI.md`](GEMINI.md), and [`docs/pipeline.md`](docs/pipeline.md).
 
 | Stage | Script | Purpose |
 | --- | --- | --- |
@@ -151,7 +151,11 @@ All 21 scripts under `scripts/` are standalone ESM Node 22+ tools with zero npm 
 | **Review** | `cdp.mjs` · `scroll.mjs` · `components.mjs` · `health.mjs` · `fit.mjs` · `controls.mjs` · `tells.mjs` · `stress.mjs` | Chrome DevTools driver, scroll captures, DOM→component mapping & state forcing, network/console health watch, per-size fit/tooltip/control sweeps, real-content stress (long text, 200% zoom) |
 | **Critique** | `components.mjs standards` · `coverage.mjs` · `validate.mjs` · `cdp.mjs mark` | Published standard per control; fails while a size, state or mobile mark is missing; schema & rubric validation; draws numbered finding overlays + `.json` sidecars |
 | **UI & Feedback** | `report.mjs` · `gallery.mjs` · `mcp-server.mjs` · `feedback.mjs` | Builds `report.html`, serves live gallery / Antigravity sidecar & MCP App (`ui://loupe/app.html`), reads/waits/acknowledges `feedback.json` |
-| **Assets & Clean** | `render-assets.mjs` · `clean.mjs` | Renders monochrome `@2x` PNGs from `assets/*.svg`; closes Loupe browsers & prunes old runs |
+| **Assets & Clean** | `render-assets.mjs` · `clean.mjs` · `finish.mjs` | Renders monochrome `@2x` PNGs from `assets/*.svg`; closes Loupe browsers & prunes old runs; finishes a project |
+
+### When a project is finished
+
+Say **"I'm done with this project, clean up Loupe"**. Loupe shows what stays and what goes, and asks first. Then every review becomes one small one: the final picture of each screen at each size, what is still open, what you turned down and why, and the files that changed. The brief, design system, references and decisions stay. Months later, ask for a change as usual, and **verify** compares with those pictures.
 
 ---
 
@@ -182,7 +186,7 @@ skills/                   Public (5): 1-setup · 2-research · 3-inspect · 4-im
                           fix · a11y · gallery · explain · add-reference · learn-system · handoff ·
                           clean · bench · improve · stage-* · ground-*
 agents/worker.md          Autonomous worker prompt (Review, Critique, Fix)
-scripts/                  21 zero-dependency Node 22+ ESM tools + lib/ (cdp-connect · app-data · orca · app-*: the board)
+scripts/                  22 zero-dependency Node 22+ ESM tools + lib/ (cdp-connect · app-data · orca · app-*: the board)
 docs/                     expert.md · pipeline.md · rubric.md · references.md · frameworks.md · summary-format.md
 bench/                    Fixtures, tools.mjs, feedback.mjs (21 checks), coverage.mjs (nothing skipped), panel.mjs (Orca + MCP panel), panel-host.mjs (the panel in a browser), adherence.mjs
 templates/loupe.json      Project profile template
@@ -195,6 +199,7 @@ assets/                   logo.png · banner.png · mcp-app.html · pipeline.{sv
 node --check scripts/*.mjs            # verify all CLI scripts
 node bench/coverage.mjs                # a run that skipped a size, component, standard or phone mark fails
 node bench/feedback.mjs               # 21/21 end-to-end Chromium feedback checks
+node bench/finish.mjs                 # finishing a project: what is kept, removed and refused
 node bench/app.mjs                    # the app board end to end, on a made-up app with 300 screens
 node bench/panel.mjs                  # the side panel end to end, as Orca and as an MCP App host
 orca plugin test .                    # the Orca worker against Orca's stand-in host

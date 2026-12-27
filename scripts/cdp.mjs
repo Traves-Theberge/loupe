@@ -621,7 +621,7 @@ async function launch(url, { port, headless, width, height, scale, timeout }) {
   child.on('error', () => { gone ||= Date.now() })
   child.on('exit', () => { gone ||= Date.now() })
   // Recorded before it answers: one that comes up late must still be closable.
-  if (child.pid) rememberLaunched({ pid: child.pid, port, profile: userDir, url, at: new Date().toISOString() })
+  if (child.pid) rememberLaunched({ pid: child.pid, port, profile: userDir, url, project: process.cwd(), at: new Date().toISOString() })
   // A busy machine can take far longer than the usual second. An ended process may have handed over to another: a little longer.
   for (const end = Date.now() + timeout * 1000; Date.now() < end && !(gone && Date.now() - gone > 5000);) {
     try {
@@ -651,9 +651,14 @@ async function close(port) {
     const bws = new WebSocket(v.webSocketDebuggerUrl)
     await new Promise((r, j) => { bws.addEventListener('open', r); bws.addEventListener('error', j) })
     bws.send(JSON.stringify({ id: 1, method: 'Browser.close' }))
-    await wait(500)
+    // A busy machine can take many seconds. Until it has ended, keep its record, or nothing could ever close it.
+    const answers = () => fetch(`http://127.0.0.1:${port}/json/version`, { signal: AbortSignal.timeout(1000) }).then(() => true, () => false)
+    let there = true
+    for (const end = Date.now() + 20000; there && Date.now() < end;) { await wait(200); there = launchedAlive(port) || (await answers()) }
+    if (there) throw new LoupeError(`the browser on port ${port} was asked to close and is still running — run close again`, 2)
     console.log(`closed the browser on port ${port}`)
-  } catch {
+  } catch (e) {
+    if (e instanceof LoupeError) throw e
     // Still running but not answering: keep its record, or nothing could ever close it.
     if (launchedAlive(port)) throw new LoupeError(`the browser on port ${port} is running but did not answer — run close again`, 2)
     console.log(`nothing on port ${port}`)

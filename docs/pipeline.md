@@ -24,6 +24,7 @@ Every stage reads exactly what the stage before it wrote, and writes exactly wha
 | `feedback` | `node "${CLAUDE_PLUGIN_ROOT}/scripts/feedback.mjs"` |
 | `research` | `node "${CLAUDE_PLUGIN_ROOT}/scripts/research.mjs"` |
 | `clean` | `node "${CLAUDE_PLUGIN_ROOT}/scripts/clean.mjs"` |
+| `finish` | `node "${CLAUDE_PLUGIN_ROOT}/scripts/finish.mjs"` |
 
 *(In Antigravity, `${CLAUDE_PLUGIN_ROOT}` is Loupe's plugin root directory; see `rules/AGENTS.md` for tool and sidecar mappings.)*
 
@@ -53,6 +54,15 @@ Every stage reads exactly what the stage before it wrote, and writes exactly wha
 | D | `dead` |
 | S | `system` |
 | A | `a11y` |
+
+## Finish — also `loupe:clean`
+
+- **Purpose.** The project is done: keep what the next change needs, in one small run, and remove the rest.
+- **Inputs.** Every run in `.loupe/runs/`.
+- **Outputs.** `.loupe/runs/<stamp>-finished/`, a run every tool reads as usual: `run.json` (`finished`: `at`, `commit`, `from`, `old` pictures), `findings.json` (`was` = the run and id it had; `declinedWhy`), `decisions.json`, `feedback.json` (what is settled counts as answered), `changes.json`, `scope.md` (how to reach each screen), `shots/` (the newest per screen and size), `marked/` (what is open), `states/*-sheet-*`, `evidence/`, `finished.md`, `report.html`. Tokens and passwords in addresses are taken out. The other runs are removed after that copy is checked.
+- **Which finding counts.** The newest full review of a screen says what is open on it; what it replaced is named as `drop`. Fixed and declined ones stay from every run.
+- **Tools.** `finish .loupe` shows the plan; `finish .loupe --yes` does it. It stops for a run being worked on, answers not applied, or findings it can't read.
+- **Done when.** The user agreed to the plan, the script exits 0, and they know where the kept run is.
 
 ## The run folder
 
@@ -389,7 +399,7 @@ Box coordinates are image pixels of `image`. A verdict or mark is the user's own
 
 - **Purpose.** Leave nothing behind but the evidence that matters.
 - **Inputs.** `.loupe/` (runs, launched-browser records, the gallery's pid).
-- **Outputs.** Closed browsers Loupe launched and their profiles; the gallery stopped; temp folders and runs beyond `--keep` removed. Never the brief, system model, references, decisions or profile.
+- **Outputs.** Closed browsers Loupe launched and their profiles; the gallery stopped; temp folders and runs beyond `--keep` removed, except a finished project's and those with open findings or answers not applied yet. Another project's browsers and galleries are left open and named (`--everything` closes them). Never the brief, system model, references, decisions or profile.
 - **Tools.** `clean .loupe [--keep 5] [--all] [--dry-run]`. At the end of a flow, while the user may still be looking: `clean .loupe --keep-gallery`.
 - **Done when.** The script exits 0 and its list of what went has been shown.
 - **Shown to the user.** One short list of what was removed (after a `--dry-run` when the user didn't ask for it).

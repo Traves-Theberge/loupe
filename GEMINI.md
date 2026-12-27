@@ -2,7 +2,7 @@
 
 Loupe is a **native Google Antigravity plugin + sidecar UI extension** (also dual-targeted for Claude Code; Node 22+, zero npm dependencies).
 
-- **Complete runtime rules & 21-script Tool Matrix:** [`rules/AGENTS.md`](rules/AGENTS.md) (always loaded when the Loupe plugin is active) and [`AGENTS.md`](AGENTS.md).
+- **Complete runtime rules & 22-script Tool Matrix:** [`rules/AGENTS.md`](rules/AGENTS.md) (always loaded when the Loupe plugin is active) and [`AGENTS.md`](AGENTS.md).
 - **Stage-by-stage file contract:** [`docs/pipeline.md`](docs/pipeline.md).
 
 ---
@@ -12,7 +12,7 @@ Loupe is a **native Google Antigravity plugin + sidecar UI extension** (also dua
 1. **5-step numbered workflow:** Surface only `/loupe:1-setup`, `/loupe:2-research`, `/loupe:3-inspect`, `/loupe:4-improve`, `/loupe:5-verify`. Keep all other 44 skills hidden (`user-invocable: false` + `disable-slash-command: true`) and invoke them automatically from natural language.
 2. **Always use Loupe's built-in scripts (`scripts/*.mjs`):**
    - Research & library docs: `node "<plugin_root>/scripts/research.mjs" --detect-stack .` + `research.mjs <urls...> --viewports 390x844,768x1024,1440x900` (never regress to default presets; pull official docs for detected UI libraries).
-   - Live capture & checks: `cdp.mjs`, `scroll.mjs`, `components.mjs` (`sweep`, `standards`), `coverage.mjs`, `health.mjs`, `fit.mjs`, `controls.mjs`, `discover.mjs`, `patterns.mjs`, `owners.mjs`, `validate.mjs`, `report.mjs`, `clean.mjs`.
+   - Live capture & checks: `cdp.mjs`, `scroll.mjs`, `components.mjs` (`sweep`, `standards`), `coverage.mjs`, `health.mjs`, `fit.mjs`, `controls.mjs`, `discover.mjs`, `patterns.mjs`, `owners.mjs`, `validate.mjs`, `report.mjs`, `clean.mjs`, `finish.mjs` (the project is done).
    - The whole app: `app.mjs check|list|init|scope` on `.loupe/app.json`, and `gallery.mjs .loupe --app` for the live board (**App** in the sidecar).
    - Sidecar & bidirectional feedback: `gallery.mjs .loupe` (auto-routes to `[Loupe](sidecar://loupe/gallery/)`) + `feedback.mjs read|wait|ack <run>`.
 3. **Return screenshots directly in chat:** Always embed captured screenshots, marked PNGs, reference images, and before → after pairs inline (`![caption](file:///...)`) wrapped in structured Markdown tables, alongside `[Loupe](sidecar://loupe/gallery/)` when the sidecar is running.

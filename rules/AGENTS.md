@@ -48,6 +48,7 @@ Always use Loupe's built-in zero-dependency Node 22+ scripts (`node "<plugin_roo
 | **Elicit / Fix** | `feedback.mjs` | `node "<root>/scripts/feedback.mjs" <read\|wait\|ack> <run>` | Reads verdicts/marks/note (`read`), wakes automatically when the user clicks **Send feedback** (`wait`), and marks `appliedAt` (`ack`) |
 | **Fix** | `patterns.mjs` | `node "<root>/scripts/patterns.mjs" examples "<what>" .` | Finds existing repo files to mirror before editing (prevents S6 regressions) |
 | **Cleanup** | `clean.mjs` | `node "<root>/scripts/clean.mjs" .loupe --keep-gallery` | Closes Loupe-launched browsers and prunes old runs while keeping the gallery/sidecar up |
+| **Finish** | `finish.mjs` | `node "<root>/scripts/finish.mjs" .loupe` | "I'm done with this project": shows what one kept run would hold and what would go; with `--yes` does it. Skill `loupe:clean` |
 
 ---
 

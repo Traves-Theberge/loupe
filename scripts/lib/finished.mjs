@@ -1,0 +1,93 @@
+// Loupe — what a project's reviews add up to: the newest picture of every screen at every
+// size, what is still open, what was fixed or turned down and why. Read by finish.mjs, which
+// writes it as one run, and by clean.mjs, which must not drop a run that still has a say.
+import { existsSync, readdirSync, readFileSync } from 'node:fs'
+import { join } from 'node:path'
+
+const readJson = (p) => { try { return JSON.parse(readFileSync(p, 'utf8')) } catch { return null } }
+const ls = (d) => { try { return readdirSync(d) } catch { return [] } }
+const list = (v) => (Array.isArray(v) ? v : [])
+
+export const runIds = (loupe) => { try { return readdirSync(join(loupe, 'runs'), { withFileTypes: true }).filter((d) => d.isDirectory()).map((d) => d.name).sort().reverse() } catch { return [] } }
+export const isFinished = (loupe, id) => Boolean(readJson(join(loupe, 'runs', id, 'run.json'))?.finished)
+
+/** A picture's place in `<screen>[-c<cycle>]-<size>.png`; null for scroll positions and anything else. */
+export function placeOf(file, screen) {
+  if (!file.startsWith(`${screen}-`)) return null
+  const m = /^-(?:c(\d+)-)?(\d+(?:x\d+)?)\.png$/.exec(file.slice(screen.length))
+  return m ? { cycle: Number(m[1] ?? 0), size: m[2] } : null
+}
+
+/** Answers or marks given after Loupe last applied them. */
+function hasPendingFeedback({ feedback: fb, doc }) {
+  if (!fb) return false
+  const at = (v) => Date.parse(v ?? '') || 0
+  if (at(fb.appliedAt)) return Math.max(at(fb.submittedAt), ...Object.values(fb.verdicts ?? {}).map((v) => at(v?.at)), ...list(fb.marks).map((m) => at(m?.at))) > at(fb.appliedAt)
+  // Never acknowledged: still fine when every answer is in the findings and there are no marks.
+  const status = (id) => list(doc?.findings).find((f) => f?.id === id)?.status ?? 'open'
+  return list(fb.marks).length > 0 || Boolean(fb.note) || Object.entries(fb.verdicts ?? {}).some(([id, v]) => v?.decision === 'approve' && status(id) === 'open')
+}
+
+/**
+ * Every run folded into one, newest first. The newest full review of a screen says what is
+ * open on it, as on the app board; a quick fix only adds its own.
+ */
+export function foldRuns(loupe) {
+  const runs = runIds(loupe).map((id) => {
+    const dir = join(loupe, 'runs', id), doc = readJson(join(dir, 'findings.json'))
+    return { id, dir, run: readJson(join(dir, 'run.json')) ?? {}, doc, screens: list(doc?.screens).filter((s) => s?.id), feedback: readJson(join(dir, 'feedback.json')), decisions: readJson(join(dir, 'decisions.json')), changes: readJson(join(dir, 'changes.json')) }
+  })
+  const screens = new Map(), findings = [], settled = new Map(), replaced = [], stray = [], used = new Set()
+  let next = Math.max(0, ...runs.flatMap((r) => list(r.doc?.findings).map((f) => Number(/^F(\d+)$/.exec(f?.id)?.[1] ?? 0))))
+  for (const r of runs) {
+    r.ids = new Map()
+    for (const s of r.screens) if (!screens.has(s.id)) screens.set(s.id, { ...s, from: (r.run.finished && s.from) || r.id })
+    for (const f of list(r.doc?.findings)) {
+      if (!f?.id) continue
+      if (!screens.has(f.screen)) { stray.push({ run: r.id, id: f.id }); continue }
+      const verdict = r.feedback?.verdicts?.[f.id], said = list(r.decisions?.answers).find((a) => String(a?.question).startsWith(`${f.id} `))?.answer
+      const status = verdict?.decision === 'deny' && !['fixed', 'declined'].includes(f.status) ? 'declined' : f.status ?? 'open'
+      const isOpen = status === 'open' || status === 'approved'
+      if (isOpen && settled.has(f.screen) && settled.get(f.screen) !== r.id) { replaced.push({ run: r.id, id: f.id, title: f.title, by: settled.get(f.screen) }); continue }
+      const id = used.has(f.id) ? `F${++next}` : f.id
+      used.add(id)
+      r.ids.set(f.id, id)
+      const why = f.declinedWhy ?? (status === 'declined' ? verdict?.note || String(said ?? '').replace(/^deny:?\s*/i, '') : '')
+      findings.push({ run: r, was: f.id, open: isOpen, finding: { ...f, id, status, ...(why ? { declinedWhy: why } : {}), was: f.was ?? { run: r.id, id: f.id } } })
+    }
+    if ((r.run.mode ?? r.doc?.mode) !== 'fix') for (const s of r.screens) if (!settled.has(s.id)) settled.set(s.id, r.id)
+  }
+
+  // The newest picture at each size, and whether code changed after it was taken.
+  const changed = runs.filter((r) => list(r.changes?.files).length && !r.run.finished).map((r) => r.id)
+  for (const s of screens.values()) {
+    s.pictures = new Map()
+    s.sheets = new Map()
+    for (const r of runs) {
+      const here = new Map()
+      for (const file of ls(join(r.dir, 'shots'))) {
+        const p = placeOf(file, s.id)
+        if (p && p.cycle >= (here.get(p.size)?.cycle ?? 0)) here.set(p.size, { ...p, file: join(r.dir, 'shots', file), name: file, run: r.id })
+      }
+      for (const [size, p] of here) if (!s.pictures.has(size)) s.pictures.set(size, { ...p, old: r.run.finished ? list(r.run.finished.old).includes(`${s.id}-${size}`) || changed.some((id) => id > r.id) : changed.some((id) => id > r.id || (id === r.id && !p.cycle)) })
+      for (const file of ls(join(r.dir, 'states'))) {
+        const size = file.startsWith(`${s.id}-sheet-`) && /^(\d+(?:x\d+)?)\.png$/.exec(file.slice(s.id.length + 7))?.[1]
+        if (size && !s.sheets.has(size)) s.sheets.set(size, join(r.dir, 'states', file))
+      }
+    }
+  }
+
+  // What must be dealt with before the runs can go.
+  const waiting = []
+  for (const s of stray) waiting.push({ run: s.run, code: 'stray', message: `${s.run} ${s.id} is on a screen its findings.json doesn't list, so it would be lost` })
+  for (const r of runs) {
+    if (hasPendingFeedback(r)) waiting.push({ run: r.id, code: 'feedback', message: `${r.id} has answers or marks from you that Loupe hasn't applied yet` })
+    const busy = list(r.run.steps).some((s) => s?.status === 'running') && !['summary', 'elicit', 'done'].includes(r.run.stage)
+    if (busy && Date.now() - Date.parse(r.run.updated ?? '') < 30 * 60000) waiting.push({ run: r.id, code: 'busy', message: `${r.id} is still being worked on (${r.run.stage})` })
+    if (r.doc === null && existsSync(join(r.dir, 'findings.json'))) waiting.push({ run: r.id, code: 'unreadable', message: `${r.id}/findings.json can't be read, so its findings would be lost` })
+  }
+  return { runs, screens: [...screens.values()], findings, replaced, waiting, empty: runs.filter((r) => !r.screens.length).map((r) => r.id) }
+}
+
+/** The runs an open finding still comes from. */
+export const runsWithOpen = (fold) => new Set(fold.findings.filter((f) => f.open).map((f) => f.run.id))

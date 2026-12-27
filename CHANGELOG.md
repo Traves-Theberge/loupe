@@ -11,6 +11,17 @@ From `git log --oneline`, newest first.
 - Fixed: `a11y` took the second of two buttons with the same path (cards, rows) for the end of the page. It skipped the focus checks on the rest and hinted at a keyboard trap.
 - **A fixing benchmark** (`bench/fix.mjs`): two versions of Loupe improve the same page, and judges who don't know which is which use and compare the results.
 
+## 0.20.0 — 2026-12-27
+
+Finishing a project.
+
+- **"I'm done with this project"** folds every review into one small one and removes the rest: the final picture of each screen and size, what is still open, what you turned down and why, the files changed, and how to reach each screen. The side panel, gallery, app board and Verify read it like any review, and later runs don't propose again what was turned down.
+- **It shows the plan first**, removes nothing until the copy is checked, and stops when answers of yours weren't applied.
+- **New:** `finish.mjs` and `bench/finish.mjs`.
+- **`clean` keeps to its own project.** It used to close every browser and gallery Loupe had opened on the computer, another project's included.
+- **`clean` no longer drops an old review with open findings** or answers not applied yet.
+- **`cdp close` says "closed" once the browser has ended.** It used to say so after half a second and forget the browser, which then could never be closed.
+
 ## 0.19.0 — 2026-12-25
 
 The whole app on one board.

@@ -395,7 +395,7 @@ export function restoreScrolled(list) {
 export async function holdViewport({ port, page }, size, minutes, script) {
   const child = spawn(process.execPath, [script, '__hold', page.webSocketDebuggerUrl, size, String(minutes)], { detached: true, stdio: 'ignore', windowsHide: true })
   child.unref()
-  const entry = { pid: child.pid, port, pageId: page.id, url: page.url, size, until: new Date(Date.now() + minutes * 60000).toISOString() }
+  const entry = { pid: child.pid, port, pageId: page.id, url: page.url, size, project: process.cwd(), until: new Date(Date.now() + minutes * 60000).toISOString() }
   writeHolders([...readHolders().filter((h) => !(Number(h.port) === Number(port) && h.pageId === page.id)), entry])
   return entry
 }
