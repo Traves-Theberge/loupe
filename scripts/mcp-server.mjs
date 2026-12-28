@@ -15,7 +15,7 @@ import { tmpdir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
 import { createInterface } from 'node:readline'
 import { fileURLToPath } from 'node:url'
-import { appSummary } from './lib/app-findings.mjs'
+import { appSummary, bookSummary } from './lib/app-findings.mjs'
 import { createStore, getRunPayload, listRuns, projectName, rootIn, rootKey, saveFeedback } from './lib/app-data.mjs'
 import { openBoard } from './lib/open-board.mjs'
 
@@ -98,8 +98,8 @@ const TOOLS = [
   {
     name: 'loupe_open_board',
     title: 'Open the app board',
-    description: 'App-only tool: opens every screen of the project, live, in the browser.',
-    inputSchema: { type: 'object', properties: { root: { type: 'string' } } },
+    description: 'App-only tool: opens every screen of the project in the browser, live or as the booklet.',
+    inputSchema: { type: 'object', properties: { root: { type: 'string' }, page: { type: 'string', enum: ['app', 'book'] } } },
     _meta: { ui: { visibility: ['app'] } },
   },
   {
@@ -148,7 +148,7 @@ function handleRequest(req) {
           tools: { listChanged: false },
           resources: { subscribe: false, listChanged: false },
         },
-        serverInfo: { name: 'loupe', version: '0.21.0' },
+        serverInfo: { name: 'loupe', version: '0.22.0' },
       })
     }
     if (method === 'ping') return ok(id, {})
@@ -202,7 +202,7 @@ function handleRequest(req) {
         const st = loadState()
         const activeRoot = a.root ? resolve(a.root) : st.root
         if (a.root && existsSync(activeRoot)) saveState(activeRoot)
-        const payload = { ...getRunPayload({ root: activeRoot, run: a.run, recent: st.recent }), app: appSummary(activeRoot) }
+        const payload = { ...getRunPayload({ root: activeRoot, run: a.run, recent: st.recent }), app: appSummary(activeRoot), book: bookSummary(activeRoot) }
         return ok(id, {
           content: [{ type: 'text', text: `Loaded Loupe data for ${payload.project || 'workspace'}` }],
           structuredContent: payload,
@@ -216,8 +216,8 @@ function handleRequest(req) {
         })
       }
       if (name === 'loupe_open_board') {
-        openBoard(a.root ? resolve(a.root) : loadState().root).then(
-          (res) => ok(id, { content: [{ type: 'text', text: `The app board is open: ${res.url}` }], structuredContent: res }),
+        openBoard(a.root ? resolve(a.root) : loadState().root, { page: a.page }).then(
+          (res) => ok(id, { content: [{ type: 'text', text: `Open in the browser: ${res.url}` }], structuredContent: res }),
           (e) => ok(id, { isError: true, content: [{ type: 'text', text: e.message }] }))
         return
       }

@@ -66,3 +66,11 @@ export function appSummary(loupe) {
   const found = app.screens.filter((s) => seen.get(s.id)?.open.length).map((s) => { const r = seen.get(s.id); return { id: s.id, name: `${s.group} › ${s.name}`, run: r.open[0].run, open: r.open.length, worst: r.open[0].severity } })
   return { name: app.name, listed: app.screens.length, reviewed: seen.size, open: found.reduce((n, s) => n + s.open, 0), screens: found.sort((a, b) => rank({ severity: a.worst }) - rank({ severity: b.worst }) || b.open - a.open).slice(0, 8) }
 }
+
+/** The booklet in a line: its screens, how many pages were redrawn, the marks still open. Null when there is none. */
+export function bookSummary(loupe) {
+  const pages = loupe ? readJson(join(loupe, 'book', 'book.json'))?.pages : null
+  if (!Array.isArray(pages) || !pages.length) return null
+  const marks = readJson(join(loupe, 'book', 'marks.json'))?.marks
+  return { screens: new Set(pages.filter((p) => !p.of).map((p) => `${p.group}\n${p.title ?? p.name}`)).size, marks: Array.isArray(marks) ? marks.filter((m) => m.status !== 'done').length : 0 }
+}

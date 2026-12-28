@@ -1,6 +1,7 @@
 // Loupe — the app board's page. Everything that comes from the project is put in as text.
 // The app itself runs in frames from its own address, so it can't reach the gallery.
 import { CSS, brandBar } from '../report.mjs'
+import { ICON } from './look.mjs'
 
 const STYLE = `
 html,body{height:100%}body{overflow:hidden}
@@ -18,6 +19,7 @@ html,body{height:100%}body{overflow:hidden}
 #list button{display:flex;align-items:baseline;gap:8px;width:100%;text-align:left;border:0;background:none;padding:5px 8px 5px 22px;min-height:30px;border-radius:var(--r1);color:var(--fg2)}
 #list button:hover{background:var(--sunk)}#list button[aria-current=true]{background:var(--surface);box-shadow:0 0 0 1px var(--line),0 1px 3px #0000000f;color:var(--fg);font-weight:600}
 #list button .n{overflow-wrap:anywhere;min-width:0}.found{margin-left:auto;flex:none;font-size:12px;font-weight:600;font-variant-numeric:tabular-nums;color:var(--mute)}.found.high{color:var(--high)}.found.medium{color:var(--medium)}
+#list h3{font:500 13px/1.4 var(--sans);letter-spacing:0;color:var(--fg);margin:6px 8px 1px 22px}#list button.state{padding-left:34px}
 #list p{padding:8px;color:var(--mute);font-size:13px;margin:0}
 .stage{display:flex;flex-direction:column;min-width:0;min-height:0;margin:0 10px 10px 0;border-radius:var(--r4);overflow:hidden;background:var(--surface);box-shadow:0 0 0 1px var(--line),0 1px 3px #0000000a}
 .tools{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:14px 20px 12px;border-bottom:1px solid var(--line)}
@@ -62,13 +64,15 @@ function drawList() {
   $('count').textContent = searching ? hits.length + ' of ' + data.screens.length + ' screens' : data.screens.length + (data.screens.length === 1 ? ' screen' : ' screens') + (data.guessed ? ', guessed from the routes' : '')
   $('list').replaceChildren(...[...by].map(([name, list]) => {
     const d = el('details', { open: searching || list.includes(at) }, el('summary', {}, name, el('span', { textContent: list.length })))
-    for (const i of list) d.append(row(i))
+    // A screen with several states is named once, its states below it.
+    const by = new Map(); for (const i of list) { const t = data.screens[i].title ?? data.screens[i].name; by.set(t, [...(by.get(t) ?? []), i]) }
+    for (const [title, own] of by) { if (own.length === 1) { d.append(row(own[0])); continue } d.append(el('h3', { textContent: title })); for (const i of own) d.append(row(i, [data.screens[i].state, data.screens[i].theme].filter(Boolean).join(', ') || 'Usual')) }
     return d
   }))
   if (!hits.length && data.screens.length) $('list').append(el('p', { textContent: 'No screen has those words.' }))
   showRow()
 }
-function row(i) { const s = data.screens[i]; return el('button', { type: 'button', 'data-id': s.id, 'aria-current': String(i === at), ...foundWords(s), onclick: () => { app.classList.remove('listing'); go(i) } }, el('span', { className: 'n', textContent: s.name }), foundCount(s)) }
+function row(i, state) { const s = data.screens[i]; return el('button', { type: 'button', className: state ? 'state' : '', ...(state ? { 'aria-label': s.name } : {}), 'data-id': s.id, 'aria-current': String(i === at), ...foundWords(s), onclick: () => { app.classList.remove('listing'); go(i) } }, el('span', { className: 'n', textContent: state || s.name }), foundCount(s)) }
 const caption = (b, s) => { b.replaceChildren(...[el('span', { className: 'n', textContent: s.name }), foundCount(s)].filter(Boolean)); b.removeAttribute('aria-label'); for (const [k, v] of Object.entries(foundWords(s))) b.setAttribute(k, v); return b }
 const foundWords = (s) => (open(s).length ? { 'aria-label': s.name + ', ' + many(open(s).length) } : {})
 const foundCount = (s) => (open(s).length ? el('span', { className: 'found ' + open(s)[0].severity, textContent: open(s).length }) : null)
@@ -192,7 +196,7 @@ async function look() {
     else if (hid !== gone()) { draw(); fresh = true } else if (was?.message !== problem?.message) drawNotice()
     if (!fresh && seen !== null && seen !== now.stamp) reload()
     seen = now.stamp
-    $('live').textContent = 'Live' + (now.last ? '. Last change ' + new Date(now.last.at).toLocaleTimeString() + ', ' + now.last.file : '')
+    $('live').textContent = (now.last ? 'Last change ' + new Date(now.last.at).toLocaleTimeString() + ', ' + now.last.file : '')
     $('live').title = $('live').textContent
   } catch { if (me === looking) $('live').textContent = $('live').title = "Not live: the gallery isn't answering. Start it again to go on." }
   if (me === looking) setTimeout(() => me === looking && look(), 1000)
@@ -220,7 +224,7 @@ load().catch(() => {}).then(look)
 `
 
 export const boardPage = ({ nav = '', sidecar = false } = {}) => `<!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Loupe app board</title><style>${CSS}${STYLE}</style></head>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Loupe app board</title>${ICON}<style>${CSS}${STYLE}</style></head>
 <body><div class="app">
 ${brandBar({ crumb: '<span class="name" id="name"></span>', nav })}
 <div class="side"><div class="find"><input id="q" type="search" placeholder="Find a screen" aria-label="Find a screen" autocomplete="off"><button type="button" id="close-list">Close</button></div><p id="count" role="status"></p><div id="list" class="scrolls"></div></div>

@@ -27,3 +27,7 @@ const soon=(e)=>{clearTimeout(timer);timer=setTimeout(()=>show(e),Date.now()-war
 addEventListener('pointerover',(ev)=>{if(ev.pointerType==='touch')return;const e=ev.target.closest?.('[title]');if(holds(tip,ev.target)||holds(on,ev.target))return clearTimeout(timer);if(e)return soon(e);clearTimeout(timer);if(on)timer=setTimeout(hide,120)});
 addEventListener('focusin',(ev)=>{const e=ev.target.closest?.('[title]');if(e&&ev.target.matches?.(':focus-visible')&&!ev.target.matches('input,textarea,select'))soon(e)});addEventListener('focusout',hide);
 for(const t of['pointerdown','wheel','blur'])addEventListener(t,(ev)=>{if(t==='blur'?ev.target===window:!holds(tip,ev.target)){clearTimeout(timer);hide()}},{capture:true,passive:true});addEventListener('keydown',(ev)=>{if(ev.key==='Escape')hide()},true);document.documentElement.addEventListener('pointerleave',hide)})();`
+
+/** The logo: an L whose foot curls into a lens. The same drawing as assets/logo.svg, and as the side panel's home. */
+export const MARK = 'M121 108H220a9 9 0 0 1 4 17C208 131 200 142 200 162V350q0 22 22 22H266A75 75 0 1 1 323 399H121a9 9 0 0 1-4-17C134 376 142 365 142 345V162C142 142 134 131 117 125a9 9 0 0 1 4-17ZM323 276.5a47.5 47.5 0 1 0 0 95 47.5 47.5 0 0 0 0-95Z'
+export const ICON = `<link rel="icon" href="data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 508 508"><path fill="#345a3d" d="M0 254C0 40 40 0 254 0S508 40 508 254 468 508 254 508 0 468 0 254Z"/><path fill="#f9f9f7" fill-rule="evenodd" d="${MARK}"/></svg>`)}">`

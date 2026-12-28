@@ -1,7 +1,7 @@
 // app.json: read, checked, and guessed when it isn't there. Files only, and one browser for screensFrom.
 import { symlinkSync } from 'node:fs'
 import { join } from 'node:path'
-import { checkApp, loadApp, resolveScreens } from '../../scripts/lib/app-list.mjs'
+import { checkApp, loadApp, placesOf, resolveScreens } from '../../scripts/lib/app-list.mjs'
 import { appJson, node, project, script, serveApp, TOUR } from './sample.mjs'
 
 export default async function ({ check, ports }) {
@@ -15,6 +15,13 @@ export default async function ({ check, ports }) {
     check('all 300 screens are listed, in order', a.screens.length === 300 && a.screens[299].name === TOUR[299][1])
     check('every screen has its own id that scope.md can hold', new Set(a.screens.map((s) => s.id)).size === 300 && a.screens.every((s) => /^[a-z0-9][\w-]*$/.test(s.id)) && a.screens[1].id === 'home-nothing-yet', a.screens[1].id)
     check('every screen has its full address', a.screens[0].url === `${url}#view=home&state=everyday`, a.screens[0].url)
+
+    // ---- one screen in several states, and its twin in the other theme
+    const doc = appJson(url), at = (state, theme) => ({ group: 'Settings', name: 'Members', path: '#m', ...(state && { state }), ...(theme && { theme }) })
+    const { app: many, errors: none } = checkApp({ ...doc, screens: [at('A few'), at('A few', 'light'), at('None yet')] }, { project: p.dir })
+    check('states of one screen share its title, each with a name and id of its own', !none.length && many.screens.every((s) => s.title === 'Members') && many.screens.map((s) => s.name).join('|') === 'Members, A few|Members, A few, light|Members, None yet' && new Set(many.screens.map((s) => s.id)).size === 3, many.screens)
+    check('a theme is light or dark', checkApp({ ...doc, screens: [at('', 'sepia')] }, { project: p.dir }).errors[0]?.code === 'wrong-type')
+    check('routes are guessed as places', JSON.stringify(placesOf(['/settings/team-members', '/', '/settings', '/about']).map((s) => [s.group, s.name])) === JSON.stringify([['Main', 'Home'], ['Main', 'About'], ['Settings', 'Team members'], ['Settings', 'Overview']]))
 
     // ---- each thing that can be wrong, in plain words with a code
     const bad = (name, change, code, words) => {

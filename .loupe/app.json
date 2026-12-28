@@ -10,55 +10,27 @@
   "screens": [
     {
       "group": "Side panel",
-      "name": "Findings to answer",
-      "path": "panel?state=open",
+      "name": "Home",
+      "state": "With reviews",
+      "path": "panel?state=reviews",
       "files": [
         "assets/mcp-app.html"
       ]
     },
     {
       "group": "Side panel",
-      "name": "Some answered",
-      "path": "panel?state=answered",
+      "name": "Home",
+      "state": "With reviews",
+      "theme": "light",
+      "path": "panel?state=reviews&theme=light",
       "files": [
         "assets/mcp-app.html"
       ]
     },
     {
       "group": "Side panel",
-      "name": "Feedback sent",
-      "path": "panel?state=sent",
-      "files": [
-        "assets/mcp-app.html"
-      ]
-    },
-    {
-      "group": "Side panel",
-      "name": "Fixed, with before and after",
-      "path": "panel?state=applied",
-      "files": [
-        "assets/mcp-app.html"
-      ]
-    },
-    {
-      "group": "Side panel",
-      "name": "Many findings, long titles",
-      "path": "panel?state=many",
-      "files": [
-        "assets/mcp-app.html"
-      ]
-    },
-    {
-      "group": "Side panel",
-      "name": "Nothing found",
-      "path": "panel?state=clean",
-      "files": [
-        "assets/mcp-app.html"
-      ]
-    },
-    {
-      "group": "Side panel",
-      "name": "No reviews yet",
+      "name": "Home",
+      "state": "No reviews yet",
       "path": "panel?state=empty",
       "files": [
         "assets/mcp-app.html"
@@ -66,7 +38,8 @@
     },
     {
       "group": "Side panel",
-      "name": "Loupe not answering",
+      "name": "Home",
+      "state": "Not answering",
       "path": "panel?state=down",
       "files": [
         "assets/mcp-app.html"
@@ -74,15 +47,90 @@
     },
     {
       "group": "Side panel",
-      "name": "Light theme",
+      "name": "Review",
+      "state": "To answer",
+      "path": "panel?state=open",
+      "files": [
+        "assets/mcp-app.html"
+      ]
+    },
+    {
+      "group": "Side panel",
+      "name": "Review",
+      "state": "To answer",
+      "theme": "light",
       "path": "panel?state=open&theme=light",
       "files": [
         "assets/mcp-app.html"
       ]
     },
     {
-      "group": "While Loupe works",
-      "name": "Capturing",
+      "group": "Side panel",
+      "name": "Review",
+      "state": "Partly answered",
+      "path": "panel?state=answered",
+      "files": [
+        "assets/mcp-app.html"
+      ]
+    },
+    {
+      "group": "Side panel",
+      "name": "Review",
+      "state": "Denying one",
+      "path": "panel?state=denying",
+      "files": [
+        "assets/mcp-app.html"
+      ]
+    },
+    {
+      "group": "Side panel",
+      "name": "Review",
+      "state": "Drawing a note",
+      "path": "panel?state=drawing",
+      "files": [
+        "assets/mcp-app.html"
+      ]
+    },
+    {
+      "group": "Side panel",
+      "name": "Review",
+      "state": "Feedback sent",
+      "path": "panel?state=sent",
+      "files": [
+        "assets/mcp-app.html"
+      ]
+    },
+    {
+      "group": "Side panel",
+      "name": "Review",
+      "state": "Fixed",
+      "path": "panel?state=applied",
+      "files": [
+        "assets/mcp-app.html"
+      ]
+    },
+    {
+      "group": "Side panel",
+      "name": "Review",
+      "state": "Very many findings",
+      "path": "panel?state=many",
+      "files": [
+        "assets/mcp-app.html"
+      ]
+    },
+    {
+      "group": "Side panel",
+      "name": "Review",
+      "state": "Nothing found",
+      "path": "panel?state=clean",
+      "files": [
+        "assets/mcp-app.html"
+      ]
+    },
+    {
+      "group": "Side panel",
+      "name": "Loupe at work",
+      "state": "Taking pictures",
       "path": "panel?state=capturing",
       "files": [
         "assets/mcp-app.html",
@@ -90,8 +138,9 @@
       ]
     },
     {
-      "group": "While Loupe works",
-      "name": "A quick fix",
+      "group": "Side panel",
+      "name": "Loupe at work",
+      "state": "Fixing",
       "path": "panel?state=fixing",
       "files": [
         "assets/mcp-app.html",
@@ -99,23 +148,7 @@
       ]
     },
     {
-      "group": "Opened by a press",
-      "name": "Reviews and projects",
-      "path": "panel?state=reviews",
-      "files": [
-        "assets/mcp-app.html"
-      ]
-    },
-    {
-      "group": "Opened by a press",
-      "name": "Reviews, light theme",
-      "path": "panel?state=reviews&theme=light",
-      "files": [
-        "assets/mcp-app.html"
-      ]
-    },
-    {
-      "group": "Opened by a press",
+      "group": "Side panel",
       "name": "Keyboard shortcuts",
       "path": "panel?state=keys",
       "files": [
@@ -123,24 +156,9 @@
       ]
     },
     {
-      "group": "Opened by a press",
-      "name": "Saying why not",
-      "path": "panel?state=denying",
-      "files": [
-        "assets/mcp-app.html"
-      ]
-    },
-    {
-      "group": "Opened by a press",
-      "name": "Drawing a note",
-      "path": "panel?state=drawing",
-      "files": [
-        "assets/mcp-app.html"
-      ]
-    },
-    {
-      "group": "Gallery",
-      "name": "Newest review",
+      "group": "In the browser",
+      "name": "Review",
+      "state": "To answer",
       "path": "run/20261220-1000-settings/",
       "files": [
         "scripts/report.mjs",
@@ -148,8 +166,9 @@
       ]
     },
     {
-      "group": "Gallery",
-      "name": "A finished review",
+      "group": "In the browser",
+      "name": "Review",
+      "state": "Finished",
       "path": "run/20261212-0900-first-look/",
       "files": [
         "scripts/report.mjs",
@@ -157,7 +176,7 @@
       ]
     },
     {
-      "group": "Gallery",
+      "group": "In the browser",
       "name": "All reviews",
       "path": "runs",
       "files": [
@@ -165,7 +184,7 @@
       ]
     },
     {
-      "group": "Gallery",
+      "group": "In the browser",
       "name": "References",
       "path": "refs",
       "files": [
@@ -174,7 +193,8 @@
     },
     {
       "group": "App board",
-      "name": "One screen",
+      "name": "Screens",
+      "state": "One",
       "path": "app#screen=settings-everyday",
       "files": [
         "scripts/lib/app-page.mjs"
@@ -182,7 +202,8 @@
     },
     {
       "group": "App board",
-      "name": "A whole group",
+      "name": "Screens",
+      "state": "A whole group",
       "path": "app#screen=projects-a-few&view=group",
       "files": [
         "scripts/lib/app-page.mjs"

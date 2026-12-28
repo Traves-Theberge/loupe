@@ -28,8 +28,8 @@ check('a value that would load something is refused', /can't be used/.test(no))
 const APP = `<!doctype html><title>Home</title><meta name="viewport" content="width=device-width"><link rel="stylesheet" href="/app.css"><header id="bar"><b>Sample</b> <a href="/other">People</a></header><main><h1>Welcome back</h1><p class="lead">Three things need you.</p><div class="row"><button class="go">Start now</button><button aria-haspopup="menu" onclick="m.hidden=!m.hidden">Options</button><div id="m" role="menu" hidden>Rename, Archive</div></div><input value="typed"><input type="password" value="secret"><img src="/dot.svg" width="40" height="40"><div style="height:900px"></div><footer>The end</footer></main><script>document.querySelector('h1').style.color='rgb(0, 90, 60)';document.querySelector('input').value='typed by hand'</script>`
 const CSS = ':root{--f:Georgia,serif}.lead{font:400 30px/1.2 var(--f);font-variant-numeric:tabular-nums}body{margin:0;font:16px sans-serif;background:#fafafa}#bar{padding:16px 32px;background:#123;color:#fff}#bar a{color:#fff}main{padding:32px}.go{background:url(/dot.svg) #06c;color:#fff;padding:10px 20px;border:0}[role=menu]{padding:20px;background:#dfd}[hidden]{display:none}@media(max-width:500px){.row{display:grid;gap:9px}}'
 const dir = mkdtempSync(join(tmpdir(), 'loupe-book-')), live = join(dir, 'zlive')
-mkdirSync(live); writeFileSync(join(live, 'app.html'), APP); writeFileSync(join(live, 'other.html'), '<!doctype html><title>People</title><h1>People</h1>')
-const app = createServer((q, s) => { const [type, body] = q.url === '/app.css' ? ['text/css', CSS] : q.url === '/dot.svg' ? ['image/svg+xml', '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 9 9"><circle cx="4" cy="4" r="4" fill="red"/></svg>'] : ['text/html', readFileSync(join(live, q.url === '/other' ? 'other.html' : 'app.html'), 'utf8')]; s.setHeader('content-type', type); s.end(body) })
+mkdirSync(live); writeFileSync(join(live, 'app.html'), APP); writeFileSync(join(live, 'other.html'), '<!doctype html><title>People</title><h1>People</h1><p id="n">Loading</p><script>fetch("/slow").then((r) => r.text()).then((t) => { n.textContent = t })</script>')
+const app = createServer((q, s) => { if (q.url === '/slow') return void setTimeout(() => s.end('Twelve of them'), 1800); const [type, body] = q.url === '/app.css' ? ['text/css', CSS] : q.url === '/dot.svg' ? ['image/svg+xml', '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 9 9"><circle cx="4" cy="4" r="4" fill="red"/></svg>'] : ['text/html', readFileSync(join(live, q.url === '/other' ? 'other.html' : 'app.html'), 'utf8')]; s.setHeader('content-type', type); s.end(body) })
 await new Promise((r) => app.listen(0, '127.0.0.1', r))
 const url = `http://127.0.0.1:${app.address().port}/`, root = join(dir, '.loupe'), book = join(root, 'book')
 mkdirSync(root); mkdirSync(join(dir, 'src'))
@@ -45,6 +45,7 @@ try {
   const [made] = await Promise.all([cli('copy', dir), cdp(port, 'launch', 'about:blank', '--headless')])
   const pages = JSON.parse(read('book.json')).pages, home = pages[0], file = `pages/${home.id}.html`
   check('every screen is a page, and what opens in it', made.code === 0 && pages.map((p) => p.name).join() === 'Home,Home, Options,People', made.out)
+  check('a slow page is copied once it has what it asked for', /Twelve of them/.test(read(`pages/${pages.at(-1).id}.html`)))
   const html = read(file)
   check('the page has no scripts, no password, and what was typed', !/<script|onclick|secret/.test(html) && html.includes('typed by hand'), html.slice(0, 600))
   check('its picture and styles come along', readdirSync(join(book, 'assets')).length === 1 && html.includes('/book/assets/') && read(`styles/${readdirSync(join(book, 'styles'))[0]}`).includes('/book/assets/'))
@@ -119,6 +120,7 @@ try {
   await go(`${at}/book#page=${home.id}`)
   check('opened again, the booklet has the marks', await until(() => ev(`document.querySelectorAll('.note').length === 2`)))
   await ev(`setMode('use')`); await wait(400); await click(...await spot('#bar a'))
+  check('the list shows places, screens, and what opens from the one shown', await ev(`(() => { const l = document.getElementById('list'), t = (q) => [...l.querySelectorAll(q)].map((e) => e.querySelector('.t')?.textContent ?? e.textContent).join(); return [t('h2'), t('.screen'), t('.here h3'), t('.here .state')].join('|') })()`).then((v) => /^Main\|Home,People\|/.test(v)), await ev(`document.getElementById('list').innerText`))
   check('a link leads to that page of the booklet', await until(() => ev(`document.querySelector('#titles h1').textContent === 'People'`)))
 
   // ---- the app changes while the booklet is open
@@ -128,7 +130,7 @@ try {
   console.log(`     after ${((Date.now() - t0) / 1000).toFixed(1)} s, with its browser to start`)
   const t1 = Date.now(); writeFileSync(join(live, 'other.html'), '<!doctype html><title>People</title><h1>Everyone</h1>')
   check('and again', await until(() => read(other).includes('>Everyone<'), 8000)); console.log(`     after ${((Date.now() - t1) / 1000).toFixed(1)} s`)
-  check('a page that only followed the app does not count as redrawn', await until(() => ev(`page().changed === false && document.getElementById('live-t').textContent.startsWith('Live, updated')`)), await ev(`JSON.stringify([page(), document.getElementById('live-t').textContent])`))
+  check('a page that only followed the app does not count as redrawn', await until(() => ev(`page().changed === false && document.getElementById('live').hidden`)), await ev(`JSON.stringify([page(), document.getElementById('live-t').textContent])`))
   writeFileSync(join(live, 'app.html'), APP.replace('Three things need you.', 'Nothing needs you.').replace('<h1>', '<p>New on top</p><h1>'))
   await ev(`go('${home.id}')`)
   check('a redrawn page is kept, and says the app has changed', await until(() => ev(`!!document.querySelector('.behind button')`), 12000) && read(file).includes('Good morning'))

@@ -44,8 +44,11 @@ function checkScreens(list, { base, project, remote, add }) {
   for (const [i, s] of list.entries()) {
     const which = `screen ${i + 1}`
     if (!isObject(s)) { add('wrong-type', `${which} should be an object with a group, a name and a path`); continue }
-    const name = words(s.name), group = words(s.group) || 'Screens'
-    if (!name) { add('missing', `${which} needs a name`); continue }
+    // One screen in several states is one name with a `state` each, and a `theme` for its light or dark twin.
+    const title = words(s.name), state = words(s.state), theme = words(s.theme).toLowerCase(), group = words(s.group) || 'Screens'
+    const name = [title, state, theme].filter(Boolean).join(', ')
+    if (theme && theme !== 'light' && theme !== 'dark') { add('wrong-type', `${which} ("${title}") has the theme "${theme}"; it can be light or dark`); continue }
+    if (!title) { add('missing', `${which} needs a name`); continue }
     if (typeof s.path !== 'string') { add('missing', `${which} ("${name}") needs a path, such as "/settings" or "#view=home"`); continue }
     let url = null
     if (base) {
@@ -68,7 +71,7 @@ function checkScreens(list, { base, project, remote, add }) {
       for (let n = 2, was = id; used.has(id); n++) id = `${was}-${n}`
     }
     used.add(id)
-    out.push({ id, group, name, path: s.path, url: url?.href ?? null, files })
+    out.push({ id, group, name, title, ...(state && { state }), ...(theme && { theme }), path: s.path, url: url?.href ?? null, files })
   }
   return out
 }
@@ -188,9 +191,19 @@ export async function loadApp(project) {
   // A route that needs a value ("/members/:id") can't be opened as it is.
   const paths = [...new Set([...(found.routes?.files ?? []), ...(found.routes?.declared ?? []), ...(found.routes?.hash ?? [])])]
     .filter((r) => !/[:*[\]$()]/.test(r)).map((r) => (/^[/#]/.test(r) ? r : `/${r}`))
-  const list = [...new Set(paths.length ? paths : ['/'])].map((path) => ({ group: 'Guessed', name: path === '/' ? 'Home' : path, path }))
+  const list = placesOf([...new Set(paths.length ? paths : ['/'])])
   const { app: guess, errors } = checkApp({ url, screens: list }, { project, remote: settings(project).remote })
   return { ...app, ...guess, errors, from: 'guessed', guessed: true, start: app.start ?? (found.scripts?.dev?.[0] ? `npm run ${found.scripts.dev[0].name}` : null), screens: guess.screens.map((s) => ({ ...s, guessed: true })) }
+}
+
+/** Routes as places people know: "/settings/team-members" is Team members in Settings. */
+export function placesOf(paths) {
+  const word = (t) => { try { t = decodeURIComponent(t) } catch {} t = t.replace(/^[\w-]+=/, '').replace(/[-_]+/g, ' ').trim(); return t && t[0].toUpperCase() + t.slice(1) }
+  const parts = (p) => p.replace(/^[/#!?]+/, '').split('/').map(word).filter(Boolean)
+  const all = paths.map((path) => ({ path, at: parts(path) })), shared = (g) => all.filter((x) => x.at[0] === g).length > 1
+  const list = all.map(({ path, at }) => !at.length ? { group: 'Main', name: 'Home', path } : shared(at[0]) ? { group: at[0], name: at.slice(1).join(', ') || 'Overview', path } : { group: 'Main', name: at.join(', '), path })
+  const order = [...new Set(['Main', ...list.map((s) => s.group)])]
+  return list.sort((a, b) => order.indexOf(a.group) - order.indexOf(b.group))
 }
 
 const freePort = () => new Promise((ok, no) => { const s = createServer(); s.once('error', no); s.listen(0, '127.0.0.1', () => { const { port } = s.address(); s.close(() => ok(port)) }) })
@@ -239,7 +252,7 @@ export async function resolveScreens(project, { port = null, patience = 4000 } =
     const errors = []
     const screens = checkScreens(list, { base: new URL(app.url), project, remote: settings(project).remote, add: (code, message) => errors.push({ code, message }) })
     if (errors.length) return { ...app, screens: [], pending: false, errors }
-    writeJson(join(project, CACHE), { key: cacheKey(app), at: new Date().toISOString(), screens: screens.map(({ url, ...s }) => s) })
+    writeJson(join(project, CACHE), { key: cacheKey(app), at: new Date().toISOString(), screens: screens.map(({ url, title, ...s }) => ({ ...s, name: title })) })
     return { ...app, screens, pending: false, errors: [] }
   } finally {
     conn?.close()
@@ -249,6 +262,9 @@ export async function resolveScreens(project, { port = null, patience = 4000 } =
     if (mine?.profile) rm(mine.profile, { recursive: true, force: true, maxRetries: 8, retryDelay: 250 }).catch(() => {})
   }
 }
+
+/** A group's screens, each with its states: [{ title, states }]. */
+export const titlesOf = (screens) => { const by = new Map(); for (const s of screens) by.set(s.title, [...(by.get(s.title) ?? []), s]); return [...by].map(([title, states]) => ({ title, states })) }
 
 /** The groups of a list, in its order: [{ name, screens }]. */
 export function groupsOf(screens) {

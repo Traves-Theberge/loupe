@@ -9,7 +9,7 @@
 import { existsSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { getRunPayload, isAwaited, isInside, projectName, readImage, rootIn, saveFeedback, versionOf } from '../scripts/lib/app-data.mjs'
-import { appSummary } from '../scripts/lib/app-findings.mjs'
+import { appSummary, bookSummary } from '../scripts/lib/app-findings.mjs'
 import { openBoard as startBoard } from '../scripts/lib/open-board.mjs'
 import * as orcaLib from '../scripts/lib/orca.mjs'
 
@@ -67,7 +67,7 @@ export function createHandlers(orca, { orcaCli, lastRoot, knownRoots, sessionFor
       const { root, recent } = await locate(asked)
       // Read first: what is written while the review is read must still count as new.
       const version = versionOf(root, run)
-      return { ...getRunPayload({ root, run, recent, inline: false }), app: appSummary(root), version }
+      return { ...getRunPayload({ root, run, recent, inline: false }), app: appSummary(root), book: bookSummary(root), version }
     },
 
     async loupe_get_image({ root: asked, path, offset } = {}) {
@@ -81,10 +81,10 @@ export function createHandlers(orca, { orcaCli, lastRoot, knownRoots, sessionFor
       return { root, version: versionOf(root, run) }
     },
 
-    /** The whole app, live, in the browser. */
-    async loupe_open_board({ root: asked } = {}) {
+    /** The whole app in the browser: live, or `page: 'book'` as the booklet. */
+    async loupe_open_board({ root: asked, page } = {}) {
       const { root } = await locate(asked)
-      return openBoard(root)
+      return openBoard(root, { page })
     },
 
     async loupe_save_feedback(input = {}) {

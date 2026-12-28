@@ -11,6 +11,18 @@ From `git log --oneline`, newest first.
 - Fixed: `a11y` took the second of two buttons with the same path (cards, rows) for the end of the page. It skipped the focus checks on the rest and hinted at a keyboard trap.
 - **A fixing benchmark** (`bench/fix.mjs`): two versions of Loupe improve the same page, and judges who don't know which is which use and compare the results.
 
+## 0.22.0 — 2026-12-28
+
+- **The app is shown as places, screens and states.** The booklet and the board list each screen once, with its states and what opens from it below. A light or dark twin is a switch on the page. `app.json` takes `state` and `theme` for this.
+- **The side panel has a home:** the review to go on with and its next step, the app (booklet and live board), then other reviews, references and projects. The booklet opens from there.
+- The side panel says whose turn it is: Your turn, Ready to send, Sent, Applied.
+- Routes are guessed as places too: `/settings/team-members` is Team members in Settings.
+- **A new logo and banner:** an L whose foot curls into a lens, in the header, the side panel, the browser tab and the README.
+- No Live badge: the booklet and the board only speak up when the app or the gallery stopped.
+- What opens in a page is named by its first line of words, without counts and keys.
+- Fixed: a slow app was copied and photographed while it still loaded. Loupe now waits for the page's own requests.
+- Fixed: a screen that was renamed or left the app's list stayed in the booklet.
+
 ## 0.21.0 — 2026-12-27
 
 A look of its own, clean pictures of every screen, and the app board closer at hand.

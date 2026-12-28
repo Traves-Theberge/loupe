@@ -2,7 +2,7 @@
   "manifestVersion": 2,
   "id": "loupe",
   "name": "Loupe",
-  "version": "0.21.0",
+  "version": "0.22.0",
   "description": "Visual design and UI QA beside your Claude chat: marked screenshots, findings you approve or deny, and notes you draw on the image, sent straight back to the session.",
   "author": { "name": "Traves Theberge" },
   "repository": "https://github.com/Traves-Theberge/loupe",
@@ -16,7 +16,7 @@
       {
         "id": "loupe",
         "title": "Loupe",
-        "icon": { "path": "M4 10.5a6.5 6.5 0 1 0 13 0a6.5 6.5 0 1 0 -13 0M15.2 15.2L21 21", "mode": "stroke" },
+        "icon": { "path": "M4.5 4H10.5M7.5 4V20M4.5 20H16M16 20a4.25 4.25 0 1 0 0 -8.5a4.25 4.25 0 1 0 0 8.5", "mode": "stroke" },
         "entry": "assets/mcp-app.html"
       }
     ]

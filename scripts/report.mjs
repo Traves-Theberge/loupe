@@ -34,7 +34,7 @@
 // sees Loupe's images, since a terminal can't draw them. For a live view that
 // updates as a run goes, use scripts/gallery.mjs.
 import { spawn } from 'node:child_process'
-import { CORNERS, MENUS, TIPS as TIP_CSS, TIPS_JS, DARK, FONTS, LIGHT, TYPE } from './lib/look.mjs'
+import { CORNERS, MENUS, TIPS as TIP_CSS, TIPS_JS, DARK, FONTS, ICON, LIGHT, MARK, TYPE } from './lib/look.mjs'
 import { closeSync, existsSync, openSync, readdirSync, readFileSync, readSync, statSync, writeFileSync } from 'node:fs'
 import { basename, dirname, isAbsolute, join, relative, resolve } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
@@ -91,7 +91,7 @@ export const pngSize = (abs) => {
 // ---------------------------------------------------------------- the page shell
 
 /** Loupe's mark: a ring with a handle. Shared with gallery.mjs. */
-export const LOGO = `<svg class="logo" viewBox="0 0 48 48" aria-hidden="true"><circle cx="20" cy="20" r="13" fill="none" stroke="currentColor" stroke-width="4.5"/><path d="M30 30l10 10" stroke="currentColor" stroke-width="5.5" stroke-linecap="round"/></svg>`
+export const LOGO = `<svg class="logo" viewBox="38 37 433 433" aria-hidden="true"><path fill="currentColor" fill-rule="evenodd" d="${MARK}"/></svg>`
 
 /** One stylesheet for the report and every gallery page. */
 export const CSS = `
@@ -118,7 +118,7 @@ a{color:inherit;text-decoration-color:var(--line2);text-underline-offset:3px}a:h
 .brand nav a.active,.brand nav a[aria-current]{color:var(--fg);background:var(--surface);box-shadow:0 0 0 1px var(--frame),0 1px 3px #0000001f}
 @media (prefers-color-scheme:dark){.brand nav a.active,.brand nav a[aria-current]{background:var(--line2)}}
 body>.brand{position:sticky;top:0;z-index:20;background:var(--bg)}
-.logo{width:32px;height:32px;padding:6px;flex:none;color:var(--cta-fg);background:var(--cta);border-radius:var(--r1);box-shadow:inset 0 1px 0 #ffffff2e,0 1px 2px #0000002e}
+.logo{width:32px;height:32px;flex:none;color:var(--cta-fg);background:var(--cta);border-radius:var(--r1);box-shadow:inset 0 1px 0 #ffffff2e,0 1px 2px #0000002e}
 .scrolls{scrollbar-gutter:stable}.scrolls::-webkit-scrollbar{width:10px}.scrolls::-webkit-scrollbar-button{display:none}.scrolls::-webkit-scrollbar-thumb{border:3px solid transparent;border-radius:9px;background:var(--line2) padding-box}.scrolls::-webkit-scrollbar-thumb:hover{background-color:var(--field)}
 h1{font:400 clamp(30px,4vw,42px)/1.14 var(--serif);letter-spacing:-.022em;margin:0;max-width:44em;text-wrap:balance}
 h2{font:400 27px/1.2 var(--serif);letter-spacing:-.016em;margin:0}
@@ -264,7 +264,7 @@ body.sidecar .brand nav{margin-left:6px;gap:2px;padding:2px;border-radius:var(--
 body.sidecar .brand nav a{padding:2px 7px;border-radius:var(--r0);font-size:11.5px;font-weight:500;color:var(--mute);transition:background .12s,color .12s}
 body.sidecar .brand nav a:hover{color:var(--fg)}
 body.sidecar .brand nav a.active{background:var(--surface);color:var(--fg)}
-body.sidecar .logo{width:24px;height:24px;padding:5px}body.sidecar .brand .lead{gap:7px;flex:none}
+body.sidecar .logo{width:24px;height:24px}body.sidecar .brand .lead{gap:7px;flex:none}
 body.sidecar main>header{margin:0 -14px;padding:12px 14px 10px;border-bottom:1px solid var(--line)}
 body.sidecar h1{font:500 21px/1.2 var(--serif);letter-spacing:-.014em}
 body.sidecar h2{font:500 18px/1.25 var(--serif);letter-spacing:-.01em}
@@ -668,7 +668,7 @@ export function shell(title, body, { live = false, crumb = '', nav = '', tail = 
   const bar = brandBar({ crumb, nav })
   return `<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>${esc(title)}</title><style>${CSS}</style></head><body${sidecar ? ' class="sidecar"' : ''}>${sidecar ? '' : bar}<div class="wrap">${sidecar ? bar : ''}
+<title>${esc(title)}</title>${ICON}<style>${CSS}</style></head><body${sidecar ? ' class="sidecar"' : ''}>${sidecar ? '' : bar}<div class="wrap">${sidecar ? bar : ''}
 <main>${body}</main>
 </div>${PAGE_JS}${tail}${live ? LIVE : ''}</body></html>`
 }

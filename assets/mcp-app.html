@@ -57,9 +57,10 @@ svg{display:block;flex:none;fill:none;stroke:currentColor;stroke-width:1.75;stro
 .title.long{white-space:normal;display:-webkit-box!important;-webkit-box-orient:vertical;-webkit-line-clamp:2}
 .sub{display:flex;justify-content:space-between;gap:8px;font-size:12px;line-height:16px;color:var(--mute);white-space:nowrap}
 .sub .where{overflow:hidden;text-overflow:ellipsis}
-.sub .stage-now{flex:none;margin:-2px 0;padding:2px 10px;border-radius:var(--r1);background:color-mix(in srgb,var(--ok) 15%,transparent);color:color-mix(in srgb,var(--ok) 72%,var(--fg));font-weight:500}.sub .stage-now:empty{display:none}
-.sub.live .stage-now::before{content:"";display:inline-block;width:6px;height:6px;margin:0 6px 1px 0;border-radius:50%;corner-shape:round;background:var(--ok);animation:pulse 1.6s ease-in-out infinite}
+.head .stage-now{flex:none;font-size:12px;line-height:18px;white-space:nowrap;padding:3px 10px;border-radius:var(--r1);background:color-mix(in srgb,var(--ok) 15%,transparent);color:color-mix(in srgb,var(--ok) 72%,var(--fg));font-weight:500}.head .stage-now:empty{display:none}.head .stage-now.rest{background:color-mix(in srgb,var(--fg) 7%,transparent);color:var(--mute)}
+.head.live .stage-now::before{content:"";display:inline-block;width:6px;height:6px;margin:0 6px 1px 0;border-radius:50%;corner-shape:round;background:var(--ok);animation:pulse 1.6s ease-in-out infinite}
 @keyframes pulse{50%{opacity:.3}}
+.home .back{padding:0;background:var(--cta);color:var(--cta-fg);box-shadow:none}.home .back path{fill:currentColor;fill-rule:evenodd;stroke:none;transform:scale(.03695) translate(-38px,-37px)}.head.home:not(:disabled):hover .back{color:var(--cta-fg);transform:none}
 .back{width:36px;height:36px;padding:9px;border-radius:var(--r2);color:var(--fg2);background:var(--surface);box-shadow:0 0 0 1px color-mix(in srgb,var(--fg) 9%,transparent),0 1px 3px #0000001a;transition:transform .15s}
 
 .work,#sheet{margin:0 6px;border-radius:var(--r4);background:var(--bg);box-shadow:0 0 0 1px color-mix(in srgb,var(--fg) 7%,transparent),0 1px 4px #0000000d;overflow:hidden}
@@ -208,13 +209,22 @@ svg{display:block;flex:none;fill:none;stroke:currentColor;stroke-width:1.75;stro
 .said{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:24px;margin-bottom:4px;font-size:12px;color:var(--mute);font-variant-numeric:tabular-nums}
 .said .ends{flex:none;display:flex;gap:4px;margin-right:-6px}
 .said button{flex:none;min-width:24px;height:24px;padding:0 6px;text-align:center;color:var(--fg)}
-.said #keysBtn{color:var(--mute)}
+.said #keysBtn{color:var(--mute)}.said kbd{display:block;width:18px;margin:auto;border-radius:var(--r0);box-shadow:0 0 0 1px var(--field);font:500 11px/18px var(--sans)}
 .said #keysBtn:hover{color:var(--fg)}
 .say{display:flex;gap:8px}
 .say .field{height:38px;padding:4px 14px;background:var(--surface)}
 .say .btn{height:38px;padding:0 16px;flex:none;font-variant-numeric:tabular-nums}
 
 /* runs, workspaces, references */
+/* where one goes on: the review, and its next step */
+.list-row.now{padding:12px;margin:4px 0;width:calc(100% - 6px);box-shadow:0 0 0 1px color-mix(in srgb,var(--fg) 8%,transparent),0 8px 20px -14px rgba(0,0,0,.4)}
+.list-row.now .name{font:500 17px/22px var(--serif);letter-spacing:-.006em;word-spacing:0;-webkit-line-clamp:3}.list-row.now .state{margin:3px 0}.list-row.now .meta{margin-top:2px}
+.list-row .go{grid-column:2;justify-self:start;margin-top:10px;padding:6px 14px;border-radius:var(--r2);background:var(--cta);color:var(--cta-fg);font-weight:500;line-height:20px}
+.list-row .go.calm{background:none;color:var(--fg);box-shadow:inset 0 0 0 1px var(--field)}
+.list-row:hover .go:not(.calm){background:color-mix(in srgb,var(--cta) 88%,var(--cta-fg))}
+.list-row.out{display:grid;grid-template-columns:36px minmax(0,1fr) 14px;gap:0 10px;align-items:center}
+.list-row.out>svg{color:var(--mute)}.list-row.out:hover>svg{color:var(--fg)}
+.tile{display:grid;place-items:center;width:36px;height:36px;border-radius:var(--r2);background:color-mix(in srgb,var(--ok) 13%,transparent);color:color-mix(in srgb,var(--ok) 72%,var(--fg))}
 .list-row{display:block;width:100%;padding:6px 8px;border-radius:var(--r3)}
 .list-row .name{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
 .list-row:hover{background:color-mix(in srgb,var(--fg) 5%,transparent)}
@@ -265,7 +275,7 @@ svg{display:block;flex:none;fill:none;stroke:currentColor;stroke-width:1.75;stro
 /* Orca's narrowest: words use the whole width */
 @media (max-width:339px){.title{white-space:normal;display:-webkit-box!important;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow-wrap:anywhere}}
 @media (max-width:299px){
-  .work,#sheet{margin:0 3px;border-radius:var(--r3)}.stage{margin:4px 4px 0;border-radius:calc(var(--r3) - 4px)}.tools{padding:6px 6px 2px 10px}.rows{padding-left:0}.acts.answer{gap:6px}.acts .btn{padding:0 8px}.head{gap:8px;padding:10px}.dock{padding:8px 10px 10px}.say .btn{padding:0 11px}
+  .work,#sheet{margin:0 3px;border-radius:var(--r3)}.stage{margin:4px 4px 0;border-radius:calc(var(--r3) - 4px)}.tools{padding:6px 6px 2px 10px}.rows{padding-left:0}.list-row.now{margin:4px;width:calc(100% - 8px);padding:10px}.acts.answer{gap:6px}.acts .btn{padding:0 8px}.head{gap:8px;padding:10px}.dock{padding:8px 10px 10px}.say .btn{padding:0 11px}
   .tools:has([data-k=after]) .tool span,.tools [data-k=zoom] span,.acts .btn kbd{display:none}
   /* only an icon left: its words come up on hover and focus */
   .tool{position:relative}
@@ -280,7 +290,7 @@ svg{display:block;flex:none;fill:none;stroke:currentColor;stroke-width:1.75;stro
 <body>
 <h1 class="top"><button type="button" class="head" id="runBtn">
   <svg class="back" width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M10 3L5 8l5 5"/></svg>
-  <span class="txt"><span class="title" id="title" style="display:block">Loupe</span><span class="sub" id="sub"><span class="where">Loading the latest run…</span><span class="stage-now"></span></span></span>
+  <span class="txt"><span class="title" id="title" style="display:block">Loupe</span><span class="sub" id="sub"><span class="where">Loading the latest run…</span></span></span><span class="stage-now"></span>
 </button></h1>
 <main class="work plain" id="work">
   <div class="stage" id="stage" role="group" tabindex="0" aria-label="Screenshot. Enter zooms, arrow keys move" hidden><div class="sheet"><img alt=""></div><div class="msg" hidden></div></div>
@@ -290,7 +300,7 @@ svg{display:block;flex:none;fill:none;stroke:currentColor;stroke-width:1.75;stro
 <div class="scroll" id="sheet" role="main" hidden></div>
 <footer class="dock" id="dock" hidden>
   <div class="bar"></div>
-  <div class="said"><span id="status" role="status"></span><span class="ends"><button type="button" id="undoBtn" hidden>Undo</button><button type="button" id="keysBtn" data-k="keys" title="Keyboard shortcuts (?)">Keys</button></span></div>
+  <div class="said"><span id="status" role="status"></span><span class="ends"><button type="button" id="undoBtn" hidden>Undo</button><button type="button" id="keysBtn" data-k="keys" title="Keyboard shortcuts" aria-label="Keyboard shortcuts"><kbd>?</kbd></button></span></div>
   <div class="say">
     <input class="field" id="noteInput" aria-label="Note for Loupe" placeholder="Add a note…" maxlength="4000">
     <button type="button" class="btn go" id="sendBtn">Send</button>
@@ -410,7 +420,7 @@ container holding the app. Specify either width or maxWidth, and either height o
   // Two hosts, one page: Orca's plugin panel (its worker, orca/worker.mjs, answers under
   // the MCP tools' names), or an MCP App host such as Antigravity.
   const orca = window.orca?.plugin ? window.orca : null;
-  const app = orca ? null : new App({ name: 'Loupe', version: '0.21.0' }, {});
+  const app = orca ? null : new App({ name: 'Loupe', version: '0.22.0' }, {});
   const call = async (name, args = {}) => {
     // A request lost while the plugin restarts would otherwise be waited for forever.
     if (orca) return Promise.race([orca.plugin.request(name, args), new Promise((_, no) => setTimeout(() => no(new Error('Loupe did not answer')), 20000))]);
@@ -589,7 +599,7 @@ container holding the app. Specify either width or maxWidth, and either height o
   // ------------------------------------------------------------------ words
   const SEVERITY = [['high', 'High'], ['medium', 'Medium'], ['low', 'Low']];
   const AXIS = { layout: 'Layout', typography: 'Typography', colour: 'Colour', responsive: 'Responsive', intent: 'Intent', complexity: 'Complexity', dead: 'Broken', system: 'Design system', a11y: 'Accessibility' };
-  const STAGE = { onboard: 'Setting up', discover: 'Discovering', review: 'Capturing', critique: 'Critiquing', summary: 'Ready for you', elicit: 'Ready for you', fix: 'Fixing', handoff: 'Handing off', done: 'Done' };
+  const STAGE = { onboard: 'Setting up', discover: 'Discovering', review: 'Capturing', critique: 'Critiquing', summary: 'Your turn', elicit: 'Your turn', fix: 'Fixing', handoff: 'Handing off', done: 'Done' };
   const STEP = { onboard: 'Set up', discover: 'Find the screens', review: 'Take screenshots', critique: 'Look for problems', summary: 'Sum up', elicit: 'Your answers', fix: 'Make the change', handoff: 'Write the handoff' };
   const MODE = (m) => (m ? m[0].toUpperCase() + m.slice(1) : 'Run');
   /** A reference saved under its folder name still gets a readable one. */
@@ -613,7 +623,7 @@ container holding the app. Specify either width or maxWidth, and either height o
     s.append(p);
     return s;
   };
-  const CHECK = 'M3 8.5l3.2 3.2L13 5', CROSS = 'M4 4l8 8M12 4l-8 8', PEN = 'M3 13l.7-3L11 2.7a1.4 1.4 0 0 1 2 0l.3.3a1.4 1.4 0 0 1 0 2L6 12.3z';
+  const CHECK = 'M3 8.5l3.2 3.2L13 5', CROSS = 'M4 4l8 8M12 4l-8 8', MARK = 'M121 108H220a9 9 0 0 1 4 17C208 131 200 142 200 162V350q0 22 22 22H266A75 75 0 1 1 323 399H121a9 9 0 0 1-4-17C134 376 142 365 142 345V162C142 142 134 131 117 125a9 9 0 0 1 4-17ZM323 276.5a47.5 47.5 0 1 0 0 95 47.5 47.5 0 0 0 0-95Z', OUT = 'M6 3.5h6.5V10M12.5 3.5l-8.5 8.5', BOOK = 'M8 4.2C6.6 3.2 4.7 2.9 2.5 3v9.2c2.2-.1 4.1.2 5.5 1.2 1.4-1 3.3-1.3 5.5-1.2V3c-2.2-.1-4.1.2-5.5 1.2zM8 4.2v9.2', GRID = 'M3 3h4v4H3zM9 3h4v4H9zM3 9h4v4H3zM9 9h4v4H9z', PEN = 'M3 13l.7-3L11 2.7a1.4 1.4 0 0 1 2 0l.3.3a1.4 1.4 0 0 1 0 2L6 12.3z';
 
   const LIVE = ['onboard', 'discover', 'review', 'critique', 'fix', 'handoff'];
   const FULL = 'M2.5 6V2.5H6M10 2.5h3.5V6M13.5 10v3.5H10M6 13.5H2.5V10';
@@ -1130,32 +1140,45 @@ container holding the app. Specify either width or maxWidth, and either height o
   const projectRows = (title) => {
     const list = (state.payload?.projects ?? []).filter((p) => p.active || p.runs);
     const rows = state.payload?.run ? list : list.filter((p) => !p.active);
-    return rows.some((p) => !p.active) ? [heading(title, null), el('div', { class: 'rows' }, ...rows.map((p) => line(p.name, p.runs + (p.runs === 1 ? ' review' : ' reviews'), p.active, () => open(p.root, null))))] : [];
+    return rows.some((p) => !p.active) ? [heading(title, null), el('div', { class: 'rows' }, ...rows.filter((p) => !p.active).map((p) => line(p.name, p.runs + (p.runs === 1 ? ' review' : ' reviews'), p.active, () => open(p.root, null))))] : [];
   };
-  /** How much of the whole app was reviewed, and where findings are open. The live board is a page of the gallery. */
-  const boardButton = () => el('button', { type: 'button', 'data-k': 'board', 'aria-label': 'Open the whole app in your browser', text: 'Open', onclick: async (e) => {
-    const b = e.currentTarget;
+  /** The two pages that need more room than a side panel: both open in the browser. */
+  const opener = (page, path, name, meta, aria) => el('button', { type: 'button', class: 'list-row out', 'data-k': page === 'book' ? 'book' : 'board', 'aria-label': aria + '. ' + meta, onclick: async (e) => {
+    const b = e.currentTarget, m = $('.meta', b);
     if (b.getAttribute('aria-busy')) return;
-    b.setAttribute('aria-busy', 'true'); b.textContent = 'Opening…';
-    try { await call('loupe_open_board', { root: state.root }); toast('Opened in your browser'); }
-    catch (err) { toast(err?.message || 'The app board did not open', 5000); }
-    b.removeAttribute('aria-busy'); b.textContent = 'Open';
-  } });
+    b.setAttribute('aria-busy', 'true'); m.textContent = 'Opening…';
+    try { await call('loupe_open_board', { root: state.root, page }); toast('Opened in your browser'); }
+    catch (err) { toast(err?.message || 'It did not open', 5000); }
+    b.removeAttribute('aria-busy'); m.textContent = meta;
+  } }, el('span', { class: 'tile' }, icon(path, 16)), el('span', {}, el('span', { class: 'name', text: name }), el('span', { class: 'meta', text: meta })), icon(OUT));
+  const count = (n, one) => n + ' ' + one + (n === 1 ? '' : 's');
+  /** The whole app: to design in, to look at live, and where findings are open. */
   const appRows = () => {
-    const a = state.payload?.app;
-    return a ? [heading('The whole app', a.listed, boardButton()), el('p', { class: 'meta', style: 'margin:0;padding:0 12px 6px', text: a.reviewed + ' of ' + a.listed + ' screens reviewed, ' + a.open + (a.open === 1 ? ' open finding' : ' open findings') + '.' }),
-      el('div', { class: 'rows' }, ...a.screens.map((s) => { const r = line(s.name, s.open + (s.open === 1 ? ' open finding' : ' open findings'), false, () => { if (s.run === state.runId) { state.menu = false; render(); } else open(state.root, s.run); }); r.dataset.app = s.id; return r; }))] : [];
+    const a = state.payload?.app, book = state.payload?.book;
+    if (!a && !book) return [];
+    return [heading('Your app', null), el('div', { class: 'rows' },
+      opener('book', BOOK, 'Booklet', book ? commas(count(book.screens, 'screen'), book.marks ? count(book.marks, 'open mark') : 'to mark and redraw') : 'Not made yet', 'Open the booklet in your browser'),
+      a ? opener('app', GRID, 'The whole app, live', a.reviewed + ' of ' + a.listed + ' screens reviewed, ' + count(a.open, 'open finding'), 'Open the whole app in your browser') : null),
+      ...(a?.screens.length ? [heading('Where findings are open', null), el('div', { class: 'rows' }, ...a.screens.map((s) => { const r = line(s.name, count(s.open, 'open finding'), false, () => { if (s.run === state.runId) { state.menu = false; render(); } else open(state.root, s.run); }); r.dataset.app = s.id; return r; }))] : [])];
   };
+  /** The project's home, in the order things are wanted: go on, the app, what was before, what was learned, elsewhere. */
   function renderSheet() {
     const { runs = [], refs = [] } = state.payload ?? {};
     const out = [], learned = [];
     if (state.pickRoot && orca) out.push(el('div', { class: 'rows', style: 'padding-top:6px' }, line('Go to the current project', 'And follow it as you switch', false, () => open(null, null))));
-    // A long history is folded, so the other projects stay in reach; the open review is always listed.
-    const folded = runs.length > 8 && !state.allRuns, listed = folded ? runs.filter((r, i) => i < 6 || r.id === state.runId) : runs;
-    if (runs.length) out.push(heading('Reviews in ' + state.payload.project, runs.length, folded ? el('button', { type: 'button', 'data-k': 'allRuns', 'aria-label': 'Show all reviews', text: 'Show all', onclick: () => { state.allRuns = true; render(); $('#sheet .list-row')?.focus({ preventScroll: true }); } }) : null), el('div', { class: 'rows' }, ...listed.map((r) =>
-      line(r.request, commas(r.counts.total ? (r.decided ? r.decided + ' of ' + r.counts.total + ' decided' : r.counts.total + (r.counts.total === 1 ? ' finding' : ' findings')) + (r.sent ? ', sent' : '') : STAGE[r.stage], dayOf(r.id)), r.id === state.runId, () => { if (r.id === state.runId) { state.menu = false; render(); } else open(state.root, r.id === runs[0].id ? null : r.id); }, stateOf(r)))));
-    out.push(...projectRows('Projects'));
+    const how = (r) => commas(r.counts.total ? (r.decided ? r.decided + ' of ' + r.counts.total + ' decided' : count(r.counts.total, 'finding')) + (r.sent ? ', sent' : '') : STAGE[r.stage], dayOf(r.id));
+    const go = (r) => () => { if (r.id === state.runId) { state.menu = false; render(); } else open(state.root, r.id === runs[0].id ? null : r.id); };
+    const now = runs.find((r) => r.id === state.runId);
+    if (now) {
+      const card = line(now.request, how(now), true, go(now), stateOf(now)), waits = now.counts.total && !now.sent;
+      card.classList.add('now');
+      card.append(el('span', { class: 'go' + (waits ? '' : ' calm'), text: waits ? (now.decided ? 'Go on answering' : 'Answer') : 'Open' }));
+      out.push(heading(now.id === runs[0].id ? 'Newest review' : 'The review you were in', null), el('div', { class: 'rows' }, card));
+    }
     out.push(...appRows());
+    // A long history is folded, so the rest stays in reach.
+    const before = runs.filter((r) => r !== now), folded = runs.length > 8 && !state.allRuns, listed = folded ? before.slice(0, 5) : before;
+    if (before.length) out.push(heading(now ? 'Other reviews' : 'Reviews', before.length, folded ? el('button', { type: 'button', 'data-k': 'allRuns', 'aria-label': 'Show all reviews', text: 'Show all', onclick: () => { state.allRuns = true; render(); $('#sheet .list-row')?.focus({ preventScroll: true }); } }) : null), el('div', { class: 'rows' }, ...listed.map((r) => line(r.request, how(r), false, go(r), stateOf(r)))));
     if (refs.length) learned.push(heading('References', refs.length), el('div', { class: 'rows' }, ...refs.map((r) => {
       const photo = (alt) => { const img = r.image ? el('img', { alt }) : null; if (img) showPicture(img, r.image, () => img.remove()); return img; };
       const points = (label, xs) => (xs?.length ? [el('h3', { text: label }), el('ul', {}, ...xs.map((x) => el('li', { text: x })))] : []);
@@ -1166,14 +1189,33 @@ container holding the app. Specify either width or maxWidth, and either height o
         on ? el('div', {}, photo(refName(r)), ...points('Borrow', r.borrow), ...points('Avoid', r.avoid),
           web ? el('a', { href: r.source, target: '_blank', rel: 'noopener noreferrer', text: address, onclick: (e) => { if (!orca) { e.preventDefault(); app.openLink({ url: r.source }).catch(() => toast('Could not open the page')); } } }) : null) : null);
     })));
+    learned.push(...projectRows('Other projects'));
     if (!orca) out.push(el('div', { class: 'acts', style: 'padding:0 12px' }, el('button', { type: 'button', class: 'btn', id: 'refreshBtn', text: 'Refresh', onclick: () => { state.menu = false; loadRun(); } })));
     if (!out.length) out.push(el('div', { class: 'quiet', text: 'No reviews yet.' }));
     $('#sheet').replaceChildren(el('div', {}, ...out), ...(learned.length ? [el('div', {}, ...learned)] : []));
   }
 
   // ------------------------------------------------------------------ frame
+  /** Whose turn it is. The bottom of the panel counts; this says what happens next. */
+  function sayTurn(run) {
+    const at = !state.menu && run ? progress(run) : { label: '', live: false }, all = findings();
+    let label = at.label, rest = false;
+    if (at.label === STAGE.summary) {
+      const sent = !state.dirty && fb.submittedAt, applied = sent && Date.parse(fb.appliedAt ?? 0) >= Date.parse(fb.submittedAt);
+      if (applied) { label = 'Applied'; rest = true; }
+      else if (sent) { label = state.missed === state.root + '|' + state.runId ? 'Not sent' : 'Sent'; rest = label === 'Sent'; }
+      else if (!all.length) { label = 'Nothing found'; rest = true; }
+      else if (all.every((f) => verdict(f.id))) label = 'Ready to send';
+    }
+    const now = $('.stage-now');
+    if (now.textContent !== label) now.textContent = label;
+    now.title = at.note ?? '';
+    now.classList.toggle('rest', rest || at.label === STAGE.done);
+    $('#runBtn').classList.toggle('live', at.live);
+  }
   function updateDock() {
     const run = state.payload?.run;
+    sayTurn(run);
     $('#dock').hidden = !run || state.menu;
     if (!run) return;
     const total = findings().length;
@@ -1206,21 +1248,18 @@ container holding the app. Specify either width or maxWidth, and either height o
     mind();
     const focus = document.activeElement?.dataset?.k;
     const run = state.payload?.run;
-    // Back leads from a review to the list of all of them; from the list, to the review it was left from.
-    const title = state.menu ? 'Reviews' : run ? titleOf(run) : 'Loupe';
+    // Back leads from a review to the project's home; from there, to the review it was left from.
+    const title = state.menu ? state.payload?.project || 'Loupe' : run ? titleOf(run) : 'Loupe';
     $('#title').textContent = title;
     // A request in the user's own words needs more room than a screen's name.
     $('#title').classList.toggle('long', !state.menu && title === run?.meta?.request);
     $('#title').title = state.menu ? '' : [title, run?.meta?.request ?? run?.id].filter((x, i, l) => x && l.indexOf(x) === i).join('\n');
     $('#runBtn').disabled = !run;
-    $('.back path').setAttribute('d', state.menu ? CROSS : 'M10 3L5 8l5 5');
-    $('#runBtn').title = state.menu ? 'Close the list (Esc)' : 'All reviews';
-    $('#runBtn').setAttribute('aria-label', state.menu ? 'Reviews: close the list' : run ? title + ': back to all reviews' : title);
-    $('.where').textContent = $('.where').title = state.menu ? 'All reviews and projects' : run ? commas(state.payload.project, dayOf(run.id)) : state.payload?.project || 'No project';
-    const at = !state.menu && run ? progress(run) : { label: '', live: false };
-    $('.stage-now').textContent = at.label;
-    $('.stage-now').title = at.note ?? '';
-    $('#sub').classList.toggle('live', at.live);
+    $('.back path').setAttribute('d', state.menu ? MARK : 'M10 3L5 8l5 5');
+    $('#runBtn').title = state.menu ? 'Back to the review (Esc)' : 'Home';
+    $('#runBtn').setAttribute('aria-label', state.menu ? title + ', home: back to the review' : run ? title + ': go to the home of ' + state.payload.project : title);
+    $('.where').textContent = $('.where').title = state.menu ? 'Home' : run ? commas(state.payload.project, dayOf(run.id)) : state.payload?.project || 'No project';
+    $('#runBtn').classList.toggle('home', Boolean(state.menu));
     $('#work').hidden = Boolean(state.menu);
     $('#sheet').hidden = !state.menu;
     if (state.menu) renderSheet();

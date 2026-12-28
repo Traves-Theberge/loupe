@@ -202,7 +202,7 @@ The front door writes this list as `steps`, all `pending`. `onboard` is prepende
 
 | File | What it holds |
 | --- | --- |
-| `book.json` | the pages in order: `id`, `screen` (its id in `app.json`), `of` and `path` for what opens inside one, `files` |
+| `book.json` | the pages in order: `id`, `screen` (its id in `app.json`), `group`, `title`, `state`, `theme`, `of` and `path` for what opens inside one, `files` |
 | `pages/<id>.html` | the page as designed now. Agents edit it; `data-lp` numbers stay. No scripts |
 | `theme.css` | loaded last on every page |
 | `known/<id>.json` | component and file for each `data-lp`, when the framework tells |
@@ -382,7 +382,7 @@ Box coordinates are image pixels of `image`. A verdict or mark is the user's own
   "name": "My app",
   "url": "http://127.0.0.1:5173/",
   "watch": ["src"],
-  "screens": [{ "group": "Home", "name": "Nothing set up yet", "path": "#sit=empty", "files": ["src/home.js"] }],
+  "screens": [{ "group": "Home", "name": "Overview", "state": "Nothing set up yet", "path": "#sit=empty", "files": ["src/home.js"] }],
   "system": "system.html",
   "playbook": [{ "title": "The API", "file": "docs/api.yaml" }],
   "journeys": [{ "name": "Add an agent", "steps": ["Open Agents", "Press Add an agent"], "start": "#view=agents" }],
@@ -393,7 +393,7 @@ Box coordinates are image pixels of `image`. A verdict or mark is the user's own
 | Field | Meaning |
 | --- | --- |
 | `url` | where the app runs; on this computer, unless the profile has `safety.remoteApp: true` |
-| `screens` | each `{ group, name, path, files?, id? }`; `path` is relative to `url` and stays at its address. The screen-id is made from group and name, so it stays the same while they do |
+| `screens` | each `{ group, name, state?, theme?, path, files?, id? }`: a place, a screen in it, what it shows, and `light` or `dark` for its twin in the other theme. `path` is relative to `url` and stays at its address. The screen-id is made from group, name, state and theme, so it stays the same while they do |
 | `screensFrom` | instead of `screens`: `{ "expression" }`, evaluated in the app's page in Loupe's own headless browser, giving the same objects. The result is kept in `.loupe/app-screens.json` |
 | `watch` | files and folders whose changes reload the board; without it `src`, `app`, `pages` and `public` |
 | `system` | a page of the app, or a `.md` file of the project; without it, `.loupe/system.md` |

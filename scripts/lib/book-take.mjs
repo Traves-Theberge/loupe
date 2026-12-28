@@ -30,13 +30,15 @@ export function takeIn(root, app, chosen, got, { again = false, flat = false } =
   for (const s of chosen) {
     const v = got.get(s.id)
     if (!v) continue
-    const own = { group: s.group, url: s.url, files: s.files }, list = [add({ id: slug(s.id), screen: s.id, name: s.name, ...own }, v.copy)]
+    const own = { group: s.group, title: s.title, state: s.state, theme: s.theme, url: s.url, files: s.files }, list = [add({ id: slug(s.id), screen: s.id, name: s.name, ...own }, v.copy)]
     for (const i of v.inside) { let id = `${slug(s.id)}--${i.path.map(slug).join('--')}`; for (let n = 2; list.some((p) => p.id === id); n++) id = `${id.replace(/-\d+$/, '')}-${n}`; list.push(add({ id, screen: s.id, of: slug(s.id), path: i.path, name: `${s.name}, ${i.path.join(', ')}`, short: i.path.join(', '), ...own }, i.copy)) }
     fresh.set(s.id, list)
   }
   // What was drawn on, or marked, stays although the app no longer opens it.
   const order = [...new Set([...app.screens.map((s) => s.id), ...old.map((p) => p.screen)])], marked = new Set(readMarks(root).marks.map((m) => m.page))
-  const pages = order.flatMap((id) => { const now = fresh.get(id), was = old.filter((p) => p.screen === id); return now ? [...now, ...was.filter((p) => !now.some((n) => n.id === p.id) && (flat || marked.has(p.id) || historyOf(root, p.id).changed))] : was })
+  // So does a screen that left the app's list, or was renamed in it.
+  const listed = new Set(app.screens.map((s) => s.id)), mine = (p) => marked.has(p.id) || historyOf(root, p.id).changed
+  const pages = order.flatMap((id) => { const now = fresh.get(id), was = old.filter((p) => p.screen === id && (listed.has(id) || !listed.size || mine(p))); return now ? [...now, ...was.filter((p) => !now.some((n) => n.id === p.id) && (flat || mine(p)))] : was })
   if (!book || book.name !== app.name || JSON.stringify(pages) !== JSON.stringify(old)) write(at(root, 'book.json'), { name: app.name, at: new Date().toISOString(), size: SIZE, pages })
   if (!existsSync(at(root, 'theme.css'))) write(at(root, 'theme.css'), '/* Loaded last on every page of the booklet: a change here is a change everywhere. */\n')
   return { pages, changed, stayed }

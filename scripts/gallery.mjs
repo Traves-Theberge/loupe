@@ -432,7 +432,7 @@ if (isMain) {
     console.log(usage)
     process.exit(0)
   }
-  const unknown = args.filter((a) => a.startsWith('--') && !['--port', '--no-open', '--standalone', '--app'].includes(a))
+  const unknown = args.filter((a) => a.startsWith('--') && !['--port', '--no-open', '--standalone', '--app', '--book'].includes(a))
   if (unknown.length) {
     console.error(`unknown option ${unknown[0]}\n${usage}`)
     process.exit(2)
@@ -447,13 +447,13 @@ if (isMain) {
   const port = Number(flag('port', process.env.LOUPE_GALLERY_PORT ?? 4477))
   const shouldOpen = !args.includes('--no-open')
   let at = port
-  const showApp = args.includes('--app')
+  const showBook = args.includes('--book'), showApp = args.includes('--app') || showBook
   const url = () => `http://127.0.0.1:${at}/`
   // Under the app's own name for this computer, or the browser keeps its cookies from the frames.
   const boardUrl = (port) => {
     let host = '127.0.0.1'
     try { if (new URL(readApp(dirname(root)).url).hostname === 'localhost') host = 'localhost' } catch {}
-    return `http://${host}:${port}/app`
+    return `http://${host}:${port}/${showBook ? 'book' : 'app'}`
   }
   const opened = () => { if (showApp) console.log(`app board: ${boardUrl(at)}`); if (shouldOpen) openInBrowser(showApp ? boardUrl(at) : url()) }
 
@@ -472,7 +472,7 @@ if (isMain) {
       if (r.ok) {
         console.log(`loupe gallery (Antigravity sidecar): http://127.0.0.1:${sidecar.port}/  (serving ${root})`)
         console.log('pane: [Loupe](sidecar://loupe/gallery/)')
-        if (showApp) console.log(`app board: http://127.0.0.1:${sidecar.port}/app  (App, in the pane)`)
+        if (showApp) console.log(`app board: http://127.0.0.1:${sidecar.port}/${showBook ? 'book  (Booklet' : 'app  (App'}, in the pane)`)
         routedToSidecar = true
       }
     }

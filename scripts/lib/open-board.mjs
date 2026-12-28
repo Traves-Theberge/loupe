@@ -10,8 +10,8 @@ import { fileURLToPath } from 'node:url'
 const gallery = fileURLToPath(new URL('../gallery.mjs', import.meta.url))
 let n = 0
 
-/** Answers { url } once the board can be opened; throws a sentence when it can't. */
-export async function openBoard(root, { show = process.env.LOUPE_NO_BROWSER !== '1', timeout = 18000 } = {}) {
+/** Answers { url } once the board, or with `page: 'book'` the booklet, can be opened; throws a sentence when it can't. */
+export async function openBoard(root, { page = 'app', show = process.env.LOUPE_NO_BROWSER !== '1', timeout = 18000 } = {}) {
   if (!root || basename(root) !== '.loupe' || !existsSync(root)) throw new Error('This project has no .loupe folder')
   const dir = join(tmpdir(), 'loupe'), log = join(dir, `board-${process.pid}-${++n}.log`)
   mkdirSync(dir, { recursive: true })
@@ -23,7 +23,7 @@ export async function openBoard(root, { show = process.env.LOUPE_NO_BROWSER !== 
   const out = openSync(log, 'w')
   let ended = null
   try {
-    const child = spawn(process.execPath, [gallery, root, '--app', '--standalone', ...(show ? [] : ['--no-open'])], { cwd: dirname(root), env, detached: true, windowsHide: true, stdio: ['ignore', out, out] })
+    const child = spawn(process.execPath, [gallery, root, page === 'book' ? '--book' : '--app', '--standalone', ...(show ? [] : ['--no-open'])], { cwd: dirname(root), env, detached: true, windowsHide: true, stdio: ['ignore', out, out] })
     child.on('error', (e) => { ended = e.message })
     child.on('exit', (code) => { ended ??= `it ended with ${code}` })
     child.unref()

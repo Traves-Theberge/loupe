@@ -21,8 +21,12 @@ export async function tab(port, n, { own, apart = own }) {
   const id = newWindow ? (await opener.call('Target.createTarget', { url: mark, newWindow })).targetId : (await fetch(`http://127.0.0.1:${port}/json/new?${encodeURIComponent(mark)}`, { method: 'PUT' }).then((r) => r.json())).id
   opener?.close()
   const conn = await connect({ port, pageMatch: mark, warnHidden: false })
-  const state = { guarding: false, stopped: 0 }
+  const state = { guarding: false, stopped: 0, asked: new Map(), last: 0 }
   conn.listen((m) => {
+    // What the page is still waiting for. A stream never ends, so it doesn't count.
+    if (m.method === 'Network.requestWillBeSent' && !['EventSource', 'WebSocket', 'Ping', 'Media'].includes(m.params.type)) { state.asked.set(m.params.requestId, Date.now()); state.last = Date.now() }
+    if (m.method === 'Network.responseReceived' && /event-stream/.test(m.params.response.mimeType)) state.asked.delete(m.params.requestId)
+    if (/^Network\.loading(Finished|Failed)$/.test(m.method) && state.asked.delete(m.params.requestId)) state.last = Date.now()
     if (m.method === 'Page.javascriptDialogOpening') conn.call('Page.handleJavaScriptDialog', { accept: m.params.type === 'beforeunload' })
     if (m.method !== 'Fetch.requestPaused') return
     const { requestId, request } = m.params
@@ -33,6 +37,7 @@ export async function tab(port, n, { own, apart = own }) {
     conn.call('Fetch.failRequest', { requestId, errorReason: 'BlockedByClient' })
   })
   await conn.call('Page.enable')
+  await conn.call('Network.enable')
   await conn.call('Fetch.enable', { patterns: [{ urlPattern: '*' }] })
   await conn.call('Page.setInterceptFileChooserDialog', { enabled: true })
   await conn.call('Emulation.setFocusEmulationEnabled', { enabled: true })
@@ -41,14 +46,20 @@ export async function tab(port, n, { own, apart = own }) {
   return { conn, state, own, end: async () => { conn.close(); await fetch(`http://127.0.0.1:${port}/json/close/${id}`).catch(() => {}) } }
 }
 
+/** Until the page has all it asked for, and asks for nothing more: a slow app is not copied while it loads. */
+async function answered({ state }, ms) {
+  for (const end = Date.now() + ms; Date.now() < end; await wait(50)) if (!state.asked.size && Date.now() - state.last > 300) return
+}
+
 export async function go(t, url) {
   const { conn, state } = t
-  state.guarding = false
+  state.guarding = false; state.asked.clear()
   await conn.call('Page.navigate', { url: 'about:blank' }) // the same address again, or only another #, would not load
   const r = await conn.call('Page.navigate', { url })
   if (r.errorText && r.errorText !== 'net::ERR_ABORTED') throw new Error(`it did not open: ${r.errorText}`)
   await wait(150)
   await loaded(conn)
+  await answered(t, 12000)
   await fontsReady(conn)
   await conn.evaluate(STILL).catch(() => {})
   await settle(conn, 250, 5000)
@@ -74,12 +85,13 @@ export function openers(never, own, declaredOnly) {
   // Behind an open dialog nothing can be pressed.
   const top = [...document.querySelectorAll('dialog:modal,[role=dialog][aria-modal=true],[role=alertdialog]')].filter(seen).at(-1)
   const OPENS = /^(add|new|create|edit|open|show|view|see|more|menu|options|settings|filters?|sort|details?|info|help|about|preview|expand|customi[sz]e|configure|manage|choose|select|pick|change|invite|import|export|share|next|continue|get started|start|search|notifications?|account|profile|shortcuts|keys|annotate)\b|(\.\.\.|…)$/i
-  // Pieces of text that stand apart are read apart; a long name ends at a word.
+  // A control is known by its first line of words: a count, a key or a line below is not its name.
   const spaced = (el, name) => {
-    if (!name || name !== textOf(el).replace(/\s+/g, ' ').trim()) return name
-    const w = document.createTreeWalker(el, 4), range = document.createRange(); let t = '', end = null
-    for (let n = w.nextNode(); n; n = w.nextNode()) { if (!n.data.trim() || n.parentElement.closest('[aria-hidden=true],script,style')) continue; range.selectNodeContents(n); const r = range.getBoundingClientRect(); if (end && (r.left - end.right > 3 || r.top >= end.bottom - 2)) t += ' '; t += n.data; end = r }
-    return t.replace(/\s+/g, ' ').trim()
+    if (!name || el.hasAttribute('aria-label') || el.hasAttribute('aria-labelledby') || !textOf(el).trim()) return name
+    const w = document.createTreeWalker(el, 4), range = document.createRange(); let t = '', end = null, last = null
+    const blockOf = (e) => { while (e !== el && getComputedStyle(e).display === 'inline') e = e.parentElement; return e }
+    for (let n = w.nextNode(); n; n = w.nextNode()) { if (!n.data.trim() || n.parentElement.closest('[aria-hidden=true],script,style')) continue; range.selectNodeContents(n); const r = range.getBoundingClientRect(); const box = blockOf(n.parentElement); if (end && /\p{L}{2}/u.test(t) && (box !== last || (r.left - end.right > 1 && /^\s*(\d+|\p{Lu}\d*)\s*$/u.test(n.data)))) break; if (end && (r.left - end.right > 3 || r.top >= end.bottom - 2)) t += ' '; t += n.data; end = r; last = box }
+    return t.replace(/\s+/g, ' ').trim() || name
   }
   const short = (t) => { t = t.trim(); return t.length <= 60 ? t : t.slice(0, 60).replace(/\s+\S*$/, '') }
   const out = new Map(), kinds = new Set()
@@ -147,6 +159,7 @@ export async function press(t, item) {
   else await conn.evaluate('window.__loupeClick.click()').catch(() => {})
   await wait(60)
   await loaded(conn, 8000)
+  await answered(t, 3000)
   await conn.evaluate(STILL).catch(() => {})
   await settle(conn, 150, 2500)
   const url = await conn.evaluate('location.href'), over = await conn.evaluate(`(${layers.toString()})()`), view = await capture(conn)

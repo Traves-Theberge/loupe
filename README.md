@@ -1,11 +1,11 @@
 <div align="center">
 
 <p align="center">
-  <img src="assets/banner.png" alt="Loupe — Look closely. Critique honestly. Fix what you agree on." width="100%">
+  <img src="assets/banner.png" alt="Loupe. See every screen of your app. Mark it. Redraw it. Fix it." width="100%">
 </p>
 
 <p>
-  <img src="https://img.shields.io/badge/version-0.21.0-111215?style=flat-square&labelColor=0a0b0d" alt="Version 0.21.0">
+  <img src="https://img.shields.io/badge/version-0.22.0-111215?style=flat-square&labelColor=0a0b0d" alt="Version 0.22.0">
   <img src="https://img.shields.io/badge/node-22%2B-111215?style=flat-square&labelColor=0a0b0d" alt="Node 22+">
   <img src="https://img.shields.io/badge/dependencies-0-059669?style=flat-square&labelColor=0a0b0d" alt="Zero Dependencies">
   <img src="https://img.shields.io/badge/Antigravity_%2B_Claude_Code-native-111215?style=flat-square&labelColor=0a0b0d" alt="Google Antigravity and Claude Code">
@@ -190,7 +190,7 @@ scripts/                  24 zero-dependency Node 22+ ESM tools + lib/ (cdp-conn
 docs/                     expert.md · pipeline.md · rubric.md · references.md · frameworks.md · summary-format.md
 bench/                    Fixtures, tools.mjs, feedback.mjs (21 checks), coverage.mjs (nothing skipped), panel.mjs (Orca + MCP panel), panel-host.mjs (the panel in a browser), adherence.mjs
 templates/loupe.json      Project profile template
-assets/                   logo.png · banner.png · mcp-app.html · pipeline.{svg,png} · example.{svg,png} · examples/
+assets/                   logo.{svg,png} · banner.png · social.jpg (GitHub's link preview) · mcp-app.html · pipeline.{svg,png} · example.{svg,png} · examples/
 ```
 
 ### Verification & Asset Maintenance

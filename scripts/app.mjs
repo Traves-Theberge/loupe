@@ -95,7 +95,7 @@ await main(async () => {
   } else if (what === 'init') {
     const app = await loadApp(project)
     if (app.from === 'app.json') usageError(usage, `${app.file} is already there — change it by hand, then run: app.mjs check`)
-    writeJson(join(project, DEFAULT_FILE), { name: app.name, url: app.url, watch: ['src', 'app', 'pages', 'public'].filter((d) => existsSync(join(project, d))), screens: app.screens.map(({ group, name, path }) => ({ group: app.guessed ? 'Screens' : group, name, path, files: [] })), playbook: [], journeys: [], checks: [] })
+    writeJson(join(project, DEFAULT_FILE), { name: app.name, url: app.url, watch: ['src', 'app', 'pages', 'public'].filter((d) => existsSync(join(project, d))), screens: app.screens.map(({ group, title: name, path }) => ({ group, name, path, files: [] })), playbook: [], journeys: [], checks: [] })
     console.log(`wrote ${DEFAULT_FILE} with ${plural(app.screens.length, 'screen')} from the routes.\nNext: name and group them as people know them, add the states each has (empty, loading, error, many), then set "app": "${DEFAULT_FILE}" in .claude/loupe.json and run: app.mjs check`)
   } else usageError(usage)
 })

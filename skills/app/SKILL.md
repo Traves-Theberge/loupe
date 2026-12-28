@@ -31,7 +31,7 @@ The board says when the app isn't running and how to start it. Start it yourself
 
 `app init` writes `.loupe/app.json` from the routes. It never overwrites one. Then make it true:
 
-- **Screens as people know them**, grouped by place. Each state worth seeing is a line of its own: nothing yet, loading, not answering, one, very many, long names, not allowed, each dialog and step that has an address.
+- **Place, screen, state.** `group` is a place in the app, `name` the screen as people know it, `state` what it shows. Lines with the same `group` and `name` are one screen; the first is how it usually looks. Never put the state, the theme or "opened by a press" in a name or a group. The same screen in the other theme gets the same `state` and `"theme": "light"` or `"dark"`: `{ "group": "Settings", "name": "Members", "state": "None yet", "path": "/settings/members?state=empty" }`. Each state worth seeing is a line of its own: nothing yet, loading, not answering, one, very many, long names, not allowed, each dialog and step that has an address.
 - **`screensFrom`** instead of `screens` when the app already keeps such a list in its page. It is evaluated in the page, in Loupe's own browser, never in Node. `app list --refresh` reads it again.
 - **`files`** for each screen: the one or two someone would open to change it. **`watch`**: the folders whose changes reload the board.
 - **`playbook`**: documents that exist (controls, API, decisions). **`journeys`**: what people come to do, step by step. **`checks`**: the project's own commands. Never make one up.

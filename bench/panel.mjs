@@ -329,7 +329,7 @@ async function drive(host, port, serve) {
     await key('ArrowDown')
     await click(q('[data-k="note:F3"]'))
     await key('End')
-    check('verdicts and a note are saved', feedback()?.verdicts?.F2?.decision === 'approve' && feedback()?.verdicts?.F3?.note === 'on purpose', feedback()?.verdicts)
+    check('verdicts and a note are saved', await settle(() => feedback()?.verdicts?.F2?.decision === 'approve' && feedback()?.verdicts?.F3?.note === 'on purpose'), feedback()?.verdicts)
     await shot('2-answered')
 
     if (host === 'orca') {
@@ -362,7 +362,7 @@ async function drive(host, port, serve) {
     await wait(500)
     check('the last edit went to the run it was made in', feedback()?.verdicts?.F1?.decision === 'approve' && !feedback(OLD), { new: feedback()?.verdicts, old: feedback(OLD) })
     await click(q('#runBtn'))
-    check('back leads to every run and project', await run(`document.querySelector('.title').textContent === 'Reviews' && document.querySelectorAll('#sheet .list-row').length >= 2 && document.querySelector('#work').hidden`))
+    check('back leads to every run and project', await run(`document.querySelector('.where').textContent === 'Home' && document.querySelector('.now .go') && document.querySelectorAll('#sheet .list-row').length >= 2 && document.querySelector('#work').hidden`))
     await shot('3-runs')
     check('a review says how far it is', await run(`[...document.querySelectorAll('#sheet .list-row')].some((e) => e.textContent.includes('3 of 4 decided'))`), await run(`document.querySelector('#sheet').innerText`))
     await click(byText('.list-row', `review ${NEW}`))
@@ -432,7 +432,7 @@ async function drive(host, port, serve) {
     const plan = `[...document.querySelectorAll('.plan li')].map((e) => e.className).join()`
     quick('fix', 'done', 'running')
     await refresh()
-    check('it shows its steps, and which is under way', await until(`${plan} === 'done,done,now,next' && document.querySelector('.plan').innerText.includes('1 screen, 2 states') && document.querySelector('#sub').classList.contains('live')`), await run(plan))
+    check('it shows its steps, and which is under way', await until(`${plan} === 'done,done,now,next' && document.querySelector('.plan').innerText.includes('1 screen, 2 states') && document.querySelector('.head').classList.contains('live')`), await run(plan))
     await shot('6-plan')
     writeFileSync(join(next, 'shots', 'home-c1-1440.png'), png(730, 450, [90, 80, 10]))
     await refresh()
@@ -440,7 +440,7 @@ async function drive(host, port, serve) {
     check('the title is still the request', await run(`document.querySelector('.title').textContent`) === 'the next review')
     quick('fix', 'done', 'done')
     await refresh()
-    check('a change that is made is not still being made', await until(`document.querySelector('.stage-now').textContent === 'Fixed' && !document.querySelector('#sub').classList.contains('live') && document.querySelector('#list').innerText.includes('The change is made')`), await run(`document.querySelector('.stage-now').textContent`))
+    check('a change that is made is not still being made', await until(`document.querySelector('.stage-now').textContent === 'Fixed' && !document.querySelector('.head').classList.contains('live') && document.querySelector('#list').innerText.includes('The change is made')`), await run(`document.querySelector('.stage-now').textContent`))
     quick('done', 'done', 'done')
     await refresh()
     check('and a finished run says done', await until(`document.querySelector('.stage-now').textContent === 'Done' && !document.body.innerText.includes('Findings appear here')`), await run(`document.body.innerText.slice(0, 200)`))

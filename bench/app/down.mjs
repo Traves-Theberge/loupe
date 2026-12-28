@@ -38,7 +38,7 @@ export default async function ({ check, ports, shots }) {
     g.stop()
     check('a stopped gallery is said', await until(`/gallery isn't answering/.test(document.getElementById('live').textContent + document.getElementById('notice').innerText)`, 8000))
     g = await gallery(p.loupe, ports.gallery)
-    check('and it picks up again by itself', await until(`/^Live/.test(document.getElementById('live').textContent)`, 8000))
+    check('and it picks up again by itself', await until(`document.getElementById('live').textContent === '' && document.getElementById('notice').hidden`, 8000))
   } finally {
     await b?.close(); g?.stop(); await app.stop().catch(() => {}); p.remove()
   }
