@@ -1,6 +1,6 @@
 # Loupe: the plan
 
-Status: proposed on 2026-12-27. Built so far: step 1 (research in depth) and step 2 (the booklet: copy, pick, draw, send, answer, undo), with the first of step 5 (Edit). The rest is not.
+Status: proposed on 2026-12-27. Built so far: step 1 (research in depth) and step 2 (the booklet: copy, pick, draw, send, answer, undo), step 6 (findings on pages, approve, build, compare), the first of step 5 (Edit), and the five new command names of step 3. The rest is not.
 
 ## 1. What Loupe is
 

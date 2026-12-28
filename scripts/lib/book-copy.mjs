@@ -3,6 +3,7 @@
 // what is known of where it comes from: component and source file, from the framework's own
 // development hooks. Runs in Loupe's quiet tab.
 import { createHash } from 'node:crypto'
+import { capture } from './cdp-connect.mjs'
 
 /** In the page. { html, css, sheets, assets, known } */
 async function snapshot(track) {
@@ -34,7 +35,7 @@ async function snapshot(track) {
     const host = el.closest(':not(:defined), *') && el.tagName.includes('-') ? el.tagName.toLowerCase() : ''
     return host ? { component: [host], file: '', line: 0 } : null
   }
-  const known = {}, swap = []
+  const known = {}, swap = [], frames = []
   mine.forEach((e, i) => {
     const c = theirs[i]
     if (/^(SCRIPT|NOSCRIPT|STYLE|LINK|META|TITLE|HEAD|BASE|TEMPLATE)$/.test(e.tagName)) return
@@ -53,7 +54,7 @@ async function snapshot(track) {
     if (e.tagName === 'IMG' && e.currentSrc) { c.setAttribute('src', e.currentSrc); c.removeAttribute('srcset'); c.removeAttribute('sizes'); c.removeAttribute('loading'); if (/^https?:/.test(e.currentSrc)) assets.add(e.currentSrc) }
     if (e.tagName === 'SOURCE' && e.parentElement?.tagName === 'PICTURE') swap.push([c, null])
     if (e.tagName === 'A' && e.hasAttribute('href')) c.setAttribute('href', e.href)
-    if (/^(IFRAME|EMBED|OBJECT|VIDEO|AUDIO)$/.test(e.tagName)) { const r = e.getBoundingClientRect(), d = document.createElement('div'); d.setAttribute('data-lp', i); d.setAttribute('data-was', e.tagName.toLowerCase()); d.className = e.className; d.setAttribute('style', `${e.getAttribute('style') ?? ''};width:${r.width}px;height:${r.height}px;background:#8883`); swap.push([c, d]) }
+    if (/^(IFRAME|EMBED|OBJECT|VIDEO|AUDIO)$/.test(e.tagName)) { const r = e.getBoundingClientRect(), d = document.createElement('div'); d.setAttribute('data-lp', i); d.setAttribute('data-was', e.tagName.toLowerCase()); d.className = e.className; const seen = r.width > 8 && r.height > 8 && getComputedStyle(e).visibility === 'visible'; const s = r.width / (e.offsetWidth || r.width); if (seen) frames.push(i); d.setAttribute('style', `${e.getAttribute('style') ?? ''};width:${e.offsetWidth}px;height:${e.offsetHeight}px;background:#8883${seen ? ` url(loupe-view) ${-r.left / s}px ${-r.top / s}px/${innerWidth / s}px ${innerHeight / s}px no-repeat` : ''}`); swap.push([c, d]) }
     if (e.tagName === 'CANVAS') try { const im = document.createElement('img'); im.src = e.toDataURL(); im.setAttribute('data-lp', i); im.className = e.className; im.setAttribute('style', `${e.getAttribute('style') ?? ''};width:${e.clientWidth}px;height:${e.clientHeight}px`); swap.push([c, im]) } catch {}
     if (e.scrollTop > 2 || e.scrollLeft > 2) c.setAttribute('data-lp-scroll', `${Math.round(e.scrollLeft)},${Math.round(e.scrollTop)}`)
     // What the browser holds above the page has to be placed by hand once it is only elements.
@@ -81,7 +82,7 @@ async function snapshot(track) {
     } catch {}
     try { const body = [...s.cssRules].map((r) => (r.type === 3 && r.styleSheet ? (() => { try { return [...r.styleSheet.cssRules].map((x) => css(x.cssText, r.styleSheet.href)).join('\n') } catch { return r.cssText } })() : css(r.cssText, s.href || location.href))).join('\n'); if (body) sheets.push({ media: s.media?.mediaText ?? '', body }) } catch { if (s.href) sheets.push({ media: s.media?.mediaText ?? '', href: s.href }) }
   }
-  return { html: to.outerHTML, title: document.title, sheets, assets: [...assets], known, found }
+  return { html: to.outerHTML, title: document.title, sheets, assets: [...assets], known, found, frames }
 }
 /** In the page, with its own sign-in: a picture or font as base64, or null. */
 async function grab(url) {
@@ -108,13 +109,17 @@ export async function copyPage(t, { put, seen = new Map(), track = [] }) {
     seen.set(url, file)
     return file
   }
+  // What another page or a film shows can't be copied as elements: a picture of it stands there.
+  // (Of the whole window, placed so that it falls right: a browser cuts frames from it wrongly.)
+  let view = ''
+  if (got.frames.length) try { const png = await capture(t.conn), name = `${hash(png)}.png`; put('assets', name, png); view = `/book/assets/${name}` } catch {}
   let css = ''
   for (const s of got.sheets) {
     let body = s.body
     if (!body && s.href) body = await fetch(s.href, { signal: AbortSignal.timeout(6000) }).then((r) => (r.ok ? r.text() : ''), () => '').then((x) => x.replace(/url\((["']?)(?!data:|#)([^"')]+)\1\)/g, (_, q, u) => { const a = new URL(u, s.href).href; got.assets.push(a); return `url("${a}")` }))
     if (body) css += s.media ? `@media ${s.media}{\n${body}\n}\n` : `${body}\n`
   }
-  let html = got.html
+  let html = got.html.replaceAll(' url(loupe-view)', view ? ` url(${view})` : '')
   for (const url of new Set(got.assets.slice(0, 300))) {
     const file = await local(url)
     if (file) { css = css.replaceAll(`url("${url}")`, `url("${file}")`); html = html.replaceAll(`url("${url}")`, `url("${file}")`).replaceAll(`url(&quot;${url.replaceAll('&', '&amp;')}&quot;)`, `url(&quot;${file}&quot;)`).replaceAll(`src="${url.replaceAll('&', '&amp;')}"`, `src="${file}"`) }

@@ -5,7 +5,7 @@
 </p>
 
 <p>
-  <img src="https://img.shields.io/badge/version-0.22.0-111215?style=flat-square&labelColor=0a0b0d" alt="Version 0.22.0">
+  <img src="https://img.shields.io/badge/version-0.23.0-111215?style=flat-square&labelColor=0a0b0d" alt="Version 0.23.0">
   <img src="https://img.shields.io/badge/node-22%2B-111215?style=flat-square&labelColor=0a0b0d" alt="Node 22+">
   <img src="https://img.shields.io/badge/dependencies-0-059669?style=flat-square&labelColor=0a0b0d" alt="Zero Dependencies">
   <img src="https://img.shields.io/badge/Antigravity_%2B_Claude_Code-native-111215?style=flat-square&labelColor=0a0b0d" alt="Google Antigravity and Claude Code">
@@ -83,14 +83,14 @@ Loupe surfaces **5 numbered slash commands** in exact lifecycle order in both An
 
 | Step | Command | What it does | Edits code? |
 | --- | --- | --- | --- |
-| **1** | `/loupe:1-setup` | Builds `.loupe/brief.json`, `.claude/loupe.json`, and `.loupe/system.json` (tokens, components, docs) | No |
+| **1** | `/loupe:1-start` | Builds `.loupe/brief.json`, `.claude/loupe.json` and `.loupe/system.json` (tokens, components, docs), and copies the app into a booklet of pages | No |
 | **2** | `/loupe:2-research` | Detects your UI library (18 supported), pulls official docs, captures fresh award-winning references across all screen sizes (`390 · 768 · 1440` or `420` sidebar), writes borrow/avoid + plan | No |
-| **3** | `/loupe:3-inspect` | Captures live screenshots, scroll positions, every state of every control at desktop and mobile, health, WCAG 2.2 AA a11y, and per-size fit/control sweeps; marks every defect (`F1`..`Fn`) | No |
-| **4** | `/loupe:4-improve` | Reads your verdicts, `U1`..`Un` marks, and notes; applies approved fixes mirroring house patterns; re-captures and loops (1–5 cycles) until clean | Approved only |
-| **5** | `/loupe:5-verify` | Re-captures after changes and diffs against the last run: fixed, still open, and regressions | No |
+| **3** | `/loupe:3-design` | You mark, edit and approve pages of the booklet; Loupe redraws them as you say | No |
+| **4** | `/loupe:4-check` | Captures live screenshots, scroll positions, every state of every control at desktop and mobile, health, WCAG 2.2 AA a11y, and per-size fit/control sweeps; what it finds (`F1`..`Fn`) shows on the pages | No |
+| **5** | `/loupe:5-build` | Builds approved pages, findings and marks into your code in its own patterns, compares the app with each page until they match, and reports what is fixed, open or newly broken | Approved only |
 
 <p align="center">
-  <img src="assets/pipeline.png" alt="Loupe 5-step dual-provider workflow: 1-setup, 2-research, 3-inspect, 4-improve, 5-verify" width="100%">
+  <img src="assets/pipeline.png" alt="Loupe 5-step dual-provider workflow: 1-start, 2-research, 3-design, 4-check, 5-build" width="100%">
 </p>
 
 **Natural-language utilities** (no slash command needed): ask to *"show me the whole app"* or *"where do I change this"* (`app`), *"check WCAG accessibility"* (`a11y`), *"fix this overflowing button"* (`fix`), *"explain F3 / this component"* (`explain`), *"open the Loupe gallery"* (`gallery`), *"add linear.app as a reference"* (`add-reference`), *"refresh our design system"* (`learn-system`), *"write a handoff note for the owners"* (`handoff`), or *"clean up Loupe"* (`clean`). Say **"just do it"** on any run to run autonomously within the cycle cap.
@@ -181,7 +181,7 @@ orca/worker.mjs           Orca plugin worker: run data, feedback, messaging the 
 rules/AGENTS.md           Antigravity always-on runtime rules & tool matrix
 AGENTS.md                 Universal agent guide (plus CLAUDE.md & GEMINI.md)
 sidecars/gallery/         Antigravity fallback sidecar extension
-skills/                   Public (5): 1-setup · 2-research · 3-inspect · 4-improve · 5-verify
+skills/                   Public (5): 1-start · 2-research · 3-design · 4-check · 5-build
                           Hidden (45): look · app · book · audit · polish · redesign · research · setup · verify ·
                           fix · a11y · gallery · explain · add-reference · learn-system · handoff ·
                           clean · bench · improve · stage-* · ground-*
@@ -203,6 +203,7 @@ node bench/own-ui.mjs                 # Loupe's own screens, every state at an a
 node bench/finish.mjs                 # finishing a project: what is kept, removed and refused
 node bench/screens.mjs                # clean pictures of every screen, on a small made-up app
 node bench/book.mjs                   # the booklet: copy, mark, send, answer, edit, undo
+node bench/path.mjs                   # one page from finding to built
 node bench/look.mjs                   # Loupe's own colours: the same everywhere, and readable
 node bench/app.mjs                    # the app board end to end, on a made-up app with 300 screens
 node bench/panel.mjs                  # the side panel end to end, as Orca and as an MCP App host

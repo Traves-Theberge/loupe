@@ -187,11 +187,11 @@ export function createGalleryServer({
 
   const navHtml = () => {
     const base = sidecar
-      ? '<a href="/book" title="The app as pages to mark and redraw">Booklet</a><a href="/" title="The newest review">Latest</a><a href="/app" title="Every screen, live">App</a><a href="/runs" title="Every review, newest first">Runs</a><a href="/refs" title="What to borrow, from products you like">Refs</a><a href="/projects" title="Other projects Loupe has seen">Projects</a>'
-      : '<a href="/book" title="The app as pages to mark and redraw">Booklet</a><a href="/" title="The newest review">Latest</a><a href="/app" title="Every screen, live">App</a><a href="/runs" title="Every review, newest first">Runs</a><a href="/refs" title="What to borrow, from products you like">References</a>'
+      ? '<a href="/book" title="The app as pages to mark and redraw">Booklet</a><a href="/" title="The newest review">Latest</a><a href="/app" title="Every screen, live">App</a><a href="/runs" title="Every review, newest first">Reviews</a><a href="/refs" title="What to borrow, from products you like">Refs</a><a href="/projects" title="Other projects Loupe has seen">Projects</a>'
+      : '<a href="/book" title="The app as pages to mark and redraw">Booklet</a><a href="/" title="The newest review">Latest</a><a href="/app" title="Every screen, live">App</a><a href="/runs" title="Every review, newest first">Reviews</a><a href="/refs" title="What to borrow, from products you like">References</a>'
     return base
   }
-  const page = (title, body, crumb = '') => shell(title, body, { live: true, crumb, nav: navHtml(), sidecar })
+  const page = (title, body, here = '') => { const r = currentRoot(); return shell(title, body, { live: true, crumb: r ? esc(readApp(dirname(r))?.name || basename(dirname(r))) : '', nav: here ? navHtml().replace(`href="/${here}"`, `href="/${here}" aria-current="page"`) : navHtml(), sidecar }) }
 
   /** References as cards — what onboarding shows before any run exists. */
   const refsHtml = () => {
@@ -279,15 +279,16 @@ ${shots.length ? `<section class="block" data-set><h3>Captured</h3><div class="t
   const runsHtml = () => {
     const dir = runsDir()
     const list = runs()
-    if (!list.length) return '<p class="empty">No runs yet.</p>'
+    if (!list.length) return '<p class="empty">No reviews yet.</p>'
     return `<ul class="runs">${list
       .map((r) => {
         const run = readJson(join(dir, r, 'run.json')) ?? {}
         const data = readJson(join(dir, r, 'findings.json'))
         const p = progress(run, data)
-        const sev = ['high', 'medium', 'low'].map((s) => [s, (data?.findings ?? []).filter((f) => f.severity === s).length])
-        const fits = fitsOf(join(dir, r), (data?.screens ?? []).map((s) => s.id))
-        return `<li><a href="/run/${encodeURIComponent(r)}/"><span class="t">${esc(run.request ?? data?.request ?? r)}</span><span class="m"><span class="mono">${esc(r)}</span> ${esc(run.mode ?? data?.mode ?? 'run')}, ${esc(p.finished ? 'done' : p.now.label)}${fits.line ? `, ${esc(fits.line)}` : ''}</span><span class="c">${data ? sev.map(([s, c]) => `${c} ${s}`).join(', ') : 'capturing'}</span></a></li>`
+        const said = readJson(join(dir, r, 'feedback.json'))?.verdicts ?? {}, turn = p.now?.id === 'elicit'
+        const left = (data?.findings ?? []).filter((f) => ['open', 'approved', undefined].includes(f.status) && said[f.id]?.decision !== 'deny' && !(turn && said[f.id])).length
+        const day = new Date(run.created ?? run.updated ?? data?.created ?? NaN), when = Number.isNaN(day.getTime()) ? '' : day.toLocaleDateString('en-US', { month: 'long', day: 'numeric', ...(day.getFullYear() === new Date().getFullYear() ? {} : { year: 'numeric' }) })
+        return `<li><a href="/run/${encodeURIComponent(r)}/" title="${esc(r)}"><span class="t">${esc(run.request ?? data?.request ?? r)}</span><span class="m">${esc([when, p.standing].filter(Boolean).join(', '))}</span><span class="c">${!data ? '' : left ? `${left} ${turn ? 'to answer' : 'open'}` : 'Nothing left'}</span></a></li>`
       })
       .join('')}</ul>`
   }
@@ -385,8 +386,8 @@ ${shots.length ? `<section class="block" data-set><h3>Captured</h3><div class="t
       if (sidecar && (path === '/projects' || path === '/projects/')) {
         return send(res, 200, TYPES['.html'], page('Loupe — projects', `<header><h1>Projects</h1><p class="lede">Switch between workspaces that Loupe has inspected.</p></header><section class="block">${projectsHtml()}</section>`, 'projects'))
       }
-      if (path === '/refs' || path === '/refs/') return send(res, 200, TYPES['.html'], page('Loupe — references', `<header><h1>References</h1><p class="lede">What to borrow and what to avoid, from the sites and images you chose.</p></header><section class="block">${refsHtml() || '<p class="empty">No references yet. Add one with /loupe:add-reference &lt;url or image&gt;.</p>'}</section>`, 'references'))
-      if (path === '/runs' || path === '/runs/') return send(res, 200, TYPES['.html'], page('Loupe — runs', `<header><h1>Runs</h1><p class="lede">Newest first.</p></header><section class="block">${runsHtml()}</section>`, 'runs'))
+      if (path === '/refs' || path === '/refs/') return send(res, 200, TYPES['.html'], page('Loupe — references', `<header><h1>References</h1><p class="lede">What to borrow and what to avoid, from the sites and images you chose.</p></header><section class="block">${refsHtml() || '<p class="empty">No references yet. Add one with /loupe:add-reference &lt;url or image&gt;.</p>'}</section>`, 'refs'))
+      if (path === '/runs' || path === '/runs/') return send(res, 200, TYPES['.html'], page('Loupe — reviews', `<header><h1>Reviews</h1><p class="lede">Newest first.</p></header><section class="block">${runsHtml()}</section>`, 'runs'))
       m = path.match(/^\/run\/([^/]+)\/?$/)
       if (m) {
         const id = runId(m[1])

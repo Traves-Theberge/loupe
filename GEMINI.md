@@ -9,7 +9,7 @@ Loupe is a **native Google Antigravity plugin + sidecar UI extension** (also dua
 
 ## Key Antigravity / Gemini Rules
 
-1. **5-step numbered workflow:** Surface only `/loupe:1-setup`, `/loupe:2-research`, `/loupe:3-inspect`, `/loupe:4-improve`, `/loupe:5-verify`. Keep all other 45 skills hidden (`user-invocable: false` + `disable-slash-command: true`) and invoke them automatically from natural language.
+1. **5-step numbered workflow:** Surface only `/loupe:1-start`, `/loupe:2-research`, `/loupe:3-design`, `/loupe:4-check`, `/loupe:5-build`. Keep all other 45 skills hidden (`user-invocable: false` + `disable-slash-command: true`) and invoke them automatically from natural language.
 2. **Always use Loupe's built-in scripts (`scripts/*.mjs`):**
    - Research & library docs: `node "<plugin_root>/scripts/research.mjs" --detect-stack .` + `research.mjs --where <need>` (where to look) + `research.mjs <urls...> --for "<screens>" --pages 5` (studies each reference whole: sections, open menus, footer, phone menu, subpages) + `research.mjs --check` (must exit 0) (never regress to default presets; pull official docs for detected UI libraries).
    - Live capture & checks: `cdp.mjs`, `scroll.mjs`, `components.mjs` (`sweep`, `standards`), `coverage.mjs`, `health.mjs`, `fit.mjs`, `controls.mjs`, `discover.mjs`, `patterns.mjs`, `owners.mjs`, `validate.mjs`, `report.mjs`, `clean.mjs`, `finish.mjs` (the project is done).

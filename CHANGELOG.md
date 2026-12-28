@@ -11,6 +11,23 @@ From `git log --oneline`, newest first.
 - Fixed: `a11y` took the second of two buttons with the same path (cards, rows) for the end of the page. It skipped the focus checks on the rest and hinted at a keyboard trap.
 - **A fixing benchmark** (`bench/fix.mjs`): two versions of Loupe improve the same page, and judges who don't know which is which use and compare the results.
 
+## 0.23.0 — 2026-12-28
+
+- **One path for a page:** marked, redrawn, approved, built. One button shows the next step: Send, Approve this page, Build.
+- **Findings show on the pages** of the booklet, lettered, where they are. Fix it makes a mark of one, Leave it denies it in its review. "Check this page" asks for a review.
+- **Build compares.** `book.mjs build` gives the agent each approved page with what changed and why. `book.mjs compare` holds the app against it at desktop and phone size and names what is off: the element, the value it should have, the value it has. The booklet shows the same after every save.
+- **A page that matches is the app again:** its marks are done, its findings fixed, and it follows the app as before.
+- **The commands follow the path:** `1-start`, `2-research`, `3-design`, `4-check`, `5-build`. They replace `1-setup`, `3-inspect`, `4-improve` and `5-verify`.
+- The review page says whose turn it is and starts with the findings. Runs are now Reviews, listed by day and by what is left to answer.
+- Arrows beside the booklet's tools go back and forth through the pages; so do the arrow keys.
+- **Drawing is a tool now.** A drawn box stays while you write about it. Drag it, pull its eight handles, or use the arrow keys; it falls in line with what is on the page. Saved boxes can be moved too.
+- **Edit by dragging:** pull an element's handles to size it, or drag it to another place among its neighbours. Escape takes a drag back.
+- The highlight glides from element to element, follows its corners, shows its size, and stands out on any colour.
+- The main button is about the page that is shown: marks sent on another page no longer hold up its check.
+- On a phone, the booklet's Marks can be reached, and what you write about stays in sight.
+- What another page or a film shows is copied as a picture, not a grey box.
+- Fixed: on Windows, closing the gallery left its hidden browser running. Following an app no longer stops while its server restarts.
+
 ## 0.22.0 — 2026-12-28
 
 - **The app is shown as places, screens and states.** The booklet and the board list each screen once, with its states and what opens from it below. A light or dark twin is a switch on the page. `app.json` takes `state` and `theme` for this.

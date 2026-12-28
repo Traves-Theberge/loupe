@@ -31,6 +31,8 @@ Pick one **mode** from the request and recent conversation. If two fit, take the
 | **verify** | "did that break anything", "compare with before" | discover · review · critique · summary |
 | **handoff** | "tell the team", "write it up for the owners" | handoff, appended to the newest run |
 | **research** | "research award-winning apps", "find UI references", "get inspiration and make a plan" | `loupe:research` (`scripts/research.mjs`) → embed captured refs + borrow/avoid + redesign plan |
+| **design** | "mock the app", "I marked pages", "let me try another layout first", "continue the Loupe booklet" | `loupe:book` (*Do the marks*) — no run, no code |
+| **build** | "build it", "build what I approved", "put it in the app" | `loupe:book` (*Build it*), then **verify** |
 | **ground** | "use our design system", "learn from Linear" | `loupe:ground-system` / `loupe:ground-references` — no run |
 
 **Autonomy.** "Just do it", "autonomously", "don't ask", or a non-interactive run: `autonomous: true`; Elicit is `skipped`, every high and medium is fixed within the cycle cap, and you report at the end. Otherwise Elicit is a real stop — wait for the answer.

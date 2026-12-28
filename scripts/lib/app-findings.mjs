@@ -72,5 +72,6 @@ export function bookSummary(loupe) {
   const pages = loupe ? readJson(join(loupe, 'book', 'book.json'))?.pages : null
   if (!Array.isArray(pages) || !pages.length) return null
   const marks = readJson(join(loupe, 'book', 'marks.json'))?.marks
-  return { screens: new Set(pages.filter((p) => !p.of).map((p) => `${p.group}\n${p.title ?? p.name}`)).size, marks: Array.isArray(marks) ? marks.filter((m) => m.status !== 'done').length : 0 }
+  const way = Object.values(readJson(join(loupe, 'book', 'plan.json'))?.pages ?? {}).filter((p) => p.asked && !p.built).length
+  return { building: way, screens: new Set(pages.filter((p) => !p.of).map((p) => `${p.group}\n${p.title ?? p.name}`)).size, marks: Array.isArray(marks) ? marks.filter((m) => m.status !== 'done').length : 0 }
 }

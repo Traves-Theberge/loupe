@@ -4,6 +4,7 @@
 import { existsSync, rmSync } from 'node:fs'
 import { SIZE, at, followMarks, historyOf, original, readBook, readMarks, readPage, savePage, trackedOn, write } from './book.mjs'
 import { copyPage } from './book-copy.mjs'
+import { onItsWay } from './book-plan.mjs'
 
 export const slug = (t) => t.toLowerCase().normalize('NFKD').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 50) || 'part'
 /** The `copy` rule for quiet-tab's visit(). */
@@ -17,10 +18,10 @@ export function takeIn(root, app, chosen, got, { again = false, flat = false } =
   const book = readBook(root), old = book?.pages ?? [], fresh = new Map(), changed = [], stayed = []
   const add = (page, c) => {
     const known = old.some((p) => p.id === page.id), beside = at(root, 'fresh', `${page.id}.html`)
-    if (known && !again && historyOf(root, page.id).changed) {
+    if (known && !again && (historyOf(root, page.id).changed || onItsWay(root, page.id))) {
       stayed.push(page.id)
       if (c.html === original(root, page.id)) rmSync(beside, { force: true })
-      else if (c.html !== readPage(root, page.id)) { write(beside, c.html); write(at(root, 'fresh', `${page.id}.json`), c.known) }
+      else if (c.html !== readPage(root, page.id) || onItsWay(root, page.id)) { write(beside, c.html); write(at(root, 'fresh', `${page.id}.json`), c.known) }
       return page
     }
     rmSync(beside, { force: true })

@@ -82,7 +82,7 @@ const prompt = (fixture, dir) => {
   const screens = Object.entries(screensOf(fixture))
   const many = screens.length > 1
   const what = many ? `the ${screens.length} screens of one app: ${screens.map(([id, f]) => `${id} at http://127.0.0.1:${serve}/${f}`).join(', ')}` : `the page at http://127.0.0.1:${serve}/${fixture}.html`
-  return `/loupe:3-inspect ${what} — benchmark run, autonomous: do not ask questions, do not start a gallery, do not open a browser, change no code.${truths[fixture].brief ? `\n${truths[fixture].brief}` : ''}
+  return `/loupe:4-check ${what} — benchmark run, autonomous: do not ask questions, do not start a gallery, do not open a browser, change no code.${truths[fixture].brief ? `\n${truths[fixture].brief}` : ''}
 The page is already open in a headless browser on DevTools port ${port}; pass --port ${port} to every cdp.mjs call. There is no project profile or brief: skip onboarding.
 Use ${dir.replace(/\\/g, '/')} as the run folder (<run> in docs/pipeline.md) and write every run file there, named as the pipeline contract says. ${many ? `Use the screen ids ${screens.map(([id]) => `"${id}"`).join(', ')}.` : `Use screen id "${fixture}" for this page.`} Capture desktop 1440x900 and mobile 390x844, follow the Review stage's evidence list (scroll, inventory, components, states, styles, a11y, health, and the fit sweep — fit, tooltips and controls at every size), walk the rubric (layout optimised for each size too), write findings.json (standard schema, evidence.rubric on every finding) to ${dir.replace(/\\/g, '/')}/findings.json and mark it. End with the worker's report.`
 }

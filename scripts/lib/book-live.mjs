@@ -18,9 +18,10 @@ export function createLive({ idle = 60000 } = {}) {
     const app = readApp(dirname(r)), names = app.watch?.length ? app.watch : USUAL.filter((d) => existsSync(join(dirname(r), d)))
     root = r; watch = createWatch(dirname(r), names); changes = watch.now().changes
   }
+  // Detached: Windows would end it with the gallery, before it has closed its browser.
   const worker = () => {
     if (child) return child
-    const c = (child = fork(script, [], { stdio: ['ignore', 'ignore', 'ignore', 'ipc'], windowsHide: true, env: process.versions.electron ? { ...process.env, ELECTRON_RUN_AS_NODE: '1' } : process.env }))
+    const c = (child = fork(script, [], { stdio: ['ignore', 'ignore', 'ignore', 'ipc'], windowsHide: true, detached: true, env: process.versions.electron ? { ...process.env, ELECTRON_RUN_AS_NODE: '1' } : process.env }))
     c.on('message', (m) => {
       if (m.at) state = { ...state, busy: true, screen: m.at, left: m.left, problem: null }
       if (m.changed?.length) state = { ...state, at: Date.now() }

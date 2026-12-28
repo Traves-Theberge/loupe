@@ -5,9 +5,10 @@
 //   known/<id>.json         where its elements come from: { "<data-lp>": { component, file, line } }
 //   versions/<id>/0003-you  every state it has had; the first is the copy of the real app
 //   fresh/<id>.html         the app as it is now, for a page that was redrawn before it changed
+//   plan.json approved/     which pages are approved, being built and built (lib/book-plan.mjs)
 //   styles/ assets/         shared by the pages, named by their content
 //   theme.css               loaded last on every page: a change here is a change everywhere
-//   marks.json              the user's marks: saved → sent → read → done, with the answer
+//   marks.json              the user's marks: saved → sent → read → done, with the answer; then built
 //   edits.json              what the user changed by hand, to be built into the code
 import { createHash } from 'node:crypto'
 import { existsSync, mkdirSync, readFileSync, readdirSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs'
@@ -28,10 +29,10 @@ export const write = (file, body) => {
   // Windows refuses while someone reads it: a moment later it works.
   for (let n = 0; ; n++) try { return renameSync(tmp, file) } catch (e) { if (n > 40) throw e; Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 10) }
 }
-const locked = (root, change) => withLock(at(root, 'book'), change)
+export const locked = (root, change) => withLock(at(root, 'book'), change)
 
 export const readBook = (root) => { const b = json(at(root, 'book.json'), null); return b && Array.isArray(b.pages) ? { ...b, pages: b.pages.filter((p) => ID.test(p?.id ?? '')) } : null }
-const fileOf = (root, id) => (id === 'theme' ? at(root, 'theme.css') : at(root, 'pages', `${id}.html`))
+export const fileOf = (root, id) => (id === 'theme' ? at(root, 'theme.css') : at(root, 'pages', `${id}.html`))
 export const readPage = (root, id) => { try { return readFileSync(fileOf(root, id), 'utf8') } catch { return null } }
 export const knownOf = (root, id) => json(at(root, 'known', `${id}.json`), {})
 
@@ -70,13 +71,13 @@ export const step = (root, id, by) => locked(root, () => {
 const base = (root, id, all, i) => all.slice(0, i + 1).findLast((f) => f.endsWith('-copy')) ?? all[0]
 export const original = (root, id) => { const all = versions(root, id); return all.length ? body(root, id, base(root, id, all, nowAt(root, id, all))) : null }
 export const historyOf = (root, id) => { const all = versions(root, id), i = nowAt(root, id, all), text = readPage(root, id); return { back: i > 0, on: i < all.length - 1, changed: all.length > 0 && text !== null && text !== body(root, id, base(root, id, all, i)), behind: existsSync(at(root, 'fresh', `${id}.html`)) } }
-/** Take the app's new version of a redrawn page; undo brings the drawing back. */
-export const takeFresh = (root, id) => {
+/** Take the app's new version of a redrawn page; undo brings the drawing back. `built`: it is what was drawn. */
+export const takeFresh = (root, id, { built = false } = {}) => {
   const file = at(root, 'fresh', `${id}.html`)
   if (!existsSync(file)) return false
   savePage(root, id, readFileSync(file, 'utf8'), 'copy'); write(at(root, 'known', `${id}.json`), json(file.replace(/html$/, 'json'), {}))
   rmSync(file, { force: true })
-  locked(root, () => { const doc = json(at(root, 'edits.json'), { edits: [] }); if (doc.edits.some((e) => e.page === id && !e.built)) { for (const e of doc.edits) if (e.page === id && !e.built) e.dropped = e.built = true; write(at(root, 'edits.json'), doc) } })
+  locked(root, () => { const doc = json(at(root, 'edits.json'), { edits: [] }); if (doc.edits.some((e) => e.page === id && !e.built)) { for (const e of doc.edits) if (e.page === id && !e.built) { e.built = true; if (!built) e.dropped = true } write(at(root, 'edits.json'), doc) } })
   return true
 }
 
@@ -187,17 +188,17 @@ export const finishMark = (root, id, answer) => {
 }
 export const isWaiting = (root) => { try { return Date.now() - statSync(at(root, WAITING)).mtimeMs < 15000 } catch { return false } }
 
-const place = (e) => [e?.component?.length ? e.component.join(' in ') : '', e?.source?.file ? `${e.source.file}${e.source.line ? `:${e.source.line}` : ''}${e.source.guess ? ' (found by its text)' : ''}` : ''].filter(Boolean).join(', ')
+export const placeOf = (e) => [e?.component?.length ? e.component.join(' in ') : '', e?.source?.file ? `${e.source.file}${e.source.line ? `:${e.source.line}` : ''}${e.source.guess ? ' (found by its text)' : ''}` : ''].filter(Boolean).join(', ')
 /** A mark for whoever does it: what, where, which element, which file. */
 export const tell = (root, m) => {
   const p = readBook(root)?.pages.find((x) => x.id === m.page), e = m.element
   return [`${m.id} on "${p?.name ?? m.page}" at ${m.size}: ${m.note}`,
-    e && `   element: ${e.what}${e.text ? ` "${e.text.slice(0, 80)}"` : ''}${place(e) ? `, ${place(e)}` : ''}`,
+    e && `   element: ${e.what}${e.text ? ` "${e.text.slice(0, 80)}"` : ''}${placeOf(e) ? `, ${placeOf(e)}` : ''}`,
     e && `   in the mock: data-lp="${e.lp}" (${e.selector})`,
     m.area && `   area: ${m.area.map(Math.round).join(', ')} (left, top, width, height)`,
     `   page: ${fileOf(root, m.page).replaceAll('\\', '/')}${p?.files?.length ? `   code: ${p.files.join(', ')}` : ''}`].filter(Boolean).join('\n')
 }
-export const tellEdits = (root) => readEdits(root).filter((e) => !e.built).map((e) => `${e.page}: ${e.element?.what ?? 'element'}${e.element?.text ? ` "${e.element.text.slice(0, 60)}"` : ''}${place(e.element) ? ` (${place(e.element)})` : ''}: ${e.op.op === 'style' ? Object.entries(e.op.props).map(([k, v]) => `${k} ${v || 'as it was'}`).join(', ') : e.op.op === 'text' ? `text is now "${e.op.text}"` : { remove: 'removed', copy: 'doubled', move: `moved ${e.op.after ? 'after' : 'before'} data-lp ${e.op.to}` }[e.op.op]}`)
+export const tellEdits = (root, page = null) => readEdits(root).filter((e) => !e.built && (!page || e.page === page)).map((e) => `${e.page}: ${e.element?.what ?? 'element'}${e.element?.text ? ` "${e.element.text.slice(0, 60)}"` : ''}${placeOf(e.element) ? ` (${placeOf(e.element)})` : ''}: ${e.op.op === 'style' ? Object.entries(e.op.props).map(([k, v]) => `${k} ${v || 'as it was'}`).join(', ') : e.op.op === 'text' ? `text is now "${e.op.text}"` : { remove: 'removed', copy: 'doubled', move: `moved ${e.op.after ? 'after' : 'before'} data-lp ${e.op.to}` }[e.op.op]}`)
 
 /** What changed, for the booklet that is open: asked every second. */
 export function stamps(root) {
@@ -205,5 +206,5 @@ export function stamps(root) {
   const theme = t(at(root, 'theme.css')), pages = {}
   for (const p of readBook(root)?.pages ?? []) pages[p.id] = createHash('sha1').update(t(fileOf(root, p.id)) + theme).digest('hex').slice(0, 10)
   let fresh = ''; try { fresh = readdirSync(at(root, 'fresh')).join() } catch {}
-  return { book: t(at(root, 'book.json')) + fresh, marks: t(at(root, 'marks.json')), pages }
+  return { book: t(at(root, 'book.json')) + fresh, marks: t(at(root, 'marks.json')) + t(at(root, 'plan.json')), pages }
 }

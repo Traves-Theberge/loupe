@@ -144,6 +144,9 @@ h1,h2,h4,.mono,code{word-spacing:0}
 .lines p{margin:0;display:grid;grid-template-columns:52px 1fr;gap:12px;font-size:14px}.lines span:first-child{color:var(--faint);font-size:13px}
 .lines .now-l{color:var(--fg)}.lines span{color:var(--fg2)}.lines a{font-family:var(--mono);font-size:.86em}
 .lines .tip span:last-child{color:var(--mute);font-style:italic}
+.guide.turn{padding:20px 24px 16px}.turn .lines{margin:0;padding:0;border:0;gap:2px}.turn .lines p{display:block}.turn .lines p>span:first-child:not(:last-child){margin-right:10px}.turn .say b{display:block;font:400 26px/1.2 var(--serif);letter-spacing:-.01em;color:var(--fg);margin-bottom:4px}.turn .lines .say span{font-size:15px;color:var(--fg2)}.turn .lines .yours span{font-size:13px;color:var(--mute)}
+body.sidecar .turn .say b{font-size:19px;margin:0}body.sidecar .turn .lines .say span{font-size:13px}
+body:not(.sidecar) .turn .fb-bar{border:0;padding:0;margin-top:14px}body:not(.sidecar) .fb-meta:empty,body:not(.sidecar) .fb-prog{display:none}
 /* counts */
 .counts{display:flex;flex-wrap:wrap;gap:12px 48px;margin:0;padding:0;list-style:none}
 .counts li{display:flex;flex-direction:column}.counts b{font:400 38px/1.1 var(--serif);letter-spacing:-.02em;font-variant-numeric:tabular-nums}
@@ -517,7 +520,7 @@ const toastEl=el('div',{class:'toast',role:'status','aria-live':'polite'});docum
 let toastTimer=null;const toast=(msg)=>{toastEl.textContent=msg;toastEl.classList.add('show');clearTimeout(toastTimer);toastTimer=setTimeout(()=>toastEl.classList.remove('show'),1800)};
 /* collapsible pipeline strip in sidecar mode */
 const guide=$('.guide');
-if(isSidecar&&guide){const steps=$$('.steps li',guide),doneN=steps.filter(x=>x.classList.contains('done')).length,nowLine=$('.lines .now-l',guide)?.textContent?.trim()||'Loupe';
+if(isSidecar&&guide&&!guide.classList.contains('turn')){const steps=$$('.steps li',guide),doneN=steps.filter(x=>x.classList.contains('done')).length,nowLine=$('.lines .now-l',guide)?.textContent?.trim()||'Loupe';
  const tog=el('button',{type:'button',class:'guide-toggle','aria-expanded':'false'},el('span',{class:'pulse'}),el('span',{text:nowLine}),el('span',{class:'frac',text:doneN+'/'+steps.length}),el('span',{class:'chev',text:'▾'}));
  tog.addEventListener('click',()=>{const c=guide.classList.toggle('collapsed');tog.setAttribute('aria-expanded',String(!c))});
  guide.classList.add('collapsed');guide.prepend(tog)}
@@ -526,7 +529,7 @@ const postFeedback=async(extra={})=>{const payload={...fb,...extra};const r=awai
 const save=()=>{if(!edit)return;clearTimeout(timer);say('saving…');timer=setTimeout(async()=>{try{const r=await postFeedback();say(r.ok?'saved':'not saved ('+r.status+')')}catch{say('not saved — is the gallery still running?')}},250)};
 const KINDS=['issue','idea','keep'];
 /* summary line & sticky dock */
-const lines=$('.guide .lines');const yours=el('p',{class:'yours'},el('span',{text:'Yours'}),el('span'));if(lines)lines.append(yours);
+const lines=$('.guide .lines');const yours=el('p',{class:'yours'},guide?.classList.contains('turn')?'':el('span',{text:'Yours'}),el('span'));if(lines)lines.append(yours);
 const replyText=()=>{const v=Object.values(fb.verdicts),a=v.filter(x=>x.decision==='approve').length,d=v.filter(x=>x.decision==='deny').length,m=fb.marks.length;const parts=[];if(a)parts.push(a+' approved');if(d)parts.push(d+' denied');if(m)parts.push(m+' mark'+(m===1?'':'s')+' ('+fb.marks.map(x=>x.id).join(', ')+')');const base='Continue Loupe run '+(cfg.run||'latest')+' with my gallery feedback'+(parts.length?': '+parts.join(', '):'.');return fb.note?base+' Note: '+fb.note:base};
 const paintSendState=()=>{const st=$('.fb-bar .fb-st');if(!st)return;if(fb.appliedAt&&(!fb.submittedAt||Date.parse(fb.appliedAt)>=Date.parse(fb.submittedAt))){st.textContent='applied by Loupe';st.className='fb-st ok'}else if(fb.submittedAt){st.textContent='sent — waiting for agent';st.className='fb-st ok'}else{st.textContent='';st.className='fb-st'}};
 /* keyboard shortcuts dialog */
@@ -567,12 +570,12 @@ const refreshFilters=()=>{for(const s of $$('.screen')){const fl=$('.fl',s);if(!
  let vis=0;for(const f of fs){const v=fb.verdicts[f.id]?.decision;const show=active==='all'||(active==='open'&&!v)||(active==='high'&&f.dataset.sev==='high')||(active==='approved'&&v==='approve')||(active==='denied'&&v==='deny');f.classList.toggle('hidden-by-filter',!show);if(show)vis++}
  let emp=$('.filter-empty',s);if(!vis&&fs.length){if(!emp){emp=el('div',{class:'filter-empty'},el('span',{text:'No findings match this filter.'}),el('button',{type:'button',text:'Show all',onclick:()=>{filterState.set(s,'all');refreshFilters()}}));fl.after(emp)}emp.hidden=false}else if(emp)emp.hidden=true}};
 const summary=()=>{const allF=$$('.f[id]'),total=allF.length,v=Object.values(fb.verdicts),a=v.filter(x=>x.decision==='approve').length,d=v.filter(x=>x.decision==='deny').length,m=fb.marks.length;const s=yours.lastChild;s.textContent='';
- const meta=$('.fb-bar .fb-meta');if(meta)meta.textContent=isSidecar?(a+'✓ '+d+'✕ '+m+'U'):(a+' approved, '+d+' denied, '+m+' mark'+(m===1?'':'s'));
+ const meta=$('.fb-bar .fb-meta');if(meta)meta.textContent=isSidecar?(a+'✓ '+d+'✕ '+m+'U'):'';
  const pOk=$('.fb-bar .p-ok'),pNo=$('.fb-bar .p-no');if(pOk&&pNo&&total){pOk.style.width=(a/total*100)+'%';pNo.style.width=(d/total*100)+'%'}
  const sb=$('.fb-bar button.pri');if(sb){const n=a+d+m;sb.textContent=(isSidecar?'Send feedback':'Send feedback to Loupe')+(n?' ('+n+')':'')}
- s.append(a+' approved, '+d+' denied, '+m+' mark'+(m===1?'':'s')+' of yours');
- if(edit)s.append(el('span',{class:'hint',text:' — approve or deny below; press A to mark up a screenshot. '}),el('span',{class:'st'}));
- else{if(!(a+d+m)){s.textContent='';s.append(el('span',{class:'hint',text:'To approve or deny findings and mark up the screenshots, open this run in the gallery: '}),el('code',{text:cfg.cmd}));return}s.append(el('span',{class:'hint',text:' — read-only here; to change it, open the gallery: '}),el('code',{text:cfg.cmd}));if(a+d+m){const u=URL.createObjectURL(new Blob([JSON.stringify(fb,null,2)],{type:'application/json'}));s.append(el('span',{class:'hint',text:' · '}),el('a',{href:u,download:'feedback.json',text:'Download feedback.json'}))}}
+ if(a+d+m)s.append([a&&a+' approved',d&&d+' denied',m&&m+' mark'+(m===1?'':'s')+' of yours'].filter(Boolean).join(', ')+'. ');
+ if(edit)s.append(el('span',{class:'hint',text:'Press A to mark up a screenshot. '}),el('span',{class:'st'}));
+ else{if(!(a+d+m)){s.textContent='';s.append(el('span',{class:'hint',text:'To approve or deny findings and mark up the screenshots, open this run in the gallery: '}),el('code',{text:cfg.cmd}));return}s.append(el('span',{class:'hint',text:'Read-only here; to change it, open the gallery: '}),el('code',{text:cfg.cmd}));if(a+d+m){const u=URL.createObjectURL(new Blob([JSON.stringify(fb,null,2)],{type:'application/json'}));s.append(el('span',{class:'hint',text:' · '}),el('a',{href:u,download:'feedback.json',text:'Download feedback.json'}))}}
  refreshFilters()};
 /* verdicts */
 const paint=(f)=>{const v=fb.verdicts[f.id];const st=document.querySelector('tr[data-id="'+CSS.escape(f.id)+'"] td.st');if(st){st.dataset.orig??=st.textContent;st.textContent=v?(v.decision==='approve'?'approved':'denied'):st.dataset.orig}f.classList.toggle('approved',v?.decision==='approve');f.classList.toggle('denied',v?.decision==='deny');const box=$('.vd',f);if(!box)return;
@@ -687,6 +690,9 @@ export const STAGES = [
   ['handoff', 'Handoff', 'writing it up for the people who own the code', 'how you want the hand-off delivered'],
 ]
 
+/** Where a review stands, for someone who doesn't know the stages. */
+const STANDING = { onboard: 'getting to know the project', discover: 'finding the screens', review: 'taking pictures', critique: 'looking for problems', summary: 'being written up', elicit: 'waiting for your answers', fix: 'being fixed', handoff: 'being handed over' }
+
 /** Tips by id (docs/summary-format.md §0): the one last shown is repeated quietly under the stepper. */
 export const TIPS = {
   'onboard.auto': 'Say "just do it" any time and Loupe infers the brief and works without stopping.',
@@ -744,7 +750,7 @@ export function progress(run = {}, data = null) {
   else if (ask > 0) next = `${ahead.slice(0, ask).map((s) => s.label).join(', ')}, then you'll be asked ${ahead[ask].asks}.`
   else if (ahead.length) next = `${ahead.map((s) => s.label).join(', ')} — nothing more to answer.`
   else next = 'nothing more to answer — this is the last step.'
-  return { list, now, finished, nowLine: finished ? 'done.' : `${now.label} — ${now.note || now.does}`, next }
+  return { list, now, finished, standing: finished ? 'done' : STANDING[now.id], nowLine: finished ? 'done.' : `${now.label} — ${now.note || now.does}`, next }
 }
 
 /** The step indicator with its "now" and "next" lines (and any extra lines). Shared with gallery.mjs. */
@@ -759,6 +765,8 @@ export function stepper(run, data = null, extra = '') {
     .join('')
   const tipId = (Array.isArray(run?.tips) ? run.tips : []).filter((t) => TIPS[t]).at(-1)
   const tip = tipId && !run?.autonomous ? `<p class="tip"><span>Tip</span><span>${esc(TIPS[tipId])}</span></p>` : ''
+  // Whose turn it is matters then, not how it got there.
+  if (p.now?.id === 'elicit' || p.finished) return `<section class="guide turn" aria-label="Where this run is"><div class="lines"><p class="say"><b>${p.finished ? 'Done' : 'Your turn'}</b><span class="now-l">${p.finished ? 'This review is finished.' : 'Approve or deny what was found, then send.'}</span></p>${extra}${tip}</div></section>`
   return `<section class="guide" aria-label="Where this run is"><ol class="steps" style="--n:${p.list.length}">${items}</ol>
 <div class="lines"><p><span>Now</span><span class="now-l">${esc(p.nowLine.replaceAll(' · ', ', '))}</span></p><p><span>Next</span><span>${esc(p.next)}</span></p>${extra}${tip}</div></section>`
 }
@@ -1128,17 +1136,19 @@ export function renderReport(file, { out, live = false, url, data, nav = '', fee
   ${failures ? `<li><b>${failures}</b><span><a href="#broken">broken underneath</a></span></li>` : ''}
   ${fits.sizes.length ? `<li><b>${fits.sizes.length}</b><span><a href="#fits">sizes checked</a></span></li>` : ''}
 </ul>`
-  const index = screens.length
+  // In a line, what the numbers say; in the narrow pane they stand by themselves.
+  const says = [`${plural(screens.length, 'screen')}, ${plural(findings.length, 'finding')}${findings.length ? `: ${SEV.map((s) => [count((f) => f.severity === s), s]).filter(([n]) => n).map(([n, s]) => `${n} ${s}`).join(', ')}` : ''}`, fixed && `${fixed} fixed`, failures && `<a href="#broken">${failures} broken underneath</a>`, fits.sizes.length && `<a href="#fits">${plural(fits.sizes.length, 'size')} checked</a>`].filter(Boolean).join(', ')
+  const index = screens.length > (sidecar ? 0 : 1)
     ? `<nav class="index" aria-label="Screens">${screens.map((s) => `<a href="#screen-${esc(s.id)}">${esc(s.name ?? s.id)}<span>${findings.filter((f) => f.screen === s.id).length}</span></a>`).join('')}${findings.length ? '<a href="#all" class="mute">All findings</a>' : ''}</nav>`
     : ''
 
   const body = `
 <header>
   <h1>${esc(data.request ?? data.run ?? 'Report')}</h1>
-  <p class="lede">${esc(data.mode ?? 'audit')}${run.autonomous ? ', autonomous' : ''}, ${plural(screens.length, 'screen')}</p>
+  <p class="lede">${sidecar ? plural(screens.length, 'screen') : says}</p>
 </header>
 ${stepper(run, data, decideLine)}
-<section class="block" aria-label="Summary">${counts}${index}</section>
+${sidecar || index ? `<section class="block" aria-label="Summary">${sidecar ? counts : ''}${index}</section>` : ''}
 ${brokenHtml}
 ${fitsHtml}
 ${tasksHtml}

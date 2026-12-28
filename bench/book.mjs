@@ -53,7 +53,7 @@ try {
   gallery = spawn(process.execPath, [join(import.meta.dirname, '..', 'scripts', 'gallery.mjs'), root, '--port', String(web), '--standalone', '--no-open'], { env, stdio: 'ignore' })
   await until(() => fetch(`${at}/book/data.json`).then((r) => r.ok))
   c = await connect({ port })
-  const go = async (u, w = 1440, h = 900) => { await c.call('Emulation.setDeviceMetricsOverride', { width: w, height: h, deviceScaleFactor: 1, mobile: false }); await c.call('Page.navigate', { url: u }); await wait(500); return Buffer.from((await c.call('Page.captureScreenshot', { format: 'png' })).data, 'base64') }
+  const go = async (u, w = 1440, h = 900) => { await c.call('Emulation.setDeviceMetricsOverride', { width: w, height: h, deviceScaleFactor: 1, mobile: false }); await c.call('Page.navigate', { url: u }); await wait(500); const shot = await until(async () => (await c.call('Page.captureScreenshot', { format: 'png' })).data); return Buffer.from(shot, 'base64') }
   const ev = (e) => c.evaluate(e), click = async (x, y, n = 1) => { await c.call('Page.bringToFront'); await wait(150); for (const type of ['mouseMoved', 'mousePressed', 'mouseReleased']) await c.call('Input.dispatchMouseEvent', { type, x, y, button: type === 'mouseMoved' ? 'none' : 'left', clickCount: n }) }
   const key = async (k) => { for (const type of ['keyDown', 'keyUp']) await c.call('Input.dispatchKeyEvent', { type, key: k, code: k, ...(k === 'Enter' ? { text: '\r', windowsVirtualKeyCode: 13 } : {}) }) }
   const real = await go(url), copy = await go(`${at}/book/page/${home.id}`)
@@ -68,14 +68,14 @@ try {
   const spot = async (find) => { const [s, k] = await ev(`(() => { const r = frame.getBoundingClientRect(); return [[r.left, r.top], k] })()`), p = await inner(find); return [s[0] + p[0] / k, s[1] + p[1] / k] }
   const probe = await fetch(`http://127.0.0.1:${port}/json/new?about:blank`, { method: 'PUT' }).then((r) => r.json())
   const side = await connect({ port, pageMatch: 'about:blank', warnHidden: false })
-  const inner = async (find) => { await side.call('Emulation.setDeviceMetricsOverride', { width: 1440, height: 900, deviceScaleFactor: 1, mobile: false }); await side.call('Page.navigate', { url: `${at}/book/page/${home.id}` }); await wait(300); return side.evaluate(`(() => { const r = document.querySelector('${find}').getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2] })()`) }
+  const inner = async (find) => { await side.call('Emulation.setDeviceMetricsOverride', { width: 1440, height: 900, deviceScaleFactor: 1, mobile: false }); await side.call('Page.navigate', { url: `${at}/book/page/${home.id}` }); await until(() => side.evaluate(`document.readyState === 'complete' && !!document.querySelector('${find}')`)); return side.evaluate(`(() => { const r = document.querySelector('${find}').getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2] })()`) }
   await click(...await spot('.go'))
   check('picking names the element and its file', await until(() => ev(`document.querySelector('#write h2')?.textContent.includes('Button “Start now”')`)), await ev(`document.getElementById('write').textContent`))
   await until(() => ev(`document.activeElement.tagName === 'TEXTAREA'`))
   await c.call('Input.insertText', { text: 'Make it green' }); await key('Enter')
   const one = await until(() => marks()[0])
   check('the mark is on disk, with where it is written', one?.note === 'Make it green' && one.element.source?.file === 'zlive/app.html', one)
-  check('nothing is given before it is sent', /No new marks/.test((await cli('read')).out))
+  check('nothing is given before it is sent', /Nothing new was sent/.test((await cli('read')).out))
   const post = (path, body, headers = {}) => fetch(`${at}/book/${path}`, { method: 'POST', headers: { 'content-type': 'application/json', ...headers }, body: JSON.stringify(body) })
   check('another site can not add a mark', (await post('marks', { add: { page: home.id, note: 'x' } }, { origin: 'http://evil.example' })).status === 403)
 
@@ -123,6 +123,11 @@ try {
   check('the list shows places, screens, and what opens from the one shown', await ev(`(() => { const l = document.getElementById('list'), t = (q) => [...l.querySelectorAll(q)].map((e) => e.querySelector('.t')?.textContent ?? e.textContent).join(); return [t('h2'), t('.screen'), t('.here h3'), t('.here .state')].join('|') })()`).then((v) => /^Main\|Home,People\|/.test(v)), await ev(`document.getElementById('list').innerText`))
   check('a link leads to that page of the booklet', await until(() => ev(`document.querySelector('#titles h1').textContent === 'People'`)))
 
+  // ---- through the pages, one after another
+  const place = () => ev(`document.querySelector('#titles').innerText`), last = await ev(`$('on').disabled`)
+  await ev(`$('back').click()`); const before = await place(); await key('ArrowRight')
+  check('arrows go back and forth through the pages, and stop at the ends', last && before.includes('Options') && await until(async () => (await place()) === 'People') && await ev(`$('on').disabled && $('back').title`) === 'Previous: Home, Options (←)', [last, before, await place(), await ev(`$('back').title`)])
+
   // ---- the app changes while the booklet is open
   const other = 'pages/' + pages[2].id + '.html', t0 = Date.now()
   writeFileSync(join(live, 'other.html'), '<!doctype html><title>People</title><h1>Everyone here</h1>')
@@ -138,6 +143,45 @@ try {
   check('its new version is one press away', await until(() => read(file).includes('Nothing needs you') && !read(file).includes('Good morning')))
   await until(() => ev(`!document.querySelector('.behind') && !document.getElementById('undo').disabled`)); await ev(`document.getElementById('undo').click()`)
   check('and undo brings the drawing back', await until(() => read(file).includes('Good morning')))
+
+  // ---- drawing and dragging, with the pointer
+  const mouse = (type, x, y, buttons = 0) => c.call('Input.dispatchMouseEvent', { type, x, y, buttons, button: type === 'mouseMoved' && !buttons ? 'none' : 'left', clickCount: 1 })
+  /** From one place on the page to another, in the page's own pixels. */
+  const pull = async (from, to, esc) => {
+    const [l, t, k] = await ev('(() => { const r = frame.getBoundingClientRect(); return [r.left, r.top, k] })()'), p = ([x, y]) => [l + x / k, t + y / k], [a, b] = p(from), [x, y] = p(to)
+    await mouse('mouseMoved', a, b); await mouse('mousePressed', a, b, 1)
+    for (let i = 1; i <= 6; i++) { await mouse('mouseMoved', a + (x - a) * i / 6, b + (y - b) * i / 6, 1); await wait(25) }
+    if (esc) await key('Escape')
+    await mouse('mouseReleased', x, y); await wait(200)
+  }
+  const box = () => ev('area'), near = (a, b, by = 9) => a?.length === 4 && a.every((v, i) => Math.abs(v - b[i]) <= by)
+  await c.call('Page.bringToFront'); await until(() => ev('frame.style.visibility !== "hidden"')); await wait(500)
+  await ev('setMode("draw")'); await wait(150)
+  await pull([700, 420], [1000, 600]); const drew = await box()
+  check('a drawn box stays, with the words about it asked for', near(drew, [700, 420, 300, 180]) && await until(() => ev('document.activeElement.tagName === "TEXTAREA"')), drew)
+  await c.call('Input.insertText', { text: 'Calmer' })
+  await pull([850, 510], [950, 560]); const moved = await box()
+  check('it can be dragged, and what was typed is kept', near(moved, [800, 470, 300, 180]) && await ev('document.querySelector("#write textarea").value') === 'Calmer', moved)
+  await pull([moved[0] + moved[2], moved[1] + moved[3]], [1200, 720]); const larger = await box()
+  check('a corner sizes it', near(larger, [moved[0], moved[1], 1200 - moved[0], 720 - moved[1]]), larger)
+  await pull([1000, 600], [600, 500], true)
+  check('Escape takes a drag back', JSON.stringify(await box()) === JSON.stringify(larger), await box())
+  await pull([1000, 600], [1900, 600]); const edge = await box()
+  check('let go of outside the page, it ends at the edge', edge[0] + edge[2] <= 1440 && edge[0] + edge[2] >= 1420, edge)
+  await pull([edge[0] + 100, edge[1] + 100], [edge[0] - 100, edge[1] + 100]); await ev('document.querySelector("#write .main").click()')
+  const kept = await until(() => marks().find((m) => m.note === 'Calmer')); await until(() => ev('data.marks.some((m) => m.note === "Calmer")')); await wait(300)
+  await pull([kept.area[0] + kept.area[2], kept.area[1] + kept.area[3]], [kept.area[0] + kept.area[2] - 80, kept.area[1] + kept.area[3] + 40])
+  check('a saved box can still be sized', await until(() => near(marks().find((m) => m.id === kept.id).area, [kept.area[0], kept.area[1], kept.area[2] - 80, kept.area[3] + 40])), marks().at(-1))
+  await ev('setMode("edit")'); await click(...await spot('.go')); await until(() => ev('picked?.text?.length'))
+  const was = await ev('picked.box'); await pull([was.x + was.w + 2, was.y + was.h + 2], [was.x + was.w + 62, was.y + was.h + 32])
+  check('an element is sized by its corner, and that is written on its page', await until(() => /width:\d+px !important/.test(read(file))), [was, await ev('picked?.box')])
+  await until(() => ev('!$("undo").disabled')); await ev('$("undo").click()')
+  check('and undone', await until(() => !/width:\d+px !important/.test(read(file))))
+
+  // ---- the button is about the page that is shown
+  await post('send', { page: home.id }); await ev('load()'); const here = await until(() => ev('$("send").textContent === "Send again" && $("send").textContent'))
+  await ev(`go('${pages[2].id}')`)
+  check('marks sent on one page do not hold up the check of another', here && await until(() => ev('/^Check/.test($("send").textContent)')), await ev('$("send").textContent'))
   await fetch(`http://127.0.0.1:${port}/json/close/${probe.id}`).catch(() => {})
 } catch (e) { check('ran to the end', false, e.stack) } finally {
   gallery?.kill(); await cdp(port, 'close').catch(() => {})

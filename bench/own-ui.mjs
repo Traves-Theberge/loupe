@@ -2,7 +2,7 @@
 // Loupe's own UI, in every state worth seeing, each at an address: what .loupe/app.json lists,
 // for the app board and for running Loupe on Loupe.
 //
-//   node bench/own-ui.mjs [port]                 (default 4720)
+//   node --watch bench/own-ui.mjs [port]         (default 4720; anew at each change to a script)
 //
 //   /panel?state=<name>[&theme=light]   the side panel in a stand-in Orca, answered by the real
 //                                       worker, on a made-up project per state
@@ -26,6 +26,7 @@ process.env.LOUPE_ORCA_STATE = join(home, 'orca.json')
 const lib = await import('../scripts/lib/orca.mjs')
 const { createHandlers } = await import('../orca/worker.mjs')
 const { createGalleryServer } = await import('../scripts/gallery.mjs')
+const book = await import('../scripts/lib/book.mjs'), { approve, noteMatch, takeBuild } = await import('../scripts/lib/book-plan.mjs')
 
 // ---- the made-up project: the repo's example review of bench/fixtures/settings.html
 const example = JSON.parse(readFileSync(join(repo, 'assets', 'examples', 'findings.json'), 'utf8'))
@@ -87,6 +88,18 @@ const first = STATES.open.root, web = `http://127.0.0.1:${port}/`
 put(join(first, 'references', 'calm-settings', 'ref.json'), { name: 'Calm settings', source: 'https://example.com/settings', borrow: ['One column, one job per row', 'The dangerous action is quiet and last'], avoid: ['Labels in capitals'] })
 copy(picture('1-review-1440.png'), join(first, 'references', 'calm-settings', 'desktop.png'))
 put(join(first, 'app.json'), { name: 'Acme workspace', url: web, watch: [], screens: [['Settings', 'Everyday', 'settings.html', 'settings'], ['Projects', 'A few', 'clean-list.html'], ['Projects', 'Add one', 'clean-form.html']].map(([group, name, path, id]) => ({ group, name, path: `sample/${path}`, ...(id ? { id } : {}) })), journeys: [{ name: 'Change where notifications go', steps: ['Open Settings', 'Type another email', 'Press Save changes'], start: 'sample/settings.html' }], checks: [{ name: 'Every screen fits', command: 'npm run check' }] })
+
+// Its booklet: one page a review found things on, one that is being built.
+// These two draw themselves with a script; a copied page has what they drew.
+const FILLED = { 'clean-list.html': `<main><div class="top"><h1>Projects</h1><button class="main">New project</button></div><div class="find"><label for="q">Search projects</label><input id="q" type="search"></div><div id="rows"><ul>${['Atlas website', 'Billing move', 'Field app', 'Onboarding'].map((n, i) => `<li><a href="#"><span>${n}</span>${i === 1 ? '<span class="failed">Failed</span>' : ''}</a></li>`).join('')}</ul></div></main>` }
+const numbered = (name) => { let n = 0; return readFileSync(join(repo, 'bench', 'fixtures', name), 'utf8').replace('<main></main>', () => FILLED[name] ?? '<main></main>').replace(/<script[\s\S]*?<\/script>|<!--[\s\S]*?-->/g, '').replace(/<(?!(?:html|head|meta|title|style|link)\b)([a-z][\w-]*)(?=[\s>/])/gi, (m) => `${m} data-lp="${++n}"`).replace('</head>', '<link rel="stylesheet" href="/book/theme.css"></head>') }
+const leaves = [['settings', 'Settings', 'Everyday', 'settings.html'], ['projects', 'Projects', 'A few', 'clean-list.html'], ['add', 'Projects', 'Add one', 'clean-form.html']]
+put(join(first, 'book', 'book.json'), { name: 'Acme workspace', at, size: '1440x900', pages: leaves.map(([id, group, name, file]) => ({ id, screen: { settings: 'settings', projects: 'projects-a-few', add: 'projects-add-one' }[id], name, title: name, group, url: `${web}sample/${file}`, files: [file] })) })
+for (const [id, , , file] of leaves) book.savePage(first, id, numbered(file), 'copy')
+book.savePage(first, 'projects', numbered('clean-list.html').replace(/<h1/, '<h1 style="font-size:34px !important"'), 'you')
+book.addMark(first, { page: 'settings', size: '1440x900', note: 'More room above this', element: { lp: Number(/<h1 data-lp="(\d+)"/.exec(numbered('settings.html'))?.[1] ?? 2), what: 'Heading', text: 'Settings', selector: 'h1', source: { file: 'settings.html', line: 31 } }, area: null })
+approve(first, 'projects'); takeBuild(first, ['projects'])
+noteMatch(first, 'projects', { same: false, progress: 0.62, copy: 'x', areas: [{ at: '1440x900', box: [0, 0, 400, 80], lp: 3, say: 'h1 "Projects" should have font-size 34px, is 22px' }] })
 
 for (const s of Object.values(STATES)) {
   const folder = dirname(s.root)

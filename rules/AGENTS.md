@@ -10,11 +10,11 @@ Loupe surfaces **5 numbered slash commands** in exact lifecycle order (all other
 
 | Step / Command | User Intent | Routes To | Primary Output in Antigravity Chat |
 | --- | --- | --- | --- |
-| **`/loupe:1-setup`** | Set up Loupe, brief, screens, design system, tokens | `loupe:stage-onboard` + `loupe:ground-system` | Brief recap + design-system digest + `[Loupe](sidecar://loupe/gallery/)` |
+| **`/loupe:1-start`** | Set up Loupe, brief, screens, design system, tokens; the app as a booklet | `loupe:stage-onboard` + `loupe:ground-system` + `loupe:book` | Brief recap + design-system digest + `[Loupe](sidecar://loupe/gallery/)` |
 | **`/loupe:2-research`** | Research award-winning apps, gather UI references, make a redesign plan | `loupe:research` (`scripts/research.mjs`) | Detected library docs + each reference studied whole (open menus, sections, footer, phone menu, subpages) across **all target sizes** + Borrow/Avoid table + concrete plan (no code edits) |
-| **`/loupe:3-inspect`** | Audit, critique, review, or check WCAG 2.2 AA accessibility | `loupe:look` (`audit` / `a11y`) | Embedded marked screenshots + per-screen findings table + `[Loupe](sidecar://loupe/gallery/)` pill (read-only) |
-| **`/loupe:4-improve`** | Polish, fix defects, or redesign a screen | `loupe:look` (`polish` / `redesign` / `fix`) | Reads `feedback.json` first → screenshot-checked fix loop → embedded before → after screenshots + checks |
-| **`/loupe:5-verify`** | Verify changes for regressions against the last run | `loupe:look` (`verify`) | Embedded before → after diff + fixed / open / regression summary |
+| **`/loupe:3-design`** | Do the marks, redraw a page, try another layout, without touching code | `loupe:book` | Changed pages + one sentence per mark + `[Loupe](sidecar://loupe/gallery/)` |
+| **`/loupe:4-check`** | Audit, critique, review, check WCAG 2.2 AA accessibility, or see what changed since the last run | `loupe:look` (`audit` / `a11y` / `verify`) | Embedded marked screenshots + per-screen findings table + `[Loupe](sidecar://loupe/gallery/)` |
+| **`/loupe:5-build`** | Build approved pages, polish, fix defects, redesign in code | `loupe:book` (*Build it*), `loupe:look` (`polish` / `redesign` / `fix`, then `verify`) | Reads what was approved first → screenshot-checked loop → before → after + fixed / open / regression summary |
 
 **Hidden natural-language utilities** (invoke automatically when asked in plain English):
 - `loupe:app` ("show me the whole app", "where do I change this": the live board of every screen at `/app`) · `loupe:a11y` (WCAG 2.2 AA audit) · `loupe:fix` (single defect) · `loupe:gallery` (open side pane) · `loupe:explain` (explain component or `F3`) · `loupe:add-reference` (capture one URL/image) · `loupe:learn-system` (refresh `.loupe/system.json`) · `loupe:handoff` (draft owner note) · `loupe:clean` (close browsers, prune runs).

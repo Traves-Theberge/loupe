@@ -21,10 +21,11 @@ export async function tab(port, n, { own, apart = own }) {
   const id = newWindow ? (await opener.call('Target.createTarget', { url: mark, newWindow })).targetId : (await fetch(`http://127.0.0.1:${port}/json/new?${encodeURIComponent(mark)}`, { method: 'PUT' }).then((r) => r.json())).id
   opener?.close()
   const conn = await connect({ port, pageMatch: mark, warnHidden: false })
-  const state = { guarding: false, stopped: 0, asked: new Map(), last: 0 }
+  const state = { guarding: false, stopped: 0, asked: new Map(), times: new Map(), last: 0 }
   conn.listen((m) => {
     // What the page is still waiting for. A stream never ends, so it doesn't count.
-    if (m.method === 'Network.requestWillBeSent' && !['EventSource', 'WebSocket', 'Ping', 'Media'].includes(m.params.type)) { state.asked.set(m.params.requestId, Date.now()); state.last = Date.now() }
+    // Nor does one asked again and again: that is a page keeping itself up to date.
+    if (m.method === 'Network.requestWillBeSent' && !['EventSource', 'WebSocket', 'Ping', 'Media'].includes(m.params.type)) { const u = m.params.request.url, n = (state.times.get(u) ?? 0) + 1; state.times.set(u, n); if (n > 2) return; state.asked.set(m.params.requestId, Date.now()); state.last = Date.now() }
     if (m.method === 'Network.responseReceived' && /event-stream/.test(m.params.response.mimeType)) state.asked.delete(m.params.requestId)
     if (/^Network\.loading(Finished|Failed)$/.test(m.method) && state.asked.delete(m.params.requestId)) state.last = Date.now()
     if (m.method === 'Page.javascriptDialogOpening') conn.call('Page.handleJavaScriptDialog', { accept: m.params.type === 'beforeunload' })
@@ -53,7 +54,7 @@ async function answered({ state }, ms) {
 
 export async function go(t, url) {
   const { conn, state } = t
-  state.guarding = false; state.asked.clear()
+  state.guarding = false; state.asked.clear(); state.times.clear()
   await conn.call('Page.navigate', { url: 'about:blank' }) // the same address again, or only another #, would not load
   const r = await conn.call('Page.navigate', { url })
   if (r.errorText && r.errorText !== 'net::ERR_ABORTED') throw new Error(`it did not open: ${r.errorText}`)

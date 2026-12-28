@@ -10,11 +10,11 @@ For the complete Antigravity runtime rules, tool mappings, sidecar bridge, and r
 
 Both Claude Code and Antigravity expose the same **5 numbered slash commands** in exact workflow order (all other 45 skills carry `user-invocable: false` + `disable-slash-command: true` and are invoked automatically by the agent):
 
-1. `/loupe:1-setup` — Guided project brief, target screens, design-system model, profile (`skills/1-setup/SKILL.md`)
+1. `/loupe:1-start` — Project brief, target screens, design-system model, profile, and the app as a booklet (`skills/1-start/SKILL.md`)
 2. `/loupe:2-research` — Detect project UI library/design system docs, search fresh award-winning apps online, capture all target screen sizes, write borrow/avoid + plan (`skills/2-research/SKILL.md`)
-3. `/loupe:3-inspect` — Live screenshots, 9-axis critique, WCAG 2.2 AA a11y, per-size fit/controls/health sweeps, numbered marks — read-only (`skills/3-inspect/SKILL.md`)
-4. `/loupe:4-improve` — Apply approved verdicts, `U1`..`Un` annotation marks, or redesign directions in a screenshot-checked fix loop (`skills/4-improve/SKILL.md`)
-5. `/loupe:5-verify` — Re-capture after changes and diff against the last run: fixed, still open, regressions (`skills/5-verify/SKILL.md`)
+3. `/loupe:3-design` — Marks, redraws and other layouts on the booklet's pages; no app code changes (`skills/3-design/SKILL.md`)
+4. `/loupe:4-check` — Live screenshots, 9-axis critique, WCAG 2.2 AA a11y, per-size fit/controls/health sweeps; findings land on the booklet's pages — read-only (`skills/4-check/SKILL.md`)
+5. `/loupe:5-build` — Build approved pages, findings and `U1`..`Un` marks into the code, compare the app with each page, verify against the last run (`skills/5-build/SKILL.md`)
 
 ---
 
@@ -58,7 +58,7 @@ rules/AGENTS.md               # Antigravity always-on plugin runtime rules
 orca-plugin.json              # Orca sidebar plugin manifest (its panel is assets/mcp-app.html, shared with Antigravity)
 orca/worker.mjs               # Orca plugin worker (same handler names as the MCP tools) + worker.test.mjs
 sidecars/gallery/             # Antigravity native auxiliary side-pane extension (sidecar.json + server.mjs)
-skills/                       # 5 public numbered commands (1-setup..5-verify) + 45 hidden internal/utility skills
+skills/                       # 5 public numbered commands (1-start..5-build) + 45 hidden internal/utility skills
 agents/worker.md              # Autonomous worker prompt (Review, Critique, Fix)
 scripts/                      # 24 zero-dependency Node 22+ CLI tools + lib/ (cdp-connect, app-data: shared by both panels, orca, app-list · app-board · app-page · app-watch · app-findings · app-docs · app-playbook: the app board, finished: every run folded into one, open-board: the board from a side panel, lock: for files several projects share)
 docs/                         # expert.md (who Loupe is when it reviews) · pipeline.md · rubric.md · references.md · frameworks.md · summary-format.md
@@ -78,7 +78,7 @@ bench/                        # Deterministic fixtures, feedback.mjs (21 checks)
   - `node bench/feedback.mjs` (must pass **21/21**)
   - `node bench/coverage.mjs` after changing `scripts/coverage.mjs`, the stage or `craft-*` skills, the worker or the rubric (all must pass)
   - `node bench/finish.mjs` after changing `finish.mjs`, `clean.mjs` or `scripts/lib/finished.mjs`
-  - `node bench/book.mjs` after changing `book.mjs`, `lib/book*.mjs`, `lib/find-text.mjs` or `lib/quiet-tab.mjs`
+  - `node bench/book.mjs` and `node bench/path.mjs` after changing `book.mjs`, `lib/book*.mjs`, `lib/find-text.mjs` or `lib/quiet-tab.mjs`
   - `node bench/look.mjs` after changing Loupe's own colours or fonts (`scripts/lib/look.mjs`, the `:root` in `assets/mcp-app.html`), and `node bench/screens.mjs` after changing `screens.mjs`
   - `node bench/app.mjs` after changing the app board (`scripts/app.mjs`, `scripts/lib/app-*.mjs`, `/app` in the gallery) or a version, a skill or a count in these documents (`--part <name>` runs one part)
   - `node bench/own-ui.mjs` serves every screen of Loupe itself, as `.loupe/app.json` lists them: look there (`gallery.mjs .loupe --app`) after a change to the panel, gallery or board, and add a new state to both

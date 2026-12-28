@@ -7,9 +7,14 @@
 //   GET  /book/page/<id>          a page to design in; ?original=1 as it was copied
 //   GET  /book/known/<id>.json    where its elements come from
 //   GET  /book/styles|assets/…    what the pages share
-//   POST /book/marks              { add } | { change, note } | { remove } | { reopen }
+//   POST /book/marks              { add } | { change, note or area } | { remove } | { reopen }
 //   POST /book/send               hand the marks to the agent; answers how they went
 //   POST /book/edit               { page, op, element }: the user's own change to an element
+//   POST /book/finding            { page, items: [{ run, id, element }], accept }: a mark of each, or denied
+//   POST /book/approve            { page, back }: this is how it should be; or not yet after all
+//   POST /book/build              hand the approved pages to the agent
+//   POST /book/check              { page }: ask for a review of it
+//   POST /book/accept             { page }: built well enough, whatever still differs
 //   POST /book/fresh              { page }: take the app's new version of a redrawn page
 //   POST /book/step               { page, by: -1 | 1 }: undo, redo
 //
@@ -20,6 +25,9 @@ import { existsSync, readFileSync } from 'node:fs'
 import { basename, dirname, extname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { ID, addMark, at, bookDir, edit, historyOf, isWaiting, knownOf, original, readBook, readEdits, readMarks, readPage, sendMarks, stamps, step, takeFresh, tell, withMarks } from './book.mjs'
+import { answerFinding, findingsOn, lookedAt } from './book-findings.mjs'
+import { reviewStamp } from './app-findings.mjs'
+import { approve, askBuild, askCheck, built, checked, pathsOf, readPlan, takeBack, tellAsked } from './book-plan.mjs'
 import { inside } from './book-inside.mjs'
 import { bookPage } from './book-page.mjs'
 import { createLive } from './book-live.mjs'
@@ -35,9 +43,15 @@ const num = (v) => (Number.isFinite(v) ? v : 0)
 
 export function createBooklet({ root, sidecar = false, nav = () => '', send, sameOrigin, readBody }) {
   const live = createLive()
+  /** All that is asked for again and again: what the booklet shows changes when this does. */
+  const all = (r) => ({ ...stamps(r), reviews: reviewStamp(r) })
   const data = (r) => {
+    const seen = lookedAt(r), plan = readPlan(r), answered = Object.keys(plan).filter((id) => plan[id].check && !plan[id].check.done && Date.parse(seen[id]) > Date.parse(plan[id].check.at))
+    if (answered.length) checked(r, answered)
+    // Taken before the rest is read: a change made meanwhile is then seen at the next look.
+    const now = all(r), paths = pathsOf(r)
     const book = readBook(r), { marks } = readMarks(r), open = readEdits(r).filter((e) => !e.built)
-    return { name: book?.name ?? basename(dirname(r)), at: book?.at ?? null, sizes: [...new Set(['1440x900', '390x844', ...captureSizes(loadProfile(dirname(r)))])], marks, waiting: isWaiting(r), edits: open.length, pages: (book?.pages ?? []).map(({ files, ...p }) => ({ ...p, files: files ?? [], ...historyOf(r, p.id) })), command: `node "${SAY}" copy`, now: stamps(r) }
+    return { name: book?.name ?? basename(dirname(r)), at: book?.at ?? null, sizes: [...new Set(['1440x900', '390x844', ...captureSizes(loadProfile(dirname(r)))])], marks, waiting: isWaiting(r), edits: open.length, pages: (book?.pages ?? []).map(({ files, ...p }) => ({ ...p, files: files ?? [], ...historyOf(r, p.id), step: paths[p.id], seen: seen[p.id] ?? null })), findings: findingsOn(r), command: `node "${SAY}" copy`, now }
   }
   /** What the page says of an element, checked, with where it comes from. */
   const elementOf = (r, page, e) => {
@@ -54,7 +68,13 @@ export function createBooklet({ root, sidecar = false, nav = () => '', send, sam
     if (!sameOrigin(req)) return no(403, 'only the booklet itself can change it')
     if (!/^application\/json\b/.test(String(req.headers['content-type'] ?? ''))) return no(415, 'send application/json')
     const b = JSON.parse(await readBody(req)), pages = readBook(r)?.pages ?? [], page = pages.find((p) => p.id === b.page)?.id
-    const ok = (more = {}) => { send(res, 200, JSON_TYPE, JSON.stringify({ ok: true, ...more, now: stamps(r) })); return true }
+    const ok = (more = {}) => { send(res, 200, JSON_TYPE, JSON.stringify({ ok: true, ...more, now: all(r) })); return true }
+    /** Give it to whoever listens: an agent that waits, the chat, or the next message. */
+    const hand = async (text, short) => {
+      if (isWaiting(r)) return ok({ via: 'waiting', text })
+      const chat = await sendToChat(r, `${short} Read what is asked with: node "${SAY}" read "${r.replaceAll('\\', '/')}"`).catch((e) => ({ why: e.message }))
+      return ok({ via: chat?.sent ? 'chat' : 'next', text })
+    }
     if (path === '/book/marks') {
       if (b.add) {
         const a = b.add, on = pages.find((p) => p.id === a.page)?.id, note = str(a.note, 4000).trim()
@@ -68,7 +88,7 @@ export function createBooklet({ root, sidecar = false, nav = () => '', send, sam
         if (!m) return false
         if (b.remove) doc.marks = doc.marks.filter((x) => x !== m)
         else {
-          if (b.change) { const note = str(b.note, 4000).trim(); if (!note) return false; m.note = note }
+          if (b.change) { const note = str(b.note, 4000).trim(), box = Array.isArray(b.area) && b.area.length === 4 && m.area ? b.area.map(num) : null; if (!note && !box) return false; if (note) m.note = note; if (box) m.area = box }
           // Changed after it was sent, or not done as meant: it goes again.
           for (const k of ['sentAt', 'readAt', 'doneAt']) delete m[k]
           m.status = 'saved'
@@ -82,11 +102,29 @@ export function createBooklet({ root, sidecar = false, nav = () => '', send, sam
       if (!marks.length) return no(400, 'nothing to send')
       const all = marks.map((m) => tell(r, m)).join('\n'), many = `${marks.length} mark${marks.length === 1 ? '' : 's'}`
       const text = `Loupe booklet: ${many} to do.\n${all}\nChange the pages of the booklet (their HTML, or theme.css for all pages), then answer each: node "${SAY}" done <mark> "what changed" "${r.replaceAll('\\', '/')}"`
-      if (isWaiting(r)) return ok({ via: 'waiting', text })
-      const chat = await sendToChat(r, `Continue the Loupe booklet: ${many} from me (${marks.map((m) => m.id).join(', ')}). Read them with: node "${SAY}" read "${r.replaceAll('\\', '/')}"`).catch((e) => ({ why: e.message }))
-      return ok({ via: chat?.sent ? 'chat' : 'next', text })
+      return hand(text, `Continue the Loupe booklet: ${many} from me (${marks.map((m) => m.id).join(', ')}).`)
+    }
+    if (path === '/book/build') {
+      const ids = askBuild(r)
+      if (!ids.length) return no(400, 'no page is approved')
+      const many = `${ids.length} page${ids.length === 1 ? '' : 's'}`
+      return hand(tellAsked(r, { build: ids, check: [] }, `node "${SAY}"`), `Build ${many} I approved in the Loupe booklet (${ids.join(', ')}).`)
     }
     if (!page) return no(404, 'no such page')
+    if (path === '/book/finding') {
+      const open = findingsOn(r), made = []
+      for (const i of (Array.isArray(b.items) ? b.items : []).slice(0, 100)) {
+        const f = open.find((x) => x.page === page && x.run === i?.run && x.id === i?.id)
+        if (!f) continue
+        answerFinding(r, f.run, f.id, b.accept ? 'approve' : 'deny')
+        if (b.accept) made.push(addMark(r, { page, size: f.size || '1440x900', note: `${f.title.replace(/[.\s]*$/, '')}. ${f.fix}`.trim(), element: elementOf(r, page, i.element), area: null, from: { run: f.run, id: f.id } }))
+        else made.push(f.id)
+      }
+      return made.length ? ok({ made }) : no(404, 'no such finding')
+    }
+    if (path === '/book/approve') { try { b.back ? takeBack(r, page) : approve(r, page) } catch (e) { return no(400, e.message) } return ok() }
+    if (path === '/book/accept') return built(r, page) ? ok() : no(409, 'The app still looks as it did')
+    if (path === '/book/check') { askCheck(r, page); return hand(tellAsked(r, { build: [], check: [page] }, `node "${SAY}"`), `Check the page "${pages.find((p) => p.id === page).name}" of the Loupe booklet.`) }
     if (path === '/book/edit') { if (b.seen && b.seen !== stamps(r).pages[page]) return no(409, 'The page changed just now. Try that again.'); try { edit(r, page, b.op ?? {}, elementOf(r, page, b.element)) } catch (e) { return no(400, e.message) } return ok({ history: historyOf(r, page) }) }
     if (path === '/book/fresh') return takeFresh(r, page) ? ok({ history: historyOf(r, page) }) : no(409, 'the app has nothing newer')
     if (path === '/book/step') return step(r, page, b.by === 1 ? 1 : -1) ? ok({ history: historyOf(r, page) }) : no(409, 'nothing there')
@@ -115,7 +153,7 @@ export function createBooklet({ root, sidecar = false, nav = () => '', send, sam
     // A page opened by its address is as closed as one in the booklet.
     if (!sameOrigin(req) && !(path.startsWith('/book/page/') && req.headers['sec-fetch-site'] === 'none')) return end(403, 'text/plain', 'only the booklet itself')
     if (path === '/book/data.json') return end(200, JSON_TYPE, JSON.stringify(data(r)))
-    if (path === '/book/now.json') return end(200, JSON_TYPE, JSON.stringify({ ...stamps(r), waiting: isWaiting(r), live: readBook(r) ? live.look(r, new URL(req.url, 'http://x').searchParams.get('page')) : null }))
+    if (path === '/book/now.json') return end(200, JSON_TYPE, JSON.stringify({ ...all(r), waiting: isWaiting(r), live: readBook(r) ? live.look(r, new URL(req.url, 'http://x').searchParams.get('page')) : null }))
     const m = /^\/book\/(page|known)\/([\w-]+)(\.json)?$/.exec(path)
     if (m && ID.test(m[2]) && readBook(r)?.pages.some((p) => p.id === m[2])) {
       if (m[1] === 'known') return end(200, JSON_TYPE, JSON.stringify(knownOf(r, m[2])))

@@ -208,10 +208,16 @@ The front door writes this list as `steps`, all `pending`. `onboard` is prepende
 | `known/<id>.json` | component and file for each `data-lp`, when the framework tells |
 | `fresh/<id>.html` | the app as it is now, for a page redrawn before the app changed; gone once taken |
 | `versions/<id>/` | every state it has had; the first is the copy of the app |
-| `marks.json` | the user's marks, `saved` → `sent` → `read` → `done`, each with its `answer`. Changed only through `book.mjs` and `/book` |
+| `plan.json` | per page: when it was `approved` and as what (hashes), `asked`, `read`, how near the app is (`match`), when it was `built`; `check` when a review was asked for |
+| `approved/<id>.html` | the page as approved, theme written in: what the code has to look like. Gone once built |
+| `marks.json` | the user's marks, `saved` → `sent` → `read` → `done`, each with its `answer`; `from` names the finding it was made of; `built` once in the app. Changed only through `book.mjs` and `/book` |
 | `edits.json` | what the user changed by hand, for whoever builds it |
 
 Copying again leaves a page alone once it was redrawn (`--again` replaces it; undo brings the drawing back). While `/book` is open the gallery watches `app.json`'s `watch` folders (else the usual ones) and copies again what a saved file concerns: the screens that name it in `files`, else all. Open marks find their element again. A minute after the page closes it stops, with its browser. Pages are served sandboxed, without scripts, and can't read the gallery.
+
+**The way of a page:** marked → redrawn → approved → asked → building → built. The state is worked out from the files, so a page changed after approval is only redrawn again. Open findings of the runs show on the page whose `screen` they name. Taken, one becomes a mark and is approved in that run's `feedback.json`; left, it is denied there; built, its `status` is `fixed`.
+
+**Compare:** a fresh copy of the app against `approved/<id>.html`, both opened without scripts at 1440x900 and 390x844. A pixel differs when nothing within a pixel of it is like it. The same = at most 2% of what had to change, never more than 400 pixels. `book.mjs compare` does it on request; the gallery does it after each save while `/book` is open, and waits up to 10 seconds for a development server that restarts.
 
 ## 1 · Discover — `loupe:stage-discover`
 

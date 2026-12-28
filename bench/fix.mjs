@@ -77,7 +77,7 @@ async function runTasks() {
       await open(url)
       const started = Date.now()
       console.log(`→ ${t}: running Loupe…`)
-      const r = await claude(`/loupe:4-improve ${TASKS[t].mode} — ${TASKS[t].words}
+      const r = await claude(`/loupe:5-build ${TASKS[t].mode} — ${TASKS[t].words}
 Do it autonomously: don't ask questions, and change what you think needs changing. The page is ${slash(app)}/index.html, one file with no build step, served at ${url} and already open in a headless browser on DevTools port ${port}: pass --port ${port} to every Loupe script that talks to the browser. There is no profile or brief: skip onboarding, and look up no references online. Use ${slash(run)} as the run folder. Don't start a gallery, close the browser or commit.`,
         ['--plugin-dir', plugin, '--permission-mode', 'acceptEdits', '--add-dir', app, '--allowedTools', 'Read Glob Grep Write Edit Skill Bash(node:*)'], app)
       await cdp(port, 'close').catch(() => {})

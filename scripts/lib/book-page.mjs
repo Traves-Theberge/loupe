@@ -32,7 +32,7 @@ html,body{height:100%}body{overflow:hidden}[hidden]{display:none!important}
 .contents button{display:flex;align-items:baseline;gap:10px;width:100%;text-align:left;padding:6px 8px;margin:0 -8px;border-radius:var(--r2)}
 .contents .t{font:400 21px/1.25 var(--serif);letter-spacing:-.012em;min-width:0;overflow-wrap:anywhere}.contents .many{margin-left:auto;flex:none;font-size:12.5px;color:var(--mute)}
 .contents button:hover{background:var(--hover)}
-.d{width:7px;height:7px;border-radius:50%;corner-shape:round;flex:none;align-self:center;background:var(--pen)}.d.changed{background:var(--ok)}
+.d{width:7px;height:7px;border-radius:50%;corner-shape:round;flex:none;align-self:center;background:var(--pen)}.d.changed,.d.found{background:none;box-shadow:inset 0 0 0 1.5px var(--ok)}.d.found{box-shadow:inset 0 0 0 1.5px var(--pen)}.d.way{background:var(--ok)}
 /* a page on the desk */
 .open{display:grid;grid-template-columns:264px minmax(0,1fr) 336px;min-height:0}
 .rail-left{display:flex;flex-direction:column;min-height:0;min-width:0}
@@ -52,12 +52,19 @@ html,body{height:100%}body{overflow:hidden}[hidden]{display:none!important}
 #view{flex:1;min-height:0;position:relative;margin:0 28px}
 .sheet{position:absolute;overflow:hidden;border-radius:var(--r3);box-shadow:0 0 0 1px #0000001a,0 24px 60px -30px #0000006b,0 2px 6px #00000014}
 .sheet iframe{position:absolute;inset:0;border:0;transform-origin:0 0;background:#fff}
-.rail{flex:none;display:flex;justify-content:center;padding:14px 12px 16px}
-.rail>div{display:flex;align-items:center;gap:2px;background:var(--surface);border-radius:var(--r3);padding:5px;box-shadow:0 0 0 1px var(--line2),0 12px 30px -16px #0006;max-width:100%;overflow-x:auto;scrollbar-width:none}
+.rail{flex:none;display:flex;justify-content:center;align-items:center;gap:10px;padding:14px 12px 16px}
+.rail>.turn{width:48px;height:48px;padding:0;display:grid;place-items:center;background:var(--surface);border-radius:var(--r3);box-shadow:0 0 0 1px var(--line2),0 12px 30px -16px #0006}.rail>.turn svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+.rail>div{display:flex;align-items:center;gap:2px;background:var(--surface);border-radius:var(--r3);padding:5px;box-shadow:0 0 0 1px var(--line2),0 12px 30px -16px #0006;min-width:0;max-width:100%;overflow-x:auto;scrollbar-width:none}
 .rail button,.rail select{min-height:38px;padding:0 14px;border-radius:calc(var(--r3) - 5px);white-space:nowrap;font-weight:500;flex:none}.rail button:hover:not(:disabled),.rail select:hover{background:var(--hover)}
 .rail button[aria-pressed=true]{background:var(--fg);color:var(--bg)}.rail button[aria-pressed=true]:hover{background:var(--fg)}
 .rail hr{width:1px;height:20px;border:0;background:var(--line2);margin:0 6px;flex:none}
 /* the margin */
+.step{display:flex;flex-wrap:wrap;gap:4px 12px;align-items:center;margin:0 0 14px;padding:12px 16px;border-radius:var(--r3);background:var(--sunk);font-size:13.5px;line-height:1.45}.step b{font-weight:600;flex:1;min-width:0}.step button{font-size:12.5px;color:var(--mute);padding:3px 0;min-height:24px;text-decoration:underline;text-decoration-color:var(--line2);text-underline-offset:3px}.step button:hover{color:var(--fg)}
+.step.good{background:color-mix(in srgb,var(--ok) 13%,var(--surface))}.step progress{flex:1 0 100%;height:6px;margin:4px 0 2px;border:0;border-radius:3px;overflow:hidden;background:var(--line);appearance:none}.step progress::-webkit-progress-bar{background:var(--line)}.step progress::-webkit-progress-value{background:var(--ok);transition:width .5s}.step progress::-moz-progress-bar{background:var(--ok)}
+.step ul{flex:1 0 100%;margin:4px 0 0;padding:0;list-style:none;font-size:13px;color:var(--fg2)}.step li{padding:6px 0;border-top:1px solid var(--line);overflow-wrap:anywhere}.step li button{all:unset;cursor:pointer;display:block;width:100%}.step li button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.part{display:flex;align-items:baseline;gap:10px;margin:0 0 10px}.part h2{font-size:23px;margin:0;flex:1}.part button{font-size:12.5px;color:var(--mute);min-height:24px;text-decoration:underline;text-decoration-color:var(--line2);text-underline-offset:3px}.part button:hover{color:var(--fg)}.note+.part,.notes>p+.part{margin-top:26px}
+.note.found .n{background:none;color:var(--pen);box-shadow:inset 0 0 0 1.5px var(--pen)}.note .more{margin-top:6px;color:var(--fg2);font-size:13.5px}.note.found .link>p:first-child{font-weight:500}
+@media (hover:hover){.note.found:not(.on) .acts{position:absolute;right:0;bottom:7px;margin:0;padding-left:12px;background:var(--bg);opacity:0}.note.found:hover .acts,.note.found:focus-within .acts{opacity:1}}
 .margin{display:flex;flex-direction:column;min-height:0}
 .notes{flex:1;min-height:0;overflow:auto;padding:14px 14px 24px 22px}
 .notes>h2{font-size:23px;margin:0 0 12px}.notes>p{color:var(--mute);font-size:14px;margin:0 0 14px;text-wrap:pretty}
@@ -80,11 +87,13 @@ html,body{height:100%}body{overflow:hidden}[hidden]{display:none!important}
 #say{position:absolute;left:50%;bottom:86px;transform:translateX(-50%);background:var(--fg);color:var(--bg);font-size:13.5px;padding:9px 16px;border-radius:var(--r3);max-width:min(90%,440px);z-index:4}
 .empty-book{max-width:560px;margin:0 auto;text-align:center}.empty-book code{display:inline-block;background:var(--sunk);padding:8px 12px;border-radius:var(--r2);font-size:12.5px;overflow-wrap:anywhere}
 #to-pages,#to-marks{display:none}
-@media (max-width:1100px){.open{grid-template-columns:minmax(0,1fr) 300px}.desk{margin-left:10px}.rail-left{display:none}.open.pages>.rail-left{display:flex;position:fixed;z-index:25;inset:10px auto 10px 10px;width:min(320px,88vw);padding-top:12px;background:var(--bg);border-radius:var(--r4);box-shadow:0 0 0 1px var(--line),0 20px 60px #0005}#to-pages{display:block}}
+@media (max-width:1100px){.open{grid-template-columns:minmax(0,1fr) 300px}.desk{margin-left:10px}.rail-left{display:none}.rail{padding-left:8px;padding-right:8px;gap:8px}.rail button,.rail select{padding-left:11px;padding-right:11px}.rail hr{margin:0 3px}.open.pages>.rail-left{display:flex;position:fixed;z-index:25;inset:10px auto 10px 10px;width:min(320px,88vw);padding-top:12px;background:var(--bg);border-radius:var(--r4);box-shadow:0 0 0 1px var(--line),0 20px 60px #0005}#to-pages{display:block}}
 @media (max-width:820px){
   .cover{display:block;overflow:auto}.cover .face{height:min(72dvh,600px);margin:0 6px;padding:0 20px}.lens{width:128vw}.cover .contents{overflow:visible;padding:24px 20px 60px}
-  .open{grid-template-columns:minmax(0,1fr)}.margin{display:none}.desk{margin:0 6px 6px}.open.marks .margin{display:flex;position:fixed;z-index:25;inset:auto 6px 6px;max-height:72dvh;padding-top:14px;background:var(--bg);border-radius:var(--r4);box-shadow:0 -20px 60px #0005;overflow:hidden}#to-marks{display:block}
-  .book>.brand{grid-template-columns:auto minmax(0,1fr);gap:8px;padding:8px 12px}.book>.brand nav{grid-column:1/-1;grid-row:2}.brand nav a{flex:1;text-align:center;padding:7px 8px!important}.titles{padding:10px 14px}.titles h1{font-size:26px}.titles button{font-size:20px}#view{margin:0 10px}.rail{padding:10px 8px}.rail>div{justify-content:flex-start}.rail button,.rail select{min-height:44px}
+  .open{grid-template-columns:minmax(0,1fr)}.margin{display:none}.desk{margin:0 6px 6px}.open.marks .margin{display:flex;position:fixed;z-index:25;inset:auto 6px 6px;max-height:72dvh;padding-top:14px;background:var(--bg);border-radius:var(--r4);box-shadow:0 -20px 60px #0005;overflow:hidden}#to-marks{display:block;order:-1}#to-pages{order:-2}.rail #size,.rail hr{display:none}
+  /* what is written about stays in sight above the note */
+  .open.marks .write:not([hidden]):not(:has(.knobs))~*{display:none}.write .row{flex-flow:row nowrap;justify-content:flex-start}.write .row button{width:auto;margin:0}
+  .book>.brand{grid-template-columns:auto minmax(0,1fr);gap:8px;padding:8px 12px}.book>.brand nav{grid-column:1/-1;grid-row:2}.brand nav a{flex:1;text-align:center;padding:7px 8px!important}.titles{padding:10px 14px}.titles h1{font-size:26px}.titles button{font-size:20px}#view{margin:0 10px}.rail{padding:10px 8px;gap:6px}.rail>.turn{width:44px}.rail>div{justify-content:flex-start}.rail button{padding-left:10px;padding-right:10px}.rail button,.rail select{min-height:44px}
 }
 `
 
@@ -93,7 +102,7 @@ const $ = (id) => document.getElementById(id), ask = window.sidecar?.fetch ? win
 const el = (tag, props = {}, ...kids) => { const e = document.createElement(tag); for (const [k, v] of Object.entries(props)) if (v != null) k in e && k !== 'list' ? (e[k] = v) : e.setAttribute(k, v); e.append(...kids.flat().filter((x) => x != null && x !== false)); return e }
 const get = async (path) => { const r = await ask(path, { cache: 'no-store' }); if (!r.ok) throw new Error(await r.text()); return r.json() }
 const post = async (path, body) => { const r = await ask('/book/' + path, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) }); if (!r.ok) throw new Error(await r.text()); const d = await r.json(); now = d.now; return d }
-let data = { pages: [], marks: [], sizes: [] }, at = null, size = '1440x900', mode = 'use', original = false, now = null, known = {}, picked = null, area = null, on = null, k = 1, frame = null, scrolls = {}, editing = null, told = ''
+let data = { pages: [], marks: [], findings: [], sizes: [] }, at = null, size = '1440x900', mode = 'use', original = false, now = null, known = {}, picked = null, area = null, on = null, k = 1, frame = null, scrolls = {}, editing = null, told = ''
 const page = () => data.pages.find((p) => p.id === at) ?? null
 const many = (n, one) => n + ' ' + one + (n === 1 ? '' : 's')
 const toast = (t) => { $('say').textContent = t; $('say').hidden = false; clearTimeout(toast.t); toast.t = setTimeout(() => ($('say').hidden = true), 3600) }
@@ -129,8 +138,10 @@ function plant() {
 const opened = (p) => p.path?.join(', ') ?? ''
 const wordsFor = (p) => [p.is, p.at, opened(p)].filter(Boolean)
 const openMarks = (pages) => data.marks.filter((m) => m.status !== 'done' && pages.some((p) => p.id === m.page)).length
-const dot = (pages) => (openMarks(pages) ? el('span', { className: 'd' }) : pages.some((p) => p.changed) ? el('span', { className: 'd changed' }) : null)
-const aloud = (name, pages) => { const n = openMarks(pages); return name + (n ? ', ' + many(n, 'open mark') : pages.some((p) => p.changed) ? ', changed' : '') }
+const dot = (pages) => (openMarks(pages) ? el('span', { className: 'd' }) : pages.some((p) => /approved|asked|building/.test(p.step.state)) ? el('span', { className: 'd way' }) : pages.some((p) => p.step.state === 'redrawn') ? el('span', { className: 'd changed' }) : foundOn(pages) ? el('span', { className: 'd found' }) : null)
+const STEP = { redrawn: 'redrawn', approved: 'approved', asked: 'sent to build', building: 'being built' }
+const foundOn = (pages) => data.findings.filter((f) => pages.some((p) => p.id === f.page)).length
+const aloud = (name, pages) => { const n = openMarks(pages), s = pages.map((p) => STEP[p.step.state]).find(Boolean), f = foundOn(pages); return name + (n ? ', ' + many(n, 'open mark') : s ? ', ' + s : f ? ', ' + many(f, 'finding') : '') }
 const leaf = (p, name, className, pages = [p]) => el('button', { type: 'button', className, 'aria-current': String(p.id === shown()), 'aria-label': aloud(name, pages), onclick: () => { document.querySelector('.open').classList.remove('pages'); go(p.id) } }, el('span', { className: 't', textContent: name }), dot(pages))
 const shown = () => page()?.main ?? at
 function contents(words = []) {
@@ -166,9 +177,9 @@ function draw() {
   document.querySelector('.cover').hidden = !!p; document.querySelector('.open').hidden = !p
   if (!p) {
     frame = null; $('view').replaceChildren(); picked = area = null
-    const n = tree.reduce((k, x) => k + x.screens.length, 0), left = data.marks.filter((m) => m.status !== 'done').length, changed = data.pages.filter((x) => x.changed).length
+    const n = tree.reduce((k, x) => k + x.screens.length, 0), left = data.marks.filter((m) => m.status !== 'done').length, changed = data.pages.filter((x) => /redrawn|approved|asked|building/.test(x.step.state)).length, found = data.findings.length
     $('title').textContent = data.name
-    $('sub').textContent = n ? 'The whole app in ' + many(n, 'screen') + ', to mark, redraw and hand over.' + (left || changed ? ' ' + [changed && many(changed, 'page') + ' changed', left && many(left, 'mark') + ' open'].filter(Boolean).join(', ') + '.' : '') : 'The booklet is empty. Copy the running app into it:'
+    $('sub').textContent = n ? 'The whole app in ' + many(n, 'screen') + ', to mark, redraw and hand over.' + (left || changed || found ? ' ' + [found && many(found, 'thing') + ' found', changed && many(changed, 'page') + ' redrawn', left && many(left, 'mark') + ' open'].filter(Boolean).join(', ') + '.' : '') : 'The booklet is empty. Copy the running app into it:'
     $('begin').hidden = !n; $('how').hidden = !!n; $('how-code').textContent = data.command
     $('cover-list').replaceChildren(...contents()); $('cover-list').hidden = !n
     return
@@ -178,6 +189,7 @@ function draw() {
   $('theme').hidden = !p.twin; if (p.twin) { $('theme').textContent = p.twin.theme === 'light' ? 'Light' : 'Dark'; $('theme').setAttribute('aria-pressed', String(!!p.twin.on)) }
   for (const m of ['use', 'pick', 'draw', 'edit']) $('m-' + m).setAttribute('aria-pressed', String(mode === m && !original))
   for (const m of ['pick', 'draw', 'edit']) $('m-' + m).disabled = original
+  for (const [id, by, say] of [['back', -1, 'Previous'], ['on', 1, 'Next']]) { const to = beside(by), t = to ? say + ': ' + wordsFor(to).join(', ') : say + ' page'; $(id).disabled = !to; $(id).title = t + (by < 0 ? ' (←)' : ' (→)'); $(id).setAttribute('aria-label', t) }
   $('undo').disabled = original || !p.back; $('redo').disabled = original || !p.on
   $('original').disabled = !p.changed && !original; $('original').setAttribute('aria-pressed', String(original))
   $('size').replaceChildren(...data.sizes.map((s) => new Option(s.replace('x', ' × '), s, s === size, s === size)))
@@ -190,17 +202,64 @@ const fromLine = (e) => { const s = source(e); return [s.component?.length ? s.c
 const titleOf = (e) => (e.text ? e.what + ' “' + (e.text.length > 44 ? e.text.slice(0, 42) + '…' : e.text) + '”' : e.what)
 let form = ''
 function margin() {
-  const want = JSON.stringify([at, mode, editing, picked && [picked.lp, mode === 'edit' && picked.look], area])
+  const want = JSON.stringify([at, mode, editing, picked && [picked.lp, mode === 'edit' && picked.look], !!area])
   if (want !== form) { form = want; writing() }
-  const here = data.marks.filter((m) => m.page === at), rest = data.marks.length - here.length, sent = data.marks.filter((m) => m.status === 'sent').length, fresh = data.marks.filter((m) => m.status === 'saved').length
-  const behind = page()?.behind && !original ? el('div', { className: 'behind' }, el('p', { textContent: 'The app has changed since you redrew this page. Your drawing is kept.' }), el('button', { type: 'button', textContent: 'Use the new version', onclick: async () => { try { await post('fresh', { page: at }); drawn = ''; await load() } catch (e) { toast(e.message) } } })) : null
-  $('notes').replaceChildren(...(behind ? [behind] : []), el('h2', { textContent: here.length ? 'In the margin' : 'Nothing in the margin' }),
-    ...(here.length ? [] : [el('p', { textContent: 'Pick something on the page, or draw around it, and say what should change.' })]), ...here.map(noteOf), ...(rest ? [el('p', { textContent: many(rest, 'mark') + ' on other pages.', style: 'margin-top:14px' })] : []))
-  $('send').textContent = fresh ? 'Send ' + many(fresh, 'mark') : sent ? 'Send again' : 'Send marks'
-  $('send').disabled = !fresh && !sent; $('send').classList.toggle('pen', !!fresh)
-  $('told').textContent = fresh ? '' : told || (sent ? many(sent, 'mark') + ' sent, not read yet.' : data.waiting ? 'The agent is waiting for your marks.' : '')
-  $('copy').hidden = !sent || !!fresh
-  $('to-marks').textContent = 'Marks' + (here.length ? ' ' + here.length : '')
+  const here = data.marks.filter((m) => m.page === at), rest = data.marks.filter((m) => m.page !== at && m.status !== 'done').length, sent = data.marks.filter((m) => m.status === 'sent').length, fresh = data.marks.filter((m) => m.status === 'saved').length
+  const behind = page()?.behind && !original && !/approved|asked|building/.test(page().step.state) ? el('div', { className: 'behind' }, el('p', { textContent: 'The app has changed since you redrew this page. Your drawing is kept.' }), el('button', { type: 'button', textContent: 'Use the new version', onclick: async () => { try { await post('fresh', { page: at }); drawn = ''; await load() } catch (e) { toast(e.message) } } })) : null
+  const found = data.findings.filter((f) => f.page === at), told2 = here.filter((m) => !m.built), inApp = here.length - told2.length, step = stepOf()
+  $('notes').replaceChildren(...[behind, step,
+    found.length ? el('div', { className: 'part' }, el('h2', { textContent: 'Found here' }), found.length > 1 ? el('button', { type: 'button', textContent: 'Fix all ' + found.length, onclick: () => answer(found, true) }) : null) : null, ...found.map(foundNote),
+    told2.length || !(found.length || step || picked || area) ? el('div', { className: 'part' }, el('h2', { textContent: told2.length ? 'Your marks' : 'Nothing in the margin' })) : null,
+    told2.length || found.length || step || picked || area ? null : el('p', { textContent: 'Pick something on the page, or draw around it, and say what should change.' }), ...told2.map(noteOf),
+    inApp ? el('p', { textContent: many(inApp, 'mark') + (inApp === 1 ? ' is' : ' are') + ' in the app now.', style: 'margin-top:14px' }) : null, rest ? el('p', { textContent: many(rest, 'open mark') + ' on other pages.', style: 'margin-top:14px' }) : null].filter(Boolean))
+  // One button: whatever comes next on the way of this page into the app.
+  const s = page()?.step ?? {}, by = (x) => data.pages.filter((p) => p.step.state === x).length, ready = by('approved'), asked = by('asked'), waits = here.some((m) => m.status === 'sent')
+  next = fresh ? { say: 'Send ' + many(fresh, 'mark'), do: () => give('send'), pen: true }
+    : /redrawn|themed/.test(s.state) ? { say: 'Approve this page', do: () => approve(false), note: told || 'Approved, it can be built into the app.' }
+      : ready ? { say: 'Build ' + many(ready, 'page'), do: () => give('build'), note: told || 'Into the app’s own code.' }
+        : waits ? { say: 'Send again', what: 'send', do: () => give('send'), note: told || many(sent, 'mark') + ' sent, not read yet.', copy: true }
+          : s.state === 'asked' ? { say: 'Send again', what: 'build', do: () => give('build'), note: told || many(asked, 'page') + ' sent, not taken up yet.', copy: true }
+            : s.check ? { say: s.check === 'asked' ? 'Send again' : 'Being checked', what: 'check', do: () => give('check'), off: s.check !== 'asked', note: told || (s.check === 'asked' ? 'Asked for a check, not taken up yet.' : 'What is found shows here.'), copy: s.check === 'asked' }
+              : { say: page()?.seen ? 'Check it again' : 'Check this page', do: () => give('check'), note: told || (data.waiting ? 'The agent is waiting for you.' : '') }
+  $('send').textContent = next.say; $('send').disabled = !!next.off; $('send').classList.toggle('pen', !!next.pen)
+  $('told').textContent = fresh ? '' : next.note ?? ''
+  $('copy').hidden = !next.copy
+  $('also').hidden = !(ready && /redrawn|themed/.test(s.state) && !fresh); $('also').textContent = 'Build the ' + many(ready, 'approved page')
+  const n = found.length + told2.length; $('to-marks').textContent = 'Marks' + (n ? ' ' + n : '')
+}
+let next = {}, open = null
+const quiet = (label, onclick) => el('button', { type: 'button', textContent: label, onclick })
+const approve = async (back) => { try { told = ''; await post('approve', { page: at, back }); await load() } catch (e) { toast(e.message) } }
+/** Where this page is, once it is on its way. */
+function stepOf() {
+  const s = page()?.step
+  if (!s || original) return null
+  if (s.state === 'approved') return el('div', { className: 'step good' }, el('b', { textContent: 'Approved' }), quiet('Not yet', () => approve(true)))
+  if (s.state === 'asked') return el('div', { className: 'step good' }, el('b', { textContent: 'Sent to be built' }), quiet('Take it back', () => approve(true)))
+  if (s.state === 'built') return el('div', { className: 'step good' }, el('b', { textContent: 'Built. This page is the app again.' }))
+  if (s.state !== 'building') return null
+  const m = s.match, done = Math.round((m?.progress ?? 0) * 100), here = (m?.areas ?? []).filter((a) => a.at === size), there = (m?.areas ?? []).length - here.length
+  return el('div', { className: 'step good' }, el('b', { textContent: !m ? 'Being built' : done > 97 ? 'As drawn, but something else differs' : 'Being built, ' + done + '% there' }), m ? quiet('Good enough', async () => { try { await post('accept', { page: at }); drawn = ''; await load() } catch (e) { toast(e.message) } }) : quiet('Stop', () => approve(true)),
+    el('progress', { max: 100, value: done, 'aria-label': 'How near the app is' }),
+    m?.areas.length ? el('ul', {}, ...here.slice(0, 4).map((a) => el('li', {}, el('button', { type: 'button', textContent: a.say, onclick: () => tell({ loupe: 'show', lp: a.lp, area: a.box }) }))), there || here.length > 4 ? el('li', { textContent: many(there + Math.max(0, here.length - 4), 'more difference') + (here.length ? '' : ' at the other size') }) : null) : null)
+}
+
+// ---- what a review found on this page
+/** A finding is lettered as marks are numbered, the same on the page and beside it. */
+const letterOf = (f) => { const i = data.findings.filter((x) => x.page === f.page).indexOf(f); return String.fromCharCode(65 + (i % 26)) + (i > 25 ? Math.floor(i / 26) : '') }
+const keyOf = (f) => f.run + '/' + f.id, asks = new Map(); let askId = 0
+// A page that is still loading can't answer yet.
+const elementsOf = async (list) => (await frame?.up, new Promise((r) => { const id = ++askId; asks.set(id, r); tell({ loupe: 'find', ask: id, selectors: list.map((f) => f.selector) }); setTimeout(() => { if (asks.delete(id)) r(list.map(() => null)) }, 6000) }))
+async function answer(list, accept) {
+  const elements = accept && !original ? await elementsOf(list) : []
+  try { told = ''; await post('finding', { page: at, accept, items: list.map((f, i) => ({ run: f.run, id: f.id, element: elements[i] ?? null })) }); open = null; await load() } catch (e) { toast(e.message) }
+}
+function foundNote(f) {
+  const key = keyOf(f), mine = open === key
+  return el('div', { className: 'note found' + (mine ? ' on' : ''), 'data-id': key }, el('span', { className: 'n', 'aria-hidden': 'true', textContent: letterOf(f) }),
+    el('button', { type: 'button', className: 'link', 'aria-expanded': String(mine), onclick: () => { open = mine ? null : key; on = null; margin(); tell({ loupe: 'set', marks: marksIn() }); if (!mine) tell({ loupe: 'show', selector: f.selector }) } }, el('p', { textContent: f.title }), el('p', { className: 'where', textContent: { high: 'Serious', medium: 'Worth fixing', low: 'Small' }[f.severity] ?? '' })),
+    mine ? el('div', { className: 'more' }, f.detail ? el('p', { textContent: f.detail }) : null, f.fix ? el('p', { textContent: f.fix, style: 'margin-top:6px' }) : null) : null,
+    el('div', { className: 'acts' }, quiet('Fix it', () => answer([f], true)), quiet('Leave it', () => answer([f], false))))
 }
 const STATE = { saved: 'Not sent', sent: 'Sent', read: 'Being done', done: 'Done' }
 function noteOf(m) {
@@ -213,7 +272,7 @@ function noteOf(m) {
     box.append(t, el('div', { className: 'acts' }, el('button', { type: 'button', textContent: 'Save', onclick: save }), el('button', { type: 'button', textContent: 'Leave it', onclick: () => { editing = null; margin() } })))
     setTimeout(() => t.focus()); return box
   }
-  box.append(el('button', { type: 'button', className: 'link', onclick: () => show(m) }, el('p', { textContent: m.note }), el('p', { className: 'where' }, m.element ? [m.element.what, ...fromLine(m.element).flatMap((x) => [', ', x])] : 'An area at ' + m.size.replace('x', ' × '))))
+  box.append(el('button', { type: 'button', className: 'link', onclick: () => show(m) }, el('p', { textContent: m.note }), el('p', { className: 'where' }, m.element ? [m.element.what, ...fromLine(m.element).flatMap((x) => [', ', x])] : (m.area ? 'An area at ' : 'The page at ') + m.size.replace('x', ' × '))))
   if (m.answer) box.append(el('p', { className: 'said', textContent: m.answer }))
   box.append(el('div', { className: 'acts' }, el('span', { textContent: STATE[m.status] }),
     m.status === 'done' ? el('button', { type: 'button', textContent: 'Not quite', onclick: async () => { await act({ reopen: m.id }); editing = m.id; margin() } }) : el('button', { type: 'button', textContent: 'Change', onclick: () => { editing = m.id; margin() } }),
@@ -221,7 +280,7 @@ function noteOf(m) {
   return box
 }
 const act = async (body) => { try { told = ''; await post('marks', body); await load() } catch (e) { toast(e.message) } }
-function show(m, scroll = true) { on = m.id; if (m.size !== size && data.sizes.includes(m.size) && !m.element) { size = m.size; keepPlace(); fit() } margin(); if (scroll) tell({ loupe: 'show', lp: m.element?.lp, area: m.area }); const n = $('notes').querySelector('.on'); n?.scrollIntoView({ block: 'nearest' }) }
+function show(m, scroll = true) { on = m.id; open = null; if (m.size !== size && data.sizes.includes(m.size) && !m.element) { size = m.size; keepPlace(); fit() } margin(); tell({ loupe: 'set', marks: marksIn() }); if (scroll) tell({ loupe: 'show', lp: m.element?.lp, selector: m.element?.selector, area: m.area }); const n = $('notes').querySelector('.on'); n?.scrollIntoView({ block: 'nearest' }) }
 
 function writing() {
   const w = $('write'), p = page()
@@ -236,7 +295,7 @@ function writing() {
   document.querySelector('.open').classList.add('marks')
   setTimeout(() => t.focus())
 }
-const clear = () => { picked = area = null; tell({ loupe: 'set', chosen: null }) }
+const clear = () => { picked = area = null; tell({ loupe: 'set', chosen: null, area: null }) }
 
 // ---- designing by hand
 const hex = (c) => { const m = /rgba?\(([\d.]+),? ([\d.]+),? ([\d.]+)(?:[,/ ]+([\d.]+))?/.exec(c); return !m || m[4] === '0' ? '' : '#' + [1, 2, 3].map((i) => Math.round(m[i]).toString(16).padStart(2, '0')).join('') }
@@ -279,20 +338,23 @@ function show1() {
   const f = el('iframe', { title: page().name, sandbox: 'allow-scripts', src: '/book/page/' + at + '?' + (original ? 'original' : 'v=' + now.pages[at]) }), old = [...sheet.children]
   if (old.length) f.style.visibility = 'hidden'
   frame = f
-  f.done = () => { f.style.visibility = ''; for (const o of old) o.remove() }
+  let up; f.up = new Promise((r) => { up = r })
+  f.done = () => { up(); f.style.visibility = ''; for (const o of old) o.remove() }
   setTimeout(f.done, 5000)
   sheet.append(f); fit()
 }
-const marksIn = () => (original ? [] : data.marks.filter((m) => m.page === at && (!m.area || m.size === size)).map((m) => ({ id: m.id, note: m.note, lp: m.element?.lp, selector: m.element?.selector, area: m.area, done: m.status === 'done' })))
+const marksIn = () => (original ? [] : data.findings.filter((f) => f.page === at && f.selector).map((f) => ({ id: keyOf(f), note: f.title, selector: f.selector, found: letterOf(f), on: open === keyOf(f) })).concat(data.marks.filter((m) => m.page === at && !m.built && (!m.area || m.size === size)).map((m) => ({ id: m.id, note: m.note, lp: m.element?.lp, selector: m.element?.selector, area: m.area, done: m.status === 'done', on: on === m.id }))))
 addEventListener('message', (e) => {
   if (!frame || e.source !== frame.contentWindow || !e.data?.loupe) return
   const d = e.data
-  if (d.loupe === 'ready') { tell({ loupe: 'set', mode: original ? 'use' : mode, marks: marksIn(), k, scroll: scrolls[at] ?? [0, 0], chosen: picked?.lp ?? null }); frame.done() }
+  if (d.loupe === 'ready') { tell({ loupe: 'set', mode: original ? 'use' : mode, marks: marksIn(), k, scroll: scrolls[at] ?? [0, 0], chosen: picked?.lp ?? null, area }); frame.done() }
   else if (d.loupe === 'scroll') scrolls[at] = d.at
-  else if (d.loupe === 'chosen') { picked = d.element; area = null; margin() }
-  else if (d.loupe === 'area') { area = d.area; picked = null; margin() }
-  else if (d.loupe === 'mark') { const m = data.marks.find((x) => x.id === d.id); if (m) { document.querySelector('.open').classList.add('marks'); show(m, false) } }
-  else if (d.loupe === 'edit') change(d.op, d.element)
+  else if (d.loupe === 'chosen') { picked = d.element; area = null; if (picked && on) { on = null; tell({ loupe: 'set', marks: marksIn() }) } margin() }
+  else if (d.loupe === 'area') { area = d.area; picked = null; if (on) { on = null; tell({ loupe: 'set', marks: marksIn() }) } margin(); if (!d.keep) setTimeout(() => $('write').querySelector('textarea')?.focus()) }
+  else if (d.loupe === 'resize') act({ change: d.id, area: d.area })
+  else if (d.loupe === 'found') { asks.get(d.ask)?.(d.elements); asks.delete(d.ask) }
+  else if (d.loupe === 'mark') { const m = data.marks.find((x) => x.id === d.id); if (!m && data.findings.some((f) => keyOf(f) === d.id)) { open = d.id; on = null; document.querySelector('.open').classList.add('marks'); margin(); tell({ loupe: 'set', marks: marksIn() }); $('notes').querySelector('.on')?.scrollIntoView({ block: 'nearest' }) } if (m) { document.querySelector('.open').classList.add('marks'); show(m, false) } }
+  else if (d.loupe === 'edit') change(d.op, d.element, d.redraw)
   else if (d.loupe === 'typing') { typed = d.on; if (!typed) setTimeout(() => saving.then(show1), 300) }
   else if (d.loupe === 'go') follow(d)
   else if (d.loupe === 'key') keys(d.key)
@@ -304,8 +366,8 @@ function follow({ href, label }) {
   const p = page(), to = data.pages.find((x) => (x.of === at || x.of === p.of) && label && x.path && same(label, x.path.at(-1))) ?? (href && data.pages.find((x) => !x.of && bare(x.url) === bare(href)))
   if (to && to.id !== at) go(to.id); else if (!to && href) toast('That page is not in the booklet')
 }
-async function go(id, push = true) { if (id === at && push) return; at = id; picked = area = on = null; original = false; keepPlace(push); known = {}; draw(); show1(); if (id) known = await get('/book/known/' + id + '.json').catch(() => ({})) }
-function setMode(m) { original = false; mode = m; picked = area = null; draw(); show1(); tell({ loupe: 'set', mode, chosen: null }) }
+async function go(id, push = true) { if (id === at && push) return; at = id; picked = area = on = open = null; told = ''; original = false; keepPlace(push); known = {}; draw(); show1(); if (id) known = await get('/book/known/' + id + '.json').catch(() => ({})) }
+function setMode(m) { original = false; mode = m; picked = area = null; draw(); show1(); tell({ loupe: 'set', mode, chosen: null, area: null }) }
 const stepBy = async (by) => { await saving; try { await post('step', { page: at, by }); drawn = ''; await load() } catch { toast(by < 0 ? 'Nothing to undo' : 'Nothing to redo') } }
 async function load() { const first = !now; data = await get('/book/data.json'); plant(); now = data.now; if (first) { readPlace(); const id = at; at = null; if (id) return go(id, false) } else if (at && !page()) at = null; draw(); if (at) { show1(); tell({ loupe: 'set', marks: marksIn() }) } }
 /** Following the app is how it should be, so it says nothing; only when it can't. */
@@ -316,35 +378,42 @@ function sayLive(l) {
   $('live').title = !l ? 'Start the gallery again. What you wrote is kept.' : wrong ? l.problem + '. The pages show it as it was last.' : ''
 }
 async function look() {
-  try { const n = await get('/book/now.json?page=' + encodeURIComponent(at ?? '')), changed = JSON.stringify([n.book, n.marks, n.pages]) !== JSON.stringify([now?.book, now?.marks, now?.pages]); if (data.waiting !== n.waiting) { data.waiting = n.waiting; if (at) margin() } if (changed) { await saving; await load() } sayLive(n.live) } catch { sayLive(null) }
+  try { const n = await get('/book/now.json?page=' + encodeURIComponent(at ?? '')), changed = JSON.stringify([n.book, n.marks, n.pages, n.reviews]) !== JSON.stringify([now?.book, now?.marks, now?.pages, now?.reviews]); if (data.waiting !== n.waiting) { data.waiting = n.waiting; if (at) margin() } if (changed) { await saving; await load() } sayLive(n.live) } catch { sayLive(null) }
   setTimeout(look, document.hidden ? 2000 : 400)
 }
+/** The page before or after this one, in the order of the list. */
+const beside = (by) => { const i = order.findIndex((p) => p.id === shown()); return i < 0 ? null : order[i + by] ?? null }
+const turn = (by) => { const to = beside(by); if (to) go(to.id) }
 function keys(key) {
   const m = { v: 'use', p: 'pick', d: 'draw', e: 'edit' }[key]
   if (!at) return
-  if (key === '/') { document.querySelector('.open').classList.add('pages'); setTimeout(() => $('q').select()) } else if (m) setMode(m); else if (key === 'undo') stepBy(-1); else if (key === 'redo') stepBy(1); else if (key === 'Escape') { if (picked || area) { clear(); margin() } else if (mode !== 'use') setMode('use') }
-  else if (key === 'j' || key === 'k') { const i = order.findIndex((p) => p.id === shown()) + (key === 'j' ? 1 : -1); if (order[i]) go(order[i].id) } else if (/^(Arrow|Enter)/.test(key) && (mode === 'pick' || mode === 'edit')) tell({ loupe: 'key', key })
+  if (key === '/') { document.querySelector('.open').classList.add('pages'); setTimeout(() => $('q').select()) } else if (m) setMode(m); else if (key === 'undo') stepBy(-1); else if (key === 'redo') stepBy(1); else if (key === 'Escape') { if (picked || area) { clear(); margin() } else if (on) { on = null; margin(); tell({ loupe: 'set', marks: marksIn() }) } else if (mode !== 'use') setMode('use') }
+  else if (/^(j|k|ArrowLeft|ArrowRight)$/.test(key) && (key.length === 1 || mode === 'use')) turn(/^(j|ArrowRight)$/.test(key) ? 1 : -1); else if (/^(Arrow|Enter)/.test(key) && mode !== 'use' && !(mode === 'draw' && key === 'Enter')) tell({ loupe: 'key', key })
 }
 addEventListener('keydown', (e) => { if (/^(INPUT|SELECT|TEXTAREA)$/.test(e.target.tagName)) return; if (e.ctrlKey || e.metaKey) { if (/^[zy]$/i.test(e.key)) { e.preventDefault(); keys(e.key === 'y' || e.shiftKey ? 'redo' : 'undo') } return } if (e.altKey || (e.key === 'Enter' && e.target.tagName === 'BUTTON')) return; if (/^Arrow/.test(e.key) && at && mode !== 'use') e.preventDefault(); keys(e.key) })
 for (const m of ['use', 'pick', 'draw', 'edit']) $('m-' + m).onclick = () => setMode(m)
 $('q').oninput = drawList
 $('q').onkeydown = (e) => { if (e.key === 'Enter') $('list').querySelector('button')?.click(); if (e.key === 'Escape') { $('q').value = ''; drawList(); $('q').blur() } }
+$('back').onclick = () => turn(-1); $('on').onclick = () => turn(1)
 $('undo').onclick = () => stepBy(-1); $('redo').onclick = () => stepBy(1)
 $('theme').onclick = () => page()?.twin && go(page().twin.id)
 $('original').onclick = () => { original = !original; picked = area = null; draw(); show1() }
-$('size').onchange = (e) => { size = e.target.value; keepPlace(); form = ''; area = null; fit(); draw(); tell({ loupe: 'set', marks: marksIn() }) }
+$('size').onchange = (e) => { size = e.target.value; keepPlace(); form = ''; area = null; fit(); draw(); tell({ loupe: 'set', marks: marksIn(), area: null }) }
 $('begin').onclick = () => go(order[0].id)
 $('cover').onclick = () => go(null)
 $('to-pages').onclick = () => document.querySelector('.open').classList.toggle('pages'); $('to-marks').onclick = () => document.querySelector('.open').classList.toggle('marks')
 let text = ''
 const copyText = async () => { try { await navigator.clipboard.writeText(text); return true } catch { return false } }
-$('send').onclick = async () => {
+$('send').onclick = () => next.do?.(); $('also').onclick = () => give('build')
+async function give(what) {
   $('send').disabled = true
-  try { const d = await post('send', {}); text = d.text; told = { waiting: 'The agent has them.', chat: 'Sent to your chat.', next: 'They go with the next message you send in the chat. To give them now, copy them.' }[d.via]; await load() } catch (e) { toast('Not sent: ' + e.message + '. They are saved.'); margin() }
+  try { const d = await post(what, { page: at }); text = d.text; told = { waiting: 'The agent has it.', chat: 'Sent to your chat.', next: 'It goes with the next message you send in the chat. To give it now, copy it.' }[d.via]; await load() } catch (e) { toast('Not sent: ' + e.message + '. It is saved.'); margin() }
 }
-$('copy').onclick = async () => { if (!text) text = (await post('send', {}).catch(() => ({}))).text ?? ''; toast(await copyText() ? 'Copied. Paste them into the chat.' : 'The browser did not allow copying') }
+$('copy').onclick = async () => { if (!text) text = (await post(next.what ?? 'send', { page: at }).catch(() => ({}))).text ?? ''; toast(await copyText() ? 'Copied. Paste it into the chat.' : 'The browser did not allow copying') }
 $('how-copy').onclick = async () => { text = data.command; toast(await copyText() ? 'Copied' : 'Select it and copy'); text = '' }
 addEventListener('popstate', () => { const was = at; readPlace(); const id = at; at = was; id === was ? (fit(), draw()) : go(id, false) })
+// Let go of outside the page: the drag in it ends too.
+addEventListener('pointerup', () => tell({ loupe: 'drop' }))
 addEventListener('resize', fit); new ResizeObserver(fit).observe($('view'))
 load().catch((e) => toast(e.message)).then(look)
 `
@@ -357,6 +426,6 @@ ${brandBar({ crumb: B('cover', '<span id="name"></span>', ' title="To the cover"
 <main class="cover"><div class="face"><i class="lens"></i><i class="lens edge"></i><h1 id="title"></h1><p class="sub" id="sub"></p><div class="go">${B('begin', 'Open the booklet', ' class="main"')}<div class="empty-book" id="how" hidden><code class="mono" id="how-code"></code><p>${B('how-copy', 'Copy', ' class="main"')}</p></div></div></div><div class="contents scrolls" id="cover-list"></div></main>
 <div class="open" hidden><div class="rail-left"><div class="find"><svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="7" cy="7" r="4.5"/><path d="M10.5 10.5 14 14"/></svg><input id="q" type="search" placeholder="Find a screen" aria-label="Find a screen" autocomplete="off"></div><nav class="contents scrolls" id="list" aria-label="Screens"></nav></div>
 <main class="desk"><div class="titles" id="titles"></div><div id="view"></div><div id="say" role="status" hidden></div>
-<div class="rail"><div role="toolbar" aria-label="Tools">${B('to-pages', 'Screens', ' title="All screens (/)"')}${B('m-use', 'Use', ' title="Use the page: links lead to other pages (V)"')}${B('m-pick', 'Pick', ' title="Choose an element and say what should change (P)"')}${B('m-draw', 'Draw', ' title="Draw around an area (D)"')}${B('m-edit', 'Edit', ' title="Change it yourself (E)"')}<hr>${B('undo', 'Undo', ' title="Take back the last change to this page (Ctrl+Z)"')}${B('redo', 'Redo', ' title="Bring it back (Ctrl+Y)"')}${B('original', 'Original', ' title="Show the page as it is in the app"')}<hr>${B('theme', 'Light', ' title="See it in the other theme" hidden')}<select id="size" aria-label="Size" title="The size to see it at"></select>${B('to-marks', 'Marks')}</div></div></main>
-<aside class="margin" aria-label="Marks"><div class="write" id="write" hidden></div><div class="notes scrolls" id="notes"></div><div class="send"><p id="told" role="status"></p>${B('send', 'Send marks', ' class="main"')}${B('copy', 'Copy them', ' class="quiet" hidden')}</div></aside></div>
+<div class="rail">${B('back', '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M10 3 5 8l5 5"/></svg>', ' class="turn"')}<div role="toolbar" aria-label="Tools">${B('to-pages', 'Screens', ' title="All screens (/)"')}${B('m-use', 'Use', ' title="Use the page: links lead to other pages (V)"')}${B('m-pick', 'Pick', ' title="Choose an element and say what should change (P)"')}${B('m-draw', 'Draw', ' title="Draw around an area (D)"')}${B('m-edit', 'Edit', ' title="Change it yourself (E)"')}<hr>${B('undo', 'Undo', ' title="Take back the last change to this page (Ctrl+Z)"')}${B('redo', 'Redo', ' title="Bring it back (Ctrl+Y)"')}${B('original', 'Original', ' title="Show the page as it is in the app"')}<hr>${B('theme', 'Light', ' title="See it in the other theme" hidden')}<select id="size" aria-label="Size" title="The size to see it at"></select>${B('to-marks', 'Marks')}</div>${B('on', '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="m6 3 5 5-5 5"/></svg>', ' class="turn"')}</div></main>
+<aside class="margin" aria-label="Marks"><div class="write" id="write" hidden></div><div class="notes scrolls" id="notes"></div><div class="send"><p id="told" role="status"></p>${B('send', 'Send marks', ' class="main"')}${B('also', '', ' class="quiet" hidden')}${B('copy', 'Copy it', ' class="quiet" hidden')}</div></aside></div>
 </div><script>${SCRIPT}</script></body></html>`
