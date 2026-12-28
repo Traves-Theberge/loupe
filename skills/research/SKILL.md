@@ -2,7 +2,7 @@
 name: research
 user-invocable: false
 disable-slash-command: true
-description: Research award-winning UI references online, capture them across all target screen sizes, pull in official design-system/UI-library docs when the project uses one, measure tokens, and write a grounded plan.
+description: Research UI references in depth — know where to look, study whole products (menus, sections, footers, subpages, phone menus) across all target screen sizes, pull in official design-system/UI-library docs when the project uses one, measure tokens, and write a grounded plan.
 argument-hint: "[screen type, aesthetic, or URLs — e.g. dark sidebar inspector, no purple]"
 ---
 
@@ -12,7 +12,7 @@ The request: $ARGUMENTS
 
 Contract: `${CLAUDE_PLUGIN_ROOT}/docs/pipeline.md` → *Ground · References* & `loupe:ground-references`. `research` = `node "${CLAUDE_PLUGIN_ROOT}/scripts/research.mjs"`.
 
-Show the progress line `Loupe · Research — checking stack, discovering references, and capturing all target sizes` (`summary-format.md` §0).
+Show the progress line `Loupe · Research — checking the stack, then studying <n> products whole` (`summary-format.md` §0).
 
 ## 1. Detect the project's Design System / UI Library & pull its official docs
 
@@ -38,36 +38,52 @@ A redesign fails on its buttons and menus before it fails on its hero. For the s
 
 The plan follows `loupe:craft-redesign`: job, what to keep, inventory, anchor, structure, sizes, states, and the look last. It starts from the **tasks** (the brief's `tasks`; which steps it removes or makes clearer), then has a **Components** table and a line for **each target size** — phone first.
 
-## 2. Discover 2–4 strong, domain-matched exemplars (do NOT regress to defaults)
+## 2. Know where to look
 
-- If the user gave URLs, capture those.
-- Otherwise, **actively search the web** (`search_web` / web search) for genuinely award-winning, best-in-class public applications, design systems, or live UI showcases that match the user's **specific domain, screen type, and constraints** (e.g., Apple Design Award winners, Awwwards / Godly / Mobbin exemplars, or top products in their exact category).
-- **Never lazily fall back to the built-in `--preset` list** — presets are strictly an offline fallback or for when the user explicitly asks for them.
-- Prefer products people use for this job over award galleries, which mostly show marketing pages; borrow structure and behaviour before looks (`loupe:ground-references`).
-- Public pages only — never sign in, never bypass paywalls or CAPTCHAs.
-
-## 3. Capture across ALL relevant screen sizes
-
-Never evaluate a responsive app at only one viewport. Match the capture viewports to every size the app actually targets:
-
-- **Full responsive web app (default):** `--target responsive` (`390x844,768x1024,1440x900`) or `--target all` (`390x844,768x1024,1280x800,1440x900`) — or omit `--target` to automatically use `.claude/loupe.json` → `viewports.sizes`.
-- **Sidebar / IDE side pane:** `--target sidebar` (`420x900,1440x900`) so you inspect both narrow panel ergonomics and full desktop layout.
-- **Phone-only / Tablet-only / Custom:** `--target mobile` (`390x844`), `--target tablet` (`768x1024`), or `--viewports <WxH>,<WxH>,...`.
-
-Run in one command (isolated headless browser on port `9333`, never touching the user's app):
+Say what you need before you search: a whole flow, a menu, a table, an empty screen, a typeface. Then:
 
 ```
-node "${CLAUDE_PLUGIN_ROOT}/scripts/research.mjs" <url1> <url2> <url3> --viewports 390x844,768x1024,1440x900 --for "<screens>"
+node "${CLAUDE_PLUGIN_ROOT}/scripts/research.mjs" --where            # every need
+node "${CLAUDE_PLUGIN_ROOT}/scripts/research.mjs" --where navigation # one
 ```
 
-## 4. Look at every captured viewport & synthesize Borrow / Avoid
+It gives the best first place, searches that work, and sources. Then:
 
-- **Read the captured screenshots across every target viewport** (`390x844.png`, `768x1024.png`, `1440x900.png`, or `420x900.png`) — pay special attention to **how the reference adapts across breakpoints** (navigation collapse, column shifts, typography scaling, spacing rhythm, sticky actions).
-- Update each `.loupe/references/<slug>/ref.json` with specific, measurable **borrow** and **avoid** traits anchored in both visual inspection and `styles-<vp>.json` tokens.
+- URLs the user gave come first. Otherwise choose **2–4 products**, each for a reason you can say: one people use for the same job, one that is best at the hardest part of this screen, one from outside the category.
+- **Galleries point the way; study the product itself.** A gallery shows one picture, often of a marketing page.
+- **To see a real app without an account**, study its help pages, changelog, templates or live demo. Its home page is an advert for it.
+- Search with your own web search tool. The built-in `--preset` lists are for when there is no web.
+- Public pages only: never sign in, and never get round a paywall or a check for people. When a site turns Loupe away, choose another.
+
+## 3. Study each one whole
+
+```
+node "${CLAUDE_PLUGIN_ROOT}/scripts/research.mjs" <url1> <url2> <url3> --for "<screens>" --pages 5
+```
+
+A reference is never one picture of the hero. For each address this takes the whole page and cuts it into header, sections and footer; opens every menu in the header, and the phone menu; takes its controls at rest and pointed at, and tabs and sections that unfold; and does the same for `--pages` more pages, those matching `--for` first, then product, pricing, help, changelog and sign-up. It measures type by its job, colours, radii, gaps and widths at each size.
+
+- Sizes come from the profile, else phone, tablet and desktop. A side panel: `--target sidebar`.
+- About a minute for each site. Run it in the background and carry on with section 1b.
+- Everything is in `.loupe/references/<slug>/`: `index.html` to look through, `study.json` for the list, one folder for each page. *without …* in the output says what a site doesn't have.
+- Pages it chose badly: run it on the better address with a `--slugs` of its own.
+
+## 4. Look at the parts, and write down what each teaches
+
+Open the pictures of the parts that matter to the request, at phone and desktop; at least the header, one open menu, a section, the footer, and two other pages. In `ref.json`:
+
+- `learned`: `[{ "picture": "home/menu-product-12-1440x900.png", "note": "four columns by task, each link with a line that says what it does" }]`. What it does and why it works, with a number where there is one.
+- `borrow` and `avoid`: what this project should take, and what it should not, each specific enough to build from.
+
+```
+node "${CLAUDE_PLUGIN_ROOT}/scripts/research.mjs" --check
+```
+
+**Research isn't done until this exits 0.** It names a part that was not taken, or taken and not looked at. Then compare across references: put the same part of each side by side (all menus, all footers), and say what the good ones share.
 
 ## 5. Present references visually & propose a concrete plan
 
-- **In Antigravity:** Embed the captured reference screenshots directly in chat (`![Name (390x844)](file:///...)`, `![Name (1440x900)](file:///...)`) wrapped in a structured comparison table (`Reference | Screen Sizes & Tokens | Borrow | Avoid`), include the **detected UI library / design-system documentation links** that the plan will build on, and present concrete redesign directions or an actionable plan artifact (copying PNGs into `<artifactDir>/refs/` if creating a Markdown artifact with a `carousel`). Surface `[Loupe](sidecar://loupe/gallery/)` when the sidecar is running.
+- **In Antigravity:** Embed the parts that matter directly in chat (an open menu, a section, a footer, at phone and desktop: `![Linear, Product menu (1440x900)](file:///...)`) wrapped in a structured comparison table (`Reference | Screen Sizes & Tokens | Borrow | Avoid`), include the **detected UI library / design-system documentation links** that the plan will build on, and present concrete redesign directions or an actionable plan artifact (copying PNGs into `<artifactDir>/refs/` if creating a Markdown artifact with a `carousel`). Surface `[Loupe](sidecar://loupe/gallery/)` when the sidecar is running.
 - **In Claude Code:** Connect/open the gallery (`/refs`) and give the structured comparison table, detected library docs, clickable file paths, and concrete redesign plan.
 
 Never touch application source code during `research` — stop after presenting the grounded references, library docs, and plan so the user can approve a direction before implementation.

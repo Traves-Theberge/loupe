@@ -17,6 +17,7 @@
 //   GET  /run/<id>/feedback  the user's feedback for the run (feedback.json)
 //   POST /run/<id>/feedback  save it — same-origin JSON only, ≤ 256 kB, written atomically
 //   /app                     the project's whole app: every screen in one list (lib/app-board.mjs)
+//   /book                    the booklet: the app's pages as mocks to mark and design in (lib/book-server.mjs)
 //   /refs                    references (images, borrow / avoid)
 //   /refs/<slug>/...         reference files
 //   /__version               changes whenever anything in .loupe changes (pages poll it)
@@ -38,6 +39,7 @@ import { basename, dirname, extname, isAbsolute, join, normalize, relative, reso
 import { fileURLToPath } from 'node:url'
 import { createBoard } from './lib/app-board.mjs'
 import { readApp } from './lib/app-list.mjs'
+import { createBooklet } from './lib/book-server.mjs'
 import { openPanel, rememberSession, rootKey } from './lib/orca.mjs'
 import { esc, fitsOf, openInBrowser, pngSize, progress, renderReport, shell, stepper } from './report.mjs'
 
@@ -174,7 +176,8 @@ export function createGalleryServer({
       if (!dir || depth > 4 || !existsSync(dir)) return
       for (const e of readdirSync(dir, { withFileTypes: true })) {
         const p = join(dir, e.name)
-        if (e.isDirectory()) walk(p, depth + 1)
+        // The booklet follows its own changes; a mark there is no news to a report.
+        if (e.isDirectory()) { if (depth || e.name !== 'book') walk(p, depth + 1) }
         else if (!/^feedback\.json(\.\d+\.tmp)?$/.test(e.name)) newest = Math.max(newest, statSync(p).mtimeMs)
       }
     }
@@ -184,8 +187,8 @@ export function createGalleryServer({
 
   const navHtml = () => {
     const base = sidecar
-      ? '<a href="/">Latest</a><a href="/app">App</a><a href="/runs">Runs</a><a href="/refs">Refs</a><a href="/projects">Projects</a>'
-      : '<a href="/">Latest</a><a href="/app">App</a><a href="/runs">Runs</a><a href="/refs">References</a>'
+      ? '<a href="/book" title="The app as pages to mark and redraw">Booklet</a><a href="/" title="The newest review">Latest</a><a href="/app" title="Every screen, live">App</a><a href="/runs" title="Every review, newest first">Runs</a><a href="/refs" title="What to borrow, from products you like">Refs</a><a href="/projects" title="Other projects Loupe has seen">Projects</a>'
+      : '<a href="/book" title="The app as pages to mark and redraw">Booklet</a><a href="/" title="The newest review">Latest</a><a href="/app" title="Every screen, live">App</a><a href="/runs" title="Every review, newest first">Runs</a><a href="/refs" title="What to borrow, from products you like">References</a>'
     return base
   }
   const page = (title, body, crumb = '') => shell(title, body, { live: true, crumb, nav: navHtml(), sidecar })
@@ -205,7 +208,7 @@ export function createGalleryServer({
         const list = (xs, label) => (Array.isArray(xs) && xs.length ? `<p>${label}</p><ul>${xs.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>` : '')
         const src = img ? `/refs/${encodeURIComponent(d.name)}/${encodeURIComponent(img)}` : ''
         return `<section><header style="margin-bottom:16px"><h2>${esc(ref.name ?? d.name)}</h2>${ref.source ? `<p class="lede" style="font-size:13px">${esc(ref.source)}</p>` : ''}</header>
-<div class="ref" data-set><div class="row">${img ? `<figure${size ? ` style="max-width:${size.w}px"` : ''}><a class="shot" href="${src}" target="_blank" rel="noopener"><img src="${src}" alt="${esc(ref.name ?? d.name)}" loading="lazy"${size ? ` width="${size.w}" height="${size.h}"` : ''}></a></figure>` : '<p class="empty">No image.</p>'}</div><div>${list(ref.borrow, 'Borrow')}${list(ref.avoid, 'Avoid')}</div></div></section>`
+<div class="ref" data-set><div class="row">${img ? `<figure${size ? ` style="max-width:${size.w}px"` : ''}><a class="shot" href="${src}" target="_blank" rel="noopener"><img src="${src}" alt="${esc(ref.name ?? d.name)}" loading="lazy"${size ? ` width="${size.w}" height="${size.h}"` : ''}></a></figure>` : '<p class="empty">No image.</p>'}</div><div>${list(ref.borrow, 'Borrow')}${list(ref.avoid, 'Avoid')}${existsSync(join(base, 'study.json')) ? `<p><a href="/refs/${encodeURIComponent(d.name)}/index.html">Look through every part</a></p>` : ''}</div></div></section>`
       })
     return cards.length ? `<div class="refs">${cards.join('')}</div>` : ''
   }
@@ -340,6 +343,8 @@ ${shots.length ? `<section class="block" data-set><h3>Captured</h3><div class="t
 
   const board = createBoard({ root: currentRoot, port: currentPort, sidecar, nav: () => navHtml().replace('href="/app"', 'href="/app" aria-current="page"'), send })
 
+  const booklet = createBooklet({ root: currentRoot, sidecar, nav: () => navHtml().replace('href="/book"', 'href="/book" aria-current="page"'), send, sameOrigin, readBody })
+
   const server = createServer(async (req, res) => {
     const baseUrl = `http://127.0.0.1:${currentPort()}/`
     let path
@@ -365,7 +370,7 @@ ${shots.length ? `<section class="block" data-set><h3>Captured</h3><div class="t
         const resolved = updateRoot(next)
         return send(res, 200, TYPES['.json'], JSON.stringify({ ok: true, root: resolved, recent: recentRoots() }))
       }
-      if (await board(req, res, path)) return
+      if (await board(req, res, path) || await booklet(req, res, path)) return
       let m = path.match(/^\/run\/([^/]+)\/feedback$/)
       if (m) {
         const id = runId(m[1])

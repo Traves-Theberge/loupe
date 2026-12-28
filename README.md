@@ -5,7 +5,7 @@
 </p>
 
 <p>
-  <img src="https://img.shields.io/badge/version-0.20.0-111215?style=flat-square&labelColor=0a0b0d" alt="Version 0.20.0">
+  <img src="https://img.shields.io/badge/version-0.21.0-111215?style=flat-square&labelColor=0a0b0d" alt="Version 0.21.0">
   <img src="https://img.shields.io/badge/node-22%2B-111215?style=flat-square&labelColor=0a0b0d" alt="Node 22+">
   <img src="https://img.shields.io/badge/dependencies-0-059669?style=flat-square&labelColor=0a0b0d" alt="Zero Dependencies">
   <img src="https://img.shields.io/badge/Antigravity_%2B_Claude_Code-native-111215?style=flat-square&labelColor=0a0b0d" alt="Google Antigravity and Claude Code">
@@ -79,7 +79,7 @@ Orca lists the access it asks for and prints the command that approves it. **Lou
 
 ## The 5-Step Workflow
 
-Loupe surfaces **5 numbered slash commands** in exact lifecycle order in both Antigravity and Claude Code. All other 44 specialized, utility, pipeline, and maintainer skills are hidden from `/` (`user-invocable: false` + `disable-slash-command: true`) and invoked automatically from plain English.
+Loupe surfaces **5 numbered slash commands** in exact lifecycle order in both Antigravity and Claude Code. All other 45 specialized, utility, pipeline, and maintainer skills are hidden from `/` (`user-invocable: false` + `disable-slash-command: true`) and invoked automatically from plain English.
 
 | Step | Command | What it does | Edits code? |
 | --- | --- | --- | --- |
@@ -142,12 +142,12 @@ Every finding cites a numbered check from [`docs/rubric.md`](docs/rubric.md), yo
 
 ## Tool Matrix
 
-All 22 scripts under `scripts/` are standalone ESM Node 22+ tools with zero npm dependencies (`--help` prints usage). For full agent instructions and stage contracts, see [`AGENTS.md`](AGENTS.md), [`rules/AGENTS.md`](rules/AGENTS.md), [`CLAUDE.md`](CLAUDE.md), [`GEMINI.md`](GEMINI.md), and [`docs/pipeline.md`](docs/pipeline.md).
+All 24 scripts under `scripts/` are standalone ESM Node 22+ tools with zero npm dependencies (`--help` prints usage). For full agent instructions and stage contracts, see [`AGENTS.md`](AGENTS.md), [`rules/AGENTS.md`](rules/AGENTS.md), [`CLAUDE.md`](CLAUDE.md), [`GEMINI.md`](GEMINI.md), and [`docs/pipeline.md`](docs/pipeline.md).
 
 | Stage | Script | Purpose |
 | --- | --- | --- |
-| **Discover** | `app.mjs` · `discover.mjs` · `patterns.mjs` · `owners.mjs` | Lists the whole app and writes the review's scope from it, maps framework/routes/tokens/components, extracts house conventions, resolves `CODEOWNERS` + git owners |
-| **Research** | `research.mjs` | `--detect-stack` (18 UI libraries + official docs); batch-captures references across all target viewports with per-viewport `styles-<vp>.json` |
+| **Discover** | `app.mjs` · `book.mjs` · `screens.mjs` · `discover.mjs` · `patterns.mjs` · `owners.mjs` | Lists the whole app, takes a clean picture of every screen and what opens in it, and writes the review's scope from it, maps framework/routes/tokens/components, extracts house conventions, resolves `CODEOWNERS` + git owners |
+| **Research** | `research.mjs` | `--detect-stack` (18 UI libraries + official docs); `--where` says where to look; `<urls>` studies each reference whole: sections, open menus, footer, controls, phone menu and subpages at every target size; `--check` refuses a half-done study |
 | **Review** | `cdp.mjs` · `scroll.mjs` · `components.mjs` · `health.mjs` · `fit.mjs` · `controls.mjs` · `tells.mjs` · `stress.mjs` | Chrome DevTools driver, scroll captures, DOM→component mapping & state forcing, network/console health watch, per-size fit/tooltip/control sweeps, real-content stress (long text, 200% zoom) |
 | **Critique** | `components.mjs standards` · `coverage.mjs` · `validate.mjs` · `cdp.mjs mark` | Published standard per control; fails while a size, state or mobile mark is missing; schema & rubric validation; draws numbered finding overlays + `.json` sidecars |
 | **UI & Feedback** | `report.mjs` · `gallery.mjs` · `mcp-server.mjs` · `feedback.mjs` | Builds `report.html`, serves live gallery / Antigravity sidecar & MCP App (`ui://loupe/app.html`), reads/waits/acknowledges `feedback.json` |
@@ -182,11 +182,11 @@ rules/AGENTS.md           Antigravity always-on runtime rules & tool matrix
 AGENTS.md                 Universal agent guide (plus CLAUDE.md & GEMINI.md)
 sidecars/gallery/         Antigravity fallback sidecar extension
 skills/                   Public (5): 1-setup · 2-research · 3-inspect · 4-improve · 5-verify
-                          Hidden (44): look · app · audit · polish · redesign · research · setup · verify ·
+                          Hidden (45): look · app · book · audit · polish · redesign · research · setup · verify ·
                           fix · a11y · gallery · explain · add-reference · learn-system · handoff ·
                           clean · bench · improve · stage-* · ground-*
 agents/worker.md          Autonomous worker prompt (Review, Critique, Fix)
-scripts/                  22 zero-dependency Node 22+ ESM tools + lib/ (cdp-connect · app-data · orca · app-*: the board)
+scripts/                  24 zero-dependency Node 22+ ESM tools + lib/ (cdp-connect · app-data · orca · app-*: the board)
 docs/                     expert.md · pipeline.md · rubric.md · references.md · frameworks.md · summary-format.md
 bench/                    Fixtures, tools.mjs, feedback.mjs (21 checks), coverage.mjs (nothing skipped), panel.mjs (Orca + MCP panel), panel-host.mjs (the panel in a browser), adherence.mjs
 templates/loupe.json      Project profile template
@@ -199,7 +199,11 @@ assets/                   logo.png · banner.png · mcp-app.html · pipeline.{sv
 node --check scripts/*.mjs            # verify all CLI scripts
 node bench/coverage.mjs                # a run that skipped a size, component, standard or phone mark fails
 node bench/feedback.mjs               # 21/21 end-to-end Chromium feedback checks
+node bench/own-ui.mjs                 # Loupe's own screens, every state at an address (.loupe/app.json)
 node bench/finish.mjs                 # finishing a project: what is kept, removed and refused
+node bench/screens.mjs                # clean pictures of every screen, on a small made-up app
+node bench/book.mjs                   # the booklet: copy, mark, send, answer, edit, undo
+node bench/look.mjs                   # Loupe's own colours: the same everywhere, and readable
 node bench/app.mjs                    # the app board end to end, on a made-up app with 300 screens
 node bench/panel.mjs                  # the side panel end to end, as Orca and as an MCP App host
 orca plugin test .                    # the Orca worker against Orca's stand-in host

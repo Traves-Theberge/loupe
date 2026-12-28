@@ -1,0 +1,319 @@
+// Loupe — the booklet itself: a cover, the contents, one page of the app at a time to mark and
+// design in, and the marks in its margin. Everything from the project is put in as text; the
+// pages are sandboxed frames that talk with it by message (lib/book-inside.mjs).
+import { CSS, brandBar } from '../report.mjs'
+
+const STYLE = `
+:root{--pen:#c93a22;--pen-fg:#fff;--pen-soft:#c93a2214;--ring1:#ffb45c;--ring2:#ff6a4d;--ring3:#f59ac0;--ring4:#a9b8f5;--ring5:#ffe2a8;--desk:#ecebe6}
+@media (prefers-color-scheme:dark){:root{--pen:#ff8d74;--pen-fg:#2a0d06;--pen-soft:#ff8d7422;--desk:#141514;--ring5:#8a5a24}}
+html,body{height:100%}body{overflow:hidden}[hidden]{display:none!important}
+.book{height:100vh;height:100dvh;display:grid;grid-template-rows:auto minmax(0,1fr);background:var(--bg)}
+.book .brand #cover{font-size:14px;color:var(--fg2);padding:4px 9px;margin-left:-6px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.book .brand #cover:hover{background:var(--hover);color:var(--fg)}
+/* is the booklet true to the app: said in the corner */
+.live{display:flex;align-items:center;gap:8px;min-width:0;padding:6px 13px;border-radius:var(--r2);background:var(--sunk);color:var(--fg2);line-height:20px}.live span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.live i{width:7px;height:7px;border-radius:50%;corner-shape:round;background:var(--ok);flex:none;box-shadow:0 0 0 3px color-mix(in srgb,var(--ok) 20%,transparent)}.live.busy i{background:var(--ring1);box-shadow:0 0 0 3px color-mix(in srgb,var(--ring1) 28%,transparent)}.live.off i{background:var(--pen);box-shadow:0 0 0 3px var(--pen-soft)}
+@media (prefers-reduced-motion:no-preference){.live.busy i{animation:beat 1s ease-in-out infinite}@keyframes beat{50%{transform:scale(.55)}}}
+.book button,.book select,.book input,.book textarea{font:inherit;font-size:13.5px;color:var(--fg);background:none;border:0;border-radius:var(--r2)}
+.book button{cursor:pointer}.book button:disabled{color:var(--faint);cursor:default}
+.book .main{background:var(--cta);color:var(--cta-fg)!important;font-weight:600;padding:9px 18px;border-radius:var(--r3)!important}.book .main:hover{filter:brightness(1.08)}.book .main:disabled{background:var(--sunk);color:var(--mute)!important;filter:none}
+.book .main.pen{background:var(--pen)!important;color:var(--pen-fg)!important}
+/* the cover */
+.cover{min-height:0;display:grid;grid-template-columns:minmax(0,1fr) minmax(300px,400px)}
+.cover .face{position:relative;margin:0 0 10px 10px;border-radius:var(--r4);background:var(--surface);box-shadow:0 0 0 1px var(--line),0 1px 3px #0000000a;display:flex;flex-direction:column;justify-content:center;padding:0 clamp(24px,6vw,96px);overflow:hidden;isolation:isolate}
+.lens{position:absolute;z-index:-1;width:min(112vh,78vw);aspect-ratio:1;left:50%;top:50%;transform:translate(-50%,-50%);border-radius:50%;corner-shape:round;filter:blur(26px);background:conic-gradient(from 210deg,var(--ring1),var(--ring2),var(--ring3),var(--ring4),var(--ring5),var(--ring1));-webkit-mask:radial-gradient(closest-side,#0000 69%,#000 76%,#000c 84%,#0000 100%);mask:radial-gradient(closest-side,#0000 69%,#000 76%,#000c 84%,#0000 100%)}
+.lens.edge{filter:none;opacity:.55;-webkit-mask:radial-gradient(closest-side,#0000 71.6%,#000 71.9%,#0000 74%);mask:radial-gradient(closest-side,#0000 71.6%,#000 71.9%,#0000 74%)}
+@media (prefers-color-scheme:dark){.lens{opacity:.72}.lens.edge{opacity:.9}}
+@media (prefers-reduced-motion:no-preference){.lens{animation:turn 90s linear infinite}@keyframes turn{to{transform:translate(-50%,-50%) rotate(1turn)}}}
+.cover h1{font-size:clamp(52px,8.6vw,132px);line-height:.94;letter-spacing:-.045em;text-align:center;margin:0 auto;overflow-wrap:anywhere;max-width:9em}
+.cover .sub{text-align:center;color:var(--fg2);font-size:17px;margin:22px auto 26px;max-width:34em;text-wrap:balance}
+.cover .go{display:flex;justify-content:center}.cover .go .main{font-size:15px;padding:12px 26px}
+.cover .contents{overflow:auto;padding:18px 22px 60px 34px}
+.contents h2{font-size:15px;font-family:var(--sans);font-weight:600;letter-spacing:0;margin:26px 0 4px;color:var(--mute)}.contents h2:first-child{margin-top:0}
+.contents button{display:flex;align-items:baseline;gap:10px;width:100%;text-align:left;padding:6px 8px;margin:0 -8px;border-radius:var(--r2)}
+.contents .t{font:400 21px/1.25 var(--serif);letter-spacing:-.012em;min-width:0;overflow-wrap:anywhere}.contents button::after{content:attr(data-n);margin-left:auto;font-size:12.5px;color:var(--mute);font-variant-numeric:tabular-nums}
+.contents button:hover{background:var(--hover)}.contents .inner .t{font-size:15px;font-family:var(--sans);letter-spacing:0;color:var(--fg2)}.contents .inner{padding-left:22px}
+.d{width:7px;height:7px;border-radius:50%;corner-shape:round;flex:none;align-self:center;background:var(--pen)}.d.changed{background:var(--ok)}
+/* a page on the desk */
+.open{display:grid;grid-template-columns:264px minmax(0,1fr) 336px;min-height:0}
+.rail-left{display:flex;flex-direction:column;min-height:0;min-width:0}
+.find{position:relative;padding:2px 14px 10px}.find input{width:100%;height:40px;padding:0 14px 0 38px;background:var(--sunk);border-radius:var(--r3)}.find input::placeholder{color:var(--mute)}.find input:focus{outline:2px solid var(--accent);outline-offset:-1px;background:var(--surface)}.find svg{position:absolute;left:28px;top:14px;width:16px;height:16px;fill:none;stroke:var(--mute);stroke-width:2;stroke-linecap:round;pointer-events:none}
+.rail-left .contents{flex:1;min-height:0;overflow:auto;padding:4px 8px 40px 14px;-webkit-mask:linear-gradient(#0000,#000 12px calc(100% - 36px),#0000);mask:linear-gradient(#0000,#000 12px calc(100% - 36px),#0000)}.rail-left .contents>p{color:var(--mute);font-size:13.5px;margin:8px 12px}.rail-left .contents .t{font:500 14px/1.35 var(--sans);letter-spacing:0}.rail-left .contents h2{font-size:12.5px;margin:22px 12px 6px}.rail-left .contents h2:first-child{margin-top:8px}
+.rail-left .contents button{margin:0 0 1px;padding:7px 12px;border-radius:var(--r2);color:var(--fg2);transition:background-color .12s,color .12s}.rail-left .contents button:hover{color:var(--fg)}.rail-left .contents button[aria-current=true]{background:var(--surface);box-shadow:0 0 0 1px var(--line),0 2px 8px -3px #0000001f;color:var(--fg);padding:9px 12px}.rail-left .contents button[aria-current=true] .t{font:400 19px/1.25 var(--serif);letter-spacing:-.012em}
+.rail-left .contents .inner{padding-left:26px}.rail-left .contents .inner[aria-current=true]{padding-left:26px}.rail-left .contents .inner .t{font-size:13px;font-weight:400}
+.desk{display:flex;flex-direction:column;min-width:0;min-height:0;position:relative;margin:0 0 10px;border-radius:var(--r4);background:var(--desk);overflow:hidden;box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--fg) 7%,transparent),inset 0 2px 5px #0000000a}
+.titles{display:flex;align-items:baseline;gap:26px;padding:20px 28px 14px;overflow:hidden;white-space:nowrap;-webkit-mask:linear-gradient(90deg,#000 70%,#0000);mask:linear-gradient(90deg,#000 70%,#0000);flex:none}
+.titles button{font:italic 400 25px/1.2 var(--serif);letter-spacing:-.02em;color:var(--faint);padding:2px 0;border-radius:var(--r0);flex:none}.titles button:hover{color:var(--fg2)}
+.titles h1{font-size:33px;line-height:1.15;letter-spacing:-.028em;flex:none;max-width:none}
+#view{flex:1;min-height:0;position:relative;margin:0 28px}
+.sheet{position:absolute;overflow:hidden;border-radius:var(--r3);box-shadow:0 0 0 1px #0000001a,0 24px 60px -30px #0000006b,0 2px 6px #00000014}
+.sheet iframe{position:absolute;inset:0;border:0;transform-origin:0 0;background:#fff}
+.rail{flex:none;display:flex;justify-content:center;padding:14px 12px 16px}
+.rail>div{display:flex;align-items:center;gap:2px;background:var(--surface);border-radius:var(--r3);padding:5px;box-shadow:0 0 0 1px var(--line2),0 12px 30px -16px #0006;max-width:100%;overflow-x:auto;scrollbar-width:none}
+.rail button,.rail select{min-height:38px;padding:0 14px;border-radius:calc(var(--r3) - 5px);white-space:nowrap;font-weight:500;flex:none}.rail button:hover:not(:disabled),.rail select:hover{background:var(--hover)}
+.rail button[aria-pressed=true]{background:var(--fg);color:var(--bg)}.rail button[aria-pressed=true]:hover{background:var(--fg)}
+.rail hr{width:1px;height:20px;border:0;background:var(--line2);margin:0 6px;flex:none}
+/* the margin */
+.margin{display:flex;flex-direction:column;min-height:0}
+.notes{flex:1;min-height:0;overflow:auto;padding:14px 14px 24px 22px}
+.notes>h2{font-size:23px;margin:0 0 12px}.notes>p{color:var(--mute);font-size:14px;margin:0 0 14px;text-wrap:pretty}
+.note{position:relative;padding:12px 0 13px 36px;border-top:1px solid var(--line);font-size:14px;line-height:1.5}
+.note .n{position:absolute;left:0;top:11px;min-width:24px;height:24px;padding:0 5px;border-radius:var(--r1);background:var(--pen);color:var(--pen-fg);font-weight:600;font-size:12px;line-height:24px;text-align:center}.note.done .n{background:var(--ok);color:var(--cta-fg)}
+.behind{margin:0 0 14px;padding:14px 16px;border-radius:var(--r3);background:color-mix(in srgb,var(--ring1) 20%,var(--surface));font-size:13.5px;line-height:1.5}.behind p{margin:0 0 8px;text-wrap:pretty}.behind button{border:1px solid color-mix(in srgb,var(--fg) 22%,transparent);padding:6px 13px;font-weight:500}.behind button:hover{background:var(--hover)}
+.note.on::before{content:"";position:absolute;inset:0 -12px;background:var(--pen-soft);border-radius:var(--r3);pointer-events:none}
+.note p{margin:0;overflow-wrap:anywhere;white-space:pre-wrap}.note .where{color:var(--mute);font-size:12.5px;margin-top:3px}.note .where .mono{overflow-wrap:anywhere}
+.note .said{margin-top:7px;font:italic 400 16px/1.45 var(--serif);color:var(--fg2)}
+.note .acts{display:flex;gap:14px;margin-top:6px;font-size:12.5px;color:var(--mute);align-items:center}.note .acts button{font-size:12.5px;color:var(--mute);padding:3px 0;min-height:24px;text-decoration:underline;text-decoration-color:var(--line2);text-underline-offset:3px}.note .acts button:hover{color:var(--fg)}
+.note .link{all:unset;cursor:pointer;display:block}.note .link:focus-visible{outline:2px solid var(--accent);outline-offset:3px;border-radius:var(--r0)}
+.write{margin:0 12px 6px;padding:18px;background:var(--surface);border-radius:var(--r4);box-shadow:0 0 0 1px var(--line),0 10px 30px -18px #0000004d;flex:none;max-height:75%;overflow:auto}
+.write h2{font-size:21px;overflow-wrap:anywhere}.write .from{font-size:12.5px;color:var(--mute);margin:3px 0 12px;overflow-wrap:anywhere}
+.write textarea,.write input[type=text],.write input[type=number],.write select{width:100%;border:1px solid var(--field);background:var(--bg);padding:9px 11px;min-height:36px}.write textarea{min-height:84px;resize:vertical;line-height:1.5;display:block}
+.write textarea:focus,.write input:focus,.write select:focus{outline:2px solid var(--accent);outline-offset:-1px}
+.write .row{display:flex;gap:10px;align-items:center;margin-top:10px;flex-wrap:wrap}.quiet{color:var(--mute)!important;padding:8px 6px}.quiet:hover{color:var(--fg)!important}
+.knobs{display:grid;grid-template-columns:1fr 1fr;gap:10px 12px;margin-bottom:12px}.knobs label{font-size:12.5px;color:var(--mute);display:grid;gap:4px}.knobs .colour{display:flex;gap:6px}.knobs input[type=color]{width:38px;height:36px;padding:3px;border:1px solid var(--field);flex:none}
+.tidy{display:flex;flex-wrap:wrap;gap:6px}.tidy button{border:1px solid var(--line2);padding:5px 11px;min-height:32px}.tidy button:hover:not(:disabled){border-color:var(--mute)}
+.send{padding:10px 12px 12px;flex:none}.send .main{width:100%;padding:11px}.send p{font-size:13px;color:var(--mute);margin:0 0 10px;text-wrap:pretty}.send p:empty{display:none}.send .quiet{width:100%;margin-top:4px}
+#say{position:absolute;left:50%;bottom:86px;transform:translateX(-50%);background:var(--fg);color:var(--bg);font-size:13.5px;padding:9px 16px;border-radius:var(--r3);max-width:min(90%,440px);z-index:4}
+.empty-book{max-width:560px;margin:0 auto;text-align:center}.empty-book code{display:inline-block;background:var(--sunk);padding:8px 12px;border-radius:var(--r2);font-size:12.5px;overflow-wrap:anywhere}
+#to-pages,#to-marks{display:none}
+@media (max-width:1100px){.open{grid-template-columns:minmax(0,1fr) 300px}.desk{margin-left:10px}.rail-left{display:none}.open.pages>.rail-left{display:flex;position:fixed;z-index:25;inset:10px auto 10px 10px;width:min(320px,88vw);padding-top:12px;background:var(--bg);border-radius:var(--r4);box-shadow:0 0 0 1px var(--line),0 20px 60px #0005}#to-pages{display:block}}
+@media (max-width:820px){
+  .cover{display:block;overflow:auto}.cover .face{height:min(72dvh,600px);margin:0 6px;padding:0 20px}.lens{width:128vw}.cover .contents{overflow:visible;padding:24px 20px 60px}
+  .open{grid-template-columns:minmax(0,1fr)}.margin{display:none}.desk{margin:0 6px 6px}.open.marks .margin{display:flex;position:fixed;z-index:25;inset:auto 6px 6px;max-height:72dvh;padding-top:14px;background:var(--bg);border-radius:var(--r4);box-shadow:0 -20px 60px #0005;overflow:hidden}#to-marks{display:block}
+  .book>.brand{grid-template-columns:auto minmax(0,1fr);gap:8px;padding:8px 12px}.book>.brand nav{grid-column:1/-1;grid-row:2}.brand nav a{flex:1;text-align:center;padding:7px 8px!important}.titles{padding:10px 14px}.titles h1{font-size:26px}.titles button{font-size:20px}#view{margin:0 10px}.rail{padding:10px 8px}.rail>div{justify-content:flex-start}.rail button,.rail select{min-height:44px}
+}
+`
+
+const SCRIPT = String.raw`
+const $ = (id) => document.getElementById(id), ask = window.sidecar?.fetch ? window.sidecar.fetch.bind(window.sidecar) : fetch
+const el = (tag, props = {}, ...kids) => { const e = document.createElement(tag); for (const [k, v] of Object.entries(props)) if (v != null) k in e && k !== 'list' ? (e[k] = v) : e.setAttribute(k, v); e.append(...kids.flat().filter((x) => x != null && x !== false)); return e }
+const get = async (path) => { const r = await ask(path, { cache: 'no-store' }); if (!r.ok) throw new Error(await r.text()); return r.json() }
+const post = async (path, body) => { const r = await ask('/book/' + path, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) }); if (!r.ok) throw new Error(await r.text()); const d = await r.json(); now = d.now; return d }
+let data = { pages: [], marks: [], sizes: [] }, at = null, size = '1440x900', mode = 'use', original = false, now = null, known = {}, picked = null, area = null, on = null, k = 1, frame = null, scrolls = {}, editing = null, told = ''
+const page = () => data.pages.find((p) => p.id === at) ?? null
+const many = (n, one) => n + ' ' + one + (n === 1 ? '' : 's')
+const toast = (t) => { $('say').textContent = t; $('say').hidden = false; clearTimeout(toast.t); toast.t = setTimeout(() => ($('say').hidden = true), 3600) }
+const tell = (msg) => frame?.contentWindow?.postMessage(msg, '*')
+
+// ---- the place: #page=<id>&size=390x844; without a page, the cover
+/** On a phone, or in a narrow side pane, pages open at their phone size. */
+const usual = () => (innerWidth < 700 && data.sizes.find((s) => parseInt(s) < 600)) || data.sizes[0] || '1440x900'
+const readPlace = () => { const q = new URLSearchParams(location.hash.slice(1)); at = data.pages.some((p) => p.id === q.get('page')) ? q.get('page') : null; size = data.sizes.includes(q.get('size')) ? q.get('size') : usual() }
+const keepPlace = (push) => { const q = new URLSearchParams(); if (at) { q.set('page', at); if (size !== usual()) q.set('size', size) } const h = at ? '#' + q : location.pathname; if (at ? location.hash !== h : location.hash) history[push ? 'pushState' : 'replaceState'](null, '', h) }
+
+function contents(words = []) {
+  const out = []; let group = null
+  data.pages.forEach((p, i) => {
+    // What opens inside a page is listed while one looks at that page.
+    if (words.length ? !words.every((w) => (p.group + ' ' + p.name).toLowerCase().includes(w)) : p.of && p.of !== at && p.of !== page()?.of) return
+    if (p.group !== group) out.push(el('h2', { textContent: group = p.group }))
+    const open = data.marks.filter((m) => m.page === p.id && m.status !== 'done').length
+    out.push(el('button', { type: 'button', className: p.of ? 'inner' : '', 'data-n': i + 1, 'aria-current': String(p.id === at), 'aria-label': p.name + ', page ' + (i + 1) + (open ? ', ' + many(open, 'open mark') : p.changed ? ', changed' : ''), onclick: () => { document.querySelector('.open').classList.remove('pages'); go(p.id) } }, el('span', { className: 't', textContent: words.length ? p.name : p.short ?? p.name }), open ? el('span', { className: 'd' }) : p.changed ? el('span', { className: 'd changed' }) : null))
+  })
+  return out
+}
+const drawList = () => {
+  const c = contents($('q').value.toLowerCase().split(/\s+/).filter(Boolean)), top = $('list').scrollTop
+  $('list').replaceChildren(...(c.length ? c : [el('p', { textContent: 'No page has those words.' })])); $('list').scrollTop = top
+  const r = $('list').querySelector('[aria-current=true]'), a = r?.getBoundingClientRect(), b = $('list').getBoundingClientRect()
+  if (r && drawList.at !== at && (a.top < b.top + 20 || a.bottom > b.bottom - 40)) $('list').scrollTop += a.top - b.top - b.height / 3
+  drawList.at = at
+}
+function draw() {
+  const p = page()
+  document.title = (p ? p.name + ', ' : '') + data.name + ', Loupe booklet'
+  $('name').textContent = data.name
+  document.querySelector('.cover').hidden = !!p; document.querySelector('.open').hidden = !p
+  if (!p) {
+    frame = null; $('view').replaceChildren(); picked = area = null
+    const n = data.pages.length, left = data.marks.filter((m) => m.status !== 'done').length, changed = data.pages.filter((x) => x.changed).length
+    $('title').textContent = data.name
+    $('sub').textContent = n ? 'The whole app in ' + many(n, 'page') + ', to mark, redraw and hand over.' + (left || changed ? ' ' + [changed && many(changed, 'page') + ' changed', left && many(left, 'mark') + ' open'].filter(Boolean).join(', ') + '.' : '') : 'The booklet is empty. Copy the running app into it:'
+    $('begin').hidden = !n; $('how').hidden = !!n; $('how-code').textContent = data.command
+    $('cover-list').replaceChildren(...contents()); $('cover-list').hidden = !n
+    return
+  }
+  drawList()
+  const i = data.pages.indexOf(p)
+  $('titles').replaceChildren(el('h1', { textContent: p.short ?? p.name }), ...data.pages.slice(i + 1, i + 4).map((x) => el('button', { type: 'button', textContent: x.short ?? x.name, onclick: () => go(x.id) })))
+  for (const m of ['use', 'pick', 'draw', 'edit']) $('m-' + m).setAttribute('aria-pressed', String(mode === m && !original))
+  for (const m of ['pick', 'draw', 'edit']) $('m-' + m).disabled = original
+  $('undo').disabled = original || !p.back; $('redo').disabled = original || !p.on
+  $('original').disabled = !p.changed && !original; $('original').setAttribute('aria-pressed', String(original))
+  $('size').replaceChildren(...data.sizes.map((s) => new Option(s.replace('x', ' × '), s, s === size, s === size)))
+  margin()
+}
+
+// ---- the margin: what is written about what is chosen, then the marks
+const source = (e) => { const c = e?.chain?.map((n) => known[n]).find(Boolean); return e?.component || c ? { component: e?.component ?? c?.component ?? [], file: e?.source?.file ?? c?.file, line: e?.source?.line ?? c?.line } : { component: [], file: e?.source?.file, line: e?.source?.line } }
+const fromLine = (e) => { const s = source(e); return [s.component?.length ? s.component.join(' in ') : '', s.file ? el('span', { className: 'mono', textContent: s.file + (s.line ? ':' + s.line : '') }) : ''].filter(Boolean).flatMap((x, i) => (i ? [', ', x] : [x])) }
+const titleOf = (e) => (e.text ? e.what + ' “' + (e.text.length > 44 ? e.text.slice(0, 42) + '…' : e.text) + '”' : e.what)
+let form = ''
+function margin() {
+  const want = JSON.stringify([at, mode, editing, picked && [picked.lp, mode === 'edit' && picked.look], area])
+  if (want !== form) { form = want; writing() }
+  const here = data.marks.filter((m) => m.page === at), rest = data.marks.length - here.length, sent = data.marks.filter((m) => m.status === 'sent').length, fresh = data.marks.filter((m) => m.status === 'saved').length
+  const behind = page()?.behind && !original ? el('div', { className: 'behind' }, el('p', { textContent: 'The app has changed since you redrew this page. Your drawing is kept.' }), el('button', { type: 'button', textContent: 'Use the new version', onclick: async () => { try { await post('fresh', { page: at }); drawn = ''; await load() } catch (e) { toast(e.message) } } })) : null
+  $('notes').replaceChildren(...(behind ? [behind] : []), el('h2', { textContent: here.length ? 'In the margin' : 'Nothing in the margin' }),
+    ...(here.length ? [] : [el('p', { textContent: 'Pick something on the page, or draw around it, and say what should change.' })]), ...here.map(noteOf), ...(rest ? [el('p', { textContent: many(rest, 'mark') + ' on other pages.', style: 'margin-top:14px' })] : []))
+  $('send').textContent = fresh ? 'Send ' + many(fresh, 'mark') : sent ? 'Send again' : 'Send marks'
+  $('send').disabled = !fresh && !sent; $('send').classList.toggle('pen', !!fresh)
+  $('told').textContent = fresh ? '' : told || (sent ? many(sent, 'mark') + ' sent, not read yet.' : data.waiting ? 'The agent is waiting for your marks.' : '')
+  $('copy').hidden = !sent || !!fresh
+  $('to-marks').textContent = 'Marks' + (here.length ? ' ' + here.length : '')
+}
+const STATE = { saved: 'Not sent', sent: 'Sent', read: 'Being done', done: 'Done' }
+function noteOf(m) {
+  const box = el('div', { className: 'note' + (m.status === 'done' ? ' done' : '') + (on === m.id ? ' on' : ''), 'data-id': m.id })
+  box.append(el('span', { className: 'n', textContent: m.id.slice(1) }))
+  if (editing === m.id) {
+    const t = el('textarea', { value: m.note, rows: 3, style: 'width:100%;border:1px solid var(--field);padding:8px', 'aria-label': 'Change mark ' + m.id })
+    const save = async () => { try { await post('marks', { change: m.id, note: t.value }); editing = null; await load() } catch (e) { toast(e.message) } }
+    t.onkeydown = (e) => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) save(); if (e.key === 'Escape') { editing = null; margin() } }
+    box.append(t, el('div', { className: 'acts' }, el('button', { type: 'button', textContent: 'Save', onclick: save }), el('button', { type: 'button', textContent: 'Leave it', onclick: () => { editing = null; margin() } })))
+    setTimeout(() => t.focus()); return box
+  }
+  box.append(el('button', { type: 'button', className: 'link', onclick: () => show(m) }, el('p', { textContent: m.note }), el('p', { className: 'where' }, m.element ? [m.element.what, ...fromLine(m.element).flatMap((x) => [', ', x])] : 'An area at ' + m.size.replace('x', ' × '))))
+  if (m.answer) box.append(el('p', { className: 'said', textContent: m.answer }))
+  box.append(el('div', { className: 'acts' }, el('span', { textContent: STATE[m.status] }),
+    m.status === 'done' ? el('button', { type: 'button', textContent: 'Not quite', onclick: async () => { await act({ reopen: m.id }); editing = m.id; margin() } }) : el('button', { type: 'button', textContent: 'Change', onclick: () => { editing = m.id; margin() } }),
+    el('button', { type: 'button', textContent: 'Remove', onclick: () => act({ remove: m.id }) })))
+  return box
+}
+const act = async (body) => { try { told = ''; await post('marks', body); await load() } catch (e) { toast(e.message) } }
+function show(m, scroll = true) { on = m.id; if (m.size !== size && data.sizes.includes(m.size) && !m.element) { size = m.size; keepPlace(); fit() } margin(); if (scroll) tell({ loupe: 'show', lp: m.element?.lp, area: m.area }); const n = $('notes').querySelector('.on'); n?.scrollIntoView({ block: 'nearest' }) }
+
+function writing() {
+  const w = $('write'), p = page()
+  w.hidden = !(picked || area) || original
+  if (w.hidden) return w.replaceChildren()
+  const head = [el('h2', { textContent: picked ? titleOf(picked) : 'This area' }), el('p', { className: 'from' }, picked ? fromLine(picked) : 'Drawn at ' + size.replace('x', ' × '))]
+  if (mode === 'edit' && picked) return w.replaceChildren(...head, ...knobs())
+  const t = el('textarea', { placeholder: 'What should change?', 'aria-label': 'What should change?' })
+  const add = async () => { if (!t.value.trim()) return t.focus(); try { told = ''; const d = await post('marks', { add: { page: p.id, size, note: t.value, element: picked, area } }); on = d.mark.id; clear(); await load() } catch (e) { toast('Not saved: ' + e.message) } }
+  t.onkeydown = (e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); add() } if (e.key === 'Escape') { e.preventDefault(); clear(); margin() } }
+  w.replaceChildren(...head, t, el('div', { className: 'row' }, el('button', { type: 'button', className: 'main pen', textContent: 'Add mark', onclick: add }), el('button', { type: 'button', className: 'quiet', textContent: 'Cancel', onclick: () => { clear(); margin() } })))
+  document.querySelector('.open').classList.add('marks')
+  setTimeout(() => t.focus())
+}
+const clear = () => { picked = area = null; tell({ loupe: 'set', chosen: null }) }
+
+// ---- designing by hand
+const hex = (c) => { const m = /rgba?\(([\d.]+),? ([\d.]+),? ([\d.]+)(?:[,/ ]+([\d.]+))?/.exec(c); return !m || m[4] === '0' ? '' : '#' + [1, 2, 3].map((i) => Math.round(m[i]).toString(16).padStart(2, '0')).join('') }
+const px = (v) => (Number.isFinite(parseFloat(v)) ? String(Math.round(parseFloat(v) * 10) / 10) : '')
+let saving = Promise.resolve()
+const change = (op, element = picked, redraw = false) => (saving = saving.then(async () => { try { const d = await post('edit', { page: at, op, element, seen: original ? null : drawn.split('@')[1] }); Object.assign(page() ?? {}, d.history); if (redraw) { drawn = ''; await load() } else { drawn = stamp(); draw() } } catch (e) { toast(e.message); drawn = ''; show1() } }))
+function knobs() {
+  const L = picked.look, lp = picked.lp
+  const set = (props, keep) => { tell({ loupe: 'style', lp, props, tell: keep }); if (keep) change({ op: 'style', lp, props }) }
+  const number = (label, prop, props = [prop]) => { const i = el('input', { type: 'number', value: px(L[prop]), min: 0, step: 1 }), of = () => Object.fromEntries(props.map((x) => [x, i.value === '' ? '' : i.value + 'px'])); i.oninput = () => set(of()); i.onchange = () => set(of(), true); return el('label', {}, label, i) }
+  const colour = (label, prop) => { const v = hex(L[prop]), t = el('input', { type: 'text', value: v, placeholder: 'None', spellcheck: false }), c = el('input', { type: 'color', value: v || '#ffffff', 'aria-label': label + ', choose' }); c.oninput = () => { t.value = c.value; set({ [prop]: c.value }) }; c.onchange = () => set({ [prop]: c.value }, true); t.onchange = () => { if (!t.value || CSS.supports('color', t.value)) set({ [prop]: t.value }, true); else toast('That is no colour') }; return el('label', {}, label, el('span', { className: 'colour' }, c, t)) }
+  const weight = el('select', {}, ...[300, 400, 500, 600, 700, 800].map((n) => new Option({ 300: 'Light', 400: 'Regular', 500: 'Medium', 600: 'Semibold', 700: 'Bold', 800: 'Heavy' }[n], n, false, String(n) === L['font-weight']))); weight.onchange = () => set({ 'font-weight': weight.value }, true)
+  const move = (to, after) => change({ op: 'move', lp, to, after }, picked, true)
+  return [el('div', { className: 'knobs' }, number('Text size', 'font-size'), el('label', {}, 'Weight', weight), colour('Text colour', 'color'), colour('Background', 'background-color'), number('Padding, vertical', 'padding-top', ['padding-top', 'padding-bottom']), number('Padding, sides', 'padding-left', ['padding-left', 'padding-right']), number('Corners', 'border-radius'), /flex|grid/.test(L.display) ? number('Gap', 'gap') : null),
+    el('div', { className: 'tidy' }, el('button', { type: 'button', textContent: 'Edit the words', disabled: !picked.plain, onclick: () => { frame.focus(); tell({ loupe: 'type' }) } }), el('button', { type: 'button', textContent: 'Move back', disabled: picked.before == null, onclick: () => move(picked.before, false) }), el('button', { type: 'button', textContent: 'Move on', disabled: picked.after == null, onclick: () => move(picked.after, true) }), el('button', { type: 'button', textContent: 'Double', onclick: () => change({ op: 'copy', lp }, picked, true) }), el('button', { type: 'button', textContent: 'Remove', onclick: () => { change({ op: 'remove', lp }, picked, true); picked = null } }))]
+}
+
+// ---- the page on the desk
+const wh = () => size.split('x').map(Number)
+function fit() {
+  const box = $('view').getBoundingClientRect(), [w, h] = wh(), sheet = $('view').firstChild
+  if (!sheet || !box.width) return
+  // Wide pages fill the desk; what is lower is scrolled to.
+  const s = Math.min(1, box.width / w), high = Math.min(h * s, box.height)
+  k = 1 / s
+  Object.assign(sheet.style, { width: w * s + 'px', height: high + 'px', left: (box.width - w * s) / 2 + 'px', top: Math.min(60, (box.height - high) / 3) + 'px' })
+  for (const f of sheet.children) Object.assign(f.style, { width: w + 'px', height: high / s + 'px', transform: 'scale(' + s + ')' })
+  tell({ loupe: 'set', k })
+}
+const stamp = () => at + '@' + (original ? 'original' : now?.pages[at])
+let drawn = ''
+/** Show the page; a changed one is swapped in once it is there, at the same place. */
+let typed = false
+function show1() {
+  // Words being typed on the page are not taken away; the new page comes after.
+  if (!page() || typed || drawn === stamp()) return
+  const same = drawn.startsWith(at + '@'); drawn = stamp()
+  let sheet = $('view').firstChild
+  if (!sheet || !same) { sheet = el('div', { className: 'sheet' }); $('view').replaceChildren(sheet) }
+  const f = el('iframe', { title: page().name, sandbox: 'allow-scripts', src: '/book/page/' + at + '?' + (original ? 'original' : 'v=' + now.pages[at]) }), old = [...sheet.children]
+  if (old.length) f.style.visibility = 'hidden'
+  frame = f
+  f.done = () => { f.style.visibility = ''; for (const o of old) o.remove() }
+  setTimeout(f.done, 5000)
+  sheet.append(f); fit()
+}
+const marksIn = () => (original ? [] : data.marks.filter((m) => m.page === at && (!m.area || m.size === size)).map((m) => ({ id: m.id, note: m.note, lp: m.element?.lp, selector: m.element?.selector, area: m.area, done: m.status === 'done' })))
+addEventListener('message', (e) => {
+  if (!frame || e.source !== frame.contentWindow || !e.data?.loupe) return
+  const d = e.data
+  if (d.loupe === 'ready') { tell({ loupe: 'set', mode: original ? 'use' : mode, marks: marksIn(), k, scroll: scrolls[at] ?? [0, 0], chosen: picked?.lp ?? null }); frame.done() }
+  else if (d.loupe === 'scroll') scrolls[at] = d.at
+  else if (d.loupe === 'chosen') { picked = d.element; area = null; margin() }
+  else if (d.loupe === 'area') { area = d.area; picked = null; margin() }
+  else if (d.loupe === 'mark') { const m = data.marks.find((x) => x.id === d.id); if (m) { document.querySelector('.open').classList.add('marks'); show(m, false) } }
+  else if (d.loupe === 'edit') change(d.op, d.element)
+  else if (d.loupe === 'typing') { typed = d.on; if (!typed) setTimeout(() => saving.then(show1), 300) }
+  else if (d.loupe === 'go') follow(d)
+  else if (d.loupe === 'key') keys(d.key)
+})
+const same = (a, b) => { const [x, y] = [a, b].map((t) => t.toLowerCase().replace(/[^\p{L}\p{N}]/gu, '')); return !!y && x.startsWith(y) }
+/** Links and buttons lead to the pages the booklet has. */
+function follow({ href, label }) {
+  const bare = (u) => { try { const x = new URL(u); return x.origin + x.pathname.replace(/\/$/, '') + x.search + (/^#!?\//.test(x.hash) ? x.hash : '') } catch { return u } }
+  const p = page(), to = data.pages.find((x) => (x.of === at || x.of === p.of) && label && x.path && same(label, x.path.at(-1))) ?? (href && data.pages.find((x) => !x.of && bare(x.url) === bare(href)))
+  if (to && to.id !== at) go(to.id); else if (!to && href) toast('That page is not in the booklet')
+}
+async function go(id, push = true) { if (id === at && push) return; at = id; picked = area = on = null; original = false; keepPlace(push); known = {}; draw(); show1(); if (id) known = await get('/book/known/' + id + '.json').catch(() => ({})) }
+function setMode(m) { original = false; mode = m; picked = area = null; draw(); show1(); tell({ loupe: 'set', mode, chosen: null }) }
+const stepBy = async (by) => { await saving; try { await post('step', { page: at, by }); drawn = ''; await load() } catch { toast(by < 0 ? 'Nothing to undo' : 'Nothing to redo') } }
+async function load() { const first = !now; data = await get('/book/data.json'); now = data.now; if (first) { readPlace(); const id = at; at = null; if (id) return go(id, false) } else if (at && !page()) at = null; draw(); if (at) { show1(); tell({ loupe: 'set', marks: marksIn() }) } }
+function sayLive(l) {
+  const p = l && data.pages.find((x) => x.screen === l.screen), t = !l ? 'Not connected' : l.busy ? 'Updating' + (p ? ' ' + p.name : '') + (l.left > 1 ? ', ' + l.left + ' left' : '') : l.problem ? 'App not running' : l.at ? 'Live, updated ' + new Date(l.at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : 'Live'
+  $('live').className = 'live' + (!l || (l.problem && !l.busy) ? ' off' : l.busy ? ' busy' : '')
+  if ($('live-t').textContent !== t) $('live-t').textContent = t
+  $('live').title = !l ? 'Start the gallery again. What you wrote is kept.' : l.problem ? l.problem + '. The pages show it as it was last.' : 'The pages follow the app: a change to its files shows here by itself.' + (l.file ? ' Last change: ' + l.file : '')
+}
+async function look() {
+  try { const n = await get('/book/now.json?page=' + encodeURIComponent(at ?? '')), changed = JSON.stringify([n.book, n.marks, n.pages]) !== JSON.stringify([now?.book, now?.marks, now?.pages]); if (data.waiting !== n.waiting) { data.waiting = n.waiting; if (at) margin() } if (changed) { await saving; await load() } sayLive(n.live) } catch { sayLive(null) }
+  setTimeout(look, document.hidden ? 2000 : 400)
+}
+function keys(key) {
+  const m = { v: 'use', p: 'pick', d: 'draw', e: 'edit' }[key]
+  if (!at) return
+  if (key === '/') { document.querySelector('.open').classList.add('pages'); setTimeout(() => $('q').select()) } else if (m) setMode(m); else if (key === 'undo') stepBy(-1); else if (key === 'redo') stepBy(1); else if (key === 'Escape') { if (picked || area) { clear(); margin() } else if (mode !== 'use') setMode('use') }
+  else if (key === 'j' || key === 'k') { const i = data.pages.findIndex((p) => p.id === at) + (key === 'j' ? 1 : -1); if (data.pages[i]) go(data.pages[i].id) } else if (/^(Arrow|Enter)/.test(key) && (mode === 'pick' || mode === 'edit')) tell({ loupe: 'key', key })
+}
+addEventListener('keydown', (e) => { if (/^(INPUT|SELECT|TEXTAREA)$/.test(e.target.tagName)) return; if (e.ctrlKey || e.metaKey) { if (/^[zy]$/i.test(e.key)) { e.preventDefault(); keys(e.key === 'y' || e.shiftKey ? 'redo' : 'undo') } return } if (e.altKey || (e.key === 'Enter' && e.target.tagName === 'BUTTON')) return; if (/^Arrow/.test(e.key) && at && mode !== 'use') e.preventDefault(); keys(e.key) })
+for (const m of ['use', 'pick', 'draw', 'edit']) $('m-' + m).onclick = () => setMode(m)
+$('q').oninput = drawList
+$('q').onkeydown = (e) => { if (e.key === 'Enter') $('list').querySelector('button')?.click(); if (e.key === 'Escape') { $('q').value = ''; drawList(); $('q').blur() } }
+$('undo').onclick = () => stepBy(-1); $('redo').onclick = () => stepBy(1)
+$('original').onclick = () => { original = !original; picked = area = null; draw(); show1() }
+$('size').onchange = (e) => { size = e.target.value; keepPlace(); form = ''; area = null; fit(); draw(); tell({ loupe: 'set', marks: marksIn() }) }
+$('begin').onclick = () => go(data.pages[0].id)
+$('cover').onclick = () => go(null)
+$('to-pages').onclick = () => document.querySelector('.open').classList.toggle('pages'); $('to-marks').onclick = () => document.querySelector('.open').classList.toggle('marks')
+let text = ''
+const copyText = async () => { try { await navigator.clipboard.writeText(text); return true } catch { return false } }
+$('send').onclick = async () => {
+  $('send').disabled = true
+  try { const d = await post('send', {}); text = d.text; told = { waiting: 'The agent has them.', chat: 'Sent to your chat.', next: 'They go with the next message you send in the chat. To give them now, copy them.' }[d.via]; await load() } catch (e) { toast('Not sent: ' + e.message + '. They are saved.'); margin() }
+}
+$('copy').onclick = async () => { if (!text) text = (await post('send', {}).catch(() => ({}))).text ?? ''; toast(await copyText() ? 'Copied. Paste them into the chat.' : 'The browser did not allow copying') }
+$('how-copy').onclick = async () => { text = data.command; toast(await copyText() ? 'Copied' : 'Select it and copy'); text = '' }
+addEventListener('popstate', () => { const was = at; readPlace(); const id = at; at = was; id === was ? (fit(), draw()) : go(id, false) })
+addEventListener('resize', fit); new ResizeObserver(fit).observe($('view'))
+load().catch((e) => toast(e.message)).then(look)
+`
+
+const B = (id, label, more = '') => `<button type="button" id="${id}"${more}>${label}</button>`
+export const bookPage = ({ nav = '', sidecar = false } = {}) => `<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Loupe booklet</title><style>${CSS}${STYLE}</style></head>
+<body${sidecar ? ' data-sidecar' : ''}><div class="book">
+${brandBar({ crumb: B('cover', '<span id="name"></span>', ' title="To the cover"'), nav, end: '<span class="live" id="live" role="status"><i></i><span id="live-t">Live</span></span>' })}
+<main class="cover"><div class="face"><i class="lens"></i><i class="lens edge"></i><h1 id="title"></h1><p class="sub" id="sub"></p><div class="go">${B('begin', 'Open the booklet', ' class="main"')}<div class="empty-book" id="how" hidden><code class="mono" id="how-code"></code><p>${B('how-copy', 'Copy', ' class="main"')}</p></div></div></div><div class="contents scrolls" id="cover-list"></div></main>
+<div class="open" hidden><div class="rail-left"><div class="find"><svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="7" cy="7" r="4.5"/><path d="M10.5 10.5 14 14"/></svg><input id="q" type="search" placeholder="Find a page" aria-label="Find a page" autocomplete="off"></div><nav class="contents scrolls" id="list" aria-label="Pages"></nav></div>
+<main class="desk"><div class="titles" id="titles"></div><div id="view"></div><div id="say" role="status" hidden></div>
+<div class="rail"><div role="toolbar" aria-label="Tools">${B('to-pages', 'Pages', ' title="All pages (/)"')}${B('m-use', 'Use', ' title="Use the page: links lead to other pages (V)"')}${B('m-pick', 'Pick', ' title="Choose an element and say what should change (P)"')}${B('m-draw', 'Draw', ' title="Draw around an area (D)"')}${B('m-edit', 'Edit', ' title="Change it yourself (E)"')}<hr>${B('undo', 'Undo', ' title="Take back the last change to this page (Ctrl+Z)"')}${B('redo', 'Redo', ' title="Bring it back (Ctrl+Y)"')}${B('original', 'Original', ' title="Show the page as it is in the app"')}<hr><select id="size" aria-label="Size" title="The size to see it at"></select>${B('to-marks', 'Marks')}</div></div></main>
+<aside class="margin" aria-label="Marks"><div class="write" id="write" hidden></div><div class="notes scrolls" id="notes"></div><div class="send"><p id="told" role="status"></p>${B('send', 'Send marks', ' class="main"')}${B('copy', 'Copy them', ' class="quiet" hidden')}</div></aside></div>
+</div><script>${SCRIPT}</script></body></html>`

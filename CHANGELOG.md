@@ -11,6 +11,24 @@ From `git log --oneline`, newest first.
 - Fixed: `a11y` took the second of two buttons with the same path (cards, rows) for the end of the page. It skipped the focus checks on the rest and hinted at a keyboard trap.
 - **A fixing benchmark** (`bench/fix.mjs`): two versions of Loupe improve the same page, and judges who don't know which is which use and compare the results.
 
+## 0.21.0 — 2026-12-27
+
+A look of its own, clean pictures of every screen, and the app board closer at hand.
+
+- **The booklet:** the whole app as pages you can design in, at `/book`. Loupe copies every screen and what opens in it as plain pages. Pick an element or draw around an area and say what should change, or change words, size, colour, space and order yourself. The agent redraws the page and answers beside your mark; undo, and the original, stay a press away. Your code changes only when you ask to build. `book.mjs`, `bench/book.mjs`.
+- **The booklet follows your app live.** While it is open, a saved file shows in it by itself, about a second later: the page you are on first, then the rest. A page you redrew is never replaced; it says the app has changed and offers the new version.
+- **Marks reach the chat:** to an agent that waits, to your Orca chat, or with your next message in Claude Code. They are saved the moment you add them, and say whether they were sent, are being done, or are done.
+- **One curved frame:** header and sidebar are a single surface around the page, in the booklet, the reviews, the app board and the side panel.
+- **Squircle corners, dropdown menus and tooltips of its own** everywhere. Tooltips also come up on keyboard focus, show shortcuts as keys, and close with Esc. A browser that can't draw one of these uses its own.
+- **Open the board from the side panel:** Open, beside *The whole app* behind the back arrow, in Orca and Antigravity. It opens in your browser, and uses the board that already runs.
+- **A new look** for the side panel, review pages, app board and Antigravity's pane: soft greys instead of black, one green, serif titles (Newsreader) over Instrument Sans, in light and dark. The host says light or dark; the colours are Loupe's own. `scripts/lib/look.mjs` holds them and `bench/look.mjs` checks them.
+- **Research studies whole products.** It took one picture of the top of a page. Now it takes every section, each menu in the header while open, the footer, controls at rest and pointed at, the phone menu, and five more pages, and measures type, colour and space. `--where` says where to look for what you need; `--check` refuses a study that has gaps or that nobody looked at. It never gives consent, signs in or sends anything.
+- **A picture of every screen, without marks:** "get me every screen" runs `screens.mjs`. It also takes what a press opens (menus, tabs, dialogs, sections), and never presses what could change something. Look through them under *Pictures* on the app board, or in `.loupe/screens/`.
+- **The grid shows open findings** on each card, in the colour of the worst one, and keeps them up to date.
+- **"Show whole group" opens at the screen you were on.**
+- **Loupe has a list of its own screens**, 23 of them, served by `bench/own-ui.mjs` on made-up projects.
+- Fixed: the panel's header said "Loading the latest run…" when Loupe wasn't answering.
+
 ## 0.20.0 — 2026-12-27
 
 Finishing a project.

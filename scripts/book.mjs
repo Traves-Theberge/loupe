@@ -1,0 +1,108 @@
+#!/usr/bin/env node
+// Loupe — the booklet: the whole app as pages to mark, redraw and hand over (.loupe/book/).
+//
+//   node scripts/book.mjs copy [project] [--group <name>]… [--screen <id>]… [--flat] [--again] [--port N]
+//   node scripts/book.mjs read [.loupe] [--all]            the marks sent to you; they show as being done
+//   node scripts/book.mjs wait [.loupe] [--timeout 1800]   until the user sends marks, then the same
+//   node scripts/book.mjs done <U1> "what changed" [.loupe]
+//   node scripts/book.mjs edits [.loupe]                   what the user changed by hand
+//   node scripts/book.mjs hook                             for Claude Code: marks go with the next message
+//
+// `copy` opens each screen of .loupe/app.json, and what opens in it, in a browser of its own, and
+// keeps its elements and styles as plain HTML: no scripts, and nothing in the app is changed. A
+// page already redrawn stays as it is; --again copies those too (undo brings the drawing back).
+// Look at it with gallery.mjs .loupe, at /book. While it is open there, a change to the project's
+// files copies the pages again by itself (app.json's `watch` says which folders).
+//
+// To do a mark: change .loupe/book/pages/<id>.html (data-lp numbers name the elements), or
+// theme.css for every page; the booklet shows it at once. Then `done`. Nothing in the app's own
+// code changes here. Exit 1 when a screen failed, 124 when wait ran out, 2 on usage.
+import { existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { basename, dirname, join, resolve } from 'node:path'
+import { args, helpOrUsage, loadProfile, main, neverPattern, profileNever, readLaunched, requireNode22, usageError } from './lib/cdp-connect.mjs'
+import { groupsOf, loadApp, probe, resolveScreens } from './lib/app-list.mjs'
+import { SIZE, WAITING, at, bookDir, finishMark, readBook, readMarks, takeMarks, tell, tellEdits } from './lib/book.mjs'
+import { copier, takeIn } from './lib/book-take.mjs'
+import { rememberSession } from './lib/orca.mjs'
+import { cdp, freePort, tab, visit } from './lib/quiet-tab.mjs'
+
+const usage = 'usage: book.mjs copy [project] [--group <name>]… [--screen <id>]… [--flat] [--again] [--port N] | read [.loupe] [--all] | wait [.loupe] [--timeout s] | done <U1> "what changed" [.loupe] | edits [.loupe] | hook'
+const plural = (n, one) => `${n} ${one}${n === 1 ? '' : 's'}`
+/** The .loupe folder of where we are, or of what was given. */
+const loupeAt = (given) => { if (given) { const p = resolve(given); return basename(p) === '.loupe' ? p : join(p, '.loupe') } for (let d = process.cwd(); ; d = dirname(d)) { if (existsSync(join(d, '.loupe'))) return join(d, '.loupe'); if (d === dirname(d)) return resolve('.loupe') } }
+const HOW = (root) => `To do one: change its page under ${at(root, 'pages').replaceAll('\\', '/')}/ (or ../theme.css for every page), look at it, then: book.mjs done <mark> "what changed". The app's own code stays as it is until the user asks to build.`
+
+async function copy(a) {
+  const every = (name) => { const out = []; for (let v; (v = a.flag(name, undefined)) !== undefined;) out.push(v); return out }
+  const groups = every('group').map((g) => g.toLowerCase()), ids = every('screen'), flat = a.has('flat'), again = a.has('again'), asked = Number(a.flag('port', '')) || 0
+  if (a.argv.some((x) => x.startsWith('--')) || a.argv.length > 1) usageError(usage, `not understood: ${a.argv.join(' ')}`)
+  const project = resolve(a.argv[0] ?? '.'), root = join(project, '.loupe'), profile = loadProfile(project)
+  let app = await loadApp(project)
+  if (app.screensFrom && app.pending && !app.errors.length) app = await resolveScreens(project)
+  if (app.errors.length) { for (const e of app.errors) console.log(`error    ${e.code}: ${e.message}`); process.exitCode = 1; return }
+  const part = groups.length || ids.length, chosen = app.screens.filter((s) => !part || groups.includes(s.group.toLowerCase()) || ids.includes(s.id))
+  if (!chosen.length) usageError(usage, `no such screen. Groups: ${groupsOf(app.screens).map((g) => g.name).join(', ')}`)
+  const up = await probe(app.url, 8000)
+  if (!up.ok && up.code === 'not-running') { console.log(`${up.message}${app.start ? ` Start it with: ${app.start}` : ''}`); process.exitCode = 1; return }
+
+  const began = Date.now(), port = asked || await freePort(), tabs = [], got = new Map(), failed = [], jobs = [...chosen]
+  const rules = { never: neverPattern(profile), own: profileNever(profile), depth: flat ? 0 : 1, max: 16, copy: copier(root) }
+  try {
+    if (!asked) { const b = await cdp(port, 'launch', 'about:blank', '--headless'); if (b.code) throw new Error(`Loupe couldn't start its browser: ${b.err.trim().split('\n')[0]}`) }
+    await Promise.all(Array.from({ length: Math.min(3, jobs.length) }, async (_, n) => {
+      const t = await tab(port, n, { own: !asked })
+      tabs.push(t)
+      for (let s; (s = jobs.shift());) try {
+        const v = await visit(t, s, SIZE, rules).catch(() => visit(t, s, SIZE, rules))
+        got.set(s.id, v); console.log(`${s.group} › ${s.name}${v.inside.length ? `  and ${v.inside.length} inside` : ''}`)
+      } catch (e) { failed.push(s.id); console.log(`failed   ${s.group} › ${s.name}: ${String(e.message).split('\n')[0]}`) }
+    }))
+  } finally {
+    await Promise.all(tabs.map((t) => t.end()))
+    if (!asked) { const mine = readLaunched().find((b) => Number(b.port) === port); await cdp(port, 'close'); if (mine?.profile) try { rmSync(mine.profile, { recursive: true, force: true, maxRetries: 8, retryDelay: 250 }) } catch {} }
+  }
+  // Pages of screens not copied now stay as they are.
+  const { pages, stayed } = takeIn(root, app, chosen, got, { again, flat })
+  console.log(`\n${plural(pages.length, 'page')} in the booklet, ${plural(got.size, 'screen')} copied in ${Math.round((Date.now() - began) / 1000)} s${stayed.length ? `; ${plural(stayed.length, 'redrawn page')} left as drawn (--again copies them)` : ''}\n${bookDir(root)}\nlook at it: gallery.mjs .loupe, at /book`)
+  if (failed.length) process.exitCode = 1
+}
+
+await main(async () => {
+  requireNode22()
+  const a = args(), cmd = a.argv.shift()
+  if (cmd === 'hook') {
+    // Before every message in Claude Code: quick, silent when there is nothing, and never in the way.
+    try {
+      let given = ''; if (!process.stdin.isTTY) given = readFileSync(0, 'utf8')
+      const cwd = JSON.parse(given || '{}').cwd; if (cwd) process.chdir(cwd)
+      const root = loupeAt()
+      if (existsSync(at(root, 'marks.json')) && readMarks(root).marks.some((m) => m.status === 'sent')) { const m = takeMarks(root); console.log(`The user marked these in Loupe's booklet and pressed Send:\n${m.map((x) => tell(root, x)).join('\n')}\n${HOW(root)}`) }
+    } catch {}
+    process.exitCode = 0; return
+  }
+  if (!cmd || cmd === '--help' || a.has('help')) { console.log(usage); return }
+  if (cmd === 'copy') return copy(a)
+  const all = a.has('all'), timeout = Number(a.flag('timeout', 1800))
+  const [one, answer] = cmd === 'done' ? [a.argv.shift(), a.argv.shift()] : [], root = loupeAt(a.argv.shift())
+  if (!['read', 'wait', 'done', 'edits'].includes(cmd) || a.argv.length || !(timeout > 0)) usageError(usage, `not understood: ${[cmd, ...a.argv].join(' ')}`)
+  if (!readBook(root)) { console.log(`No booklet in ${root} yet: book.mjs copy makes one`); process.exitCode = 1; return }
+  rememberSession(root)
+  const print = (list) => console.log(list.length ? `${list.map((m) => tell(root, m)).join('\n')}\n${HOW(root)}` : 'No new marks.')
+  if (cmd === 'read') return print(takeMarks(root, { all }))
+  if (cmd === 'edits') { const e = tellEdits(root); return console.log(e.length ? e.join('\n') : 'Nothing was changed by hand.') }
+  if (cmd === 'done') {
+    if (!/^U\d+$/.test(one ?? '') || !answer?.trim()) usageError(usage, 'done needs a mark and what changed: done U1 "The button is wider"')
+    const m = finishMark(root, one, answer.trim().slice(0, 1000))
+    if (!m) { console.log(`No mark ${one}`); process.exitCode = 1; return }
+    const left = readMarks(root).marks.filter((x) => x.status === 'sent' || x.status === 'read').length
+    return console.log(`${one} is done${left ? `; ${plural(left, 'mark')} left` : '; none left'}`)
+  }
+  const beat = at(root, WAITING), end = Date.now() + timeout * 1000
+  process.on('exit', () => rmSync(beat, { force: true }))
+  for (const s of ['SIGINT', 'SIGTERM', 'SIGHUP']) process.on(s, () => process.exit(130))
+  for (let last = 0; Date.now() < end; await new Promise((r) => setTimeout(r, 400))) {
+    if (Date.now() - last > 3000) { last = Date.now(); writeFileSync(beat, String(process.pid)) }
+    if (readMarks(root).marks.some((m) => m.status === 'sent')) return print(takeMarks(root))
+  }
+  console.log('No marks were sent in that time.'); process.exitCode = 124
+})

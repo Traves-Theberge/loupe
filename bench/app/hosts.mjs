@@ -1,15 +1,18 @@
 // The board everywhere Loupe shows: gallery.mjs --app, the Antigravity sidecar, and what the
 // Orca panel and the MCP App say of it (their pages can't hold the live app, so they point to it).
 import { spawn } from 'node:child_process'
-import { mkdirSync } from 'node:fs'
+import { existsSync, mkdirSync } from 'node:fs'
 import { request } from 'node:http'
 import { join } from 'node:path'
 import { createInterface } from 'node:readline'
 import { createGalleryServer } from '../../scripts/gallery.mjs'
+import { rootKey } from '../../scripts/lib/app-data.mjs'
 import { wait } from '../../scripts/lib/cdp-connect.mjs'
 import { appJson, browser, gallery, node, project, root, script, serveApp } from './sample.mjs'
 
 const raw = (port, path, headers) => new Promise((ok) => { const r = request({ port, host: '127.0.0.1', path, headers }, (res) => { res.resume(); ok(res.statusCode) }); r.on('error', () => ok(0)); r.end() })
+
+const boardAt = (port) => fetch(`http://127.0.0.1:${port}/__status`).then((r) => r.json(), () => null)
 
 export default async function ({ check, ports, shots }) {
   const p = project(), other = project({ app: null, profile: { app: undefined } })
@@ -47,7 +50,7 @@ export default async function ({ check, ports, shots }) {
     check('it answers this computer only', await raw(sidePort, '/app/data.json', { host: 'evil.example' }) === 403 && await raw(sidePort, '/app/data.json', { host: '127.0.0.1:1', 'sec-fetch-site': 'cross-site' }) === 403 && await raw(sidePort, '/app/data.json', { host: `127.0.0.1:${sidePort}` }) === 200)
 
     // ---- Orca's panel, answered by the real worker
-    const env = { ...process.env, TEMP: join(p.dir, 'tmp'), TMP: join(p.dir, 'tmp'), TMPDIR: join(p.dir, 'tmp') }
+    const env = { ...process.env, LOUPE_NO_BROWSER: '1', LOUPE_GALLERY_PORT: String(ports.gallery + 40), ORCA_AGENT_SESSION_ID: 'not-this-one', TEMP: join(p.dir, 'tmp'), TMP: join(p.dir, 'tmp'), TMPDIR: join(p.dir, 'tmp') }
     mkdirSync(join(p.dir, 'tmp'), { recursive: true })
     const panelPort = ports.gallery + 30
     panel = spawn(process.execPath, [join(root, 'bench', 'panel-host.mjs'), p.dir, String(panelPort)], { env, stdio: ['ignore', 'pipe', 'inherit'] })
@@ -58,19 +61,31 @@ export default async function ({ check, ports, shots }) {
     const sheet = () => js(`document.getElementById('sheet').innerText`)
     check('the panel’s list says how much of the app was reviewed', await until(`/whole app/i.test(document.getElementById('sheet').innerText)`) && /2 of 300 screens reviewed/.test(await sheet()) && /2 open findings/.test(await sheet()), await sheet())
     check('and names the screens with open findings', /Loans › Overdue/.test(await sheet()), await sheet())
-    check('and how to open the board', /show me the whole app/i.test(await sheet()))
+    check('and opens the board', await (async () => {
+      await click('#sheet [data-k="board"]')
+      return until(`document.getElementById('toast').textContent === 'Opened in your browser'`, 20000)
+    })(), await js(`document.getElementById('toast').textContent`))
+    const own = await boardAt(ports.gallery + 40)
+    check('of this project, in a gallery of its own', own?.root && rootKey(own.root) === rootKey(p.loupe), own)
+    check('which leaves alone the chat that feedback goes to', !existsSync(join(p.loupe, 'panel-host.json')))
     if (shots) await b.shot(join(shots, 'panel-420x900.png'))
     await click('#sheet [data-app="loans-overdue"]')
     check('a screen there opens its review', await until(`document.getElementById('sheet').hidden || !document.getElementById('sheet').offsetParent`))
 
     // ---- the MCP App gets the same summary
     mcp = spawn(process.execPath, [script('mcp-server.mjs'), `--data_dir=${join(p.dir, 'tmp')}`], { cwd: p.dir, env, stdio: ['pipe', 'pipe', 'inherit'] })
-    const answer = new Promise((ok) => createInterface({ input: mcp.stdout }).on('line', (l) => { const m = JSON.parse(l); if (m.id === 2) ok(m.result) }))
-    for (const m of [{ id: 1, method: 'initialize', params: {} }, { id: 2, method: 'tools/call', params: { name: 'loupe_get_run', arguments: { root: p.loupe } } }]) mcp.stdin.write(JSON.stringify({ jsonrpc: '2.0', ...m }) + '\n')
-    const got = (await answer).structuredContent.app
+    const lines = new Map(), reply = async (id) => { for (const end = Date.now() + 20000; !lines.has(id) && Date.now() < end;) await wait(50); return lines.get(id) }
+    createInterface({ input: mcp.stdout }).on('line', (l) => { const m = JSON.parse(l); lines.set(m.id, m.result) })
+    for (const m of [{ id: 1, method: 'initialize', params: {} }, { id: 2, method: 'tools/call', params: { name: 'loupe_get_run', arguments: { root: p.loupe } } }, { id: 3, method: 'tools/call', params: { name: 'loupe_open_board', arguments: { root: p.loupe } } }, { id: 4, method: 'tools/call', params: { name: 'loupe_open_board', arguments: { root: p.dir } } }]) mcp.stdin.write(JSON.stringify({ jsonrpc: '2.0', ...m }) + '\n')
+    const got = (await reply(2)).structuredContent.app
     check('the MCP App gets the same summary', got?.listed === 300 && got.reviewed === 2 && got.open === 2, got)
+    const opened = (await reply(3))?.structuredContent
+    check('and opens the board that already runs', opened?.url === `http://127.0.0.1:${ports.gallery + 40}/app`, opened)
+    check('a folder without .loupe is an answer, not a crash', (await reply(4))?.isError === true, await reply(4))
   } finally {
     panel?.kill(); mcp?.kill()
+    const left = await boardAt(ports.gallery + 40)
+    if (left?.root && rootKey(left.root) === rootKey(p.loupe)) { process.kill(left.pid); await wait(300) }
     await b?.close(); g?.stop(); side?.closeAllConnections(); side?.close(); await app.stop(); p.remove(); other.remove()
   }
 }

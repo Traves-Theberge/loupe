@@ -7,16 +7,18 @@
 //                    there, does ?screen=<id> open
 //   /app/playbook   the design system, journeys, documents and checks; /app/playbook/<n> one
 //                    document of app.json's list
+//   /app/pictures   the clean pictures screens.mjs took of every screen and what opens in it
 //
 // It answers only its own pages, serves nothing of the project but what app.json lists, and
 // never runs a command: `checks` and how to start the app are text to copy.
 import { createHash } from 'node:crypto'
-import { existsSync } from 'node:fs'
+import { existsSync, readFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { profileSizes } from './cdp-connect.mjs'
 import { listedAs, reviewsOf, reviewStamp } from './app-findings.mjs'
 import { isLocalHost, loadApp, probe, readApp, resolveScreens } from './app-list.mjs'
 import { boardPage } from './app-page.mjs'
+import { pictureFiles, picturesPage, readPictures } from './app-pictures.mjs'
 import { documentPage, playbookPage } from './app-playbook.mjs'
 import { createWatch } from './app-watch.mjs'
 
@@ -110,6 +112,12 @@ export function createBoard({ root, port, sidecar = false, nav = () => '', send 
       const found = page ? await check(p, page) : null
       send(res, 200, JSON_TYPE, JSON.stringify({ stamp, last, list: listStamp(app, p), problem: found && !found.ok ? { code: found.code, message: found.message } : null }))
       return true
+    }
+    if (p && /^\/app\/pictures(\/|$)/.test(path)) {
+      const doc = readPictures(root()), file = decodeURIComponent(path.slice('/app/pictures/'.length))
+      if (!file) { const { screens } = await current(p); send(res, 200, HTML, picturesPage(doc, { base: '/app/pictures/', nav: nav(), sidecar, board: (s) => (screens.some((x) => x.id === s.id) ? `/app#screen=${encodeURIComponent(s.id)}` : null) })); return true }
+      // Only what the list names: never a path from the address.
+      if (doc && pictureFiles(doc).has(file) && /^[\w-]+\/[\w-]+\.png$/.test(file)) try { send(res, 200, 'image/png', readFileSync(join(root(), 'screens', file))); return true } catch {}
     }
     const m = /^\/app\/playbook(?:\/(\w+))?\/?$/.exec(path)
     if (m && p) {

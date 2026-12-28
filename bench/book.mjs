@@ -1,0 +1,144 @@
+#!/usr/bin/env node
+// Loupe — the booklet on a small made-up app: pages are copied as they look, without scripts;
+// marks reach the agent and come back; a change shows at once; nothing is lost.   node bench/book.mjs
+import { spawn } from 'node:child_process'
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
+import { createServer } from 'node:http'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { connect } from '../scripts/lib/cdp-connect.mjs'
+import { change } from '../scripts/lib/book.mjs'
+import { changed, cdp, freePort } from '../scripts/lib/quiet-tab.mjs'
+
+let failed = 0
+const check = (what, ok, more = '') => { console.log(`${ok ? 'ok  ' : 'FAIL'} ${what}${ok ? '' : ` ${typeof more === 'string' ? more : JSON.stringify(more)}`}`); if (!ok) failed++ }
+const wait = (ms) => new Promise((r) => setTimeout(r, ms))
+const until = async (fn, ms = 6000) => { for (const end = Date.now() + ms; Date.now() < end; await wait(60)) { const v = await Promise.resolve().then(fn).catch(() => null); if (v) return v } return null }
+
+// ---- one element changed, the rest as it was
+const H = '<div data-lp="1" title="a>b"><div data-lp="2" style="color:red;background:url(data:x;y)">Hi</div><!-- <div> --><img data-lp="3"><p data-lp="4">x</p></div>'
+check('a style is changed and an odd one beside it kept', change(H, { op: 'style', lp: 2, props: { color: '#fff' } }).includes('style="background:url(data:x;y);color:#fff !important"'))
+check('text is put in as text', change(H, { op: 'text', lp: 4, text: '<img onerror=x>' }).includes('>&lt;img onerror=x&gt;</p>'))
+check('a copy gets numbers of its own', /data-lp="5" data-lp-of="2"/.test(change(H, { op: 'copy', lp: 2 })))
+check('moving there and back gives the same page', change(change(H, { op: 'move', lp: 4, to: 2 }), { op: 'move', lp: 4, to: 3, after: true }) === H)
+let no = ''; try { change(H, { op: 'style', lp: 2, props: { color: 'url(http://x)' } }) } catch (e) { no = e.message }
+check('a value that would load something is refused', /can't be used/.test(no))
+
+// ---- the app
+const APP = `<!doctype html><title>Home</title><meta name="viewport" content="width=device-width"><link rel="stylesheet" href="/app.css"><header id="bar"><b>Sample</b> <a href="/other">People</a></header><main><h1>Welcome back</h1><p class="lead">Three things need you.</p><div class="row"><button class="go">Start now</button><button aria-haspopup="menu" onclick="m.hidden=!m.hidden">Options</button><div id="m" role="menu" hidden>Rename, Archive</div></div><input value="typed"><input type="password" value="secret"><img src="/dot.svg" width="40" height="40"><div style="height:900px"></div><footer>The end</footer></main><script>document.querySelector('h1').style.color='rgb(0, 90, 60)';document.querySelector('input').value='typed by hand'</script>`
+const CSS = ':root{--f:Georgia,serif}.lead{font:400 30px/1.2 var(--f);font-variant-numeric:tabular-nums}body{margin:0;font:16px sans-serif;background:#fafafa}#bar{padding:16px 32px;background:#123;color:#fff}#bar a{color:#fff}main{padding:32px}.go{background:url(/dot.svg) #06c;color:#fff;padding:10px 20px;border:0}[role=menu]{padding:20px;background:#dfd}[hidden]{display:none}@media(max-width:500px){.row{display:grid;gap:9px}}'
+const dir = mkdtempSync(join(tmpdir(), 'loupe-book-')), live = join(dir, 'zlive')
+mkdirSync(live); writeFileSync(join(live, 'app.html'), APP); writeFileSync(join(live, 'other.html'), '<!doctype html><title>People</title><h1>People</h1>')
+const app = createServer((q, s) => { const [type, body] = q.url === '/app.css' ? ['text/css', CSS] : q.url === '/dot.svg' ? ['image/svg+xml', '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 9 9"><circle cx="4" cy="4" r="4" fill="red"/></svg>'] : ['text/html', readFileSync(join(live, q.url === '/other' ? 'other.html' : 'app.html'), 'utf8')]; s.setHeader('content-type', type); s.end(body) })
+await new Promise((r) => app.listen(0, '127.0.0.1', r))
+const url = `http://127.0.0.1:${app.address().port}/`, root = join(dir, '.loupe'), book = join(root, 'book')
+mkdirSync(root); mkdirSync(join(dir, 'src'))
+writeFileSync(join(dir, 'src', 'Home.html'), '<main>\n<button class="go">Start now</button>\n</main>')
+writeFileSync(join(root, 'app.json'), JSON.stringify({ name: 'Sample', url, watch: ['zlive'], screens: [{ group: 'Main', name: 'Home', path: '', files: ['zlive/app.html'] }, { group: 'Main', name: 'People', path: 'other', files: ['zlive/other.html'] }] }))
+const env = { ...Object.fromEntries(Object.entries(process.env).filter(([k]) => !/^ORCA_/.test(k))), LOUPE_ORCA_STATE: join(dir, 'orca.json') }
+const node = (script, list, { input = '', more = {} } = {}) => new Promise((r) => { let out = ''; const p = spawn(process.execPath, [join(import.meta.dirname, '..', 'scripts', script), ...list], { cwd: dir, env: { ...env, ...more } }); p.stdout.on('data', (c) => (out += c)); p.stderr.on('data', (c) => (out += c)); p.on('close', (code) => r({ code, out })); p.stdin.end(input) })
+const cli = (...a) => node('book.mjs', a), read = (f) => readFileSync(join(book, f), 'utf8'), marks = () => JSON.parse(read('marks.json')).marks
+
+const port = await freePort(), web = await freePort(), at = `http://127.0.0.1:${web}`
+let gallery, c
+try {
+  const [made] = await Promise.all([cli('copy', dir), cdp(port, 'launch', 'about:blank', '--headless')])
+  const pages = JSON.parse(read('book.json')).pages, home = pages[0], file = `pages/${home.id}.html`
+  check('every screen is a page, and what opens in it', made.code === 0 && pages.map((p) => p.name).join() === 'Home,Home, Options,People', made.out)
+  const html = read(file)
+  check('the page has no scripts, no password, and what was typed', !/<script|onclick|secret/.test(html) && html.includes('typed by hand'), html.slice(0, 600))
+  check('its picture and styles come along', readdirSync(join(book, 'assets')).length === 1 && html.includes('/book/assets/') && read(`styles/${readdirSync(join(book, 'styles'))[0]}`).includes('/book/assets/'))
+
+  gallery = spawn(process.execPath, [join(import.meta.dirname, '..', 'scripts', 'gallery.mjs'), root, '--port', String(web), '--standalone', '--no-open'], { env, stdio: 'ignore' })
+  await until(() => fetch(`${at}/book/data.json`).then((r) => r.ok))
+  c = await connect({ port })
+  const go = async (u, w = 1440, h = 900) => { await c.call('Emulation.setDeviceMetricsOverride', { width: w, height: h, deviceScaleFactor: 1, mobile: false }); await c.call('Page.navigate', { url: u }); await wait(500); return Buffer.from((await c.call('Page.captureScreenshot', { format: 'png' })).data, 'base64') }
+  const ev = (e) => c.evaluate(e), click = async (x, y, n = 1) => { await c.call('Page.bringToFront'); await wait(150); for (const type of ['mouseMoved', 'mousePressed', 'mouseReleased']) await c.call('Input.dispatchMouseEvent', { type, x, y, button: type === 'mouseMoved' ? 'none' : 'left', clickCount: n }) }
+  const key = async (k) => { for (const type of ['keyDown', 'keyUp']) await c.call('Input.dispatchKeyEvent', { type, key: k, code: k, ...(k === 'Enter' ? { text: '\r', windowsVirtualKeyCode: 13 } : {}) }) }
+  const real = await go(url), copy = await go(`${at}/book/page/${home.id}`)
+  check('the copy looks like the app', changed(real, copy, [0, 0, 0, 0]) < 200, changed(real, copy, [0, 0, 0, 0]))
+  check('it can not reach the gallery', await ev(`fetch('/book/data.json').then(()=>'read',()=>'stopped')`) === 'stopped')
+
+  // ---- marking, through the page itself
+  await go(`${at}/book`)
+  check('the booklet opens on its cover', await until(() => ev(`document.getElementById('title').textContent === 'Sample' && !document.querySelector('.cover').hidden`)))
+  await ev(`document.getElementById('begin').click()`); await until(() => ev(`frame && frame.style.visibility !== 'hidden' && drawn && $('m-pick').click() === undefined`)); await wait(500)
+  /** Where something of the page is on the screen. */
+  const spot = async (find) => { const [s, k] = await ev(`(() => { const r = frame.getBoundingClientRect(); return [[r.left, r.top], k] })()`), p = await inner(find); return [s[0] + p[0] / k, s[1] + p[1] / k] }
+  const probe = await fetch(`http://127.0.0.1:${port}/json/new?about:blank`, { method: 'PUT' }).then((r) => r.json())
+  const side = await connect({ port, pageMatch: 'about:blank', warnHidden: false })
+  const inner = async (find) => { await side.call('Emulation.setDeviceMetricsOverride', { width: 1440, height: 900, deviceScaleFactor: 1, mobile: false }); await side.call('Page.navigate', { url: `${at}/book/page/${home.id}` }); await wait(300); return side.evaluate(`(() => { const r = document.querySelector('${find}').getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2] })()`) }
+  await click(...await spot('.go'))
+  check('picking names the element and its file', await until(() => ev(`document.querySelector('#write h2')?.textContent.includes('Button “Start now”')`)), await ev(`document.getElementById('write').textContent`))
+  await until(() => ev(`document.activeElement.tagName === 'TEXTAREA'`))
+  await c.call('Input.insertText', { text: 'Make it green' }); await key('Enter')
+  const one = await until(() => marks()[0])
+  check('the mark is on disk, with where it is written', one?.note === 'Make it green' && one.element.source?.file === 'zlive/app.html', one)
+  check('nothing is given before it is sent', /No new marks/.test((await cli('read')).out))
+  const post = (path, body, headers = {}) => fetch(`${at}/book/${path}`, { method: 'POST', headers: { 'content-type': 'application/json', ...headers }, body: JSON.stringify(body) })
+  check('another site can not add a mark', (await post('marks', { add: { page: home.id, note: 'x' } }, { origin: 'http://evil.example' })).status === 403)
+
+  // ---- to the agent, three ways, and back
+  const waiting = cli('wait', '--timeout', '15')
+  await until(() => ev(`data.waiting`))
+  await ev(`document.getElementById('send').click()`)
+  const given = await waiting
+  check('an agent that waits gets it', given.code === 0 && /U1 on "Home".*Make it green[\s\S]*zlive\/app\.html:/.test(given.out), given.out)
+  check('and the booklet says it is being done', await until(() => ev(`document.getElementById('notes').textContent.includes('Being done')`)))
+  await post('marks', { add: { page: home.id, note: 'More room', area: [10, 10, 200, 90] } }); await post('send', {})
+  const hook = await node('book.mjs', ['hook'], { input: JSON.stringify({ cwd: join(dir, 'src') }) }), twice = await node('book.mjs', ['hook'], { input: JSON.stringify({ cwd: dir }) })
+  check('without one it goes with the next message, once', hook.code === 0 && /U2 .*More room/.test(hook.out) && !hook.out.includes('U1 ') && twice.out === '', hook.out + twice.out)
+  check('the hook is silent on anything odd', (await node('book.mjs', ['hook'], { input: 'not json' })).out === '')
+
+  // ---- the agent changes the page
+  writeFileSync(join(book, file), read(file).replace('Welcome back', 'Hello again').replace('</head>', '<script>parent.postMessage("bad","*")</script></head>'))
+  const done = await cli('done', 'U1', 'The button is green')
+  check('the answer shows by the mark', done.code === 0 && await until(() => ev(`document.getElementById('notes').textContent.includes('The button is green')`)), done.out)
+  check('the changed page can be undone', await until(() => ev(`!document.getElementById('undo').disabled`)))
+  await ev(`document.getElementById('undo').click()`)
+  check('undo brings back what was', await until(() => read(file).includes('Welcome back')))
+  await until(() => ev(`!document.getElementById('redo').disabled`)); await ev(`document.getElementById('redo').click()`)
+  check('redo brings back the change', await until(() => read(file).includes('Hello again')))
+
+  // ---- by hand
+  await ev(`setMode('edit')`); await wait(500)
+  await click(...await spot('h1'))
+  check('editing shows what can be changed', await until(() => ev(`document.querySelectorAll('.knobs label').length >= 7`)))
+  await ev(`(() => { const i = document.querySelector('.knobs input'); i.value = 60; i.oninput(); i.onchange() })()`)
+  check('a size set by hand is saved', await until(() => /<h1[^>]*font-size:60px !important/.test(read(file))), read(file).match(/<h1[^>]*>/)?.[0])
+  await click(...await spot('h1')); await click(...await spot('h1'), 2); await wait(200)
+  await c.call('Input.insertText', { text: 'Good morning' }); await key('Enter')
+  check('words typed on the page are saved', await until(() => />Good morning<\/h1>/.test(read(file))), read(file).match(/<h1.*?<\/h1>/)?.[0])
+  const edits = await cli('edits')
+  check('what was changed by hand can be read, to build it', /font-size 60px/.test(edits.out) && /"Good morning"/.test(edits.out), edits.out)
+
+  // ---- nothing is lost
+  await cli('copy', dir, '--flat')
+  check('copying the app again leaves a redrawn page', read(file).includes('Good morning'))
+  check('and what opened inside, and the marks', JSON.parse(read('book.json')).pages.length === 3 && marks().length === 2)
+  await go(`${at}/book#page=${home.id}`)
+  check('opened again, the booklet has the marks', await until(() => ev(`document.querySelectorAll('.note').length === 2`)))
+  await ev(`setMode('use')`); await wait(400); await click(...await spot('#bar a'))
+  check('a link leads to that page of the booklet', await until(() => ev(`document.querySelector('#titles h1').textContent === 'People'`)))
+
+  // ---- the app changes while the booklet is open
+  const other = 'pages/' + pages[2].id + '.html', t0 = Date.now()
+  writeFileSync(join(live, 'other.html'), '<!doctype html><title>People</title><h1>Everyone here</h1>')
+  check('a saved file shows in the booklet by itself', await until(() => read(other).includes('Everyone here'), 12000))
+  console.log(`     after ${((Date.now() - t0) / 1000).toFixed(1)} s, with its browser to start`)
+  const t1 = Date.now(); writeFileSync(join(live, 'other.html'), '<!doctype html><title>People</title><h1>Everyone</h1>')
+  check('and again', await until(() => read(other).includes('>Everyone<'), 8000)); console.log(`     after ${((Date.now() - t1) / 1000).toFixed(1)} s`)
+  check('a page that only followed the app does not count as redrawn', await until(() => ev(`page().changed === false && document.getElementById('live-t').textContent.startsWith('Live, updated')`)), await ev(`JSON.stringify([page(), document.getElementById('live-t').textContent])`))
+  writeFileSync(join(live, 'app.html'), APP.replace('Three things need you.', 'Nothing needs you.').replace('<h1>', '<p>New on top</p><h1>'))
+  await ev(`go('${home.id}')`)
+  check('a redrawn page is kept, and says the app has changed', await until(() => ev(`!!document.querySelector('.behind button')`), 12000) && read(file).includes('Good morning'))
+  await ev(`document.querySelector('.behind button').click()`)
+  check('its new version is one press away', await until(() => read(file).includes('Nothing needs you') && !read(file).includes('Good morning')))
+  await until(() => ev(`!document.querySelector('.behind') && !document.getElementById('undo').disabled`)); await ev(`document.getElementById('undo').click()`)
+  check('and undo brings the drawing back', await until(() => read(file).includes('Good morning')))
+  await fetch(`http://127.0.0.1:${port}/json/close/${probe.id}`).catch(() => {})
+} catch (e) { check('ran to the end', false, e.stack) } finally {
+  gallery?.kill(); await cdp(port, 'close').catch(() => {})
+  app.closeAllConnections(); app.close(); rmSync(dir, { recursive: true, force: true, maxRetries: 8, retryDelay: 250 })
+}
+process.exit(failed ? 1 : 0)

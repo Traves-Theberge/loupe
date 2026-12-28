@@ -8,7 +8,7 @@ For the complete Antigravity runtime rules, tool mappings, sidecar bridge, and r
 
 ## 1. The 5-Step Public Workflow
 
-Both Claude Code and Antigravity expose the same **5 numbered slash commands** in exact workflow order (all other 44 skills carry `user-invocable: false` + `disable-slash-command: true` and are invoked automatically by the agent):
+Both Claude Code and Antigravity expose the same **5 numbered slash commands** in exact workflow order (all other 45 skills carry `user-invocable: false` + `disable-slash-command: true` and are invoked automatically by the agent):
 
 1. `/loupe:1-setup` — Guided project brief, target screens, design-system model, profile (`skills/1-setup/SKILL.md`)
 2. `/loupe:2-research` — Detect project UI library/design system docs, search fresh award-winning apps online, capture all target screen sizes, write borrow/avoid + plan (`skills/2-research/SKILL.md`)
@@ -26,7 +26,9 @@ Every script is standalone ESM Node 22+ with zero npm dependencies (`--help` pri
 | --- | --- | --- | --- |
 | `discover.mjs` | Discover | `node scripts/discover.mjs . --json <run>/discover.json` | Maps framework, routes, tokens, components, design docs, Storybook |
 | `app.mjs` | Discover, Gallery | `node scripts/app.mjs <check\|list\|init> [project]` / `scope <run> [--group <name>]… [--all]` | The project's whole app as one list (`.loupe/app.json`): checks it, prints it, and writes a run's `scope.md` from it |
-| `research.mjs` | Research, System | `node scripts/research.mjs --detect-stack .` / `node scripts/research.mjs <urls...> --viewports 390x844,768x1024,1440x900` | Detects 18 UI libraries + official docs; batch-captures references across all target screen sizes with per-viewport CSS tokens |
+| `screens.mjs` | Gallery | `node scripts/screens.mjs [project] [--group <name>]… [--screen <id>]… [--sizes WxH,…] [--flat] [--follow]` | A clean picture of every screen in the list, and of what a press opens in it (menus, tabs, dialogs, sections), with no marks → `.loupe/screens/` and **Pictures** on the app board. Never presses what could change something; says which it left |
+| `book.mjs` | Design | `node scripts/book.mjs <copy [project]\|read\|wait\|done U1 "what changed"\|edits\|hook> [.loupe]` | Copies every screen into `.loupe/book/` as plain pages to mark, draw on and edit (`/book` in the gallery); hands the user's marks to the agent and takes the answers. Never changes the app's code |
+| `research.mjs` | Research, System | `node scripts/research.mjs --detect-stack .` / `--where [need]` / `<urls...> --for "<screens>" --pages 5` / `--check` | Detects 18 UI libraries + official docs; says where to look; studies each reference whole (every section, menu, footer, control, phone menu and subpage, measured at every target size); refuses a study with parts missing or not looked at |
 | `cdp.mjs` | All browser stages | `node scripts/cdp.mjs [--port 9222] <launch\|pages\|nav\|reload\|wait\|viewport\|shot\|inventory\|click\|key\|type\|measure\|eval\|styles\|a11y\|mark\|close>` | Core DevTools driver; `mark` draws numbered finding overlays + `.json` sidecars |
 | `scroll.mjs` | Review | `node scripts/scroll.mjs <list\|capture> ...` | Captures full-page and scrollable-panel positions |
 | `components.mjs` | Review, Critique, Explain | `node scripts/components.mjs sweep <run> <screen-id>` / `standards <run>` / `<map\|states\|usage> ...` | `sweep` captures every kind of control in every state at desktop and mobile with a contact sheet; `standards` writes the published pattern, keys and rules per kind; maps DOM → source, props, call sites |
@@ -56,9 +58,9 @@ rules/AGENTS.md               # Antigravity always-on plugin runtime rules
 orca-plugin.json              # Orca sidebar plugin manifest (its panel is assets/mcp-app.html, shared with Antigravity)
 orca/worker.mjs               # Orca plugin worker (same handler names as the MCP tools) + worker.test.mjs
 sidecars/gallery/             # Antigravity native auxiliary side-pane extension (sidecar.json + server.mjs)
-skills/                       # 5 public numbered commands (1-setup..5-verify) + 44 hidden internal/utility skills
+skills/                       # 5 public numbered commands (1-setup..5-verify) + 45 hidden internal/utility skills
 agents/worker.md              # Autonomous worker prompt (Review, Critique, Fix)
-scripts/                      # 22 zero-dependency Node 22+ CLI tools + lib/ (cdp-connect, app-data: shared by both panels, orca, app-list · app-board · app-page · app-watch · app-findings · app-docs · app-playbook: the app board, finished: every run folded into one, lock: for files several projects share)
+scripts/                      # 24 zero-dependency Node 22+ CLI tools + lib/ (cdp-connect, app-data: shared by both panels, orca, app-list · app-board · app-page · app-watch · app-findings · app-docs · app-playbook: the app board, finished: every run folded into one, open-board: the board from a side panel, lock: for files several projects share)
 docs/                         # expert.md (who Loupe is when it reviews) · pipeline.md · rubric.md · references.md · frameworks.md · summary-format.md
 bench/                        # Deterministic fixtures, feedback.mjs (21 checks), panel.mjs (both panel hosts), panel-host.mjs (the panel in a plain browser, to review it), tools.mjs, adherence.mjs
 ```
@@ -76,6 +78,9 @@ bench/                        # Deterministic fixtures, feedback.mjs (21 checks)
   - `node bench/feedback.mjs` (must pass **21/21**)
   - `node bench/coverage.mjs` after changing `scripts/coverage.mjs`, the stage or `craft-*` skills, the worker or the rubric (all must pass)
   - `node bench/finish.mjs` after changing `finish.mjs`, `clean.mjs` or `scripts/lib/finished.mjs`
+  - `node bench/book.mjs` after changing `book.mjs`, `lib/book*.mjs`, `lib/find-text.mjs` or `lib/quiet-tab.mjs`
+  - `node bench/look.mjs` after changing Loupe's own colours or fonts (`scripts/lib/look.mjs`, the `:root` in `assets/mcp-app.html`), and `node bench/screens.mjs` after changing `screens.mjs`
   - `node bench/app.mjs` after changing the app board (`scripts/app.mjs`, `scripts/lib/app-*.mjs`, `/app` in the gallery) or a version, a skill or a count in these documents (`--part <name>` runs one part)
+  - `node bench/own-ui.mjs` serves every screen of Loupe itself, as `.loupe/app.json` lists them: look there (`gallery.mjs .loupe --app`) after a change to the panel, gallery or board, and add a new state to both
   - `node bench/panel.mjs` and `orca plugin test .` after changing the panel, `scripts/lib/app-data.mjs`, `scripts/mcp-server.mjs` or `orca/` (all must pass)
   - `node scripts/fit.mjs --viewport 420x900` against the sidecar UI when changing `scripts/report.mjs` (must report `clean: true`)

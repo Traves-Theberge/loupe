@@ -18,11 +18,12 @@ Borrow how it **works** — structure, order, density, what it leaves out — be
 Triggered by `/loupe:add-reference <url | image path> [what to borrow]`, or when the user names a product or attaches an image during Elicit.
 
 1. **Capture.**
-   - *URL* — open it in a separate browser so the user's app is untouched: `node "${CLAUDE_PLUGIN_ROOT}/scripts/cdp.mjs" --port 9333 launch <url> --headless`, then `node "${CLAUDE_PLUGIN_ROOT}/scripts/cdp.mjs" --port 9333 shot <ref>/desktop.png 1440x900` and `… shot <ref>/mobile.png 390x844` (the profile's `viewports` if different). Public pages only; never sign in to anything, never accept terms or cookies beyond dismissing a banner, never submit forms. If it needs a login, ask the user for a screenshot instead.
+   - *URL* — `node "${CLAUDE_PLUGIN_ROOT}/scripts/research.mjs" <url> --slugs <slug> --for "<screens>"` studies it whole in Loupe's own browser: every section, menu and control, the footer, the phone menu, and the pages behind it. Public pages only; it never signs in, gives consent or sends anything. If it needs a login, study its help pages or demo, or ask the user for a screenshot.
    - *Image* — copy it into the folder as given (Figma exports, screenshots, mood boards).
-2. **Measure** (URLs) — `node "${CLAUDE_PLUGIN_ROOT}/scripts/cdp.mjs" --port 9333 styles <ref>/styles.json`: type scale, spacing rhythm, radii, palette. For images, estimate the same by eye and say they're estimates. Then close the reference browser: `node "${CLAUDE_PLUGIN_ROOT}/scripts/cdp.mjs" --port 9333 close`.
+2. **Measure** — a URL is measured by the study (`measured` in `ref.json`: type by its job, colours, radii, gaps, widths). For images, estimate the same by eye and say they're estimates.
 3. **Describe** — what makes it work, as borrowable traits: density, row height, label style, how primary actions are shown, how much chrome, how sections are separated, motion. Ask the user (or infer from their words) **what to borrow** and **what to avoid** — a reference is never "copy everything".
-4. **Store** — `.loupe/references/<slug>/` with `desktop.png`, `mobile.png` (or the image), `styles.json` when measured, and `ref.json`:
+   Look at the parts, and note under `learned` what each taught, until `research.mjs --check <slug>` exits 0 (`loupe:research` §4).
+4. **Store** — `.loupe/references/<slug>/`, written by the study; for an image, the image and `ref.json`:
 
 ```json
 {
@@ -32,6 +33,7 @@ Triggered by `/loupe:add-reference <url | image path> [what to borrow]`, or when
   "for": ["settings", "forms"],
   "borrow": ["44px rows with label left, control right", "sections separated by space, no boxes", "one accent, used only for the primary action"],
   "avoid": ["its very low contrast secondary text"],
+  "learned": [{ "picture": "home/menu-product-12-1440x900.png", "note": "four columns by task, each link with a line that says what it does" }],
   "measured": { "rowHeight": 44, "fontSizes": [12, 13, 14], "radii": [6], "sectionGap": 32 }
 }
 ```

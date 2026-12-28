@@ -1,0 +1,51 @@
+// Loupe — keeps the booklet true to the app while someone looks at it. It watches the project's
+// files (app.json's `watch`, else the usual folders) and has the pages a change concerns copied
+// again, the one on the desk first. A minute after the last look it stops, browser and all.
+import { fork } from 'node:child_process'
+import { existsSync } from 'node:fs'
+import { dirname, join } from 'node:path'
+import { fileURLToPath } from 'node:url'
+import { readApp } from './app-list.mjs'
+import { createWatch } from './app-watch.mjs'
+import { readBook } from './book.mjs'
+
+const script = fileURLToPath(new URL('./book-follow.mjs', import.meta.url)), USUAL = ['src', 'app', 'pages', 'components', 'lib', 'public', 'styles']
+
+export function createLive({ idle = 60000 } = {}) {
+  let root = null, watch = null, changes = 0, child = null, timer = null, state = { busy: false }
+  const stop = () => { clearTimeout(timer); watch?.close(); watch = null; root = null; if (child) { const c = child; child = null; try { c.send({ end: true }) } catch { c.kill() } } state = { busy: false } }
+  const start = (r) => {
+    const app = readApp(dirname(r)), names = app.watch?.length ? app.watch : USUAL.filter((d) => existsSync(join(dirname(r), d)))
+    root = r; watch = createWatch(dirname(r), names); changes = watch.now().changes
+  }
+  const worker = () => {
+    if (child) return child
+    const c = (child = fork(script, [], { stdio: ['ignore', 'ignore', 'ignore', 'ipc'], windowsHide: true, env: process.versions.electron ? { ...process.env, ELECTRON_RUN_AS_NODE: '1' } : process.env }))
+    c.on('message', (m) => {
+      if (m.at) state = { ...state, busy: true, screen: m.at, left: m.left, problem: null }
+      if (m.changed?.length) state = { ...state, at: Date.now() }
+      if (m.problem) state = { ...state, busy: false, problem: m.problem }
+      if (m.done) state = { ...state, busy: false, screen: null, left: 0 }
+    })
+    c.on('exit', () => { if (child === c) { child = null; state = { ...state, busy: false } } })
+    c.on('error', () => {})
+    c.unref(); c.channel?.unref()
+    return c
+  }
+  const ask = (first, only) => { state = { ...state, busy: true, screen: first, problem: null }; worker().send({ root, first, only }) }
+  /** The booklet asks how things are; `page` is the one on its desk. */
+  const look = (r, page) => {
+    if (root !== r) { stop(); start(r) }
+    clearTimeout(timer); timer = setTimeout(stop, idle); timer.unref?.()
+    const now = watch.now()
+    if (now.changes !== changes) {
+      changes = now.changes
+      const pages = readBook(r)?.pages ?? [], file = now.last?.file, own = pages.filter((p) => !p.of && p.files?.includes(file)).map((p) => p.screen), first = pages.find((p) => p.id === page)?.screen ?? null
+      state = { ...state, file }
+      // A file some screens name is theirs; any other may be in all of them.
+      if (pages.length) ask(first, own.length ? own : null)
+    }
+    return { ...state, watching: true }
+  }
+  return { look, stop, again: (r, page) => { look(r, page); ask(readBook(r)?.pages.find((p) => p.id === page)?.screen ?? null, null) } }
+}

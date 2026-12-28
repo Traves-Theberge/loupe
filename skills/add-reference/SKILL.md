@@ -10,4 +10,4 @@ Use the `loupe:ground-references` skill to add this reference:
 
 $ARGUMENTS
 
-Capture it (URLs in a separate headless browser, public pages only), measure it, and write `.loupe/references/<slug>/ref.json` with what to **borrow** and what to **avoid**. If the user didn't say what they like about it or which screens it's for, ask once, offering what you noticed as options. Show `Loupe · Reference — capturing <name>` first. Then show it in the gallery (`/refs`) and list the borrow and avoid traits.
+Study it whole (URLs in Loupe's own browser, public pages only: sections, menus, footer, phone menu, subpages), note what its parts teach until `research.mjs --check` exits 0, and write `.loupe/references/<slug>/ref.json` with what to **borrow** and what to **avoid**. If the user didn't say what they like about it or which screens it's for, ask once, offering what you noticed as options. Show `Loupe · Reference — capturing <name>` first. Then show it in the gallery (`/refs`) and list the borrow and avoid traits.

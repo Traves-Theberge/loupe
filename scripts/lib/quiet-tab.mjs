@@ -1,0 +1,210 @@
+// Loupe — a tab of Loupe's own headless browser that looks and never changes anything: requests
+// that could write are stopped once the page is there, dialogs are answered, motion stands
+// still. Used by screens.mjs (a picture of every screen) and the app board's Mark up.
+import { spawn } from 'node:child_process'
+import { createServer } from 'node:net'
+import { dirname, join, resolve } from 'node:path'
+import { fileURLToPath } from 'node:url'
+import { createHash } from 'node:crypto'
+import { PAGE_HELPERS, capture, connect, decodePng, fontsReady, isTouchWidth, loaded, parseSize, settle, wait } from './cdp-connect.mjs'
+
+const scripts = resolve(dirname(fileURLToPath(import.meta.url)), '..')
+const TALLEST = 10000
+export const STILL = `(() => { if (document.getElementById('loupe-still')) return; const s = document.createElement('style'); s.id = 'loupe-still'; s.textContent = '*,*::before,*::after{transition:none!important;animation-duration:0s!important;animation-delay:0s!important;caret-color:transparent!important;scroll-behavior:auto!important}'; document.head?.append(s) })()`
+const QUIET = 'window.open = () => null; window.print = () => {}'
+
+export async function tab(port, n, { own, apart = own }) {
+  const mark = `about:blank#loupe-screens-${process.pid}-${n}`
+  // A window of its own in Loupe's own browser: a tab behind another isn't painted, and its
+  // picture never comes. In a browser the user has open, only a tab.
+  const newWindow = apart, opener = newWindow ? await connect({ port, warnHidden: false }) : null
+  const id = newWindow ? (await opener.call('Target.createTarget', { url: mark, newWindow })).targetId : (await fetch(`http://127.0.0.1:${port}/json/new?${encodeURIComponent(mark)}`, { method: 'PUT' }).then((r) => r.json())).id
+  opener?.close()
+  const conn = await connect({ port, pageMatch: mark, warnHidden: false })
+  const state = { guarding: false, stopped: 0 }
+  conn.listen((m) => {
+    if (m.method === 'Page.javascriptDialogOpening') conn.call('Page.handleJavaScriptDialog', { accept: m.params.type === 'beforeunload' })
+    if (m.method !== 'Fetch.requestPaused') return
+    const { requestId, request } = m.params
+    let reads = ['GET', 'HEAD', 'OPTIONS'].includes(request.method)
+    if (!reads) try { const q = JSON.parse(request.postData ?? ''); reads = [q].flat().every((x) => typeof x?.query === 'string' && !/^\s*(mutation|subscription)\b/.test(x.query) && !/\bmutation\b/.test(x.query)) } catch {}
+    if (!state.guarding || reads) return conn.call('Fetch.continueRequest', { requestId })
+    state.stopped++
+    conn.call('Fetch.failRequest', { requestId, errorReason: 'BlockedByClient' })
+  })
+  await conn.call('Page.enable')
+  await conn.call('Fetch.enable', { patterns: [{ urlPattern: '*' }] })
+  await conn.call('Page.setInterceptFileChooserDialog', { enabled: true })
+  await conn.call('Emulation.setFocusEmulationEnabled', { enabled: true })
+  await conn.call('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'reduce' }] })
+  await conn.call('Page.addScriptToEvaluateOnNewDocument', { source: QUIET })
+  return { conn, state, own, end: async () => { conn.close(); await fetch(`http://127.0.0.1:${port}/json/close/${id}`).catch(() => {}) } }
+}
+
+export async function go(t, url) {
+  const { conn, state } = t
+  state.guarding = false
+  await conn.call('Page.navigate', { url: 'about:blank' }) // the same address again, or only another #, would not load
+  const r = await conn.call('Page.navigate', { url })
+  if (r.errorText && r.errorText !== 'net::ERR_ABORTED') throw new Error(`it did not open: ${r.errorText}`)
+  await wait(150)
+  await loaded(conn)
+  await fontsReady(conn)
+  await conn.evaluate(STILL).catch(() => {})
+  await settle(conn, 250, 5000)
+  t.home = await conn.evaluate('location.href')
+  state.guarding = true
+}
+
+/** The view as it is; the whole page when it is longer and nothing lies over it. */
+export async function shoot(conn, view, [width], over) {
+  if (over) return view
+  const tall = await conn.evaluate('Math.ceil(document.documentElement.scrollHeight)'), h = await conn.evaluate('innerHeight')
+  if (tall <= h + 4) return view
+  return capture(conn, { captureBeyondViewport: true, clip: { x: 0, y: 0, width, height: Math.min(tall, TALLEST), scale: 1 } })
+}
+
+export const freePort = () => new Promise((ok, no) => { const s = createServer(); s.once('error', no); s.listen(0, '127.0.0.1', () => { const { port } = s.address(); s.close(() => ok(port)) }) })
+export const cdp = (port, ...a) => new Promise((done) => { const c = spawn(process.execPath, [join(scripts, 'cdp.mjs'), '--port', String(port), ...a], { stdio: ['ignore', 'ignore', 'pipe'], windowsHide: true }); let err = ''; c.stderr.on('data', (d) => (err += d)); c.on('close', (code) => done({ code, err })) })
+
+// ------------------------------------------------------------------ in the page
+/** What can be opened here: [{ key, label, kind, refused? }], each once, though a list has it on every row. */
+export function openers(never, own, declaredOnly) {
+  const seen = (el) => { const r = el.getBoundingClientRect(), c = getComputedStyle(el); return r.width > 2 && r.height > 2 && c.visibility === 'visible' && Number(c.opacity) > 0.05 && !el.closest('[inert],[aria-hidden=true]') }
+  // Behind an open dialog nothing can be pressed.
+  const top = [...document.querySelectorAll('dialog:modal,[role=dialog][aria-modal=true],[role=alertdialog]')].filter(seen).at(-1)
+  const OPENS = /^(add|new|create|edit|open|show|view|see|more|menu|options|settings|filters?|sort|details?|info|help|about|preview|expand|customi[sz]e|configure|manage|choose|select|pick|change|invite|import|export|share|next|continue|get started|start|search|notifications?|account|profile|shortcuts|keys|annotate)\b|(\.\.\.|…)$/i
+  // Pieces of text that stand apart are read apart; a long name ends at a word.
+  const spaced = (el, name) => {
+    if (!name || name !== textOf(el).replace(/\s+/g, ' ').trim()) return name
+    const w = document.createTreeWalker(el, 4), range = document.createRange(); let t = '', end = null
+    for (let n = w.nextNode(); n; n = w.nextNode()) { if (!n.data.trim() || n.parentElement.closest('[aria-hidden=true],script,style')) continue; range.selectNodeContents(n); const r = range.getBoundingClientRect(); if (end && (r.left - end.right > 3 || r.top >= end.bottom - 2)) t += ' '; t += n.data; end = r }
+    return t.replace(/\s+/g, ' ').trim()
+  }
+  const short = (t) => { t = t.trim(); return t.length <= 60 ? t : t.slice(0, 60).replace(/\s+\S*$/, '') }
+  const out = new Map(), kinds = new Set()
+  for (const el of (top ?? document).querySelectorAll('button,summary,[role=button],[role=tab],[aria-haspopup]:not([aria-haspopup=false]),[aria-expanded],[popovertarget],[commandfor]')) {
+    if (!seen(el) || el.disabled || el.getAttribute('aria-disabled') === 'true' || el.matches('input,select,textarea,a[href]:not([aria-haspopup]):not([aria-expanded])')) continue
+    const pop = el.getAttribute('aria-haspopup'), kind = el.getAttribute('role') === 'tab' ? 'tab' : pop && pop !== 'false' ? 'menu' : el.tagName === 'SUMMARY' || el.hasAttribute('aria-expanded') ? 'section' : el.hasAttribute('popovertarget') || el.hasAttribute('commandfor') ? 'menu' : 'button'
+    if (kind === 'tab' && el.getAttribute('aria-selected') === 'true') continue
+    if (el.getAttribute('aria-expanded') === 'true' || (el.tagName === 'SUMMARY' && el.parentElement.open)) continue
+    const guard = guardOf(el, never, { profileNever: own })
+    const label = short(spaced(el, guard.label) || el.querySelector('img[alt]')?.alt || el.querySelector('svg title')?.textContent || '')
+    if (kind === 'button' && (declaredOnly || !OPENS.test(label))) continue
+    // Rows repeat a control: the first stands for all. One without a name is known by its place.
+    const key = `${kind}:${label || selectorFor(el).replace(/:nth-[a-z-]+\(\d+\)/g, '')}`
+    if (out.has(key)) continue
+    // Of rows that unfold, or "Edit <this>" and "Edit <that>", one shows what they all do.
+    let shape = ''
+    for (let e = el, i = 0; e && i < 4; e = e.parentElement, i++) shape += `${e.tagName}.${[...e.classList].filter((c) => !/active|open|current|selected|\d/.test(c)).join('.')}<`
+    const alike = kind === 'section' ? `section ${shape}` : kind !== 'tab' && label.includes(' ') ? `${kind} ${label.split(' ')[0]} ${shape}` : key
+    if (kinds.has(alike) && !guard.refused) continue
+    kinds.add(alike)
+    out.set(key, { key, label: label || 'Button without a name', kind, ...(guard.refused ? { refused: guard.reason } : {}) })
+    ;(window.__loupeOpeners ??= new Map()).set(key, el)
+  }
+  return [...out.values()]
+}
+/** Bring one into view; where to press it, and its box. */
+export function aim(key) {
+  const el = window.__loupeOpeners?.get(key)
+  if (!el?.isConnected) return null
+  el.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: 'instant' })
+  const r = el.getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + r.height / 2, hit = document.elementFromPoint(x, y)
+  window.__loupeClick = el
+  return { x, y, box: [r.left, r.top, r.right, r.bottom], free: !!hit && (el.contains(hit) || hit.contains(el)) }
+}
+/** What lies over the page now, as a signature: the same dialog from two buttons is one. */
+export function layers() {
+  return [...document.querySelectorAll('dialog[open],[role=dialog],[role=alertdialog],[role=menu],[role=listbox],[popover]')].filter((e) => { const r = e.getBoundingClientRect(); return r.width > 8 && r.height > 8 && getComputedStyle(e).visibility === 'visible' && (!e.hasAttribute('popover') || e.matches(':popover-open')) })
+    .map((e) => { const r = e.getBoundingClientRect(); return `${Math.round(r.width)}x${Math.round(r.height)}:${e.innerText.replace(/\s+/g, ' ').slice(0, 300)}` }).join('|')
+}
+export const linksHere = () => [...new Set([...document.querySelectorAll('a[href]')].filter((a) => a.origin === location.origin && !a.hasAttribute('download') && !a.closest('[aria-hidden=true]')).map((a) => a.href + '\n' + (a.getAttribute('aria-label') || a.textContent).replace(/\s+/g, ' ').trim().slice(0, 60)))]
+// ------------------------------------------------------------------ pressing
+/** Pixels that differ, but for the pressed control itself. */
+export function changed(a, b, box) {
+  const p = decodePng(a), q = decodePng(b)
+  if (p.width !== q.width || p.height !== q.height || p.bpp !== q.bpp) return Infinity
+  const [l, t, r, bt] = [box[0] - 6, box[1] - 6, box[2] + 6, box[3] + 6]
+  let n = 0
+  for (let y = 0, i = 0; y < p.height; y++) for (let x = 0; x < p.width; x++, i += p.bpp) {
+    if (Math.abs(p.px[i] - q.px[i]) + Math.abs(p.px[i + 1] - q.px[i + 1]) + Math.abs(p.px[i + 2] - q.px[i + 2]) > 24 && !(x >= l && x <= r && y >= t && y <= bt)) n++
+  }
+  return n
+}
+export const ENOUGH = 1200 // a small menu is about 10,000
+
+export const find = (t, rules) => t.conn.evaluate(`(() => { ${PAGE_HELPERS} window.__loupeOpeners = new Map(); return (${openers.toString()})(${JSON.stringify(rules.never)}, ${JSON.stringify(rules.own)}, ${!t.own}) })()`)
+
+/** Press one; answers what came up, or null when nothing did. */
+export async function press(t, item) {
+  const { conn } = t, at = await conn.evaluate(`(${aim.toString()})(${JSON.stringify(item.key)})`)
+  if (!at) return null
+  await conn.call('Input.dispatchMouseEvent', { type: 'mouseMoved', x: at.x, y: at.y })
+  await wait(120) // its hover look and tooltip belong to "before"
+  const was = await conn.evaluate(`(${layers.toString()})()`), before = await capture(conn)
+  if (at.free) for (const type of ['mousePressed', 'mouseReleased']) await conn.call('Input.dispatchMouseEvent', { type, x: at.x, y: at.y, button: 'left', buttons: type === 'mousePressed' ? 1 : 0, clickCount: 1 })
+  else await conn.evaluate('window.__loupeClick.click()').catch(() => {})
+  await wait(60)
+  await loaded(conn, 8000)
+  await conn.evaluate(STILL).catch(() => {})
+  await settle(conn, 150, 2500)
+  const url = await conn.evaluate('location.href'), over = await conn.evaluate(`(${layers.toString()})()`), view = await capture(conn)
+  if ((over === was || !over) && changed(before, view, at.box) < ENOUGH) return null
+  return { view, over: over !== was ? over : '', layered: Boolean(over), url, sign: over && over !== was ? over : createHash('sha1').update(decodePng(view).px).digest('hex') }
+}
+
+/** One screen at one size: { picture, inside: [{ path, kind, picture }], refused, links, full }. */
+export async function visit(t, screen, size, rules) {
+  const { conn } = t, wh = parseSize(size)
+  await conn.call('Emulation.setDeviceMetricsOverride', { width: wh[0], height: wh[1], deviceScaleFactor: 1, mobile: isTouchWidth(wh[0]) })
+  await go(t, screen.url)
+  const first = await capture(conn), base = await conn.evaluate(`(${layers.toString()})()`)
+  const out = { picture: await shoot(conn, first, wh, Boolean(base)), copy: rules.copy ? await rules.copy(t) : null, inside: [], refused: new Map(), elsewhere: new Set(), links: await conn.evaluate(`(${linksHere.toString()})()`), full: false }
+  if (!rules.depth) return out
+  const signs = new Set([base]), known = new Set()
+  const items = await find(t, rules)
+  const queue = [{ path: [], items }]
+  for (const i of items) known.add(i.key)
+  let fresh = true
+  // To where a path leads: the page anew, and the same presses.
+  const reach = async (path) => {
+    if (fresh && !path.length) return true
+    await go(t, screen.url)
+    for (const step of path) { await find(t, rules); if (!(await press(t, step))) return false }
+    return true
+  }
+  // Escape closes most things. Only when the page then looks as it did at first is it used again.
+  const back = async () => {
+    for (const type of ['rawKeyDown', 'keyUp']) await conn.call('Input.dispatchKeyEvent', { type, key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27 })
+    await conn.call('Input.dispatchMouseEvent', { type: 'mouseMoved', x: 0, y: 0 })
+    await conn.evaluate('document.activeElement?.blur(); scrollTo(0, 0)').catch(() => {})
+    await settle(conn, 120, 800)
+    if ((await conn.evaluate('location.href')) !== t.home || (await conn.evaluate(`(${layers.toString()})()`)) !== base) return false
+    return changed(first, await capture(conn), [0, 0, 0, 0]) === 0
+  }
+  while (queue.length) {
+    const { path, items: here } = queue.shift()
+    for (const item of here) {
+      if (item.refused) { out.refused.set(item.label, item.refused); continue }
+      if (out.inside.length >= rules.max) { out.full = true; return out }
+      if (!(await reach(path))) break
+      await find(t, rules)
+      const got = await press(t, item)
+      fresh = false
+      if (!got) { fresh = !path.length && await back(); continue }
+      if (got.url.replace(/#.*/, '') !== t.home.replace(/#.*/, '')) { out.elsewhere.add(got.url); continue }
+      if (signs.has(got.sign)) { fresh = !path.length && await back(); continue }
+      signs.add(got.sign)
+      const steps = [...path, item]
+      out.inside.push({ path: steps.map((s) => s.label), kind: item.kind, picture: await shoot(conn, got.view, wh, got.layered), copy: rules.copy ? await rules.copy(t) : null })
+      if (steps.length < rules.depth) {
+        const more = (await find(t, rules)).filter((i) => !known.has(i.key))
+        for (const i of more) known.add(i.key)
+        if (more.length) queue.push({ path: steps, items: more })
+      }
+      fresh = !path.length && await back()
+    }
+  }
+  return out
+}

@@ -1,24 +1,30 @@
 #!/usr/bin/env node
-// Loupe — capture live screenshots and computed CSS tokens of researched UI references
-// across ALL target screen sizes, and detect the project's design system / UI library docs.
+// Loupe — study UI references in depth, say where to look for them, and detect the project's
+// design system / UI library docs.
 //
-//   node scripts/research.mjs <url...> [--viewports 390x844,768x1024,1440x900] [--target all|responsive|sidebar|mobile|tablet|desktop] [--slugs a,b] [--for screens] [--dir .loupe/references] [--port 9333] [--json out.json]
+//   node scripts/research.mjs <url...> [--pages 5] [--for "settings,pricing"] [--viewports 390x844,768x1024,1440x900] [--target all|responsive|sidebar|mobile|tablet|desktop] [--slugs a,b] [--dir .loupe/references] [--port N] [--json out.json]
+//       Each address in turn, in Loupe's own browser: the whole page, not what shows first; its
+//       header with every menu open; each section; the footer; its controls, at rest and pointed
+//       at; and --pages more pages of the site, chosen by --for and by kind (product, pricing,
+//       help, changelog, sign-up…). Writes study.json, index.html to look through, ref.json.
+//   node scripts/research.mjs --where [need]
+//       Where to look, by need: app, flows, navigation, components, forms, data, empty, landing…
+//   node scripts/research.mjs --check [slug,…]
+//       Is each reference studied, and was something learned from its parts? Exit 1 until it is.
 //   node scripts/research.mjs --detect-stack [project-dir] [--json out.json]
 //   node scripts/research.mjs --preset <inspector|settings|dashboard|forms|landing> [options]   # explicit fallback only
 //   node scripts/research.mjs --list-presets
 //
-// Captures each public URL in an isolated headless Chromium instance (separate
-// from the user's app) across every target viewport (from --viewports, --target,
-// or .claude/loupe.json -> viewports.sizes, defaulting to phone + tablet + desktop:
-// 390x844, 768x1024, 1440x900), extracts computed CSS tokens per viewport, writes
-// ref.json, and prints absolute screenshot paths so Antigravity can embed them in chat.
-import { execFileSync } from 'node:child_process'
-import { copyFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+// Public pages only. It never signs in, sends a form or gives consent, and leaves alone what
+// robots.txt or a check for people keeps to itself.
+import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
-
-const here = dirname(fileURLToPath(import.meta.url))
-const cdpScript = join(here, 'cdp.mjs')
+import { picturesPage } from './lib/app-pictures.mjs'
+import { readLaunched } from './lib/cdp-connect.mjs'
+import { cdp, freePort } from './lib/quiet-tab.mjs'
+import { missing, study, studied, studyOf } from './lib/study.mjs'
+import { WHERE, whereText } from './lib/where.mjs'
 
 const TARGET_VIEWPORTS = {
   all: ['390x844', '768x1024', '1280x800', '1440x900'],
@@ -104,7 +110,8 @@ const PRESETS = {
   ],
 }
 
-const usage = `usage: research.mjs <url...> [--viewports 390x844,768x1024,1440x900] [--target ${Object.keys(TARGET_VIEWPORTS).join('|')}] [--slugs a,b] [--for screens] [--dir .loupe/references] [--port 9333] [--json out.json]
+const usage = `usage: research.mjs <url...> [--pages 5] [--viewports 390x844,768x1024,1440x900] [--target ${Object.keys(TARGET_VIEWPORTS).join('|')}] [--slugs a,b] [--for screens] [--dir .loupe/references] [--port N] [--json out.json]
+       research.mjs --where [${Object.keys(WHERE).join('|')}] | --check [slug,…]
        research.mjs --detect-stack [project-dir] [--json out.json]
        research.mjs --preset <${Object.keys(PRESETS).join('|')}> [options]
        research.mjs --list-presets`
@@ -123,12 +130,30 @@ if (isMain) {
     process.exit(0)
   }
 
-  const valueFlags = new Set(['--preset', '--slugs', '--for', '--dir', '--viewports', '--target', '--port', '--json'])
+  const valueFlags = new Set(['--pages', '--where', '--check', '--preset', '--slugs', '--for', '--dir', '--viewports', '--target', '--port', '--json'])
   const opt = (flag, fallback) => {
     const i = args.indexOf(flag)
     return i >= 0 ? args[i + 1] : fallback
   }
   const jsonOut = opt('--json', '')
+  if (args.includes('--where')) {
+    const need = args[args.indexOf('--where') + 1] ?? ''
+    if (need && !WHERE[need]) { console.error(`--where is one of ${Object.keys(WHERE).join(', ')}`); process.exit(2) }
+    console.log(whereText(need))
+    process.exit(0)
+  }
+  if (args.includes('--check')) {
+    const refs = resolve(opt('--dir', '.loupe/references')), named = args[args.indexOf('--check') + 1], all = studied(refs)
+    const slugs = named && !named.startsWith('--') ? named.split(',') : all.filter((d) => studyOf(join(refs, d)))
+    if (!slugs.length) { console.error(`no studied reference in ${refs}`); process.exit(1) }
+    let lacking = 0
+    for (const slug of slugs) {
+      const dir = join(refs, slug), ref = (() => { try { return JSON.parse(readFileSync(join(dir, 'ref.json'), 'utf8')) } catch { return null } })(), gaps = missing(studyOf(dir), ref, dir)
+      lacking += gaps.length
+      console.log(`${gaps.length ? 'incomplete' : 'complete  '}  ${slug}${gaps.map((g) => `\n  ${g}`).join('')}`)
+    }
+    process.exit(lacking ? 1 : 0)
+  }
 
   if (args.includes('--detect-stack')) {
     const dirArg = args.find((a, i) => !a.startsWith('--') && !valueFlags.has(args[i - 1])) ?? '.'
@@ -168,9 +193,11 @@ if (isMain) {
 
   const presetName = opt('--preset', '')
   const outDir = resolve(opt('--dir', '.loupe/references'))
+  const pages = Number(opt('--pages', 5))
+  if (!Number.isInteger(pages) || pages < 0 || pages > 12) { console.error('--pages is a whole number up to 12'); process.exit(2) }
   const targetName = opt('--target', '')
   const vpArg = opt('--viewports', '')
-  const port = String(opt('--port', '9333'))
+  const port = String(opt('--port', ''))
   const forList = opt('--for', '').split(',').map((s) => s.trim()).filter(Boolean)
   const slugOverrides = opt('--slugs', '').split(',').map((s) => s.trim()).filter(Boolean)
 
@@ -228,90 +255,56 @@ if (isMain) {
     process.exit(2)
   }
 
-  const cdp = (...a) => execFileSync(process.execPath, [cdpScript, '--port', port, ...a], { encoding: 'utf8', env: { ...process.env, LOUPE_PAGE: '', LOUPE_VIEWPORT: '' } }) // its own browser: the profile's page is not in it
-
-  const summarizeStyles = (file) => {
-    try {
-      const s = JSON.parse(readFileSync(file, 'utf8'))
-      const top = (arr, n = 5) => (Array.isArray(arr) ? arr.slice(0, n).map((x) => x.value) : [])
-      return {
-        background: top(s.background, 4),
-        text: top(s.color, 4),
-        border: top(s.border, 3),
-        fontSizes: top(s.fontSize, 6).map(Number).filter(Number.isFinite),
-        radii: top(s.borderRadius, 5).map(Number).filter(Number.isFinite),
-      }
-    } catch {
-      return {}
-    }
-  }
-
   const detectedStack = detectDesignStack('.')
-  const results = []
+  const results = [], began = Date.now(), at = opt('--port', '') ? Number(port) : await freePort()
+  const top = (list, n) => (list ?? []).slice(0, n).map((x) => x.value)
+  const summary = (m) => ({ background: top(m.background, 4), text: top(m.color, 4), border: top(m.border, 3), fontSizes: top(m.fontSize, 6), radii: top(m.borderRadius, 5), gaps: top(m.gap, 4), contentWidth: top(m.contentWidth, 2), type: m.roles })
+  const launched = await cdp(at, 'launch', 'about:blank', '--headless')
+  if (launched.code) { console.error(`Loupe couldn't start its browser: ${launched.err.trim().split('\n')[0]}`); process.exit(1) }
   try {
-    cdp('launch', 'about:blank', '--headless')
-    for (const t of targets) {
-      const dir = join(outDir, t.slug)
-      const stylesPath = join(dir, 'styles.json')
-      const refPath = join(dir, 'ref.json')
-      try {
-        cdp('nav', t.url)
-        try { cdp('wait', "document.readyState==='complete'", '8000') } catch {}
-        // A dead host leaves the browser's own error page up, which would otherwise be captured as the reference.
-        if (/chrome-error:/.test(cdp('eval', 'location.href'))) throw new Error('the site did not load (check the address)')
-        // The name the site gives itself, not our folder's.
-        if (t.name === t.slug) {
-          try {
-            const own = JSON.parse(cdp('eval', `(() => { const site = document.querySelector('meta[property="og:site_name"]')?.content?.trim(); const host = location.hostname.replace(/[^a-z0-9]/gi, '').toLowerCase(); return site || document.title.split(/\\s+[–—|:·-]\\s+|:\\s+/).map((x) => x.trim()).find((x) => x && host.includes(x.replace(/[^a-z0-9]/gi, '').toLowerCase() || '-')) || '' })()`))
-            if (own && own.length <= 40) t.name = own
-          } catch {}
+    const queue = targets.map((t, i) => ({ ...t, id: i }))
+    const work = async () => {
+      for (let t; (t = queue.shift());) {
+        const dir = join(outDir, t.slug), refPath = join(dir, 'ref.json')
+        try {
+          const doc = await study(at, { url: t.url, dir, sizes: viewports, pages, want: forList.flatMap((f) => f.split(/\s+/)).filter((w) => w.length > 3), id: t.id, say: (line) => console.log(`  ${line}`) })
+          const existing = (() => { try { return JSON.parse(readFileSync(refPath, 'utf8')) } catch { return {} } })()
+          const largest = [...viewports].sort((a, b) => parseInt(b, 10) - parseInt(a, 10))[0], list = (v) => (Array.isArray(v) ? v : [])
+          const ref = {
+            ...existing,
+            name: (existing.name !== t.slug && existing.name) || (t.name !== t.slug && t.name) || doc.name || t.slug,
+            source: t.url,
+            added: existing.added || new Date().toISOString().slice(0, 10),
+            viewports,
+            for: list(existing.for).length ? existing.for : t.for,
+            borrow: list(existing.borrow), avoid: list(existing.avoid),
+            // Notes on pictures that are no longer there say nothing.
+            learned: list(existing.learned).filter((l) => l?.picture && existsSync(join(dir, l.picture))),
+            measured: summary(doc.measured[largest]),
+            measuredByViewport: Object.fromEntries(Object.entries(doc.measured).map(([z, m]) => [z, summary(m)])),
+          }
+          writeFileSync(refPath, JSON.stringify(ref, null, 2) + '\n')
+          writeFileSync(join(dir, 'index.html'), picturesPage({ ...doc, name: ref.name }))
+          const parts = doc.screens.flatMap((s) => s.inside), count = (k) => parts.filter((i) => i.kind === k).length
+          const pictures = doc.screens.reduce((n, s) => n + Object.keys(s.pictures).length + s.inside.reduce((m, i) => m + Object.keys(i.pictures).length, 0), 0)
+          results.push({ slug: t.slug, name: ref.name, url: t.url, ok: true, viewports, dir, ref: refPath, study: join(dir, 'study.json'), index: join(dir, 'index.html'), pages: doc.screens.map((s) => s.url), pictures, absent: doc.absent, failed: doc.failed, measured: ref.measured })
+          console.log(`STUDIED  ${t.slug}  ${t.url}\n  ${doc.screens.length} pages, ${count('section')} sections, ${count('menu')} menus, ${count('opened')} opened, ${count('control')} controls, ${pictures} pictures\n  ${join(dir, 'index.html')}`)
+          for (const s of doc.screens) console.log(`  ${s.folder}/  ${s.name}  ${s.url}`)
+          for (const [part, why] of Object.entries(doc.absent)) console.log(`  without ${part}: ${why}`)
+          for (const f of doc.failed) console.log(`  left out ${f.url}: ${f.why}`)
+        } catch (e) {
+          results.push({ slug: t.slug, name: t.name, url: t.url, ok: false, error: String(e.message ?? e).split('\n')[0] })
+          console.error(`FAILED   ${t.slug}  ${t.url}: ${String(e.message ?? e).split('\n')[0]}`)
         }
-        mkdirSync(dir, { recursive: true })
-        const shots = {}
-        const measuredByViewport = {}
-        for (const vp of viewports) {
-          const file = join(dir, `${vp}.png`)
-          cdp('shot', file, vp)
-          shots[vp] = file
-          const vpStyles = join(dir, `styles-${vp}.json`)
-          try {
-            cdp('styles', vpStyles, '--viewport', vp)
-            measuredByViewport[vp] = summarizeStyles(vpStyles)
-          } catch {}
-        }
-        // Keep desktop.png / mobile.png / styles.json aliases for report.mjs & gallery.mjs compatibility
-        const largest = [...viewports].sort((a, b) => parseInt(b, 10) - parseInt(a, 10))[0]
-        const smallest = [...viewports].sort((a, b) => parseInt(a, 10) - parseInt(b, 10))[0]
-        if (largest && shots[largest]) copyFileSync(shots[largest], join(dir, 'desktop.png'))
-        if (smallest && shots[smallest] && parseInt(smallest, 10) <= 500) copyFileSync(shots[smallest], join(dir, 'mobile.png'))
-        if (largest && existsSync(join(dir, `styles-${largest}.json`))) copyFileSync(join(dir, `styles-${largest}.json`), stylesPath)
-
-        const measured = measuredByViewport[largest] ?? Object.values(measuredByViewport)[0] ?? {}
-        const existing = existsSync(refPath) ? (() => { try { return JSON.parse(readFileSync(refPath, 'utf8')) } catch { return {} } })() : {}
-        const refDoc = {
-          name: (existing.name !== t.slug && existing.name) || t.name,
-          source: t.url,
-          added: existing.added || new Date().toISOString().slice(0, 10),
-          viewports,
-          for: Array.isArray(existing.for) && existing.for.length ? existing.for : t.for,
-          borrow: Array.isArray(existing.borrow) ? existing.borrow : [],
-          avoid: Array.isArray(existing.avoid) ? existing.avoid : [],
-          measured,
-          measuredByViewport,
-        }
-        writeFileSync(refPath, JSON.stringify(refDoc, null, 2) + '\n')
-        results.push({ slug: t.slug, name: refDoc.name, url: t.url, ok: true, viewports, shots, styles: stylesPath, ref: refPath, measured })
-        console.log(`CAPTURED  ${t.slug}  ${t.url}  (${viewports.join(', ')})`)
-        for (const [vp, p] of Object.entries(shots)) console.log(`  ${vp}: ${p}`)
-        console.log(`  tokens:  bg=${(measured.background ?? []).join(',')} text=${(measured.text ?? []).join(',')}`)
-      } catch (e) {
-        results.push({ slug: t.slug, name: t.name, url: t.url, ok: false, error: String(e.message ?? e) })
-        console.error(`FAILED    ${t.slug}  ${t.url} — ${e.message}`)
       }
     }
+    await Promise.all(Array.from({ length: Math.min(2, targets.length) }, work))
   } finally {
-    try { cdp('close') } catch {}
+    const mine = readLaunched().find((b) => Number(b.port) === at)
+    await cdp(at, 'close')
+    if (mine?.profile) try { rmSync(mine.profile, { recursive: true, force: true, maxRetries: 8, retryDelay: 250 }) } catch {}
   }
+  if (results.some((r) => r.ok)) console.log(`\nin ${Math.round((Date.now() - began) / 1000)} s. Next: look at the parts, write borrow, avoid and learned in each ref.json, then: research.mjs --check`)
 
   if (detectedStack.libraries.length) {
     console.log(`DETECTED LIBRARIES: ${detectedStack.libraries.map((l) => `${l.name} (${l.docs})`).join(' · ')}`)
@@ -322,5 +315,5 @@ if (isMain) {
     mkdirSync(dirname(out), { recursive: true })
     writeFileSync(out, JSON.stringify({ capturedAt: new Date().toISOString(), viewports, detectedStack, results }, null, 2) + '\n')
   }
-  process.exit(results.some((r) => r.ok) ? 0 : 1)
+  process.exitCode = results.some((r) => r.ok) ? 0 : 1
 }

@@ -6,12 +6,12 @@ Loupe is dual-targeted for **Google Antigravity** and **Claude Code**. This file
 
 ## 1. The 5-Step Public Workflow & Native Intent Routing
 
-Loupe surfaces **5 numbered slash commands** in exact lifecycle order (all other 44 skills are hidden from `/` via `user-invocable: false` + `disable-slash-command: true` and invoked automatically by the agent):
+Loupe surfaces **5 numbered slash commands** in exact lifecycle order (all other 45 skills are hidden from `/` via `user-invocable: false` + `disable-slash-command: true` and invoked automatically by the agent):
 
 | Step / Command | User Intent | Routes To | Primary Output in Antigravity Chat |
 | --- | --- | --- | --- |
 | **`/loupe:1-setup`** | Set up Loupe, brief, screens, design system, tokens | `loupe:stage-onboard` + `loupe:ground-system` | Brief recap + design-system digest + `[Loupe](sidecar://loupe/gallery/)` |
-| **`/loupe:2-research`** | Research award-winning apps, gather UI references, make a redesign plan | `loupe:research` (`scripts/research.mjs`) | Detected library docs + embedded reference screenshots across **all target sizes** + Borrow/Avoid table + concrete plan (no code edits) |
+| **`/loupe:2-research`** | Research award-winning apps, gather UI references, make a redesign plan | `loupe:research` (`scripts/research.mjs`) | Detected library docs + each reference studied whole (open menus, sections, footer, phone menu, subpages) across **all target sizes** + Borrow/Avoid table + concrete plan (no code edits) |
 | **`/loupe:3-inspect`** | Audit, critique, review, or check WCAG 2.2 AA accessibility | `loupe:look` (`audit` / `a11y`) | Embedded marked screenshots + per-screen findings table + `[Loupe](sidecar://loupe/gallery/)` pill (read-only) |
 | **`/loupe:4-improve`** | Polish, fix defects, or redesign a screen | `loupe:look` (`polish` / `redesign` / `fix`) | Reads `feedback.json` first → screenshot-checked fix loop → embedded before → after screenshots + checks |
 | **`/loupe:5-verify`** | Verify changes for regressions against the last run | `loupe:look` (`verify`) | Embedded before → after diff + fixed / open / regression summary |
@@ -31,8 +31,10 @@ Always use Loupe's built-in zero-dependency Node 22+ scripts (`node "<plugin_roo
 | **Discover** | `patterns.mjs` | `node "<root>/scripts/patterns.mjs" conventions . --json <run>/conventions.json` | Extracts house style (imports, naming, exports, comment voice) |
 | **Discover** | `owners.mjs` | `node "<root>/scripts/owners.mjs" <files...> --repo . --json <run>/owners.json` | Finds prime developers from `CODEOWNERS` + git history |
 | **Discover / Gallery** | `app.mjs` | `node "<root>/scripts/app.mjs" <check\|list\|init> .` · `scope <run> [--group <name>]… [--all]` | The project's whole app as one list (`.loupe/app.json`): checks it, prints it, writes `scope.md` from it. **When the project has one, `scope.md` comes from it** |
+| **Gallery** | `screens.mjs` | `node "<root>/scripts/screens.mjs" . [--group <name>]… [--screen <id>]… [--sizes WxH,…] [--flat]` | A clean picture of every screen in the list, and of what a press opens in it (menus, tabs, dialogs, sections), with no marks → `.loupe/screens/` and **Pictures** on the app board. Never presses what could change something; says which it left. |
+| **Design** | `book.mjs` | `node "<root>/scripts/book.mjs" <copy [project]\|read\|wait\|done U1 "what changed"\|edits\|hook> [.loupe]` | Copies every screen into `.loupe/book/` as plain pages to mark, draw on and edit (`/book` in the gallery); hands the user's marks to the agent and takes the answers. Never changes the app's code |
 | **Research / System** | `research.mjs` | `node "<root>/scripts/research.mjs" --detect-stack .` | Detects 18 UI libraries/design systems (shadcn, Radix, Tailwind, MUI, Angular Material, etc.) and prints official docs/theming URLs |
-| **Research** | `research.mjs` | `node "<root>/scripts/research.mjs" <url1> <url2> --viewports 390x844,768x1024,1440x900 --for "<screens>"` | Captures live screenshots + per-viewport `styles-<vp>.json` + `ref.json` in an isolated browser (port `9333`); use `--target sidebar` for `420x900,1440x900` |
+| **Research** | `research.mjs` | `node "<root>/scripts/research.mjs" <url1> <url2> --for "<screens>" --pages 5` · `--where [need]` · `--check` | Studies each reference whole in its own browser: every section, menu, footer, control, the phone menu and the pages behind it, measured at each size. `--where` says where to look; `--check` must exit 0. `--target sidebar` for `420x900,1440x900` |
 | **Review / Fix** | `cdp.mjs` | `node "<root>/scripts/cdp.mjs" <launch\|pages\|nav\|reload\|wait\|viewport\|shot\|inventory\|click\|key\|type\|measure\|eval\|styles\|a11y\|mark\|close>` | Core Chrome DevTools driver (use `"hash:/route"` on Windows/Git Bash; `mark` draws numbered badges + `.json` sidecars) |
 | **Review** | `scroll.mjs` | `node "<root>/scripts/scroll.mjs" <list\|capture> ...` | Captures every scroll position of the page and scrollable inner panels |
 | **Review / Critique** | `components.mjs` | `node "<root>/scripts/components.mjs" sweep <run> <screen-id>` · `standards <run>` · `<map\|states\|usage> ...` | `sweep`: every control in every state at desktop and mobile, one contact sheet per size. `standards`: the published pattern, keys and rules per kind — read the sources, record the verdict |
@@ -85,7 +87,7 @@ Loupe ships a native Antigravity **MCP App** (`mcp_config.json` → `scripts/mcp
 When executing `/loupe:2-research` (or grounding any redesign):
 1. **Detect the stack first:** Run `node "<plugin_root>/scripts/research.mjs" --detect-stack .`. If a UI library or design system is detected, pull in its official documentation, component primitives, and theming/token guides so recommendations use native library components instead of custom CSS hacks.
 2. **Never regress to default presets:** Actively search the web for fresh, domain-matched award-winning applications fitting the user's screen type and aesthetic constraints (presets are strictly an offline/explicit fallback).
-3. **Capture all relevant screen sizes:** Capture every reference across the project's target breakpoints (`390x844,768x1024,1440x900`, `--target sidebar`, or `.claude/loupe.json` → `viewports.sizes`) and visually inspect every captured PNG before writing `ref.json` borrow/avoid rules or a plan.
+3. **Study whole products, not heroes:** Ask where to look first (`research.mjs --where <need>`), then study each reference at the project's sizes with its menus, sections, footer, phone menu and at least five pages (`research.mjs <urls...> --for "<screens>" --pages 5`). Open the parts, write what each teaches under `learned` in `ref.json` with `borrow` and `avoid`, and go on only when `research.mjs --check` exits 0.
 
 ---
 

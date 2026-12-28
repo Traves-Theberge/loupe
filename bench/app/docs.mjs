@@ -2,6 +2,7 @@
 // and every place that has to name the board. Files only.
 import { readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
+import { readApp } from '../../scripts/lib/app-list.mjs'
 import { root } from './sample.mjs'
 
 export default async function ({ check }) {
@@ -25,6 +26,9 @@ export default async function ({ check }) {
     'skills/app/SKILL.md': ['show me the whole app', 'where do I change this', '--app', 'app.mjs', '.loupe/app.json'] }
   const absent = Object.entries(names).flatMap(([f, xs]) => { const t = read(f); return xs.filter((x) => !t.includes(x)).map((x) => `${f}: ${x}`) })
   check('every place that has to name the board does', !absent.length, absent)
+  const own = readApp(root), served = read('bench/own-ui.mjs')
+  const unknown = own.screens.map((s) => /[?&]state=(\w+)/.exec(s.url)?.[1]).filter((s) => s && !new RegExp(`^  ${s}: \\{`, 'm').test(served))
+  check('Loupe’s own list is right, and every state in it is served', !own.errors.length && own.screens.length > 20 && !unknown.length, { errors: own.errors, unknown })
   check('the template is still JSON', !!JSON.parse(read('templates/loupe.json')).app)
   check('Loupe names no project of its owner', !/raven ?post/i.test(['bench/app', 'scripts', 'scripts/lib', 'skills/app'].flatMap((d) => readdirSync(join(root, d), { withFileTypes: true }).filter((e) => e.isFile()).map((e) => (e.name === 'docs.mjs' ? '' : read(join(d, e.name))))).join('') + read('README.md') + read('CHANGELOG.md') + read('docs/pipeline.md')))
 }

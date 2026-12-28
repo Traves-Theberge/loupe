@@ -1,5 +1,7 @@
 .loupe/runs/
 .loupe/references/
+.loupe/screens/
+.loupe/book/
 node_modules/
 .DS_Store
 Thumbs.db

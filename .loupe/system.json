@@ -1,17 +1,169 @@
 {
-  "source": "assets/mcp-app.html (:root variables; Orca's theme variables win when hosted there)",
-  "spacing": [0, 2, 4, 6, 8, 12, 16, 24],
-  "radii": [4, 6, 8, 12, 999],
-  "fontSizes": [12, 13, 14],
-  "controlHeights": [28, 32],
-  "colors": [],
+  "source": "scripts/lib/look.mjs (the pages) and the :root variables in assets/mcp-app.html (the side panel); the same values",
+  "spacing": [
+    0,
+    2,
+    4,
+    6,
+    8,
+    12,
+    16,
+    24
+  ],
+  "radii": [
+    4,
+    6,
+    8,
+    10,
+    12,
+    16,
+    999
+  ],
+  "fontSizes": [
+    12,
+    13,
+    17,
+    20
+  ],
+  "controlHeights": [
+    28,
+    32
+  ],
+  "colors": [
+    {
+      "role": "bg",
+      "light": "#f9f9f7",
+      "dark": "#1c1e1c"
+    },
+    {
+      "role": "surface",
+      "light": "#fff",
+      "dark": "#232523"
+    },
+    {
+      "role": "sunk",
+      "light": "#edeeeb",
+      "dark": "#2c2f2c"
+    },
+    {
+      "role": "raise",
+      "light": "#edeeeb",
+      "dark": "#2c2f2c"
+    },
+    {
+      "role": "stage",
+      "light": "#e5e7e2",
+      "dark": "#151615"
+    },
+    {
+      "role": "open",
+      "light": "#fff",
+      "dark": "#262926"
+    },
+    {
+      "role": "hover",
+      "light": "#2124200a",
+      "dark": "#ffffff0a"
+    },
+    {
+      "role": "fg",
+      "light": "#212420",
+      "dark": "#edede9"
+    },
+    {
+      "role": "fg2",
+      "light": "#3a3e39",
+      "dark": "#d0d1cd"
+    },
+    {
+      "role": "mute",
+      "light": "#5c615a",
+      "dark": "#a7aba4"
+    },
+    {
+      "role": "faint",
+      "light": "#686e67",
+      "dark": "#92958f"
+    },
+    {
+      "role": "line",
+      "light": "#e1e2de",
+      "dark": "#2f322f"
+    },
+    {
+      "role": "line2",
+      "light": "#ced0ca",
+      "dark": "#414541"
+    },
+    {
+      "role": "field",
+      "light": "#bdbfb8",
+      "dark": "#50544f"
+    },
+    {
+      "role": "edge",
+      "light": "#82867f",
+      "dark": "#777c76"
+    },
+    {
+      "role": "accent",
+      "light": "#345a3d",
+      "dark": "#b0d2b0"
+    },
+    {
+      "role": "accent-soft",
+      "light": "#345a3d1a",
+      "dark": "#b0d2b024"
+    },
+    {
+      "role": "cta",
+      "light": "#345a3d",
+      "dark": "#b0d2b0"
+    },
+    {
+      "role": "cta-fg",
+      "light": "#fff",
+      "dark": "#162018"
+    },
+    {
+      "role": "high",
+      "light": "#b43e37",
+      "dark": "#f0928a"
+    },
+    {
+      "role": "medium",
+      "light": "#935f1a",
+      "dark": "#e6bd7c"
+    },
+    {
+      "role": "low",
+      "light": "#356890",
+      "dark": "#95bdda"
+    },
+    {
+      "role": "ok",
+      "light": "#345a3d",
+      "dark": "#b0d2b0"
+    },
+    {
+      "role": "note",
+      "light": "#754a93",
+      "dark": "#cdb1e2"
+    }
+  ],
   "rules": [
-    "Colours come from the host's theme variables; no fixed palette of our own beyond severity (high, medium, low), ok, and the picture's shade",
+    "Loupe has its own look in light and dark; the host only says which. Soft greys with a trace of green, never pure black",
+    "One green: the main button, progress and done. Red, amber and blue only say how serious a finding is; violet is only the user's own notes",
+    "Serif for the page's title, a screen's title and the open finding. Everything else is plain; nothing under 12px in the panel",
     "One solid button per view",
     "Controls are 28px high in rows and 32px in the bar at the bottom; nothing pressable is under 24px",
     "A narrow panel in a desktop app: mouse and keyboard, 218 to 760px wide; hover is a bonus, never the only way in",
     "The screenshot leads, the findings list is quiet, the answer is always in reach",
     "Sentence case, plain words, no jargon and no internal names",
     "Motion 100-300ms, only to show what changed; off with reduced motion"
-  ]
+  ],
+  "fonts": {
+    "titles": "Newsreader",
+    "everything else": "Instrument Sans"
+  }
 }

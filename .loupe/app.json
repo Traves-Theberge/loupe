@@ -1,0 +1,256 @@
+{
+  "name": "Loupe",
+  "url": "http://127.0.0.1:4720/",
+  "watch": [
+    "assets",
+    "scripts",
+    "orca",
+    "bench/own-ui.mjs"
+  ],
+  "screens": [
+    {
+      "group": "Side panel",
+      "name": "Findings to answer",
+      "path": "panel?state=open",
+      "files": [
+        "assets/mcp-app.html"
+      ]
+    },
+    {
+      "group": "Side panel",
+      "name": "Some answered",
+      "path": "panel?state=answered",
+      "files": [
+        "assets/mcp-app.html"
+      ]
+    },
+    {
+      "group": "Side panel",
+      "name": "Feedback sent",
+      "path": "panel?state=sent",
+      "files": [
+        "assets/mcp-app.html"
+      ]
+    },
+    {
+      "group": "Side panel",
+      "name": "Fixed, with before and after",
+      "path": "panel?state=applied",
+      "files": [
+        "assets/mcp-app.html"
+      ]
+    },
+    {
+      "group": "Side panel",
+      "name": "Many findings, long titles",
+      "path": "panel?state=many",
+      "files": [
+        "assets/mcp-app.html"
+      ]
+    },
+    {
+      "group": "Side panel",
+      "name": "Nothing found",
+      "path": "panel?state=clean",
+      "files": [
+        "assets/mcp-app.html"
+      ]
+    },
+    {
+      "group": "Side panel",
+      "name": "No reviews yet",
+      "path": "panel?state=empty",
+      "files": [
+        "assets/mcp-app.html"
+      ]
+    },
+    {
+      "group": "Side panel",
+      "name": "Loupe not answering",
+      "path": "panel?state=down",
+      "files": [
+        "assets/mcp-app.html"
+      ]
+    },
+    {
+      "group": "Side panel",
+      "name": "Light theme",
+      "path": "panel?state=open&theme=light",
+      "files": [
+        "assets/mcp-app.html"
+      ]
+    },
+    {
+      "group": "While Loupe works",
+      "name": "Capturing",
+      "path": "panel?state=capturing",
+      "files": [
+        "assets/mcp-app.html",
+        "scripts/lib/app-data.mjs"
+      ]
+    },
+    {
+      "group": "While Loupe works",
+      "name": "A quick fix",
+      "path": "panel?state=fixing",
+      "files": [
+        "assets/mcp-app.html",
+        "scripts/lib/app-data.mjs"
+      ]
+    },
+    {
+      "group": "Opened by a press",
+      "name": "Reviews and projects",
+      "path": "panel?state=reviews",
+      "files": [
+        "assets/mcp-app.html"
+      ]
+    },
+    {
+      "group": "Opened by a press",
+      "name": "Reviews, light theme",
+      "path": "panel?state=reviews&theme=light",
+      "files": [
+        "assets/mcp-app.html"
+      ]
+    },
+    {
+      "group": "Opened by a press",
+      "name": "Keyboard shortcuts",
+      "path": "panel?state=keys",
+      "files": [
+        "assets/mcp-app.html"
+      ]
+    },
+    {
+      "group": "Opened by a press",
+      "name": "Saying why not",
+      "path": "panel?state=denying",
+      "files": [
+        "assets/mcp-app.html"
+      ]
+    },
+    {
+      "group": "Opened by a press",
+      "name": "Drawing a note",
+      "path": "panel?state=drawing",
+      "files": [
+        "assets/mcp-app.html"
+      ]
+    },
+    {
+      "group": "Gallery",
+      "name": "Newest review",
+      "path": "run/20261220-1000-settings/",
+      "files": [
+        "scripts/report.mjs",
+        "scripts/gallery.mjs"
+      ]
+    },
+    {
+      "group": "Gallery",
+      "name": "A finished review",
+      "path": "run/20261212-0900-first-look/",
+      "files": [
+        "scripts/report.mjs",
+        "scripts/gallery.mjs"
+      ]
+    },
+    {
+      "group": "Gallery",
+      "name": "All reviews",
+      "path": "runs",
+      "files": [
+        "scripts/gallery.mjs"
+      ]
+    },
+    {
+      "group": "Gallery",
+      "name": "References",
+      "path": "refs",
+      "files": [
+        "scripts/gallery.mjs"
+      ]
+    },
+    {
+      "group": "App board",
+      "name": "One screen",
+      "path": "app#screen=settings-everyday",
+      "files": [
+        "scripts/lib/app-page.mjs"
+      ]
+    },
+    {
+      "group": "App board",
+      "name": "A whole group",
+      "path": "app#screen=projects-a-few&view=group",
+      "files": [
+        "scripts/lib/app-page.mjs"
+      ]
+    },
+    {
+      "group": "App board",
+      "name": "Playbook",
+      "path": "app/playbook",
+      "files": [
+        "scripts/lib/app-playbook.mjs"
+      ]
+    }
+  ],
+  "playbook": [
+    {
+      "title": "How Loupe reviews",
+      "file": "docs/expert.md"
+    },
+    {
+      "title": "The stages and their files",
+      "file": "docs/pipeline.md"
+    },
+    {
+      "title": "The rubric",
+      "file": "docs/rubric.md"
+    }
+  ],
+  "journeys": [
+    {
+      "name": "Answer a review",
+      "steps": [
+        "Read the open finding",
+        "Press Approve, or Deny and say why",
+        "Press Send"
+      ],
+      "start": "panel?state=open"
+    },
+    {
+      "name": "Mark something Loupe missed",
+      "steps": [
+        "Press Annotate",
+        "Press or drag on the picture",
+        "Write what is wrong and add the note"
+      ],
+      "start": "panel?state=open"
+    },
+    {
+      "name": "Go to another project",
+      "steps": [
+        "Press the back arrow",
+        "Choose the project"
+      ],
+      "start": "panel?state=open"
+    }
+  ],
+  "checks": [
+    {
+      "name": "Side panel, in both apps",
+      "command": "node bench/panel.mjs"
+    },
+    {
+      "name": "App board",
+      "command": "node bench/app.mjs"
+    },
+    {
+      "name": "Gallery and feedback",
+      "command": "node bench/feedback.mjs"
+    }
+  ]
+}

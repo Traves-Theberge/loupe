@@ -10,6 +10,7 @@ import { existsSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { getRunPayload, isAwaited, isInside, projectName, readImage, rootIn, saveFeedback, versionOf } from '../scripts/lib/app-data.mjs'
 import { appSummary } from '../scripts/lib/app-findings.mjs'
+import { openBoard as startBoard } from '../scripts/lib/open-board.mjs'
 import * as orcaLib from '../scripts/lib/orca.mjs'
 
 const AGENTS = ['claude', 'antigravity'] // the agents Loupe is a plugin for
@@ -17,7 +18,7 @@ const AGENTS = ['claude', 'antigravity'] // the agents Loupe is a plugin for
 /** One line, no control characters: this text may be typed into a terminal. */
 const oneLine = (s) => String(s ?? '').replace(/[\p{Cc}\p{Cf}\u2028\u2029]+/gu, ' ').replace(/ {2,}/g, ' ').trim().slice(0, 2000)
 
-export function createHandlers(orca, { orcaCli, lastRoot, knownRoots, sessionFor, rootKey } = orcaLib) {
+export function createHandlers(orca, { orcaCli, lastRoot, knownRoots, sessionFor, rootKey, openBoard = startBoard } = orcaLib) {
   const call = (method, params = {}) => orca.host.call(method, params)
 
   const workspaces = async () => {
@@ -78,6 +79,12 @@ export function createHandlers(orca, { orcaCli, lastRoot, knownRoots, sessionFor
     async loupe_get_version({ root: asked, run } = {}) {
       const { root } = await locate(asked)
       return { root, version: versionOf(root, run) }
+    },
+
+    /** The whole app, live, in the browser. */
+    async loupe_open_board({ root: asked } = {}) {
+      const { root } = await locate(asked)
+      return openBoard(root)
     },
 
     async loupe_save_feedback(input = {}) {

@@ -1,5 +1,6 @@
 // Loupe's findings on the screens they belong to, and back again.
 import { join } from 'node:path'
+import { wait } from '../../scripts/lib/cdp-connect.mjs'
 import { reviewsOf } from '../../scripts/lib/app-findings.mjs'
 import { readApp } from '../../scripts/lib/app-list.mjs'
 import { appJson, browser, gallery, project, serveApp } from './sample.mjs'
@@ -53,6 +54,19 @@ export default async function ({ check, ports, shots }) {
     check('and leads back to its screen', await js(`document.querySelector('#F5 a.on-board')?.getAttribute('href')`) === '/app#screen=loans-overdue', await js(`document.querySelector('#F5')?.innerText`))
     await b.open(`${g.base}/run/20261213-0900-old-names/`)
     check('a run with other names leads back by address; an unlisted screen has no link', await js(`document.querySelector('#F1 a.on-board')?.getAttribute('href')`) === '/app#screen=reports-everyday' && await js(`!document.querySelector('#F2 a.on-board')`))
+
+    // ---- a whole group
+    await b.open(`${g.base}/app#screen=loans-overdue&view=group`)
+    const card = (name) => `[...document.querySelectorAll('#grid .card')].find((c) => c.querySelector('.n').textContent === '${name}')`
+    await until(`!!${card('Overdue')}`)
+    check('the grid counts them too, with the worst one’s colour', await js(`${card('Overdue')}.querySelector('.found.high')?.textContent`) === '3' && await js(`!${card('Saved')}.querySelector('.found')`), await js(`${card('Overdue')}?.innerText`))
+    check('and opens at the screen it was opened from', await js(`(() => { const c = ${card('Overdue')}.getBoundingClientRect(), g = document.getElementById('grid').getBoundingClientRect(); return c.top >= g.top && c.bottom <= g.bottom })()`))
+    check('in words for a screen reader', await js(`${card('Overdue')}.querySelector('button').getAttribute('aria-label')`) === 'Overdue, 3 open findings')
+    if (shots) await b.shot(join(shots, 'grid-findings-1440x900.png'))
+    for (let n = -1; n !== app.state.hits.length;) { n = app.state.hits.length; await wait(1200) } // the cards in view have loaded
+    const before = app.state.hits.length
+    p.write('.loupe/runs/20261215-1000-more/findings.json', { run: 'm', screens: screens('loans-saved'), findings: [finding('F1', 'loans-saved', 'low')] })
+    check('and a new one appears there without loading the app again', await until(`${card('Saved')}.querySelector('.found')?.textContent === '1'`, 6000) && app.state.hits.length === before, `${app.state.hits.length - before} loads`)
 
     await b.open(`${g.base}/app#screen=holds-saved`)
     await until(`document.querySelectorAll('#list button[data-id]').length === 300`)

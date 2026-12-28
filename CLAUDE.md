@@ -8,12 +8,12 @@ See [`AGENTS.md`](AGENTS.md) for the full repository layout and cross-provider r
 
 ## 1. The 5-Step Public Slash Commands
 
-Only 5 numbered commands are surfaced in `/loupe:` (all other 44 skills have `user-invocable: false` + `disable-slash-command: true` and are invoked automatically by natural language):
+Only 5 numbered commands are surfaced in `/loupe:` (all other 45 skills have `user-invocable: false` + `disable-slash-command: true` and are invoked automatically by natural language):
 
 | Command | Step |
 | --- | --- |
 | `/loupe:1-setup` | Guided project brief, target screens, design system, profile |
-| `/loupe:2-research` | Detect project UI library docs (`research.mjs --detect-stack .`), search fresh award-winning apps online, capture all target screen sizes, write borrow/avoid + plan |
+| `/loupe:2-research` | Detect project UI library docs (`research.mjs --detect-stack .`), know where to look (`--where`), study 2–4 products whole at all target sizes (menus, sections, footers, subpages), write what each part teaches (`--check`) + plan |
 | `/loupe:3-inspect` | Screenshots, 9-axis critique, WCAG 2.2 AA a11y, per-size fit/controls/health sweeps, numbered marks (read-only) |
 | `/loupe:4-improve` | Apply approved verdicts, `U1`..`Un` marks, or redesign directions in a screenshot-checked loop |
 | `/loupe:5-verify` | Re-capture after changes and diff against the last run (fixed, open, regressions) |
@@ -30,7 +30,9 @@ Always call Loupe's built-in scripts rather than ad-hoc commands:
 | Discover / Fix | `patterns.mjs` | `node "${CLAUDE_PLUGIN_ROOT}/scripts/patterns.mjs" <conventions\|examples> ...` |
 | Discover / Handoff | `owners.mjs` | `node "${CLAUDE_PLUGIN_ROOT}/scripts/owners.mjs" <files...> --repo . --json <run>/owners.json` |
 | Discover / Gallery | `app.mjs` | `node "${CLAUDE_PLUGIN_ROOT}/scripts/app.mjs" <check\|list\|init>` · `scope <run> [--group <name>]… [--all]` (the whole app as one list, `.loupe/app.json`; the board is `gallery.mjs .loupe --app`) |
-| Research / System | `research.mjs` | `node "${CLAUDE_PLUGIN_ROOT}/scripts/research.mjs" --detect-stack .` · `node "${CLAUDE_PLUGIN_ROOT}/scripts/research.mjs" <urls...> --viewports 390x844,768x1024,1440x900` |
+| Gallery | `screens.mjs` | `node "${CLAUDE_PLUGIN_ROOT}/scripts/screens.mjs" . [--group <name>]… [--sizes WxH,…] [--flat]` (a clean picture of every screen and what opens in it, no marks → `.loupe/screens/`) |
+| Design | `book.mjs` | `node "${CLAUDE_PLUGIN_ROOT}/scripts/book.mjs" <copy [project]\|read\|wait\|done U1 "what changed"\|edits\|hook> [.loupe]` (the booklet: the app as pages to mark and redraw, `/book` in the gallery) |
+| Research / System | `research.mjs` | `node "${CLAUDE_PLUGIN_ROOT}/scripts/research.mjs" --detect-stack .` · `--where [need]` · `<urls...> --for "<screens>" --pages 5` · `--check` (a reference isn't studied until it exits 0) |
 | Review / Fix | `cdp.mjs` | `node "${CLAUDE_PLUGIN_ROOT}/scripts/cdp.mjs" <launch\|pages\|nav\|reload\|wait\|viewport\|shot\|inventory\|click\|key\|type\|measure\|eval\|styles\|a11y\|mark\|close>` |
 | Review | `scroll.mjs` | `node "${CLAUDE_PLUGIN_ROOT}/scripts/scroll.mjs" <list\|capture> ...` |
 | Review / Critique / Explain | `components.mjs` | `node "${CLAUDE_PLUGIN_ROOT}/scripts/components.mjs" sweep <run> <screen-id>` · `standards <run>` · `<map\|states\|usage> ...` |
@@ -57,4 +59,4 @@ Always call Loupe's built-in scripts rather than ad-hoc commands:
 - **Never break Antigravity when editing Loupe:**
   - Keep root `plugin.json`, `rules/AGENTS.md`, and `sidecars/gallery/` in sync with `.claude-plugin/plugin.json`.
   - Any hidden skill must set both `user-invocable: false` and `disable-slash-command: true`.
-  - Verify `node bench/feedback.mjs` passes **21/21** after any gallery/report/feedback change, `node bench/coverage.mjs` after any change to the review stages, craft skills, worker or rubric, `node bench/app.mjs` after any change to the app board, a skill or a version, `node bench/finish.mjs` after any change to `finish.mjs` or `clean.mjs`, and `node bench/panel.mjs` after any side-panel change (it covers Orca and Antigravity).
+  - Verify `node bench/feedback.mjs` passes **21/21** after any gallery/report/feedback change, `node bench/coverage.mjs` after any change to the review stages, craft skills, worker or rubric, `node bench/app.mjs` after any change to the app board, a skill or a version, `node bench/finish.mjs` after any change to `finish.mjs` or `clean.mjs`, `node bench/research.mjs` after any change to `research.mjs` or `lib/study.mjs`, `node bench/book.mjs` after any change to `book.mjs` or `lib/book*.mjs`, and `node bench/panel.mjs` after any side-panel change (it covers Orca and Antigravity).

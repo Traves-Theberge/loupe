@@ -195,6 +195,24 @@ The front door writes this list as `steps`, all `pending`. `onboard` is prepende
 - **Done when.** `brief.json` exists and parses; the profile has `url` and `cdp`; the system model exists; each chosen reference has a `ref.json` with `borrow` and `avoid`.
 - **Shown to the user.** The progress line; one round of at most four questions (task, screens, feel, **sizes**), a short second one for references; the onboarding recap (`summary-format.md` §5).
 
+
+## The booklet
+
+`.loupe/book/`, written by `book.mjs` and the gallery's `/book`. Git-ignored: it holds copies of the app's screens.
+
+| File | What it holds |
+| --- | --- |
+| `book.json` | the pages in order: `id`, `screen` (its id in `app.json`), `of` and `path` for what opens inside one, `files` |
+| `pages/<id>.html` | the page as designed now. Agents edit it; `data-lp` numbers stay. No scripts |
+| `theme.css` | loaded last on every page |
+| `known/<id>.json` | component and file for each `data-lp`, when the framework tells |
+| `fresh/<id>.html` | the app as it is now, for a page redrawn before the app changed; gone once taken |
+| `versions/<id>/` | every state it has had; the first is the copy of the app |
+| `marks.json` | the user's marks, `saved` → `sent` → `read` → `done`, each with its `answer`. Changed only through `book.mjs` and `/book` |
+| `edits.json` | what the user changed by hand, for whoever builds it |
+
+Copying again leaves a page alone once it was redrawn (`--again` replaces it; undo brings the drawing back). While `/book` is open the gallery watches `app.json`'s `watch` folders (else the usual ones) and copies again what a saved file concerns: the screens that name it in `files`, else all. Open marks find their element again. A minute after the page closes it stops, with its browser. Pages are served sandboxed, without scripts, and can't read the gallery.
+
 ## 1 · Discover — `loupe:stage-discover`
 
 - **Purpose.** Stage the run: this run's instructions and references, the yardsticks, the repo, the live app, and the exact list of screens and states to capture.
@@ -349,9 +367,9 @@ Box coordinates are image pixels of `image`. A verdict or mark is the user's own
 
 - **Purpose.** Capture a reference and say what to borrow and avoid.
 - **Inputs.** A public URL or an image path; what the user likes about it; the profile's `viewports`.
-- **Outputs.** `.loupe/references/<slug>/` — `desktop.png`, `mobile.png` (or the image), `styles.json` (URLs), `ref.json` (`name`, `source`, `added`, `for[]`, `borrow[]`, `avoid[]`, `measured`); the profile's `references[]` entry; inside a run, `run.json` → `references[]`.
-- **Tools.** `cdp --port 9333 launch <url> --headless`; `cdp --port 9333 shot <ref>/desktop.png 1440x900` and `… mobile.png 390x844`; `cdp --port 9333 styles <ref>/styles.json`; `cdp --port 9333 close`.
-- **Done when.** `ref.json` has non-empty `borrow`; images exist; the reference browser is closed.
+- **Outputs.** `.loupe/references/<slug>/` — for a URL a whole study: `study.json` (each page with its parts: `header`, `section`, `footer`, `menu`, `opened`, `control`; `absent` says what the site doesn't have), a folder of pictures for each page, `index.html`, `desktop.png`, `mobile.png`, `styles.json`; for an image, the image; and `ref.json` (`name`, `source`, `added`, `for[]`, `borrow[]`, `avoid[]`, `learned[]` = `{ picture, note }`, `measured`); the profile's `references[]` entry; inside a run, `run.json` → `references[]`.
+- **Tools.** `research --where [need]` (where to look); `research <url…> --for <screens> --pages 5` (study it whole); `research --check [slug]`.
+- **Done when.** `research --check` exits 0 for each URL (every part taken, and something learned from a header, menu, section, footer and two other pages); an image has non-empty `borrow`.
 - **Shown to the user.** The progress line; the reference in the gallery's `/refs`; its borrow and avoid lists.
 
 ## The whole app — `.loupe/app.json`
@@ -382,7 +400,7 @@ Box coordinates are image pixels of `image`. A verdict or mark is the user's own
 | `playbook`, `journeys`, `checks` | documents, step-by-step tasks, and commands shown as text. Loupe never runs a check |
 
 - **Every file** named must be inside the project; a link that leads out counts as outside. `app check` prints each problem as `code: sentence` and exits 1. No file → the list is guessed from the routes and marked so; a guess is never used as a review's scope.
-- **The board.** `gallery .loupe --app` → `/app` (`#screen=<id>&view=group&size=390x844`), `/app/playbook`, `/app/playbook/<n>`. It answers on 127.0.0.1 only, to its own pages only, and serves nothing of the project but the listed documents. The app runs in frames from its own address, so an app that forbids frames opens in a tab. A reload keeps the screen, size, search and scrolled group; what was typed or scrolled inside the app starts again.
+- **The board.** `gallery .loupe --app`, or **Open** beside *The whole app* in the side panel → `/app` (`#screen=<id>&view=group&size=390x844`), `/app/playbook`, `/app/playbook/<n>`. It answers on 127.0.0.1 only, to its own pages only, and serves nothing of the project but the listed documents. The app runs in frames from its own address, so an app that forbids frames opens in a tab. A reload keeps the screen, size, search and scrolled group; what was typed or scrolled inside the app starts again.
 - **Findings.** A screen's open findings are those of its newest full review, plus those of later one-defect fixes; matched by screen-id, else by address. Fixed, declined and denied ones are not open.
 - **In a run.** `app scope <run>` writes `scope.md`; over 40 screens it needs `--group`, `--screen` or `--all`. `coverage` then wants `app-list` (the choice was made) and `<screen-id>:in-scope` for every chosen screen, also one added to the app since. A one-defect `fix` run needs neither.
 

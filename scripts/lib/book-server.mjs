@@ -1,0 +1,135 @@
+// Loupe — the booklet's side of the gallery: /book and what it asks for.
+//
+//   GET  /book                    the booklet
+//   GET  /book/data.json          its pages, marks, and what each page's history holds
+//   GET  /book/now.json?page=<id>  what changed, asked twice a second; while it is asked, the
+//                                 app's files are followed (lib/book-live.mjs)
+//   GET  /book/page/<id>          a page to design in; ?original=1 as it was copied
+//   GET  /book/known/<id>.json    where its elements come from
+//   GET  /book/styles|assets/…    what the pages share
+//   POST /book/marks              { add } | { change, note } | { remove } | { reopen }
+//   POST /book/send               hand the marks to the agent; answers how they went
+//   POST /book/edit               { page, op, element }: the user's own change to an element
+//   POST /book/fresh              { page }: take the app's new version of a redrawn page
+//   POST /book/step               { page, by: -1 | 1 }: undo, redo
+//
+// A page comes from the project's app, so it is served sandboxed, without its scripts and as an
+// origin of its own: it can't read or call the gallery.
+import { randomBytes } from 'node:crypto'
+import { existsSync, readFileSync } from 'node:fs'
+import { basename, dirname, extname, join } from 'node:path'
+import { fileURLToPath } from 'node:url'
+import { ID, addMark, at, bookDir, edit, historyOf, isWaiting, knownOf, original, readBook, readEdits, readMarks, readPage, sendMarks, stamps, step, takeFresh, tell, withMarks } from './book.mjs'
+import { inside } from './book-inside.mjs'
+import { bookPage } from './book-page.mjs'
+import { createLive } from './book-live.mjs'
+import { captureSizes, loadProfile } from './cdp-connect.mjs'
+import { sendToChat } from './orca.mjs'
+import { findText } from './find-text.mjs'
+
+const JSON_TYPE = 'application/json', HTML = 'text/html; charset=utf-8'
+const TYPES = { '.css': 'text/css; charset=utf-8', '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.webp': 'image/webp', '.gif': 'image/gif', '.avif': 'image/avif', '.svg': 'image/svg+xml', '.woff2': 'font/woff2', '.woff': 'font/woff', '.ttf': 'font/ttf', '.otf': 'font/otf' }
+const SAY = fileURLToPath(new URL('../book.mjs', import.meta.url)).replaceAll('\\', '/')
+const str = (v, n) => (typeof v === 'string' ? v.replace(/[\u0000-\u0008\u000b-\u001f]/g, '').slice(0, n) : '')
+const num = (v) => (Number.isFinite(v) ? v : 0)
+
+export function createBooklet({ root, sidecar = false, nav = () => '', send, sameOrigin, readBody }) {
+  const live = createLive()
+  const data = (r) => {
+    const book = readBook(r), { marks } = readMarks(r), open = readEdits(r).filter((e) => !e.built)
+    return { name: book?.name ?? basename(dirname(r)), at: book?.at ?? null, sizes: [...new Set(['1440x900', '390x844', ...captureSizes(loadProfile(dirname(r)))])], marks, waiting: isWaiting(r), edits: open.length, pages: (book?.pages ?? []).map(({ files, ...p }) => ({ ...p, files: files ?? [], ...historyOf(r, p.id) })), command: `node "${SAY}" copy`, now: stamps(r) }
+  }
+  /** What the page says of an element, checked, with where it comes from. */
+  const elementOf = (r, page, e) => {
+    if (!e || typeof e !== 'object' || !Number.isInteger(e.lp)) return null
+    const known = knownOf(r, page), chain = (Array.isArray(e.chain) ? e.chain : []).filter(Number.isInteger).slice(0, 200)
+    const k = chain.map((n) => known[n]).find(Boolean), out = { lp: e.lp, what: str(e.what, 40) || 'Element', text: str(e.text, 160), selector: str(e.selector, 400) }
+    if (k?.component?.length) out.component = k.component
+    if (k?.file) out.source = { file: k.file, line: k.line || 0 }
+    else { const f = findText(dirname(r), { text: str(e.piece, 90) || out.text, id: str(e.id, 80), near: str(e.near, 80), classes: (Array.isArray(e.classes) ? e.classes : []).map((c) => str(c, 60)), first: readBook(r)?.pages.find((p) => p.id === page)?.files ?? [] }); if (f) out.source = { ...f, guess: true } }
+    return out
+  }
+  async function posted(req, res, path, r) {
+    const no = (code, why) => { send(res, code, 'text/plain', why); return true }
+    if (!sameOrigin(req)) return no(403, 'only the booklet itself can change it')
+    if (!/^application\/json\b/.test(String(req.headers['content-type'] ?? ''))) return no(415, 'send application/json')
+    const b = JSON.parse(await readBody(req)), pages = readBook(r)?.pages ?? [], page = pages.find((p) => p.id === b.page)?.id
+    const ok = (more = {}) => { send(res, 200, JSON_TYPE, JSON.stringify({ ok: true, ...more, now: stamps(r) })); return true }
+    if (path === '/book/marks') {
+      if (b.add) {
+        const a = b.add, on = pages.find((p) => p.id === a.page)?.id, note = str(a.note, 4000).trim()
+        if (!on || !note) return no(400, 'a mark needs a page and a note')
+        const area = Array.isArray(a.area) && a.area.length === 4 ? a.area.map(num) : null
+        return ok({ mark: addMark(r, { page: on, size: /^\d+x\d+$/.test(a.size) ? a.size : '1440x900', note, element: elementOf(r, on, a.element), area }) })
+      }
+      const id = b.change ?? b.remove ?? b.reopen
+      const found = withMarks(r, (doc) => {
+        const m = doc.marks.find((x) => x.id === id)
+        if (!m) return false
+        if (b.remove) doc.marks = doc.marks.filter((x) => x !== m)
+        else {
+          if (b.change) { const note = str(b.note, 4000).trim(); if (!note) return false; m.note = note }
+          // Changed after it was sent, or not done as meant: it goes again.
+          for (const k of ['sentAt', 'readAt', 'doneAt']) delete m[k]
+          m.status = 'saved'
+        }
+        return true
+      })
+      return found ? ok() : no(404, 'no such mark')
+    }
+    if (path === '/book/send') {
+      const marks = sendMarks(r)
+      if (!marks.length) return no(400, 'nothing to send')
+      const all = marks.map((m) => tell(r, m)).join('\n'), many = `${marks.length} mark${marks.length === 1 ? '' : 's'}`
+      const text = `Loupe booklet: ${many} to do.\n${all}\nChange the pages of the booklet (their HTML, or theme.css for all pages), then answer each: node "${SAY}" done <mark> "what changed" "${r.replaceAll('\\', '/')}"`
+      if (isWaiting(r)) return ok({ via: 'waiting', text })
+      const chat = await sendToChat(r, `Continue the Loupe booklet: ${many} from me (${marks.map((m) => m.id).join(', ')}). Read them with: node "${SAY}" read "${r.replaceAll('\\', '/')}"`).catch((e) => ({ why: e.message }))
+      return ok({ via: chat?.sent ? 'chat' : 'next', text })
+    }
+    if (!page) return no(404, 'no such page')
+    if (path === '/book/edit') { if (b.seen && b.seen !== stamps(r).pages[page]) return no(409, 'The page changed just now. Try that again.'); try { edit(r, page, b.op ?? {}, elementOf(r, page, b.element)) } catch (e) { return no(400, e.message) } return ok({ history: historyOf(r, page) }) }
+    if (path === '/book/fresh') return takeFresh(r, page) ? ok({ history: historyOf(r, page) }) : no(409, 'the app has nothing newer')
+    if (path === '/book/step') return step(r, page, b.by === 1 ? 1 : -1) ? ok({ history: historyOf(r, page) }) : no(409, 'nothing there')
+    return no(404, 'not found')
+  }
+
+  return async function handle(req, res, path) {
+    if (path !== '/book' && !path.startsWith('/book/')) return false
+    const r = root(), end = (code, type, body) => { send(res, code, type, body); return true }
+    if (req.method === 'POST') return r && readBook(r) ? posted(req, res, path, r) : end(404, 'text/plain', 'no booklet')
+    if (req.method !== 'GET' && req.method !== 'HEAD') return end(405, 'text/plain', 'GET or POST')
+    if (path === '/book' || path === '/book/') return end(200, HTML, bookPage({ nav: nav(), sidecar }))
+    if (!r) return end(404, 'text/plain', 'no project')
+    // Its data is for the booklet alone; a page's own files are asked for by the sandboxed page.
+    const own = /^\/book\/(styles|assets)\/([\w-]+\.\w+)$/.exec(path) ?? (path === '/book/theme.css' ? [0, '', 'theme.css'] : null)
+    if (own) {
+      const file = join(bookDir(r), own[1], own[2])
+      if (!existsSync(file)) return end(own[1] ? 404 : 200, TYPES['.css'], '')
+      const type = TYPES[extname(file).toLowerCase()]
+      if (!type) return end(404, 'text/plain', 'not found')
+      // Fonts are only given to a page of another origin when it is allowed; "null" is the sandbox.
+      if (type.startsWith('font/')) res.setHeader('access-control-allow-origin', 'null')
+      if (type === TYPES['.svg']) res.setHeader('content-security-policy', "sandbox; script-src 'none'")
+      return end(200, type, readFileSync(file))
+    }
+    // A page opened by its address is as closed as one in the booklet.
+    if (!sameOrigin(req) && !(path.startsWith('/book/page/') && req.headers['sec-fetch-site'] === 'none')) return end(403, 'text/plain', 'only the booklet itself')
+    if (path === '/book/data.json') return end(200, JSON_TYPE, JSON.stringify(data(r)))
+    if (path === '/book/now.json') return end(200, JSON_TYPE, JSON.stringify({ ...stamps(r), waiting: isWaiting(r), live: readBook(r) ? live.look(r, new URL(req.url, 'http://x').searchParams.get('page')) : null }))
+    const m = /^\/book\/(page|known)\/([\w-]+)(\.json)?$/.exec(path)
+    if (m && ID.test(m[2]) && readBook(r)?.pages.some((p) => p.id === m[2])) {
+      if (m[1] === 'known') return end(200, JSON_TYPE, JSON.stringify(knownOf(r, m[2])))
+      const first = new URL(req.url, 'http://x').searchParams.has('original')
+      let html = first ? original(r, m[2]) : readPage(r, m[2])
+      if (html !== null) {
+        const nonce = randomBytes(16).toString('base64'), tool = `<script nonce="${nonce}">(${inside.toString()})()</script>`
+        if (first) html = html.replace('<link rel="stylesheet" href="/book/theme.css">', '')
+        const cut = html.search(/<\/body>(?![\s\S]*<\/body>)/i)
+        html = cut < 0 ? html + tool : html.slice(0, cut) + tool + html.slice(cut)
+        res.setHeader('content-security-policy', `sandbox allow-scripts; default-src 'none'; script-src 'nonce-${nonce}'; style-src * 'unsafe-inline' data:; img-src * data: blob:; font-src * data:; base-uri 'none'; form-action 'none'`)
+        return end(200, HTML, html)
+      }
+    }
+    return end(404, 'text/plain', 'not found')
+  }
+}

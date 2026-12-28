@@ -4,7 +4,7 @@
 // Exposes:
 //   - Resource `ui://loupe/app.html` (MIME `text/html;profile=mcp-app`)
 //   - Tool `loupe_open` (aux_pane + global left-sidebar entrypoints, auto-opens side pane)
-//   - App-only tools `loupe_get_run`, `loupe_save_feedback`, `loupe_list_projects`
+//   - App-only tools `loupe_get_run`, `loupe_save_feedback`, `loupe_list_projects`, `loupe_open_board`
 //
 // Reads & writes the exact same `.loupe/runs/<id>/` files and `feedback.json` schema
 // as `scripts/gallery.mjs` and `scripts/feedback.mjs`.
@@ -17,6 +17,7 @@ import { createInterface } from 'node:readline'
 import { fileURLToPath } from 'node:url'
 import { appSummary } from './lib/app-findings.mjs'
 import { createStore, getRunPayload, listRuns, projectName, rootIn, rootKey, saveFeedback } from './lib/app-data.mjs'
+import { openBoard } from './lib/open-board.mjs'
 
 const here = dirname(fileURLToPath(import.meta.url))
 const pluginRoot = resolve(here, '..')
@@ -95,6 +96,13 @@ const TOOLS = [
     _meta: { ui: { visibility: ['app'] } },
   },
   {
+    name: 'loupe_open_board',
+    title: 'Open the app board',
+    description: 'App-only tool: opens every screen of the project, live, in the browser.',
+    inputSchema: { type: 'object', properties: { root: { type: 'string' } } },
+    _meta: { ui: { visibility: ['app'] } },
+  },
+  {
     name: 'loupe_list_projects',
     title: 'List Loupe workspaces',
     description: 'App-only tool: lists active and recent .loupe workspaces.',
@@ -140,7 +148,7 @@ function handleRequest(req) {
           tools: { listChanged: false },
           resources: { subscribe: false, listChanged: false },
         },
-        serverInfo: { name: 'loupe', version: '0.20.0' },
+        serverInfo: { name: 'loupe', version: '0.21.0' },
       })
     }
     if (method === 'ping') return ok(id, {})
@@ -206,6 +214,12 @@ function handleRequest(req) {
           content: [{ type: 'text', text: `Saved feedback for ${res.run} (${res.verdicts} verdicts, ${res.marks} marks)` }],
           structuredContent: res,
         })
+      }
+      if (name === 'loupe_open_board') {
+        openBoard(a.root ? resolve(a.root) : loadState().root).then(
+          (res) => ok(id, { content: [{ type: 'text', text: `The app board is open: ${res.url}` }], structuredContent: res }),
+          (e) => ok(id, { isError: true, content: [{ type: 'text', text: e.message }] }))
+        return
       }
       if (name === 'loupe_list_projects') {
         const st = loadState()

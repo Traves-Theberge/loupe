@@ -1,40 +1,41 @@
 // Loupe — the app board's page. Everything that comes from the project is put in as text.
 // The app itself runs in frames from its own address, so it can't reach the gallery.
-import { CSS, LOGO } from '../report.mjs'
+import { CSS, brandBar } from '../report.mjs'
 
 const STYLE = `
 html,body{height:100%}body{overflow:hidden}
 .app{height:100vh;height:100dvh;display:grid;grid-template-columns:288px minmax(0,1fr);grid-template-rows:auto minmax(0,1fr)}
-.app>.brand{grid-column:1/-1;margin:0;padding:10px 16px;border-bottom:1px solid var(--line);background:var(--surface)}
-.app>.brand .name{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}.app>.brand nav a[aria-current]{color:var(--fg);font-weight:600}
-.app button,.app select,.app input{font:inherit;font-size:13px;color:var(--fg);background:var(--surface);border:1px solid var(--line2);border-radius:7px;padding:5px 11px;min-height:32px}
+.app{background:var(--bg)}.app>.brand{grid-column:1/-1}
+.app>.brand .name{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+.app button,.app select,.app input{font:inherit;font-size:13px;color:var(--fg);background:var(--surface);border:1px solid var(--line2);border-radius:var(--r2);padding:5px 11px;min-height:32px}
 .app button{cursor:pointer}.app button:hover{border-color:var(--mute)}.app button:disabled{color:var(--faint);cursor:default;border-color:var(--line)}
 .app ::placeholder{color:var(--mute)}
-.side{display:flex;flex-direction:column;min-height:0;border-right:1px solid var(--line);background:var(--surface)}
-.find{padding:12px 12px 8px;display:flex;gap:8px}.find input{flex:1;min-width:0}#close-list{display:none}
+.side{display:flex;flex-direction:column;min-height:0}
+.find{padding:12px 12px 8px;display:flex;gap:8px}.find input{flex:1;min-width:0;min-height:38px;border:0;padding:0 16px;background:var(--sunk);border-radius:var(--r3)}#close-list{display:none}
 #count{padding:0 16px 8px;font-size:12px;color:var(--mute);margin:0}
-#list{overflow:auto;flex:1;min-height:0;padding:0 8px 24px;scrollbar-width:thin}
-#list summary{cursor:pointer;font-weight:600;font-size:13px;padding:7px 8px;border-radius:6px}#list summary span{font-weight:400;color:var(--mute);margin-left:6px;font-variant-numeric:tabular-nums}#list summary:hover{background:var(--sunk)}
-#list button{display:flex;align-items:baseline;gap:8px;width:100%;text-align:left;border:0;background:none;padding:5px 8px 5px 22px;min-height:30px;border-radius:6px;color:var(--fg2)}
-#list button:hover{background:var(--sunk)}#list button[aria-current=true]{background:var(--fg);color:var(--bg);font-weight:500}
-#list button .n{overflow-wrap:anywhere;min-width:0}#list .found{margin-left:auto;flex:none;font-size:12px;font-weight:600;font-variant-numeric:tabular-nums;color:var(--mute)}#list .found.high{color:var(--high)}#list .found.medium{color:var(--medium)}#list [aria-current=true] .found{color:inherit}
+#list{overflow:auto;flex:1;min-height:0;padding:0 4px 24px 10px}
+#list summary{cursor:pointer;font-weight:600;font-size:13px;padding:7px 8px;border-radius:var(--r1)}#list summary span{font-weight:400;color:var(--mute);margin-left:6px;font-variant-numeric:tabular-nums}#list summary:hover{background:var(--sunk)}
+#list button{display:flex;align-items:baseline;gap:8px;width:100%;text-align:left;border:0;background:none;padding:5px 8px 5px 22px;min-height:30px;border-radius:var(--r1);color:var(--fg2)}
+#list button:hover{background:var(--sunk)}#list button[aria-current=true]{background:var(--surface);box-shadow:0 0 0 1px var(--line),0 1px 3px #0000000f;color:var(--fg);font-weight:600}
+#list button .n{overflow-wrap:anywhere;min-width:0}.found{margin-left:auto;flex:none;font-size:12px;font-weight:600;font-variant-numeric:tabular-nums;color:var(--mute)}.found.high{color:var(--high)}.found.medium{color:var(--medium)}
 #list p{padding:8px;color:var(--mute);font-size:13px;margin:0}
-.stage{display:flex;flex-direction:column;min-width:0;min-height:0}
-.tools{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:10px 16px;border-bottom:1px solid var(--line)}
+.stage{display:flex;flex-direction:column;min-width:0;min-height:0;margin:0 10px 10px 0;border-radius:var(--r4);overflow:hidden;background:var(--surface);box-shadow:0 0 0 1px var(--line),0 1px 3px #0000000a}
+.tools{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:14px 20px 12px;border-bottom:1px solid var(--line)}
 .tools .end{margin-left:auto;font-size:12.5px;color:var(--mute);min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .tools a{font-size:13px;white-space:nowrap}#open-list{display:none}
-.about{padding:9px 16px;font-size:13px;color:var(--mute);display:flex;flex-wrap:wrap;gap:2px 18px;align-items:baseline;border-bottom:1px solid var(--line)}
-.about h1{font-size:14px;color:var(--fg)}.about .finding{flex:0 1 auto;min-width:0;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--fg)}.about .dot{margin-right:7px}.about .mono{color:var(--fg2);overflow-wrap:anywhere}
-#notice{margin:16px;padding:14px 16px;border:1px solid var(--line2);border-radius:10px;background:var(--surface);font-size:14px;max-width:70ch}#notice p{margin:0 0 6px}#notice p:last-child{margin:0}#notice code{font-family:var(--mono);font-size:12.5px;background:var(--sunk);padding:3px 7px;border-radius:5px;margin-right:8px;overflow-wrap:anywhere}
+.about{padding:9px 20px;font-size:13px;color:var(--mute);display:flex;flex-wrap:wrap;gap:2px 18px;align-items:baseline;border-bottom:1px solid var(--line)}
+.about h1{font-size:20px;line-height:1.25;color:var(--fg);letter-spacing:-.012em}.about .finding{flex:0 1 auto;min-width:0;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--fg)}.about .dot{margin-right:7px}.about .mono{color:var(--fg2);overflow-wrap:anywhere}
+#notice{margin:16px;padding:14px 16px;border:1px solid var(--line2);border-radius:var(--r3);background:var(--surface);font-size:14px;max-width:70ch}#notice p{margin:0 0 6px}#notice p:last-child{margin:0}#notice code{font-family:var(--mono);font-size:12.5px;background:var(--sunk);padding:3px 7px;border-radius:var(--r0);margin-right:8px;overflow-wrap:anywhere}
 #one{flex:1;min-height:0;position:relative;overflow:hidden;background:var(--sunk)}
 #one .page{position:absolute;overflow:hidden;background:#fff}#one .page.sized{box-shadow:0 0 0 1px var(--line2)}#one iframe{position:absolute;inset:0;border:0;transform-origin:0 0;background:#fff}
 #grid{flex:1;min-height:0;overflow:auto;display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,var(--card,320px)),1fr));grid-auto-rows:max-content;gap:18px;padding:18px 16px;align-content:start}
-.card{border:1px solid var(--line2);border-radius:9px;overflow:hidden;background:var(--surface);min-width:0}.card button{display:block;width:100%;border:0;border-top:1px solid var(--line);border-radius:0;text-align:left;background:none;overflow-wrap:anywhere}
+.card{border:1px solid var(--line);border-radius:var(--r3);overflow:hidden;background:var(--surface);min-width:0}.card button{display:flex;align-items:baseline;gap:8px;width:100%;border:0;border-top:1px solid var(--line);border-radius:0;text-align:left;background:none;overflow-wrap:anywhere}
 .card .view{position:relative;overflow:hidden;background:var(--sunk)}.card iframe{position:absolute;left:0;top:0;border:0;transform-origin:0 0;pointer-events:none;background:#fff}
 .app [hidden]{display:none!important}
 @media (max-width:820px){
   .app{grid-template-columns:minmax(0,1fr)}.side{display:none}.app.listing .side{display:flex}.app.listing .stage{display:none}#open-list,#close-list{display:inline-block}
-  .app>.brand{flex-wrap:wrap;gap:4px 10px;padding:8px 12px}.app>.brand nav{gap:14px}
+  
+  .stage{margin:0 6px 6px}.app>.brand{grid-template-columns:minmax(0,1fr);gap:8px;padding:8px 12px}.app>.brand .end{display:none}.app>.brand nav a{flex:1;text-align:center;padding:7px 10px}
   .tools{padding:8px 12px;gap:6px}.tools button,.tools select{padding:5px 9px}.about{padding:7px 12px}#list button{min-height:40px;align-items:center}
 }
 @media (max-width:820px){.about .files,.about .finding~.finding{display:none}}
@@ -67,7 +68,10 @@ function drawList() {
   if (!hits.length && data.screens.length) $('list').append(el('p', { textContent: 'No screen has those words.' }))
   showRow()
 }
-function row(i) { const s = data.screens[i]; return el('button', { type: 'button', 'data-id': s.id, 'aria-current': String(i === at), ...(open(s).length ? { 'aria-label': s.name + ', ' + many(open(s).length) } : {}), onclick: () => { app.classList.remove('listing'); go(i) } }, el('span', { className: 'n', textContent: s.name }), open(s).length ? el('span', { className: 'found ' + open(s)[0].severity, textContent: open(s).length }) : null) }
+function row(i) { const s = data.screens[i]; return el('button', { type: 'button', 'data-id': s.id, 'aria-current': String(i === at), ...foundWords(s), onclick: () => { app.classList.remove('listing'); go(i) } }, el('span', { className: 'n', textContent: s.name }), foundCount(s)) }
+const caption = (b, s) => { b.replaceChildren(...[el('span', { className: 'n', textContent: s.name }), foundCount(s)].filter(Boolean)); b.removeAttribute('aria-label'); for (const [k, v] of Object.entries(foundWords(s))) b.setAttribute(k, v); return b }
+const foundWords = (s) => (open(s).length ? { 'aria-label': s.name + ', ' + many(open(s).length) } : {})
+const foundCount = (s) => (open(s).length ? el('span', { className: 'found ' + open(s)[0].severity, textContent: open(s).length }) : null)
 const open = (s) => s.review?.open ?? [], many = (n) => n + (n === 1 ? ' open finding' : ' open findings')
 const showRow = () => { const r = $('list').querySelector('[aria-current=true]'); if (r && r.offsetParent) { const a = r.getBoundingClientRect(), b = $('list').getBoundingClientRect(); if (a.top < b.top || a.bottom > b.bottom) $('list').scrollTop += a.top - b.top - b.height / 3 } }
 
@@ -97,9 +101,11 @@ function drawGrid() {
   $('grid').replaceChildren(...data.screens.flatMap((s, i) => {
     if (s.group !== data.screens[at].group) return []
     const view = el('div', { className: 'view', 'data-at': i }); view.style.aspectRatio = w + '/' + h
-    return [el('div', { className: 'card' }, view, el('button', { type: 'button', textContent: s.name, onclick: () => { group = false; go(i) } }))]
+    return [el('div', { className: 'card' }, view, caption(el('button', { type: 'button', onclick: () => { group = false; go(i) } }), s))]
   }))
-  $('grid').scrollTop = scrolled.group === data.screens[at].group ? scrolled.top : 0
+  // Where it was, or at the screen it was opened from.
+  if (scrolled.group === data.screens[at].group) $('grid').scrollTop = scrolled.top
+  else { const card = $('grid').querySelector('[data-at="' + at + '"]').parentElement; $('grid').scrollTop = 0; if (card.offsetTop + card.offsetHeight > $('grid').offsetTop + $('grid').clientHeight) $('grid').scrollTop = card.offsetTop - $('grid').offsetTop - 18 }
   for (const v of $('grid').querySelectorAll('.view')) watcher.observe(v)
 }
 
@@ -139,6 +145,8 @@ function draw(always = true) {
   drawAbout()
   const want = showing(), same = want === drawn
   drawn = want
+  // The frames stay; what is said of each may be new.
+  if (same && group) for (const c of $('grid').children) caption(c.querySelector('button'), data.screens[c.querySelector('.view').dataset.at])
   if (same && !always) return false
   if (gone()) { watcher?.disconnect(); $('one').replaceChildren(); return $('grid').replaceChildren() }
   if (group) { $('one').replaceChildren(); drawGrid() } else { watcher?.disconnect(); $('grid').replaceChildren(); drawOne() }
@@ -214,8 +222,8 @@ load().catch(() => {}).then(look)
 export const boardPage = ({ nav = '', sidecar = false } = {}) => `<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Loupe app board</title><style>${CSS}${STYLE}</style></head>
 <body><div class="app">
-<div class="brand">${LOGO}<b>Loupe</b><span class="sep">/</span><span class="name" id="name"></span><nav>${nav}</nav></div>
-<div class="side"><div class="find"><input id="q" type="search" placeholder="Find a screen" aria-label="Find a screen" autocomplete="off"><button type="button" id="close-list">Close</button></div><p id="count" role="status"></p><div id="list"></div></div>
-<main class="stage"><div class="tools"><button type="button" id="open-list">Screens</button><button type="button" id="prev">Previous</button><button type="button" id="next">Next</button><button type="button" id="whole">Show whole group</button><select id="size" aria-label="Size"></select><a id="tab" target="_blank" rel="noopener">Open in a tab</a><a id="playbook" href="/app/playbook">Playbook</a><span class="end" id="live" role="status"></span></div>
+${brandBar({ crumb: '<span class="name" id="name"></span>', nav })}
+<div class="side"><div class="find"><input id="q" type="search" placeholder="Find a screen" aria-label="Find a screen" autocomplete="off"><button type="button" id="close-list">Close</button></div><p id="count" role="status"></p><div id="list" class="scrolls"></div></div>
+<main class="stage"><div class="tools"><button type="button" id="open-list">Screens</button><button type="button" id="prev">Previous</button><button type="button" id="next">Next</button><button type="button" id="whole">Show whole group</button><select id="size" aria-label="Size"></select><a id="tab" target="_blank" rel="noopener">Open in a tab</a><a href="/app/pictures">Pictures</a><a id="playbook" href="/app/playbook">Playbook</a><span class="end" id="live" role="status"></span></div>
 <div class="about" id="about"></div><div id="notice" hidden></div><div id="one"></div><div id="grid" hidden></div></main>
 </div><script>${SCRIPT}</script></body></html>`.replace('<body>', () => (sidecar ? '<body data-sidecar>' : '<body>'))
