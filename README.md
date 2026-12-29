@@ -11,7 +11,7 @@
 
 # Loupe
 
-**Loupe turns your running app into a booklet you can design in.** Every screen becomes a page. Mark what should change, and your agent redraws the page while you watch. When you like it, approve it, and Loupe builds it into your code and compares the two until they match.
+**Loupe turns your app into a booklet you can design in**, whether it is years old or you started it this morning. Every screen becomes a page. Mark what should change, and your agent redraws the page while you watch. When you like it, approve it, and Loupe builds it into your code and compares the two until they match.
 
 It is a plugin for **Claude Code** and **Google Antigravity**, with a side panel in **Orca**. It works with anything that runs in Chrome: React, Vue, Svelte, Angular, plain HTML, Electron and the rest.
 
@@ -20,7 +20,7 @@ It is a plugin for **Claude Code** and **Google Antigravity**, with a side panel
   <img src="assets/readme/page-light.png" alt="A page of the booklet. An area of the app is drawn around, and what should change is being written beside it. An earlier mark is answered: Print and More are quiet outlines now, so New booking leads." width="100%">
 </picture>
 
-[The booklet](#the-booklet) | [Install](#install) | [How it goes](#how-it-goes) | [Reviews](#reviews) | [The side panel](#the-side-panel) | [Safety](#safety) | [For contributors](#for-contributors)
+[Website](https://traves-theberge.github.io/loupe/) | [The booklet](#the-booklet) | [Install](#install) | [How it goes](#how-it-goes) | [Reviews](#reviews) | [The side panel](#the-side-panel) | [Safety](#safety) | [For contributors](#for-contributors)
 
 ## The booklet
 
@@ -52,6 +52,7 @@ Loupe copies your app screen by screen, with the menus and dialogs that open fro
 | **Draw** | `D` | Draw around an area. Drag its edges to adjust it |
 | **Edit** | `E` | Change words, sizes, colours and order yourself |
 
+- **For new apps too.** Loupe studies good products first (`/loupe:2-research`). As soon as your first screen runs, it is a page you can mark, and so is each one after it.
 - **Your marks go to your agent.** Press **Send marks** and it redraws the page and answers each one. Not quite right? Say so on the mark.
 - **It checks itself.** Each redrawn page is measured against the original at desktop and phone size. You only hear about what got worse.
 - **It stays true to your app.** Save a file and its page updates. **Refresh** takes them all again.
@@ -120,7 +121,7 @@ You can also just ask:
 
 ## Reviews
 
-A full review walks your users' main tasks, tries every control, and judges each screen on nine things: layout, typography, colour, responsiveness, controls, complexity, dead ends, your design system and accessibility (WCAG 2.2 AA). Each finding is lettered on the page, with why it matters and how to fix it.
+A full review walks your users' main tasks, tries the controls, and judges each screen on nine things: layout, typography, colour, responsiveness, controls, complexity, dead ends, your design system and accessibility (WCAG 2.2 AA). Each finding is lettered on the page, with why it matters and how to fix it.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="assets/readme/findings-dark.png">

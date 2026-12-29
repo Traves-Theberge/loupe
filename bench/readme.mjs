@@ -1,5 +1,6 @@
 // Takes the README's pictures anew: a made-up inn (bench/demo) goes through the real booklet, is
-// marked, redrawn and reviewed, and is photographed in light and dark.   node bench/readme.mjs [folder]
+// marked, redrawn and reviewed, and is photographed in light and dark. The web page (site/) shows them too.
+//   node bench/readme.mjs [folder]
 import { spawn } from 'node:child_process'
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -35,7 +36,16 @@ try {
   // The review: a picture of the page, and what is wrong on it.
   await theme('light'); await size(1440, 900, 1); await go(inn.url)
   const boxes = JSON.parse(await ev(`JSON.stringify(Object.fromEntries([['F1','.print'],['F2','.side .rooms'],['F3','.guest .state.wait']].map(([k,q])=>{const r=document.querySelector(q).getBoundingClientRect();return [k,[r.x,r.y,r.width,r.height].map(Math.round)]})))`))
-  const picture = await shot(), finding = (id, severity, axis, title, detail, selector, fix) => ({ id, screen: 'today', viewport: '1440', axis, severity, title, detail, selector, fix, status: 'open' })
+  const picture = await shot()
+  // For the web page's lens: the page as it is, and as it could be.
+  await size(1440, 820, 1.5); put(join(out, 'before.png'), await shot())
+  await ev(`(() => { const q = (s) => document.querySelector(s), all = (s) => [...document.querySelectorAll(s)]
+    q('.print').classList.add('plain'); q('.more').classList.add('plain')
+    const list = q('.rooms ul'), [ready, ...cleaning] = list.children; list.append(ready)
+    cleaning.forEach((r, i) => { r.querySelector('small').textContent = 'Being cleaned'; r.lastElementChild.innerHTML = '<b style="font:400 25px var(--serif);color:var(--brick)">' + ['14:30', '15:15'][i] + '</b>' })
+    q('.rooms h2').textContent = 'Rooms to chase'; all('.guest .wait').forEach((e, i) => { e.textContent = 'Ready ' + ['14:30', '15:15'][i] }) })()`)
+  put(join(out, 'after.png'), await shot()); console.log('lens')
+  const finding = (id, severity, axis, title, detail, selector, fix) => ({ id, screen: 'today', viewport: '1440', axis, severity, title, detail, selector, fix, status: 'open' })
   const F = [finding('F1', 'high', 'colour', 'Three buttons shout at once', 'New booking, Print and More are all solid red, so none of them leads.', '.print', 'Keep New booking solid. Give the other two a quiet outline.'), finding('F2', 'medium', 'layout', 'The rooms to clean come last', 'What the front desk has to chase is below a room that is ready.', '.side .rooms', 'List the rooms being cleaned first, with the time they are ready.'), finding('F3', 'low', 'intent', 'Being cleaned doesn’t say until when', 'The time is only in the other column.', '.guest .state.wait', 'Put the time beside it.')]
   const review = () => {
     put(join(run, 'run.json'), { run: RUN, created: '2026-05-14T09:00:00Z', updated: '2026-05-14T09:10:00Z', mode: 'audit', request: 'Review the front desk', stage: 'elicit', steps: ['discover', 'review', 'critique', 'summary'].map((name) => ({ name, status: 'done' })).concat({ name: 'elicit', status: 'running' }), viewports: { desktop: '1440x900', mobile: '390x844' } })

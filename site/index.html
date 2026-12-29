@@ -1,0 +1,146 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>Loupe: design your app, page by page</title>
+<meta name="description" content="Loupe turns your running app into a booklet you can design in. Mark a page, your agent redraws it, and what you approve is built into your code.">
+<meta property="og:title" content="Loupe">
+<meta property="og:description" content="Design your app, page by page, whether it is new or years old. A plugin for Claude Code and Google Antigravity.">
+<meta property="og:image" content="https://traves-theberge.github.io/loupe/assets/social.jpg">
+<meta property="og:url" content="https://traves-theberge.github.io/loupe/">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="assets/logo.svg">
+<link rel="preload" href="assets/fonts/Newsreader.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<a class="skip" href="#main">Skip to the page</a>
+<header>
+  <a class="name" href="./"><img src="assets/logo.svg" alt="" width="34" height="34">Loupe</a>
+  <nav aria-label="Main"><a class="wide" href="#steps">How it works</a><a href="#install">Install</a><a href="https://github.com/Traves-Theberge/loupe">GitHub</a></nav>
+</header>
+
+<main id="main">
+  <section class="hero">
+    <h1>Design your app, page by page</h1>
+    <p>Loupe turns an app into a booklet, whether it is years old or you started it this morning. Mark what should change, and your agent redraws the page while you watch. What you approve is built into your code.</p>
+    <a class="go" href="#install">Install Loupe</a>
+  </section>
+
+  <figure class="demo">
+    <div class="stage" id="stage" tabindex="0" role="slider" aria-label="Lens over the page" aria-valuemin="0" aria-valuemax="100" aria-valuenow="82" aria-valuetext="Over the rooms: those being cleaned come first, with their times">
+      <img src="assets/readme/before.png" width="2160" height="1230" alt="An inn's front desk page: three solid red buttons, today's guests, and a list of rooms" draggable="false">
+      <img class="after" src="assets/readme/after.png" width="2160" height="1230" alt="The same page redrawn: one red button, and the rooms being cleaned come first with the time they are ready" draggable="false">
+      <i class="lens" aria-hidden="true"></i>
+    </div>
+    <figcaption>Move the lens. Outside it is the page as it was, inside it the same page, redrawn.</figcaption>
+  </figure>
+
+  <section class="both">
+    <div>
+      <h2>For the app you have</h2>
+      <p>Loupe copies it screen by screen, with the menus and dialogs that open from each. Start with the page that bothers you most.</p>
+    </div>
+    <div>
+      <h2>For the one you’re starting</h2>
+      <p>Loupe studies good products first and writes down what to borrow. As soon as your first screen runs, it is a page you can mark, and so is each one after it.</p>
+    </div>
+  </section>
+
+  <section class="steps" id="steps">
+    <div class="say">
+      <h2>What happens at each step</h2>
+      <p>Most days you only need Design and Build. The rest is there when a project calls for it.</p>
+    </div>
+      <ol>
+        <li>
+          <div><h3>Start</h3><p class="when">Once per project</p><code>/loupe:1-start</code></div>
+          <div><p>Loupe finds your screens, colours, type and components, and copies the app into a booklet.</p><p class="you">You answer a few questions about what matters.</p></div>
+        </li>
+        <li>
+          <div><h3>Research</h3><p class="when">For a redesign or a new app</p><code>/loupe:2-research</code></div>
+          <div><p>It studies good products whole: menus, footers and inner pages, at every size. Then it writes a plan.</p><p class="you">You see what it would borrow, and what it would avoid.</p></div>
+        </li>
+        <li>
+          <div><h3>Design</h3><p class="when">Any time</p><code>/loupe:3-design</code></div>
+          <div><p>It redraws the pages you marked and checks that nothing got worse. Your code isn’t touched.</p><p class="you">You mark, edit and approve.</p></div>
+        </li>
+        <li>
+          <div><h3>Check</h3><p class="when">When you want a full review</p><code>/loupe:4-check</code></div>
+          <div><p>It tries the controls, looks at every size, and tests contrast, keyboard use and long text. What it finds goes on the pages.</p><p class="you">You choose what to fix and what to leave.</p></div>
+        </li>
+        <li>
+          <div><h3>Build</h3><p class="when">When you have approved something</p><code>/loupe:5-build</code></div>
+          <div><p>It writes the change in your code’s own patterns, and compares the app with the page until they match.</p><p class="you">You look over the change and commit it yourself.</p></div>
+        </li>
+      </ol>
+  </section>
+
+  <section class="mark">
+    <div class="say">
+      <h2>Point at it, and say what you want</h2>
+      <p>Pick an element or draw around an area, then write what should change. Your agent redraws the page and answers each mark. Or change the words, sizes and colours yourself.</p>
+    </div>
+    <picture><source media="(prefers-color-scheme: dark)" srcset="assets/readme/page-dark.png"><img src="assets/readme/page-light.png" width="2160" height="1350" loading="lazy" alt="A page of the booklet with an area drawn around, and what should change being written beside it"></picture>
+  </section>
+
+  <section class="pair">
+    <div>
+      <picture><source media="(prefers-color-scheme: dark)" srcset="assets/readme/phone-dark.png"><img src="assets/readme/phone-light.png" width="1920" height="1350" loading="lazy" alt="The same page of the booklet at phone size"></picture>
+      <h2>Checked at every step</h2>
+      <p>Each redrawn page is measured against the original, on desktop and phone. You only hear about what got worse.</p>
+    </div>
+    <div>
+      <picture class="right"><source media="(prefers-color-scheme: dark)" srcset="assets/readme/findings-dark.png"><img src="assets/readme/findings-light.png" width="2160" height="1350" loading="lazy" alt="A page with three findings on it, the first one open with Fix it and Leave it"></picture>
+      <h2>A second pair of eyes</h2>
+      <p>Ask for a full review and Loupe tries the controls on every screen. Fix what it finds, or leave it.</p>
+    </div>
+  </section>
+
+  <section class="panel">
+    <picture><source media="(prefers-color-scheme: dark)" srcset="assets/readme/panel-dark.png"><img src="assets/readme/panel-light.png" width="840" height="1800" loading="lazy" alt="The side panel: a finding on its screenshot, how to fix it, and Approve and Deny"></picture>
+    <div class="say">
+      <h2>Your code waits for your yes</h2>
+      <p>Approve a page and Loupe builds it in your code’s own patterns, then compares the app with the page until they match. Nothing is built before that, and Loupe never commits or deploys.</p>
+      <p>In Orca and Antigravity it sits beside your chat, so an answer is one key away.</p>
+    </div>
+  </section>
+
+  <section class="use" id="use">
+    <div class="say">
+      <h2>Or just say it in your chat</h2>
+      <p>Loupe is a plugin, so it works in the chat you already code in. Keep your app running and ask in your own words.</p>
+    </div>
+    <dl>
+      <div><dt>“This button overflows on mobile. Fix it.”</dt><dd>It finds the fault on a real screenshot, fixes it, and shows you before and after.</dd></div>
+      <div><dt>“Make the settings page feel more like Linear.”</dt><dd>It studies Linear first, then proposes directions for you to choose from.</dd></div>
+      <div><dt>“Is the sign-in page accessible?”</dt><dd>It checks the page against WCAG 2.2 AA and marks what fails.</dd></div>
+      <div><dt>“Show me the whole app.”</dt><dd>Every screen opens on one board, live.</dd></div>
+    </dl>
+    <div class="where">
+      <div><h3>In Claude Code</h3><p>The booklet and reviews open in your browser. Your marks go back to the chat.</p></div>
+      <div><h3>In Orca</h3><p>A side panel follows the project you are in. The booklet opens in your browser from there.</p></div>
+      <div><h3>In Antigravity</h3><p>Loupe opens in a pane beside the chat, and pictures appear in the conversation.</p></div>
+    </div>
+  </section>
+
+  <section class="install" id="install">
+    <h2>Install Loupe</h2>
+    <p>You need Node 22, Chrome or Edge, and your app running on your computer. Loupe is free and open source.</p>
+    <div class="ways">
+      <div><h3 id="i1">Claude Code</h3><pre tabindex="0" aria-labelledby="i1"><code>/plugin marketplace add Traves-Theberge/loupe
+/plugin install loupe@loupe</code></pre></div>
+      <div><h3 id="i2">Orca side panel</h3><pre tabindex="0" aria-labelledby="i2"><code>orca plugin install Traves-Theberge/loupe</code></pre></div>
+      <div><h3 id="i3">Google Antigravity, macOS and Linux</h3><pre tabindex="0" aria-labelledby="i3"><code>git clone https://github.com/Traves-Theberge/loupe
+ln -s "$(pwd)/loupe" ~/.gemini/config/plugins/loupe</code></pre><p>On Windows, follow <a href="https://github.com/Traves-Theberge/loupe#install">the steps on GitHub</a>.</p></div>
+      <div><h3 id="i4">Then, in your project</h3><pre tabindex="0" aria-labelledby="i4"><code>/loupe:1-start</code></pre></div>
+    </div>
+  </section>
+</main>
+
+<footer><span>Loupe is MIT licensed. The inn in the pictures is made up.</span><nav aria-label="More"><a href="https://github.com/Traves-Theberge/loupe/blob/main/CHANGELOG.md">What’s new</a><a href="https://github.com/Traves-Theberge/loupe/issues">Report a problem</a></nav></footer>
+<script src="page.js"></script>
+</body>
+</html>
