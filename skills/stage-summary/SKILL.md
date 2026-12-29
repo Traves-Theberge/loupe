@@ -35,6 +35,7 @@ writes `<run>/report.html`: every finding, the marked images, a *Fits* grid of s
   1. **The live gallery** — once per session, in the background: `node "<loupe-root>/scripts/gallery.mjs" .loupe`. It opens `http://127.0.0.1:4477/` (the next free port when another project has it: give the user the address it prints) and follows the run. In Orca with the Loupe plugin it opens the panel in the right sidebar instead (it prints `Orca sidebar`): say "in the Loupe panel, right sidebar" and leave the URL out. Where no browser can open (remote, CI), skip it and say so.
   2. **The report file** — the link from §2; add `--open` when there is no gallery.
   3. **Clickable paths** — each marked image as an absolute path in backticks.
+- **In GitHub Copilot:** after starting the gallery, open the review URL in the Browser canvas in the side panel by default. Reuse the Loupe canvas, then include `[report.html](file:///...)` and the before/after images in chat when present.
 
 ## 4. Tell the user — in the standard format
 

@@ -1,7 +1,7 @@
 {
   "name": "loupe",
   "displayName": "Loupe",
-  "version": "0.31.0",
+  "version": "0.31.1",
   "description": "Visual design and UI QA partner for Google Antigravity, GitHub Copilot, and Claude Code: captures live screenshots through Chrome DevTools, marks findings, and fixes what you approve in a screenshot-checked loop.",
   "logo": "assets/logo.png",
   "suggestedPrompts": [

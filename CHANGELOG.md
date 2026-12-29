@@ -2,6 +2,12 @@
 
 From `git log --oneline`, newest first.
 
+## 0.31.1 — 2026-12-29
+
+- **Loupe opens in Copilot's side panel by default.** Onboarding, booklet, gallery, app-board, and review flows now open the Browser canvas instead of requiring the user to copy a localhost URL.
+- **Canvas reuse is part of the provider contract.** Later gallery and booklet actions navigate the existing Loupe canvas, so Copilot does not accumulate duplicate panels.
+- Added release-bench assertions for the Copilot Browser canvas path and automatic booklet opening.
+
 ## 0.31.0 — 2026-12-29
 
 - **GitHub Copilot is now a first-class host.** Loupe can be installed from its Copilot marketplace with `copilot plugin marketplace add Traves-Theberge/loupe` and `copilot plugin install loupe@loupe`; the isolated install check discovers and loads all 50 skills.

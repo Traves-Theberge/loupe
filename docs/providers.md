@@ -62,9 +62,15 @@ question or finish the bounded stage in the current session.
 
 - **Antigravity:** prefer the Loupe side pane.
 - **Orca:** use the Loupe panel when the integration is available.
-- **Claude Code and GitHub Copilot:** start `gallery.mjs .loupe --standalone`
-  in the background and return the printed address. The browser gallery is the
-  fallback on every host.
+- **GitHub Copilot:** start `gallery.mjs .loupe --standalone` in the
+  background, then open its printed address in the host's **Browser canvas**
+  in the side panel. Use `/book` for onboarding/design, `/` for a review,
+  `/app` for the app board, and keep the same canvas instance while the
+  gallery stays on the same server. Do not merely print the URL when the
+  Browser canvas tool is available.
+- **Claude Code:** start `gallery.mjs .loupe --standalone` in the background
+  and return the printed address. The browser gallery is the fallback on
+  every host.
 
 Run all Loupe commands from the user's project root unless a skill says
 otherwise. Never use the plugin root as the user's working directory.

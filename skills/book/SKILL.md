@@ -17,7 +17,7 @@ Provider runtime: follow [docs/providers.md](../../docs/providers.md) before usi
 2. With the app running: `book copy .` (`--group` or `--screen` for some). Behind a sign-in: `--port N` of a browser that is signed in.
    It opens every menu, submenu, dropdown and dialog, whatever is inside them too. Read what it says at the end: fill in `files` for pages it added, give a clumsy name a better one, and name to the user anything it says it didn't follow or open. What only shows in a state it can't reach (another role, no data, an error) isn't in it: say so.
    It also measures the design system: `book system .loupe` in words, **System** in the gallery with pictures. It follows every later copy, save and build.
-3. `node "<loupe-root>/scripts/gallery.mjs" .loupe --standalone` in the background, and give the user its address with `/book`. In Antigravity it is **Booklet** in the Loupe pane.
+3. `node "<loupe-root>/scripts/gallery.mjs" .loupe --standalone` in the background. In GitHub Copilot, open the printed `/book` address in the Browser canvas in the side panel by default and reuse that canvas for later booklet pages. In Antigravity it is **Booklet** in the Loupe pane. If the host has no canvas, give the user the printed `/book` address.
 4. Say how many pages, that clicking anything lets them change it or **Mark it**, **Draw** marks an area, **Preview** follows links, and that nothing touches their code.
    While it is open it follows the app: a saved file shows about a second later, except on pages they redrew. That needs true `watch` and `files` in `app.json`, and the app running.
 5. Then `book wait .loupe`, in the background if you can be woken by it. It prints the marks once they press **Redraw**.

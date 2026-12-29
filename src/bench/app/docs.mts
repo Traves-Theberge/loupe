@@ -39,6 +39,8 @@ export default async function ({ check }: BenchContext): Promise<void> {
   }
   check('Copilot has a marketplace plugin install path', read('README.md').includes('copilot plugin marketplace add Traves-Theberge/loupe') && read('README.md').includes('copilot plugin install loupe@loupe'))
   check('Copilot sees a legacy-compatible root plugin', JSON.parse(read('plugin.json')).name === 'loupe')
+  check('Copilot opens Loupe in the side-panel browser canvas', /Copilot[\s\S]*Browser canvas[\s\S]*side panel/.test(providers))
+  check('the booklet opens the Copilot canvas by default', read('skills/book/SKILL.md').includes('Browser canvas in the side panel by default'))
   const counts: [string, number][] = ['AGENTS.md', 'CLAUDE.md', 'GEMINI.md', 'README.md', 'rules/AGENTS.md'].flatMap((f) => [...read(f).matchAll(/(?:other (\d+) (?:skills|specialized))|(?:\+ (\d+) hidden)|(?:Hidden \((\d+)\))/g)].map((m): [string, number] => [f, Number(m[1] ?? m[2] ?? m[3])]))
   check(`every count of hidden skills is ${hidden.length}`, counts.length >= 6 && counts.every(([, n]) => n === hidden.length), counts)
   const scripts = readdirSync(join(root, 'scripts')).filter((f) => f.endsWith('.mjs')).length

@@ -3,7 +3,7 @@
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/version-0.31.0-345a3d?style=flat-square&labelColor=1c1e1c" alt="Version 0.31.0">
+  <img src="https://img.shields.io/badge/version-0.31.1-345a3d?style=flat-square&labelColor=1c1e1c" alt="Version 0.31.1">
   <img src="https://img.shields.io/badge/node-22%2B-345a3d?style=flat-square&labelColor=1c1e1c" alt="Node 22 or later">
   <img src="https://img.shields.io/badge/dependencies-0-345a3d?style=flat-square&labelColor=1c1e1c" alt="No dependencies">
   <img src="https://img.shields.io/badge/license-MIT-345a3d?style=flat-square&labelColor=1c1e1c" alt="MIT license">
