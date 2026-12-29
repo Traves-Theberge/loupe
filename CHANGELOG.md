@@ -2,6 +2,13 @@
 
 From `git log --oneline`, newest first.
 
+## 0.30.0 — 2026-12-29
+
+- **Rewritten in strict TypeScript from end to end.** All 112 Node modules (`scripts/`, `scripts/lib/`, `sidecars/gallery/`, `orca/`, `bench/`, `site/build.mjs`, `tools/build-web.mjs`) and both browser bundles (`assets/mcp-app.html`, `site/page.js`) now live under `src/` and compile cleanly under TypeScript 7 (`strict`, `erasableSyntaxOnly`, `verbatimModuleSyntax`, `@types/node` 22.x) and `esbuild` with **zero runtime dependencies**.
+- **Faster, smaller browser bundles.** `assets/mcp-app.html` and `site/page.js` are bundled and minified by `esbuild` with HTML-safe `</script` escaping.
+- **Hardened Antigravity sidecar & MCP server.** `scripts/mcp-server.mjs` reads its version dynamically from `plugin.json`; sidecar `POST /__root` rejects non-`.loupe` directories with `400`; `gallery.mjs` adds `referrer-policy: no-referrer` and fixes `--at <page>` CLI argument parsing; `POST /book/*` returns `400` instead of `500` on malformed JSON.
+- **Automated CI.** Added `.github/workflows/ci.yml` to enforce `npm audit`, `npm run typecheck`, `npm run build`, compiled-output freshness (`git diff --exit-code`), `node --check`, and the unit/doc bench suites on PRs and pushes to `main`.
+
 ## 0.29.0 — 2026-12-29
 
 - **It knows far more by name.** Loupe now recognises Python apps (Streamlit, Gradio, Dash, NiceGUI, Reflex, Panel, Shiny, Django, Flask and more), Blazor, ASP.NET, Laravel, Symfony, WordPress, Rails, Phoenix, and apps in Rust, Go and Java. It finds their pages, and says where they run and how to start them.
