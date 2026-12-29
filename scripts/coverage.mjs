@@ -28,6 +28,7 @@ import { basename, dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { DEFAULT_SIZES, args, captureSizes, helpOrUsage, jsonOut, loadProfile, profileSizes, requireNode22, sizeKey, usageError, writeJson } from './lib/cdp-connect.mjs'
 import { readApp } from './lib/app-list.mjs'
+import { installed } from './checkers.mjs'
 import { foundAt } from './lib/findings.mjs'
 
 const usage = 'usage: coverage.mjs <run> [--stage review|critique] [--json out.json] | skip <run> <item> "<reason>"'
@@ -107,6 +108,7 @@ export function coverage(runDir, { stage, profile = {} } = {}) {
     if (s.primary || run.mode === 'a11y') add(`${s.id}:a11y`, has(`a11y-${s.id}.json`), `cdp a11y <run>/a11y-${s.id}.json`)
     if (parts) add(`${s.id}:tells`, has(`tells-${s.id}.json`), `tells <run> ${s.id} --viewport ${desktop}`)
     if (parts && s.primary) add(`${s.id}:stress`, has(`stress-${s.id}.json`), `stress <run> ${s.id}`)
+    if ((s.primary || run.mode === 'a11y') && parts && installed()) add(`${s.id}:checkers`, has(`checkers-${s.id}.json`), `checkers <run> ${s.id}`)
   }
   const tasks = tasksOf(runDir)
   // Verify repeats the last run's tasks when it has them; a one-defect fix has none.

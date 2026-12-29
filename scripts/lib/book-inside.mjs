@@ -16,7 +16,7 @@ export function inside() {
   .glide{transition:left .13s cubic-bezier(.2,.8,.3,1),top .13s cubic-bezier(.2,.8,.3,1),width .13s cubic-bezier(.2,.8,.3,1),height .13s cubic-bezier(.2,.8,.3,1),border-radius .13s}
   .tag{position:absolute;left:0;bottom:calc(100% + 7px*var(--k));white-space:nowrap;font:600 calc(11.5px*var(--k))/calc(21px*var(--k)) "Loupe Sans",system-ui,sans-serif;font-variant-numeric:tabular-nums;color:#fff;background:var(--pen);padding:0 calc(8px*var(--k));border-radius:calc(8px*var(--k));box-shadow:0 calc(1px*var(--k)) calc(5px*var(--k)) #0003}
   .tag em{font-style:normal;font-weight:500;margin-left:calc(7px*var(--k))}
-  .tag.low{bottom:auto;top:calc(100% + 7px*var(--k))}.tag.in{bottom:auto;top:calc(5px*var(--k));left:calc(5px*var(--k))}.tag.end{left:auto;right:0}
+  .tag.low{bottom:auto;top:calc(100% + 7px*var(--k))}.tag.in{bottom:auto;top:calc(5px*var(--k));left:calc(5px*var(--k))}.tag.foot{bottom:calc(5px*var(--k));left:calc(5px*var(--k))}.tag.end{left:auto;right:0}
   .h{position:absolute;width:calc(24px*var(--k));height:calc(24px*var(--k));margin:calc(-12px*var(--k));display:grid;place-items:center;pointer-events:auto;touch-action:none}
   .h::before{content:"";width:calc(10px*var(--k));height:calc(10px*var(--k));border-radius:calc(4px*var(--k));background:#fff;box-shadow:0 0 0 calc(1.5px*var(--k)) var(--pen),0 calc(1px*var(--k)) calc(4px*var(--k)) #0005;transition:scale .12s}.h:hover::before{scale:1.25}
   .h[data-h=n]::before,.h[data-h=s]::before{width:calc(18px*var(--k));height:calc(6px*var(--k))}.h[data-h=e]::before,.h[data-h=w]::before{width:calc(6px*var(--k));height:calc(18px*var(--k))}
@@ -77,10 +77,13 @@ export function inside() {
   /** The label: above, or below, or inside where there is no room; never past the right edge. */
   const label = (n, b, name, first = '') => {
     const t = n.querySelector('.tag'), up = b.y - scrollY > 32 * k, down = b.y + b.h - scrollY + 32 * k < innerHeight
-    t.replaceChildren(name, ...(name ? [Object.assign(document.createElement('em'), { textContent: sized(b) })] : [sized(b)]))
-    t.className = 'tag' + (first === 'low' ? (down ? ' low' : up ? '' : ' in') : up ? '' : down ? ' low' : ' in')
+    t.replaceChildren(name, ...(!name ? [sized(b)] : act ? [Object.assign(document.createElement('em'), { textContent: sized(b) })] : []))
+    t.className = 'tag' + (first === 'low' ? (down ? ' low' : up && n !== selBox ? '' : n === selBox ? ' foot' : ' in') : up ? '' : down ? ' low' : ' in')
     if (b.x - scrollX + t.offsetWidth > innerWidth) t.classList.add('end')
   }
+  let heldAt = ''
+  /** Where the chosen thing is in the view, for the toolbar beside it. Not while it is dragged or typed in. */
+  const held = () => { const b = mode === 'edit' && chosen?.isConnected && !typing && !act ? boxOf(chosen) : null, box = b ? [b.x - scrollX, b.y - scrollY, b.w, b.h].map(Math.round) : null, now = JSON.stringify(box); if (now !== heldAt) { heldAt = now; say('held', { box }) } }
   const small = (n, b) => { n.classList.toggle('thin', b.w < 64 * k); n.classList.toggle('flat', b.h < 64 * k) }
   function outline(n, e) {
     if (!e) { n.hidden = true; n.of = null; return }
@@ -90,7 +93,7 @@ export function inside() {
     spot(n, { x: b.x - g, y: b.y - g, w: b.w + 2 * g, h: b.h + 2 * g })
     n.style.borderRadius = r.endsWith('%') ? r : (parseFloat(r) || 0) + g * (parseFloat(r) ? 1 : 1.5) + 'px'
     n.style.setProperty('corner-shape', s.getPropertyValue('corner-top-left-shape') || 'round')
-    label(n, b, e.dataset.lpName || what(e)); small(n, b)
+    label(n, b, e.dataset.lpName || what(e), n === selBox ? 'low' : ''); small(n, b)
   }
   const sizes = (e) => mode === 'edit' && e.localName !== 'body' && (getComputedStyle(e).display !== 'inline' || /^(img|svg|video|canvas)$/.test(e.localName))
   const mine = () => marks.find((m) => m.on && m.area && !m.done && !m.found)
@@ -108,8 +111,8 @@ export function inside() {
     outline(overBox, over && over !== chosen && over.isConnected && !typing && !act ? over : null)
     outline(selBox, chosen?.isConnected && !typing && act?.kind !== 'move' ? chosen : null)
     for (const h of selBox.querySelectorAll('.h')) h.hidden = !(chosen && sizes(chosen))
-    paintArea()
-    const held = draft || act?.fresh ? null : mine()
+    paintArea(); held()
+    const drawn = draft || act?.fresh ? null : mine()
     const used = []
     layer('m').replaceChildren(...marks.flatMap((m) => {
       const e = (m.lp != null ? by(m.lp) : null) ?? seek(m.selector)
@@ -120,7 +123,7 @@ export function inside() {
       while (used.some(([u, v]) => Math.abs(u - x) < 26 * k && Math.abs(v - y) < 20 * k)) x -= 28 * k
       used.push([x, y]); p.style.left = x + 'px'; p.style.top = y + 'px'
       p.onclick = (ev) => { ev.stopPropagation(); say('mark', { id: m.id }) }
-      if (e || !m.area || m === held) return [p]
+      if (e || !m.area || m === drawn) return [p]
       const a = document.createElement('div'); a.className = 'area' + (m.done ? ' done' : ''); spot(a, b)
       return [a, p]
     }))
@@ -139,7 +142,7 @@ export function inside() {
   const later = () => { soon ||= requestAnimationFrame(() => { soon = 0; act ? step() : paint() }) }
   on('pointermove', (ev) => {
     if (act) { if (ev.pointerId === act.id) { if (!ev.buttons) return finish(true); Object.assign(act, { cx: ev.clientX, cy: ev.clientY, shift: ev.shiftKey, alt: ev.altKey }); later() } return }
-    if ((mode !== 'pick' && mode !== 'edit') || ev.pointerType === 'touch') return
+    if (mode !== 'edit' || ev.pointerType === 'touch') return
     const e = ours(ev) ? null : hit(ev); if (e !== over) { over = e; later() }
   })
   on('mouseout', (ev) => { if (!ev.relatedTarget && over && !act) { over = null; paint() } })
@@ -261,7 +264,7 @@ export function inside() {
     if (swallow) { swallow = false; ev.preventDefault(); return ev.stopPropagation() }
     if (ours(ev) || (typing && typing.contains(ev.target))) return
     ev.preventDefault(); ev.stopPropagation()
-    if (mode === 'pick' || mode === 'edit') { const e = hit(ev); if (e) choose(e) } else if (mode === 'use') {
+    if (mode === 'edit') { const e = hit(ev); if (e) choose(e) } else if (mode === 'use') {
       const a = ev.composedPath().find((n) => n.localName === 'a' && n.href), b = ev.composedPath().find((n) => n.nodeType === 1 && (n.matches('button,summary,[role=tab],[role=button],[aria-haspopup],[aria-expanded]')))
       const inner = ev.composedPath().find((n) => n.localName === 'summary')
       if (inner && !a) inner.parentElement.open = !inner.parentElement.open
@@ -284,7 +287,7 @@ export function inside() {
     if (typing) return
     if (mode === 'draw' && /^Arrow/.test(name) && nudge(name, 1)) return
     if (name === 'Escape') { if (act) return finish(false); if (chosen) return choose(null); return say('key', { key: name }) }
-    if (mode !== 'pick' && mode !== 'edit') return say('key', { key: name })
+    if (mode !== 'edit' || (!chosen && /^Arrow(Left|Right)$/.test(name))) return say('key', { key: name })
     const e = chosen, real = (n, d) => { while (n && !n.dataset?.lp) n = d(n); return n }
     const to = !e ? (/^Arrow/.test(name) ? real(document.querySelector('main,[role=main],h1') ?? document.body, (n) => n.parentElement) : null)
       : name === 'ArrowUp' ? real(e.parentElement, (n) => n.parentElement) : name === 'ArrowDown' ? real(e.firstElementChild, (n) => n.nextElementSibling)
@@ -292,7 +295,7 @@ export function inside() {
     if (to && to !== document.documentElement) { to.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: 'instant' }); return choose(to) }
     if (!/^Arrow/.test(name)) say('key', { key: name })
   }
-  on('keydown', (ev) => { if (mode === 'draw' && !typing && !ev.ctrlKey && !ev.metaKey) { if (/^Arrow/.test(ev.key) && nudge(ev.key, ev.shiftKey ? 10 : 1, ev.altKey)) return ev.preventDefault(); if (ev.key === 'Enter' && !draft) { ev.preventDefault(); placed(null, true)({ x: scrollX + innerWidth * .35, y: scrollY + innerHeight * .35, w: innerWidth * .3, h: innerHeight * .3 }); return paint() } } if (typing || ev.ctrlKey || ev.metaKey || ev.altKey) { if (!typing && /^[zy]$/i.test(ev.key)) { ev.preventDefault(); say('key', { key: ev.key === 'y' || ev.shiftKey ? 'redo' : 'undo' }) } return } if (mode === 'use' && /^Arrow(Left|Right)$/.test(ev.key) && !ev.composedPath()[0].matches?.('input,textarea,select')) return key(ev.key); if (mode === 'use' && !/^(Escape|[a-z])$/i.test(ev.key)) return; if (/^Arrow|^Enter$/.test(ev.key) || mode !== 'use') if (ev.key !== 'Tab') ev.preventDefault(); if (ev.key === 'Enter' && mode === 'edit') return type(); key(ev.key) })
+  on('keydown', (ev) => { if (mode === 'draw' && !typing && !ev.ctrlKey && !ev.metaKey) { if (/^Arrow/.test(ev.key) && nudge(ev.key, ev.shiftKey ? 10 : 1, ev.altKey)) return ev.preventDefault(); if (ev.key === 'Enter' && !draft) { ev.preventDefault(); placed(null, true)({ x: scrollX + innerWidth * .35, y: scrollY + innerHeight * .35, w: innerWidth * .3, h: innerHeight * .3 }); return paint() } } if (typing || ev.ctrlKey || ev.metaKey || ev.altKey) { if (!typing && /^[zy]$/i.test(ev.key)) { ev.preventDefault(); say('key', { key: ev.key === 'y' || ev.shiftKey ? 'redo' : 'undo' }) } else if (chosen && !ev.altKey && /^d$/i.test(ev.key)) { ev.preventDefault(); say('key', { key: 'double' }) } return } if (mode === 'use' && /^Arrow(Left|Right)$/.test(ev.key) && !ev.composedPath()[0].matches?.('input,textarea,select')) return key(ev.key); if (mode === 'use' && !/^(Escape|[a-z])$/i.test(ev.key)) return; if (/^Arrow|^Enter$/.test(ev.key) || mode !== 'use') if (ev.key !== 'Tab') ev.preventDefault(); if (ev.key === 'Enter' && mode === 'edit') return type(); key(ev.key) })
   // ---- from the booklet
   addEventListener('message', (ev) => {
     if (ev.source !== parent || !ev.data?.loupe) return
@@ -300,7 +303,7 @@ export function inside() {
     if (d.loupe === 'set') {
       if (d.k) k = d.k
       if (d.marks) marks = d.marks
-      if (d.mode && d.mode !== mode) { finish(false); mode = d.mode; typing?.blur(); over = null; draft = null; if (mode !== 'pick' && mode !== 'edit') chosen = null }
+      if (d.mode && d.mode !== mode) { finish(false); mode = d.mode; typing?.blur(); over = null; draft = null; if (mode !== 'edit') chosen = null }
       if (d.scroll && !ready) scrollTo(...d.scroll)
       if (!ready) { const seen = () => requestAnimationFrame(() => requestAnimationFrame(() => say('painted'))); document.readyState === 'complete' ? seen() : addEventListener('load', seen, { once: true }) }
       ready = true

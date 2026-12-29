@@ -7,6 +7,7 @@
 // each must be reported, with its command, and nothing else.
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { spawnSync } from 'node:child_process'
+process.env.LOUPE_TOOLS = 'none' // the same on every computer, whatever is installed
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'

@@ -3,7 +3,7 @@
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/version-0.26.0-345a3d?style=flat-square&labelColor=1c1e1c" alt="Version 0.26.0">
+  <img src="https://img.shields.io/badge/version-0.27.0-345a3d?style=flat-square&labelColor=1c1e1c" alt="Version 0.27.0">
   <img src="https://img.shields.io/badge/node-22%2B-345a3d?style=flat-square&labelColor=1c1e1c" alt="Node 22 or later">
   <img src="https://img.shields.io/badge/dependencies-0-345a3d?style=flat-square&labelColor=1c1e1c" alt="No dependencies">
   <img src="https://img.shields.io/badge/license-MIT-345a3d?style=flat-square&labelColor=1c1e1c" alt="MIT license">
@@ -11,7 +11,7 @@
 
 # Loupe
 
-**Loupe is the design studio for your app**, whether it is years old or you started it this morning. Every screen becomes a page in a booklet. Change it yourself, on the page, or mark what should change and your agent redraws it while you watch. When you like it, approve it, and Loupe builds it into your code and compares the two until they match.
+**Loupe is the design studio for your app**, whether it is years old or you started it this morning. Every screen becomes a page in a booklet. Make targeted changes or edits to any of them. Mark it, redraw, approve, and Loupe builds it into your code and compares the two until they match.
 
 It is a plugin for **Claude Code** and **Google Antigravity**, with a side panel in **Orca**. It works with anything that runs in Chrome: React, Vue, Svelte, Angular, plain HTML, Electron and the rest.
 
@@ -47,13 +47,12 @@ Loupe copies your app screen by screen, with the menus and dialogs that open fro
 
 | Tool | Key | What it does |
 | --- | --- | --- |
-| **Use** | `V` | Click through the pages as you would the app |
-| **Pick** | `P` | Choose an element and say what should change |
-| **Draw** | `D` | Draw around an area. Drag its edges to adjust it |
-| **Edit** | `E` | Change words, sizes, colours and order yourself |
+| **Edit** | `E` | Click anything to change it. A small toolbar opens beside it. Double-click words to rewrite them, drag to move or resize |
+| **Draw** | `D` | Draw around an area and say what should change |
+| **Preview** | `V` | Click through the pages as you would the app |
 
-- **For new apps too.** Loupe studies good products first (`/loupe:2-research`). As soon as your first screen runs, it is a page you can mark, and so is each one after it.
-- **Your marks go to your agent.** Press **Send marks** and it redraws the page and answers each one. Not quite right? Say so on the mark.
+- **For new apps too.** Loupe looks at how the best apps do it and brings you ideas (`/loupe:2-research`). Once your first screen is up, click it and start designing.
+- **Your marks go to your agent.** Press **Redraw** and it redraws the page and answers each one. Not quite right? Say so on the mark.
 - **It checks itself.** Each redrawn page is measured against the original at desktop and phone size. You only hear about what got worse.
 - **It stays true to your app.** Save a file and its page updates. **Refresh** takes them all again.
 - **Nothing is lost.** Undo, redo, and a look at the original are always there.
@@ -121,7 +120,7 @@ Most days you only need **design, then build**.
 | Command | When | What happens | Changes your code |
 | --- | --- | --- | --- |
 | `/loupe:1-start` | Once per project | Learns your app, its design system and its screens, and makes the booklet | No |
-| `/loupe:2-research` | For a redesign or a new app | Studies good products whole, on every size, and writes down what to borrow and what to avoid | No |
+| `/loupe:2-research` | For a redesign or a new app | Looks at how the best products do it, on every size, and brings you ideas to pick from | No |
 | `/loupe:3-design` | Any time | You mark and edit pages, Loupe redraws them, you approve | No |
 | `/loupe:4-check` | When you want a full review | Looks at every screen, size and control, and puts what it finds on the pages | No |
 | `/loupe:5-build` | When you have approved something | Builds it in your code's own patterns, and compares until the app matches the page | Only what you approved |
@@ -191,7 +190,7 @@ When a project is finished, ask Loupe to clean up. It shows what stays and what 
 
 ## For contributors
 
-There are no packages to install. All 24 scripts under `scripts/` are plain Node, and each explains itself with `--help`. Five skills are commands. All other 45 specialized, utility, pipeline, and maintainer skills are hidden from `/` and start from plain English.
+There are no packages to install. All 25 scripts under `scripts/` are plain Node, and each explains itself with `--help`. Five skills are commands. All other 45 specialized, utility, pipeline, and maintainer skills are hidden from `/` and start from plain English.
 
 | Read | For |
 | --- | --- |
@@ -208,7 +207,7 @@ There are no packages to install. All 24 scripts under `scripts/` are plain Node
 | --- | --- |
 | The app and its booklet | `app.mjs`, `book.mjs`, `screens.mjs`, `discover.mjs`, `patterns.mjs`, `owners.mjs` |
 | Research | `research.mjs` |
-| Looking and testing | `cdp.mjs`, `scroll.mjs`, `components.mjs`, `health.mjs`, `fit.mjs`, `controls.mjs`, `tells.mjs`, `stress.mjs` |
+| Looking and testing | `cdp.mjs`, `scroll.mjs`, `components.mjs`, `health.mjs`, `fit.mjs`, `controls.mjs`, `tells.mjs`, `stress.mjs`, `checkers.mjs` |
 | Findings | `coverage.mjs`, `validate.mjs`, `report.mjs`, `feedback.mjs` |
 | What you see | `gallery.mjs`, `mcp-server.mjs` |
 | Upkeep | `clean.mjs`, `finish.mjs`, `render-assets.mjs` |
@@ -228,6 +227,7 @@ node bench/feedback.mjs    # answers, from the page to the agent
 node bench/coverage.mjs    # a review that skipped something fails
 node bench/research.mjs    # studying a product whole
 node bench/system.mjs      # every page and nested menu, and the design system
+node bench/standards.mjs   # all of WCAG 2.2 AA, Lighthouse and IBM Equal Access
 node bench/screens.mjs     # a clean picture of every screen
 node bench/finish.mjs      # finishing a project
 node bench/update.mjs      # a new version takes over from the old

@@ -2,7 +2,7 @@
 
 Loupe is a **native Google Antigravity plugin + sidecar UI extension** (also dual-targeted for Claude Code; Node 22+, zero npm dependencies).
 
-- **Complete runtime rules & 24-script Tool Matrix:** [`rules/AGENTS.md`](rules/AGENTS.md) (always loaded when the Loupe plugin is active) and [`AGENTS.md`](AGENTS.md).
+- **Complete runtime rules & 25-script Tool Matrix:** [`rules/AGENTS.md`](rules/AGENTS.md) (always loaded when the Loupe plugin is active) and [`AGENTS.md`](AGENTS.md).
 - **Stage-by-stage file contract:** [`docs/pipeline.md`](docs/pipeline.md).
 
 ---

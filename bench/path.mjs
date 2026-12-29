@@ -57,16 +57,16 @@ try {
   check('both answers are kept with the review, and the rest of it', fb.verdicts.F1.decision === 'approve' && fb.verdicts.F2.decision === 'deny' && fb.note === 'kept' && fb.marks.length === 1, fb)
 
   // ---- marked, redrawn, approved
-  check('the one button sends it', await until(async () => await button() === 'Send 1 mark'), await button()); await ev(`$('send').click()`)
+  check('the one button sends it', await until(async () => await button() === 'Redraw'), await button()); await ev(`$('send').click()`)
   await until(() => marks()[0].status === 'sent')
   const read = await cli('read'); check('the agent reads it', /U1 on "Home".*green/.test(read.out), read.out)
   check('nothing can be built before it is approved', /No page is waiting to be built/.test((await cli('build')).out))
   writeFileSync(file, readFileSync(file, 'utf8').replace('background:#06c', 'background:#06c').replace(/(<button[^>]*class="go")/, '$1 style="background:#175c2d;padding:16px 40px"'))
   await cli('done', 'U1', 'It is green and larger')
-  check('redrawn, the button approves it', await until(async () => await button() === 'Approve this page'), await button()); await ev(`$('send').click()`)
+  check('redrawn, the button approves it', await until(async () => await button() === 'Approve'), await button()); await ev(`$('send').click()`)
   check('approved, it builds it', await says('Approved') && await until(async () => await button() === 'Build 1 page'), await margin())
   const approved = readFileSync(file, 'utf8'); writeFileSync(file, approved.replace('Three things', 'Four things'))
-  check('a page changed after that has to be approved again', await until(async () => await button() === 'Approve this page'), await button())
+  check('a page changed after that has to be approved again', await until(async () => await button() === 'Approve'), await button())
   writeFileSync(file, approved); await until(async () => await button() === 'Build 1 page')
   const waiting = cli('wait', '--timeout', '30'); await until(() => ev(`data.waiting`)); await ev(`$('send').click()`)
   const given = await waiting
@@ -97,7 +97,7 @@ try {
 
   // ---- drawn by hand, content with less
   await c.call('Page.bringToFront'); await fetch(`${at}/book/edit`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ page: 'people', op: { op: 'text', lp: Number(/<h1[^>]*data-lp="(\d+)"/.exec(readFileSync(join(book, 'pages', 'people.html'), 'utf8'))[1]), text: 'Everyone' }, element: null }) })
-  await until(async () => await button() === 'Approve this page'); await ev(`$('send').click()`); await until(async () => await button() === 'Build 1 page')
+  await until(async () => await button() === 'Approve'); await ev(`$('send').click()`); await until(async () => await button() === 'Build 1 page')
   const built = await cli('build'); check('build says what was changed by hand', /by hand: .*text is now "Everyone"/.test(built.out), built.out)
   writeFileSync(join(src, 'other.html'), '<!doctype html><title>People</title><h1>Every one of us</h1>')
   check('good enough is the user’s to say', await until(() => ev(`[...document.querySelectorAll('.margin button')].some((b) => b.textContent === 'Good enough')`), 30000), await margin()); await press('Good enough')

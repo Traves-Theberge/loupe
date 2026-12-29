@@ -38,6 +38,7 @@ Every script is standalone ESM Node 22+ with zero npm dependencies (`--help` pri
 | `controls.mjs` | Review | `node scripts/controls.mjs ...` | Safely exercises menus, tabs, disclosures, and filters (respects click guards) |
 | `tells.mjs` | Review, Fix | `node scripts/tells.mjs <run> <screen-id> --viewport 1440x900` | Measures clutter and decoration: capitals, labels over headings, separators, stripes, gradients, glows, nested borders, several main buttons, dialogs on dialogs |
 | `stress.mjs` | Review, Fix | `node scripts/stress.mjs <run> <screen-id> [--rtl]` | Real content: text as long as a translation, one long word, the reader's spacing, 200% zoom; reports only what that breaks and puts the page back |
+| `checkers.mjs` | Review | `node scripts/checkers.mjs <run> <screen-id>` · `status` · `install` | Lighthouse (axe, speed, good practice) and IBM Equal Access, merged with the WCAG requirement each failure breaks. Optional: fetched from npm into `~/.loupe/tools` only after the user agrees, never a dependency |
 | `validate.mjs` | Critique, Elicit, Fix | `node scripts/validate.mjs <run>/findings.json` | Validates schema, rubric IDs, axes, and selectors |
 | `report.mjs` | Summary, Fix | `node scripts/report.mjs <run>/findings.json` | Builds `<run>/report.html` + provides the shared Architectural Monochrome UI for the gallery & Antigravity sidecar |
 | `gallery.mjs` | Summary, Gallery | `node scripts/gallery.mjs .loupe [--port 4477] [--standalone] [--app]` | Auto-routes to running Antigravity sidecar (`POST /__root`) or launches standalone browser gallery on `127.0.0.1:4477`. `--app` opens the app board at `/app`: every screen live, with its playbook and findings |
@@ -60,7 +61,7 @@ orca/worker.mjs               # Orca plugin worker (same handler names as the MC
 sidecars/gallery/             # Antigravity native auxiliary side-pane extension (sidecar.json + server.mjs)
 skills/                       # 5 public numbered commands (1-start..5-build) + 45 hidden internal/utility skills
 agents/worker.md              # Autonomous worker prompt (Review, Critique, Fix)
-scripts/                      # 24 zero-dependency Node 22+ CLI tools + lib/ (cdp-connect, app-data: shared by both panels, orca, app-list · app-board · app-page · app-watch · app-findings · app-docs · app-playbook: the app board, finished: every run folded into one, open-board: the board from a side panel, lock: for files several projects share)
+scripts/                      # 25 zero-dependency Node 22+ CLI tools + lib/ (cdp-connect, app-data: shared by both panels, orca, app-list · app-board · app-page · app-watch · app-findings · app-docs · app-playbook: the app board, finished: every run folded into one, open-board: the board from a side panel, lock: for files several projects share)
 docs/                         # expert.md (who Loupe is when it reviews) · pipeline.md · rubric.md · references.md · frameworks.md · summary-format.md
 bench/                        # Deterministic fixtures, feedback.mjs (21 checks), panel.mjs (both panel hosts), panel-host.mjs (the panel in a plain browser, to review it), tools.mjs, adherence.mjs
 ```

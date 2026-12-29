@@ -836,10 +836,12 @@ async function a11y(conn, tabs, outFile) {
     focusWithoutIndicator: report.focus.invisible.length,
     focusUnreached: report.focus.incomplete ? reachable - stops : 0,
     faintEdges: report.edges.length,
+    media: report.media.length,
+    personalFields: report.fields.length,
     structure: report.structure.length,
   }
   if (outFile) writeJson(outFile, report)
-  console.log(JSON.stringify(outFile ? { at: `${vw}x${vh}`, summary: report.summary, ...(report.focus.incomplete ? { focus: report.focus.incomplete } : {}), ...(report.edges.length ? { edges: report.edges.slice(0, 8) } : {}), ...(report.targetsSkipped ? { targetsSkipped: report.targetsSkipped } : {}), contrast: report.contrast.slice(0, 8), names: report.names.slice(0, 8), focusInvisible: report.focus.invisible.slice(0, 8), structure: report.structure } : report, null, 1).slice(0, 12000))
+  console.log(JSON.stringify(outFile ? { at: `${vw}x${vh}`, summary: report.summary, ...(report.focus.incomplete ? { focus: report.focus.incomplete } : {}), ...(report.edges.length ? { edges: report.edges.slice(0, 8) } : {}), ...(report.targetsSkipped ? { targetsSkipped: report.targetsSkipped } : {}), contrast: report.contrast.slice(0, 8), names: report.names.slice(0, 8), focusInvisible: report.focus.invisible.slice(0, 8), ...(report.media.length ? { media: report.media } : {}), ...(report.fields.length ? { fields: report.fields } : {}), structure: report.structure } : report, null, 1).slice(0, 12000))
   const { contrastUnmeasured, ...failures } = report.summary
   if (Object.values(failures).some((n) => n > 0)) process.exitCode = 1
 }

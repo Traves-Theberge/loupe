@@ -61,13 +61,13 @@ try {
   await note('no name', 'Leave it'); check('one can be left as it is', await until(async () => !(await margin()).includes('no name') && checks().left?.length === 1), await margin())
   await note('hard to read', 'Fix it'); const m = await until(() => JSON.parse(readFileSync(join(book, 'marks.json'), 'utf8')).marks[2])
   check('or be a mark, on its element', m?.from?.run === 'check' && m.element?.text?.startsWith('Three things'), m)
-  await until(async () => await ev(`$('send').textContent`) === 'Send 1 mark'); await ev(`$('send').click()`); await until(() => JSON.parse(readFileSync(join(book, 'marks.json'), 'utf8')).marks[2].status === 'sent'); await cli('read')
+  await until(async () => await ev(`$('send').textContent`) === 'Redraw'); await ev(`$('send').click()`); await until(() => JSON.parse(readFileSync(join(book, 'marks.json'), 'utf8')).marks[2].status === 'sent'); await cli('read')
   const bad = await cli('done', 'U3', 'I say it is darker'); check('done without being done, it is found again', /hard to read/.test(bad.out) && !/no name/.test(bad.out) && await says('is hard to read'), bad.out)
   draw(() => first.replace(/<button([^>]*class="go")/, '<button style="padding:18px 40px"$1'))
   check('put right, the open booklet sees it by itself', await says('Nothing got worse'), await margin())
 
   // ---- built
-  await until(async () => await ev(`$('send').textContent`) === 'Approve this page'); await ev(`$('send').click()`); await until(async () => await ev(`$('send').textContent`) === 'Build 1 page'); await cli('build')
+  await until(async () => await ev(`$('send').textContent`) === 'Approve'); await ev(`$('send').click()`); await until(async () => await ev(`$('send').textContent`) === 'Build 1 page'); await cli('build')
   writeFileSync(live, APP.replace('padding:12px 20px', 'padding:18px 40px'))
   check('built, it is checked once more', await says('Built.', 30000) && await says('Nothing got worse') && await until(() => checks().built) && !existsSync(join(book, 'before', 'home.html')), await margin())
   gallery.kill(); gallery = null; await wait(500)

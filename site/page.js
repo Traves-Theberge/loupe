@@ -58,7 +58,7 @@ const draw = (t) => {
   show($('.blank'), t >= CLEAR ? end : 0); show($('.words'), n ? end : 0); $('.words').style.clipPath = n < 1 ? `inset(0 ${100 - WORDS[0] - WORDS[2] * n}% 0 0)` : 'none'
   place($('.pick'), t < CLEAR ? OLD : [WORDS[0] - 1, WORDS[1], WORDS[2] + 2, WORDS[3]]); $('.pick').style.background = t > CLICK + .4 && t < CLEAR ? '#2f6fed33' : 'none'; show($('.pick'), typing ? 1 - part(t, EDITED - .2, EDITED) : 0)
   Object.assign($('.caret').style, { left: WORDS[0] + WORDS[2] * n + '%', top: WORDS[1] + 1 + '%', height: WORDS[3] - 2 + '%' }); show($('.caret'), t >= CLEAR && typing && (n < 1 || t % .8 < .5) ? 1 : 0)
-  tools.forEach((b, j) => b.classList.toggle('on', j === (t < EDITED ? 3 : sent ? 0 : 2)))
+  tools.forEach((b, j) => b.classList.toggle('on', j === (t < EDITED || sent ? 0 : 1)))
   // the mark being drawn
   const drawn = part(t, m.from, m.drawn), [bx, by, bw, bh] = m.box
   place($('.box'), [bx, by, bw * drawn, bh * drawn]); show($('.box'), drawn ? 1 - part(t, m.added, m.added + .25) : 0)

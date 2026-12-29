@@ -8,6 +8,7 @@ import { reviewStamp, reviewsOf } from './app-findings.mjs'
 import { readBook, readMarks, write } from './book.mjs'
 import { checksNow, leave } from './book-checks.mjs'
 import { withLock } from './lock.mjs'
+import { standardOf } from './standards.mjs'
 
 const readJson = (p) => { try { return JSON.parse(readFileSync(p, 'utf8')) } catch { return null } }
 const RUN = /^[\w][\w.-]{0,120}$/
@@ -23,7 +24,7 @@ function every(root) {
     for (const o of seen.get(p.screen)?.open ?? []) {
       if (!docs.has(o.run)) docs.set(o.run, readJson(join(root, 'runs', o.run, 'findings.json')))
       const f = docs.get(o.run)?.findings?.find((x) => String(x.id) === o.id)
-      if (f) all.push({ page: p.id, run: o.run, id: o.id, title: o.title, detail: String(f.detail ?? ''), fix: String(f.fix ?? ''), severity: f.severity, selector: typeof f.selector === 'string' ? f.selector : '', size: /^\d+x\d+$/.test(f.viewport) ? f.viewport : '' })
+      if (f) all.push({ page: p.id, run: o.run, id: o.id, title: o.title, detail: String(f.detail ?? ''), fix: String(f.fix ?? ''), severity: f.severity, selector: typeof f.selector === 'string' ? f.selector : '', size: /^\d+x\d+$/.test(f.viewport) ? f.viewport : '', standard: standardOf(f) })
     }
   }
   kept = { key, all }

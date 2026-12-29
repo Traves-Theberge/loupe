@@ -131,7 +131,25 @@ export function auditPage() {
   }
   const alt = [...document.querySelectorAll('img')].filter((i) => visible(i) && !i.hasAttribute('alt') && i.getAttribute('role') !== 'presentation').map((i) => ({ path: path(i), src: (i.currentSrc || i.src).slice(-60), sc: '1.1.1' }))
 
+  // Sound: who can't hear it needs captions, and nobody wants it unasked.
+  const media = []
+  for (const m of document.querySelectorAll('video,audio')) {
+    if (m.closest('[aria-hidden="true"]') || (!m.muted && !m.src && !m.currentSrc && !m.querySelector('source'))) continue
+    const silent = m.muted || m.defaultMuted
+    if (m.localName === 'video' && !silent && visible(m) && ![...m.textTracks].some((t) => /captions|subtitles/.test(t.kind)) && !m.querySelector('track[kind=captions],track[kind=subtitles],track:not([kind])')) media.push({ issue: 'video with sound, no captions', path: path(m), sc: '1.2.2' })
+    if (m.autoplay && !silent) media.push({ issue: 'sound starts by itself', path: path(m), sc: '1.4.2' })
+  }
+  // A personal field says so, and the browser fills it in.
+  const fields = []
+  for (const f of document.querySelectorAll('input[type=email],input[type=tel],input:not([type]),input[type=text]')) {
+    if (!visible(f) || f.autocomplete || f.closest('[role=search],[aria-hidden="true"]')) continue
+    if (f.type === 'email' || f.type === 'tel' || /^(first|last|full|given|family|sur)[-_ ]?name$|^(postal|zip)[-_ ]?code$|^postcode$|^street([-_ ]?address)?$/i.test(f.name || f.id)) fields.push({ path: path(f), sc: '1.3.5' })
+  }
+
   const structure = []
+  if (!document.title.trim()) structure.push({ issue: 'the page has no title', sc: '2.4.2' })
+  const view = document.querySelector('meta[name=viewport]')?.content ?? '', most = /maximum-scale\s*=\s*([\d.]+)/i.exec(view)
+  if (/user-scalable\s*=\s*(no|0)\b/i.test(view) || (most && Number(most[1]) < 2)) structure.push({ issue: 'zooming is blocked by the viewport meta', sc: '1.4.4' })
   if (!document.documentElement.lang) structure.push({ issue: 'no lang on <html>', sc: '3.1.1' })
   if (![...document.querySelectorAll('main,[role=main]')].some((m) => visible(m) || (getComputedStyle(m).display === 'contents' && [...m.children].some(visible)))) structure.push({ issue: 'no <main> landmark', sc: '1.3.1' })
   const hs = [...document.querySelectorAll('h1,h2,h3,h4,h5,h6,[role=heading]')].filter(visible)
@@ -147,5 +165,5 @@ export function auditPage() {
   const dups = Object.entries(ids).filter(([, n]) => n > 1).map(([id]) => id)
   if (dups.length) structure.push({ issue: `duplicate ids: ${dups.slice(0, 8).join(', ')}`, sc: 'best practice — breaks label for= and aria references' })
 
-  return { url: location.href, viewport: { w: innerWidth, h: innerHeight }, contrast, edges, unknownBackground: unknownBg, names, alt, targets: targets.slice(0, 40), structure }
+  return { url: location.href, viewport: { w: innerWidth, h: innerHeight }, contrast, edges, unknownBackground: unknownBg, names, alt, targets: targets.slice(0, 40), media, fields, structure }
 }

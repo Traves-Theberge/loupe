@@ -428,7 +428,7 @@ container holding the app. Specify either width or maxWidth, and either height o
   // Two hosts, one page: Orca's plugin panel (its worker, orca/worker.mjs, answers under
   // the MCP tools' names), or an MCP App host such as Antigravity.
   const orca = window.orca?.plugin ? window.orca : null;
-  const app = orca ? null : new App({ name: 'Loupe', version: '0.26.0' }, {});
+  const app = orca ? null : new App({ name: 'Loupe', version: '0.27.0' }, {});
   const call = async (name, args = {}) => {
     // A request lost while the plugin restarts would otherwise be waited for forever.
     if (orca) return Promise.race([orca.plugin.request(name, args), new Promise((_, no) => setTimeout(() => no(new Error('Loupe did not answer')), 20000))]);
@@ -1027,6 +1027,7 @@ container holding the app. Specify either width or maxWidth, and either height o
       () => [
         f.detail ? el('p', { class: 'why', text: f.detail }) : null,
         ...(f.fix ? [el('h3', { text: 'Fix' }), el('p', { text: f.fix })] : []),
+        f.standard ? el('p', { class: 'meta', text: f.standard.name + (f.standard.says ? ': ' + f.standard.says : '') }) : null,
         el('div', { class: 'acts answer' },
           el('button', { type: 'button', class: 'btn ' + (v ? (v.decision === 'approve' ? 'chosen' : 'other') : 'go'), 'data-k': 'approve:' + f.id, 'data-v': 'approve', title: 'Approve (Y)', 'aria-label': (v?.decision === 'approve' ? 'Approved ' : 'Approve ') + f.id + ': ' + f.title, onclick: (e) => decide(f, 'approve', e) }, v?.decision === 'approve' ? icon(CHECK) : null, v?.decision === 'approve' ? 'Approved' : 'Approve', v ? null : el('kbd', { 'aria-hidden': 'true', text: 'Y' })),
           el('button', { type: 'button', class: 'btn' + (v ? (v.decision === 'deny' ? ' chosen' : ' other') : ''), 'data-k': 'deny:' + f.id, 'data-v': 'deny', title: 'Deny (N)', 'aria-label': (v?.decision === 'deny' ? 'Denied ' : 'Deny ') + f.id + ': ' + f.title, onclick: (e) => decide(f, 'deny', e) }, v?.decision === 'deny' ? icon(CROSS) : null, v?.decision === 'deny' ? 'Denied' : 'Deny', v ? null : el('kbd', { 'aria-hidden': 'true', text: 'N' }))),

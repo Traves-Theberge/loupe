@@ -5,6 +5,7 @@
 // and scripts/feedback.mjs. No side effects on import.
 import { closeSync, existsSync, mkdirSync, openSync, readdirSync, readFileSync, readSync, renameSync, statSync, writeFileSync } from 'node:fs'
 import { stamps } from './book.mjs'
+import { standardOf } from './standards.mjs'
 import { basename, dirname, extname, isAbsolute, join, normalize, relative, resolve, sep } from 'node:path'
 
 /** Heartbeat file `feedback.mjs wait` keeps fresh in the run folder. */
@@ -253,7 +254,7 @@ export function getRunPayload({ root = null, run: runId = null, recent = [], inl
       id,
       meta: runMeta,
       screens,
-      findings: findingsDoc.findings ?? [],
+      findings: (findingsDoc.findings ?? []).map((f) => { const standard = standardOf(f); return standard ? { ...f, standard } : f }),
       feedback: fb,
     },
   }

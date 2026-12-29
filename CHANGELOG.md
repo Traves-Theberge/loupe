@@ -2,6 +2,14 @@
 
 From `git log --oneline`, newest first.
 
+## 0.27.0 — 2026-12-29
+
+- **Click anything to change it.** Pages open ready to edit. A small toolbar opens beside what you click: rewrite, text size, bold, colours, align, duplicate, delete, and **Mark it**. Delete, Ctrl+D and undo work as you expect. **Use** is now **Preview**, and **Pick** is part of **Edit**.
+- **Plain words.** Mark it, Redraw, Approve. Sizes are Desktop, Tablet and Phone. Everything finer is under More settings.
+- **All of WCAG 2.2 AA.** Each of its 55 A and AA requirements now has a check. New to the scan: videos without captions, sound that starts by itself, blocked zoom, pages without a title, and personal fields that can't fill themselves in.
+- **Lighthouse and IBM Equal Access.** Where you agree to install them, reviews run both and merge what they find with Loupe's own. They are optional, and nothing is uploaded.
+- **A finding says what it rests on**, such as "WCAG 1.4.3: text stands out from its background", on the page, in the report and in the side panel.
+
 ## 0.26.0 — 2026-12-29
 
 - **Every page, not only those on the list.** Copying the app follows its links, menus included, and adds the pages it finds to `.loupe/app.json`. Pages alike (`/orders/1`, `/orders/2`) are one. It never follows a link that signs out or changes something. `--listed` keeps to the list.

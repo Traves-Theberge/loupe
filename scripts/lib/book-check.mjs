@@ -16,7 +16,9 @@ import { go } from './quiet-tab.mjs'
 import { KINDS } from './component-kinds.mjs'
 import { difference, noteDrawn, settleAims } from './system-aims.mjs'
 import { look } from './system-look.mjs'
+import { wcag } from './standards.mjs'
 
+const REQUIRED = { contrast: '1.4.3', edge: '1.4.11', name: '4.1.2', alt: '1.1.1', target: '2.5.8' }
 const SIZES = [[1440, 900], [390, 844]]
 const short = (t) => { t = String(t ?? '').replace(/\s+/g, ' ').trim(); return t.length > 48 ? `${t.slice(0, 46)}…` : t }
 const called = (t, what) => (short(t) ? `"${short(t)}"` : what)
@@ -71,7 +73,7 @@ export async function checkPage(t, root, id) {
     const found = new Map()
     for (const [i, now] of got.now.entries()) for (const x of worse(got.was[i], now, { numbers: !isBuilt })) {
       const key = `C${hash(`${x.kind}|${x.text || x.path}`).slice(0, 8)}`
-      if (!found.has(key)) found.set(key, { id: key, title: x.title, detail: x.detail, fix: x.fix, severity: x.severity, selector: x.lp ? `[data-lp="${x.lp}"]` : x.path, size: SIZES[i].join('x') })
+      if (!found.has(key)) found.set(key, { id: key, title: x.title, detail: x.detail, fix: x.fix, severity: x.severity, selector: x.lp ? `[data-lp="${x.lp}"]` : x.path, size: SIZES[i].join('x'), standard: wcag(REQUIRED[x.kind]) })
     }
     const rank = { high: 0, medium: 1 }
     result = { found: [...found.values()].sort((a, b) => rank[a.severity] - rank[b.severity]).slice(0, 20) }

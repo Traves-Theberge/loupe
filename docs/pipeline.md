@@ -16,6 +16,7 @@ Every stage reads exactly what the stage before it wrote, and writes exactly wha
 | `controls` | `node "${CLAUDE_PLUGIN_ROOT}/scripts/controls.mjs"` |
 | `tells` | `node "${CLAUDE_PLUGIN_ROOT}/scripts/tells.mjs"` |
 | `stress` | `node "${CLAUDE_PLUGIN_ROOT}/scripts/stress.mjs"` |
+| `checkers` | `node "${CLAUDE_PLUGIN_ROOT}/scripts/checkers.mjs"` |
 | `coverage` | `node "${CLAUDE_PLUGIN_ROOT}/scripts/coverage.mjs"` |
 | `validate` | `node "${CLAUDE_PLUGIN_ROOT}/scripts/validate.mjs"` |
 | `report` | `node "${CLAUDE_PLUGIN_ROOT}/scripts/report.mjs"` |
@@ -85,6 +86,7 @@ Every stage reads exactly what the stage before it wrote, and writes exactly wha
   sweep-<screen-id>-<w>.json                what the sweep found at each capture size    — review
   tells-<screen-id>.json                    clutter and decoration, measured             — review
   stress-<screen-id>.json · stress/<screen-id>-<case>-<w>.png  what real content breaks (primary screens) — review
+  checkers-<screen-id>.json                 Lighthouse and IBM Equal Access, where installed (primary screens) — review
   walkthrough.json                          the user's tasks, step by step              — critique
   standards.json                            the published standard per kind of component, what was read, the verdict — critique
   skips.json                                what couldn't be checked, and why            — review, critique
@@ -256,6 +258,7 @@ Copying again leaves a page alone once it was redrawn (`--again` replaces it; un
   - `fit-<screen-id>-<w>.json`, `tooltips-<screen-id>-<w>.json` and `controls-<screen-id>-<w>.json` at **every** size in `run.json` → `viewports.sizes`, for every screen-id — one `fit sweep` call writes all of them. `fit`: things past an edge (with the cause), the page widened past the window, content clipped sideways, dialogs and sheets that don't fit or whose footer can't be reached, truncated text and whether the rest can be read, content under fixed or sticky bars. `tooltips`: each trigger hovered, tooltips off screen, clipped or too long, native `title`s. `controls`: every control's name, hover / active / focus-visible, disabled look, target size; inputs' label, placeholder and width; menus and selects opened through the guarded path, fit, unclipped, readable, ArrowDown and Escape with focus returned, closed again; tabs, disclosures and filters exercised and put back; guarded controls never pressed (`notExercised`). Every finding has `{ kind or check, severity, rubric, selector }`.
   - `tells-<screen-id>.json` — `findings[]` of `{ kind, severity, rubric, selector, name, detail, count }`: candidates for X5, X7, X8, X12, T3, T5, T12.
   - `stress-<screen-id>.json` — `primary` screens: `cases[]` of `{ case, size, rubric, shot, findings[] }`, only what the case broke; a shot in `stress/` for each case that broke something.
+  - `checkers-<screen-id>.json` — `primary` screens, where the tools are installed: `found[]` of `{ tools, title, sc, standard, rubric, severity, selector, sizes }`; `look[]`, what a tool asks a person to look at; `lighthouse.mobile` and `.desktop` with scores, metrics and `improve[]`.
   - `notes.md` — `## <screen-id>`: the charter, first impression, what was measured (`cdp measure` / `cdp overflow` output in one line each), states that could not be reached and why.
   - `components.json` — the run's component index:
     ```json
@@ -282,6 +285,7 @@ Copying again leaves a page alone once it was redrawn (`--again` replaces it; un
   `fit sweep <run> <screen-id>` (fit, tooltips and controls at every size in `viewports.sizes`; writes the three files per size and prints one line per size; a held `cdp viewport` is released for it and held again after; on a hidden window it reloads at each size so width-dependent JavaScript is current — not with a dialog open — and puts the URL and scroll back after, `--reload` / `--no-reload` to force either way; `--skip tooltips,controls` only when the user asked for a quick look) — one size at a time instead: `cdp viewport <WxH>`, then `fit --json <run>/fit-<screen-id>-<w>.json`, `fit --tooltips --json <run>/tooltips-<screen-id>-<w>.json`, `controls --json <run>/controls-<screen-id>-<w>.json` ·
   `tells <run> <screen-id> --viewport 1440x900` ·
   `stress <run> <screen-id>` (longer text, one long word, the reader's spacing, 200% zoom; `--rtl`; changes only text and styles, and puts them back) ·
+  `checkers <run> <screen-id>` (Lighthouse and IBM Equal Access, where installed) ·
   `cdp measure <sel> …` · `cdp shot <file> --clip <sel>`.
 - **Done when.** `coverage <run> --stage review` exits 0 (missing items are listed with their command; `coverage skip <run> <item> "<reason>"` records what can't be done). Every scope line is ticked or has a reason in `notes.md`; every screen-id has both widths, a `scroll-*` file per width (and scroll shots wherever anything was hidden), `inventory`, `components`, `styles` and `health` files, and `fit-`, `tooltips-` and `controls-` files at every size in `viewports.sizes`; every interactive component type on screen has a `states/*.json`; every PNG has been read.
 - **Shown to the user.** The progress line (`Loupe · 2/5 Review — capturing 4 screens`) and, the first time, where to watch. Nothing else until Summary.

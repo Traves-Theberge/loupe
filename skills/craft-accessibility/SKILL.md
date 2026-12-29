@@ -31,6 +31,8 @@ The project's own system (`.loupe/system.json`) wins over every number here. Ope
 | **Time and movement** | limits can be extended; what moves by itself can be paused | A20 | https://www.w3.org/WAI/WCAG22/Understanding/pause-stop-hide.html |
 | **No surprises** | focus or a choice never submits or moves the page | A21 | https://www.w3.org/WAI/WCAG22/Understanding/on-input.html |
 
+All 55 requirements of WCAG 2.2 A and AA are in the rubric (A1–A38). These are the ones most often missed: captions (A23), sound that starts by itself (A24), one-letter shortcuts (A28), flashing (A29), gestures without a button (A30).
+
 ## On a phone
 
 - Aim for 44×44 on the main controls; 24×24 is only the floor.

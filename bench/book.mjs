@@ -63,7 +63,7 @@ try {
   // ---- marking, through the page itself
   await go(`${at}/book`)
   check('the booklet opens on its cover', await until(() => ev(`document.getElementById('title').textContent === 'Sample' && !document.querySelector('.cover').hidden`)))
-  await ev(`document.getElementById('begin').click()`); await until(() => ev(`frame && frame.shown && drawn && $('m-pick').click() === undefined`)); await wait(500)
+  await ev(`document.getElementById('begin').click()`); await until(() => ev(`frame && frame.shown && drawn && $('m-edit').click() === undefined`)); await wait(500)
   /** Where something of the page is on the screen. */
   const spot = async (find) => { const [s, k] = await ev(`(() => { const r = frame.getBoundingClientRect(); return [[r.left, r.top], k] })()`), p = await inner(find); return [s[0] + p[0] / k, s[1] + p[1] / k] }
   const probe = await fetch(`http://127.0.0.1:${port}/json/new?about:blank`, { method: 'PUT' }).then((r) => r.json())
@@ -71,6 +71,8 @@ try {
   const inner = async (find) => { await side.call('Emulation.setDeviceMetricsOverride', { width: 1440, height: 900, deviceScaleFactor: 1, mobile: false }); await side.call('Page.navigate', { url: `${at}/book/page/${home.id}` }); await until(() => side.evaluate(`document.readyState === 'complete' && !!document.querySelector('${find}')`)); return side.evaluate(`(() => { const r = document.querySelector('${find}').getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2] })()`) }
   await click(...await spot('.go'))
   check('picking names the element and its file', await until(() => ev(`document.querySelector('#write h2')?.textContent.includes('Button “Start now”')`)), await ev(`document.getElementById('write').textContent`))
+  check('a toolbar opens beside what is chosen', await until(() => ev(`!$('bar').hidden && !!$('bar').querySelector('[title^=Delete]')`)))
+  await ev(`$('bar').querySelector('.ask').click()`)
   await until(() => ev(`document.activeElement.tagName === 'TEXTAREA'`))
   await c.call('Input.insertText', { text: 'Make it green' }); await key('Enter')
   const one = await until(() => marks()[0])
@@ -110,6 +112,15 @@ try {
   await click(...await spot('h1')); await click(...await spot('h1'), 2); await wait(200)
   await c.call('Input.insertText', { text: 'Good morning' }); await key('Enter')
   check('words typed on the page are saved', await until(() => />Good morning<\/h1>/.test(read(file))), read(file).match(/<h1.*?<\/h1>/)?.[0])
+  // The toolbar beside it, and the keys people know.
+  await click(...await spot('h1')); await until(() => ev(`!$('bar').hidden`))
+  await ev(`$('write').querySelector('textarea').value = 'half a thought'`); const bold = await ev(`$('bar').querySelector('.bold').getAttribute('aria-pressed') === 'true'`); await ev(`$('bar').querySelector('.bold').click()`)
+  check('bold is one press, and what was being written stays', await until(() => new RegExp('<h1[^>]*font-weight:' + (bold ? 400 : 700)).test(read(file))) && await until(() => ev(`$('bar').querySelector('.bold').getAttribute('aria-pressed') === '${!bold}'`)) && await ev(`$('write').querySelector('textarea').value`) === 'half a thought', read(file).match(/<h1[^>]*>/)?.[0])
+  await click(...await spot('h1')); await wait(200); await key('Delete')
+  check('Delete takes it away', await until(() => !/<h1/.test(read(file))))
+  await until(() => ev(`!$('undo').disabled && frame.shown`)); await ev(`$('undo').click()`)
+  check('and undo brings it back', await until(() => />Good morning<\/h1>/.test(read(file))))
+  await wait(500)
   const edits = await cli('edits')
   check('what was changed by hand can be read, to build it', /font-size 60px/.test(edits.out) && /"Good morning"/.test(edits.out), edits.out)
 

@@ -38,6 +38,7 @@ import { CORNERS, MENUS, TIPS as TIP_CSS, TIPS_JS, DARK, FONTS, ICON, LIGHT, MAR
 import { closeSync, existsSync, openSync, readdirSync, readFileSync, readSync, statSync, writeFileSync } from 'node:fs'
 import { basename, dirname, isAbsolute, join, relative, resolve } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
+import { standardOf } from './lib/standards.mjs'
 
 /** Open a file or URL in the user's default browser, on any platform. */
 export function openInBrowser(target) {
@@ -986,12 +987,13 @@ export function renderReport(file, { out, live = false, url, data, nav = '', fee
 
   const boardOf = new Map(board ? screens.map((s) => [s.id, board(s)]) : [])
   const tags = (f) => {
-    const ev = f.evidence ?? {}
+    const ev = f.evidence ?? {}, std = standardOf(f)
     const c = f.component && typeof f.component === 'object' ? f.component : f.component ? { name: String(f.component) } : null
     return [
       `<span>${esc(f.severity ?? 'unrated')}</span>`,
       ev.rubric ? `<span class="mono">${esc(ev.rubric)}</span>` : '',
       f.axis ? `<span>${esc(f.axis)}</span>` : '',
+      std ? `<span title="${esc(std.says)}"><a href="${esc(std.url)}" target="_blank" rel="noopener">${esc(std.name)}</a></span>` : '',
       f.confidence ? `<span>${esc(f.confidence)}</span>` : '',
       f.viewport ? `<span class="mono">at ${esc([f.viewport, ...(Array.isArray(f.alsoAt) ? f.alsoAt : [])].join(', '))}</span>` : '',
       c && (c.name || c.file) ? `<span class="comp" title="${esc(c.file ?? '')}">${c.name ? `<b>&lt;${esc(c.name)}&gt;</b>` : ''}${c.file ? ` ${esc(shortFile(c.file))}` : ''}</span>` : '',

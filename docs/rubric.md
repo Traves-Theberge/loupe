@@ -174,7 +174,7 @@ Each check says what to look for, the threshold where one exists, and how to mea
 
 ## A · Accessibility (WCAG 2.2 AA)
 
-Measured with `cdp a11y` — run it on every screen in **a11y** mode and on primary screens in every audit.
+Measured with `cdp a11y`, and `checkers` where installed — run it on every screen in **a11y** mode and on primary screens in every audit.
 
 | Id | Check | WCAG | How | Sev |
 | --- | --- | --- | --- | --- |
@@ -199,6 +199,26 @@ Measured with `cdp a11y` — run it on every screen in **a11y** mode and on prim
 | A19 | Every page has its own title, and a way past the menu | 2.4.2, 2.4.1 | `document.title` changes with the route; a skip link or landmarks | M |
 | A20 | Time and movement are under control | 2.2.1, 2.2.2 | a time limit can be extended; anything that moves or updates by itself for over 5 seconds can be paused | M |
 | A21 | No surprises | 3.2.1, 3.2.2 | focusing or changing a field doesn't move the page, submit or open a window without warning | M |
-| A22 | Works both ways up, and zooms | 1.3.4, 1.4.4 | no locked orientation; no `user-scalable=no` or `maximum-scale=1` in the viewport meta | M |
+| A22 | Works both ways up, and zooms | 1.3.4, 1.4.4 | no locked orientation; no `user-scalable=no` or `maximum-scale=1` in the viewport meta (`a11y.structure`) | M |
+| A23 | Video and audio can be followed without sound or sight | 1.2.1, 1.2.2, 1.2.3, 1.2.4, 1.2.5 | `a11y.media` → video with sound and no captions; look for a text version of audio, and a description of what only the picture shows | H |
+| A24 | Sound never starts by itself | 1.4.2 | `a11y.media` → `autoplay` with sound; over 3 seconds it needs a stop or volume control of its own | M |
+| A25 | Reading order in the code makes sense | 1.3.2 | the text in DOM order still reads right (with L15) | M |
+| A26 | Instructions don't rely on shape, place or sound | 1.3.3 | "the round button", "on the right", "after the beep" also name the thing | L |
+| A27 | Words are text, not a picture of text | 1.4.5 | look at banners, buttons and headings that are images; logos are exempt | M |
+| A28 | One-letter shortcuts can be turned off | 2.1.4 | press letters with nothing focused; a shortcut without Ctrl, Alt or Cmd can be switched off, changed, or works only on the focused thing | M |
+| A29 | Nothing flashes more than three times a second | 2.3.1 | by eye on video, animation and loaders | H |
+| A30 | A simple press does what a gesture or tilting does | 2.5.1, 2.5.4 | swipe, pinch and shake have a button too; tilting can be turned off | M |
+| A31 | A press can be taken back | 2.5.2 | press, slide off, let go: nothing happens; actions run on release, not on `pointerdown` | L |
+| A32 | Words in another language are marked | 3.1.2 | a passage in another language has its own `lang`; names and common words are exempt | L |
+| A33 | Errors are said in words, with the way out | 3.3.1, 3.3.3, 3.3.4 | the field and the mistake are named, and how to fix it; paying, signing and deleting can be checked, confirmed or undone (with I13, D7) | H |
+| A34 | Fields say what they want | 3.3.2, 1.3.5 | a visible label or instruction; `a11y.fields` → a personal field without `autocomplete` | M |
+| A35 | Headings, labels and links make sense alone | 2.4.6, 2.4.4 | read them without the text around: no "Click here", no two "Details" that go to different places | M |
+| A36 | The reader's own text spacing fits | 1.4.12 | `stress` → `spacing` (with T9) | M |
+| A37 | What shows on hover can be read and closed | 1.4.13 | the pointer can move onto it, Escape closes it, and it stays until then | M |
+| A38 | The same place and name on every page | 3.2.3, 3.2.4, 3.2.6, 2.4.5 | menus, names and help stay in the same order from page to page, and a page can be found in more than one way (with I22) | M |
+
+Every WCAG 2.2 A and AA requirement has a check here; `bench/standards.mjs` makes sure.
+
+**Two more pairs of eyes.** `checkers <run> <screen-id>` runs Lighthouse (with axe) and IBM Equal Access, once the user has agreed to install them. Their failures are measured, so take them over, merged with Loupe's own by element and requirement. What they only ask someone to look at (`look`) is a list for you, never findings.
 
 Automated checks find perhaps a third of real accessibility problems. Say so in an a11y summary, and list what was checked only by eye.
