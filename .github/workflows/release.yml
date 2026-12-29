@@ -69,7 +69,7 @@ jobs:
 
           const changelog = readFileSync('CHANGELOG.md', 'utf8')
           const escaped = version.replaceAll('.', '\\.')
-          const match = changelog.match(new RegExp(`^## ${escaped} — .+$\\n([\\s\\S]*?)(?=\\n## \\d|$)`, 'm'))
+          const match = changelog.match(new RegExp(`^## ${escaped} — [^\\r\\n]+\\r?\\n([\\s\\S]*?)(?=\\r?\\n## \\d|(?![\\s\\S]))`, 'm'))
           if (!match?.[1]?.trim()) throw new Error(`CHANGELOG.md has no release notes for ${version}`)
           writeFileSync('release-notes.md', `${match[1].trim()}\n`, 'utf8')
           NODE
