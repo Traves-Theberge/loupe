@@ -4,10 +4,10 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="color-scheme" content="light dark">
-<title>Loupe: design your app, page by page</title>
-<meta name="description" content="Loupe turns your running app into a booklet you can design in. Mark a page, your agent redraws it, and what you approve is built into your code.">
+<title>Loupe: the design studio for your app</title>
+<meta name="description" content="Open your running app in Loupe and change any screen on the page itself, or mark it and your agent redraws it. What you approve is built into your code.">
 <meta property="og:title" content="Loupe">
-<meta property="og:description" content="Design your app, page by page, whether it is new or years old. A plugin for Claude Code and Google Antigravity.">
+<meta property="og:description" content="The design studio for your app, whether it is new or years old. A plugin for Claude Code and Google Antigravity.">
 <meta property="og:image" content="https://traves-theberge.github.io/loupe/assets/social.jpg">
 <meta property="og:url" content="https://traves-theberge.github.io/loupe/">
 <meta name="twitter:card" content="summary_large_image">
@@ -24,22 +24,27 @@
 
 <main id="main">
   <section class="hero">
-    <h1>Design your app, page by page</h1>
+    <h1>The design studio for your app</h1>
     <div>
-      <p>Loupe turns your app, new or years old, into a booklet. Mark what should change, and your agent redraws the page. It works with any frontend framework.</p>
+      <p>Open any screen and change it on the page: the words, sizes, colours and order. Or mark it, and your agent redraws it. What you approve is built into your code.</p>
       <a class="go" href="#install">Install Loupe</a>
     </div>
   </section>
 
   <figure class="demo" aria-label="How Loupe works">
-    <div class="scene" id="scene" role="img" aria-label="An inn’s front desk page in Loupe. Someone draws around the buttons, the list of rooms and the list of guests, writes what should change in each, and sends the marks. Each is redrawn in turn. Then the page is approved and built into the code.">
+    <div class="scene" id="scene" role="img" aria-label="The front page of a gigs app in Loupe. Someone rewrites its headline on the page, then draws around two areas and writes what should change. The agent redraws the purple page as a dark one, and its three cards as a wall of posters. The page is approved and built into the code.">
       <div class="view"><div class="sheet">
-        <img src="assets/readme/before.png" width="2160" height="1230" alt="">
-        <div class="part"><img src="assets/readme/after.png" width="2160" height="1230" alt=""></div>
-        <i class="lens"></i><i class="box"></i>
-      </div></div>
+        <img src="assets/readme/open-1.png" width="2160" height="1230" alt="">
+        <img class="blank" src="assets/readme/open-2.png" width="2160" height="1230" alt="">
+        <img class="words" src="assets/readme/open-3.png" width="2160" height="1230" alt="">
+        <img class="new" src="assets/readme/open-4.png" width="2160" height="1230" alt="">
+        <img class="new" src="assets/readme/open-5.png" width="2160" height="1230" alt="">
+        <i class="lens"></i><i class="pick"></i><i class="caret"></i><i class="box"></i>
+      </div>
+      <div class="tools"><b>Use</b><b>Pick</b><b>Draw</b><b>Edit</b><i></i><span>Undo</span><span>Redo</span><i></i><span>1440 × 900</span></div></div>
       <div class="side">
-        <div class="pane first"><h3>Today</h3><p>Draw around what should change.</p></div>
+        <div class="pane first"><h3>Tonight</h3><p>Click anything on the page to change it.</p></div>
+        <div class="pane edit"><h3>Headline</h3><p>Type on the page, or change how it looks.</p><ul><li>Text size<b>60</b></li><li>Weight<b>800</b></li><li>Text colour<b>Purple</b></li></ul></div>
         <div class="pane ask"><h3>This area</h3><p class="field"><span></span><i></i></p><b class="add">Add mark</b></div>
         <div class="pane told"><h3>Your marks</h3><div class="mine"><p></p><p class="busy">Redrawing…</p><p class="answer"></p></div><p class="good">Checked. Nothing got worse.</p></div>
         <b class="approve"><span>Send marks</span><span>Approve this page</span><span>Approved</span><span>Built into your code</span></b>
@@ -47,7 +52,7 @@
       <svg class="hand" viewBox="0 0 24 24" width="26" height="26"><path d="M5 3l14 8.2-6.2 1.5L9.4 18.6z" fill="#212420" stroke="#fff" stroke-width="1.6" stroke-linejoin="round"/></svg>
     </div>
     <div class="beats">
-      <ol><li><button type="button">Mark what should change</button></li><li><button type="button">Your agent redraws it</button></li><li><button type="button">You approve the page</button></li><li><button type="button">It’s built into your code</button></li></ol>
+      <ol><li><button type="button">Change it yourself</button></li><li><button type="button">Or mark it</button></li><li><button type="button">Your agent redraws it</button></li><li><button type="button">You approve</button></li><li><button type="button">It’s built into your code</button></li></ol>
       <button type="button" class="hold" id="hold" hidden>Pause</button>
     </div>
   </figure>
@@ -63,62 +68,72 @@
     </div>
   </section>
 
-  <section class="any">
+  <section class="uses">
     <div class="say">
-      <h2>Any frontend framework</h2>
-      <p>If it runs in Chrome, Loupe can design on it. What you approve is built in your own framework, with the components and styles you already use.</p>
+      <h2>What you could use it for</h2>
+      <p>The page an agent made that looks like all the others. The screen that shows every reading but not the answer. Two examples, drawn for this page.</p>
     </div>
-    <ul><li>React</li><li>Next.js</li><li>Vue</li><li>Nuxt</li><li>Svelte</li><li>Angular</li><li>Solid</li><li>Astro</li><li>Lit</li><li>htmx</li><li>Plain HTML</li><li>Electron</li></ul>
+    <div class="use1">
+      <figure><img src="assets/readme/use-sun-before.png" width="1440" height="900" loading="lazy" alt="A solar dashboard: eight small number cards and a blue bar chart"><figcaption>Before</figcaption></figure>
+      <figure><img src="assets/readme/use-sun-after.png" width="1440" height="900" loading="lazy" alt="The same data as a sunlit hill under the words Your roof is ahead by 13, with three numbers below"><figcaption>After</figcaption></figure>
+      <div><h3>A dashboard people read</h3><p>Eight numbers become one sentence, with the three that matter under it.</p></div>
+    </div>
+    <div class="use2">
+      <div><h3>A phone screen with an answer</h3><p>Surfers don’t want a table of tides. They want to know when to go in.</p></div>
+      <figure><img src="assets/readme/use-tide-before.png" width="585" height="1266" loading="lazy" alt="A tide app: a long table of tides, swell and wind"><figcaption>Before</figcaption></figure>
+      <figure><img src="assets/readme/use-tide-after.png" width="585" height="1266" loading="lazy" alt="The same data as a sunset over waves under the words Go in at four"><figcaption>After</figcaption></figure>
+    </div>
   </section>
 
   <section class="steps" id="steps">
     <div class="say">
       <h2>What happens at each step</h2>
-      <p>Most days you only need Design and Build. The rest is there when a project calls for it.</p>
+      <p>One gigs app, all the way through. Most days you only need Design and Build. The rest is there when a project calls for it.</p>
     </div>
       <ol>
         <li>
-          <div><h3>Start</h3><p class="when">Once per project</p><code>/loupe:1-start</code></div>
-          <div><p>Loupe finds your screens, colours, type and components, and copies the app into a booklet.</p><p class="you">You answer a few questions about what matters.</p></div>
+          <div><h3>Start</h3><p class="when">Once per project</p><p>Loupe goes to every page your app links to, opens every menu inside every menu, and puts it all in a booklet.</p><p class="you">You answer a few questions about what matters.</p><code>/loupe:1-start</code></div>
+          <div class="eg"><picture><source media="(prefers-color-scheme: dark)" srcset="assets/readme/cover-dark.png"><img src="assets/readme/cover-light.png" width="2160" height="1350" loading="lazy" alt="The cover of the gigs app’s booklet, with its four screens listed beside it"></picture></div>
         </li>
         <li>
-          <div><h3>Research</h3><p class="when">For a redesign or a new app</p><code>/loupe:2-research</code></div>
-          <div><p>It studies good products whole: menus, footers and inner pages, at every size. Then it writes a plan.</p><p class="you">You see what it would borrow, and what it would avoid.</p></div>
+          <div><h3>Research</h3><p class="when">For a redesign or a new app</p><p>It knows where to look for each kind of page, then studies good products whole: menus, footers and inner pages, at every size.</p><p class="you">You agree to what it would borrow, or you don’t.</p><code>/loupe:2-research</code></div>
+          <div class="eg"><pre tabindex="0" aria-label="What Loupe says about where to look for a marketing page"><code>landing: a marketing page
+  first: Competitors first: people will compare
+         you with them. Then one outsider.
+  search: &lt;kind of product&gt; alternatives
+  CTA Gallery        https://www.cta.gallery/
+  Awwwards           https://www.awwwards.com/websites/
+  Minimal Gallery    https://minimal.gallery/</code></pre></div>
         </li>
         <li>
-          <div><h3>Design</h3><p class="when">Any time</p><code>/loupe:3-design</code></div>
-          <div><p>It redraws the pages you marked and checks that nothing got worse. Your code isn’t touched.</p><p class="you">You mark, edit and approve.</p></div>
+          <div><h3>Design</h3><p class="when">Any time</p><p>It redraws what you marked, answers each mark, and checks that nothing got worse on desktop or phone. Your code isn’t touched.</p><p class="you">You mark, edit and approve.</p><code>/loupe:3-design</code></div>
+          <div class="eg"><picture><source media="(prefers-color-scheme: dark)" srcset="assets/readme/page-dark.png"><img src="assets/readme/page-light.png" width="2160" height="1350" loading="lazy" alt="The gigs page in dark colours. The first mark is answered, and an area is drawn around its three cards with the note: Show tonight’s gigs here, as a wall of posters"></picture></div>
         </li>
         <li>
-          <div><h3>Check</h3><p class="when">When you want a full review</p><code>/loupe:4-check</code></div>
-          <div><p>It tries the controls, looks at every size, and tests contrast, keyboard use and long text. What it finds goes on the pages.</p><p class="you">You choose what to fix and what to leave.</p></div>
+          <div><h3>Check</h3><p class="when">When you want a full review</p><p>It tries the controls, looks at every size, and tests contrast, keyboard use and long text. What it finds goes on the page.</p><p class="you">You choose what to fix and what to leave.</p><code>/loupe:4-check</code></div>
+          <div class="eg"><picture><source media="(prefers-color-scheme: dark)" srcset="assets/readme/findings-dark.png"><img src="assets/readme/findings-light.png" width="2160" height="1350" loading="lazy" alt="The purple gigs page with three findings on it. The first: No gig on a page for finding gigs"></picture></div>
         </li>
         <li>
-          <div><h3>Build</h3><p class="when">When you have approved something</p><code>/loupe:5-build</code></div>
-          <div><p>It writes the change in your code’s own patterns, and compares the app with the page until they match.</p><p class="you">You look over the change and commit it yourself.</p></div>
+          <div><h3>Build</h3><p class="when">When you have approved something</p><p>It writes the change in your code’s own patterns, and compares the app with the page until they match. Loupe never commits or deploys.</p><p class="you">You look over the change and commit it yourself.</p><code>/loupe:5-build</code></div>
+          <div class="eg"><pre class="diff" tabindex="0" aria-label="The change in the code, and what Loupe says once the app matches"><code>src/index.html
+<del>- &lt;h1&gt;Discover Amazing Live Music Near You&lt;/h1&gt;</del>
+<ins>+ &lt;h1&gt;Tonight&lt;br&gt;in &lt;em&gt;Leeds&lt;/em&gt;&lt;/h1&gt;</ins>
+<del>- &lt;section class="cards"&gt;</del>
+<ins>+ &lt;section class="wall"&gt;</ins>
+<ins>+   &lt;a href="/gig"&gt;&lt;b class="poster harbour"&gt;…</ins>
+
+built    Tonight
+Tonight: checked at desktop and phone size, nothing got worse</code></pre></div>
         </li>
       </ol>
   </section>
 
-  <section class="mark">
+  <section class="system">
     <div class="say">
-      <h2>Point at it, and say what you want</h2>
-      <p>Pick an element or draw around an area, then write what should change. Your agent redraws the page and answers each mark. Or change the words, sizes and colours yourself.</p>
+      <h2>A design system that keeps up</h2>
+      <p>Loupe measures the colours, type, spacing and components on every page, and measures again when you change something. What you approve becomes the rule for the next page.</p>
     </div>
-    <picture><source media="(prefers-color-scheme: dark)" srcset="assets/readme/page-dark.png"><img src="assets/readme/page-light.png" width="2160" height="1350" loading="lazy" alt="A page of the booklet with an area drawn around, and what should change being written beside it"></picture>
-  </section>
-
-  <section class="pair">
-    <div>
-      <picture><source media="(prefers-color-scheme: dark)" srcset="assets/readme/phone-dark.png"><img src="assets/readme/phone-light.png" width="1920" height="1350" loading="lazy" alt="The same page of the booklet at phone size"></picture>
-      <h2>Checked at every step</h2>
-      <p>Each redrawn page is measured against the original, on desktop and phone. You only hear about what got worse.</p>
-    </div>
-    <div>
-      <picture class="right"><source media="(prefers-color-scheme: dark)" srcset="assets/readme/findings-dark.png"><img src="assets/readme/findings-light.png" width="2160" height="1350" loading="lazy" alt="A page with three findings on it, the first one open with Fix it and Leave it"></picture>
-      <h2>A second pair of eyes</h2>
-      <p>Ask for a full review and Loupe tries the controls on every screen. Fix what it finds, or leave it.</p>
-    </div>
+    <picture><source media="(prefers-color-scheme: dark)" srcset="assets/readme/system-dark.png"><img src="assets/readme/system-light.png" width="2160" height="1350" loading="lazy" alt="The gigs app’s design system: its old and new headers and menus side by side, and the four posters it found as a component"></picture>
   </section>
 
   <section class="sizes">
@@ -127,19 +142,26 @@
       <p>A review goes through each screen at every size you care about, from a phone to a wide desktop. It finds what runs off the edge, which menus and tooltips get cut off, and which controls stop working there.</p>
     </div>
     <div class="row">
-      <figure style="--w:390"><img src="assets/readme/size-390.png" width="390" height="844" loading="lazy" alt="The inn’s page on a phone"><figcaption>390 × 844</figcaption></figure>
-      <figure style="--w:768"><img src="assets/readme/size-768.png" width="768" height="1024" loading="lazy" alt="The inn’s page on a tablet"><figcaption>768 × 1024</figcaption></figure>
-      <figure style="--w:1280"><img src="assets/readme/size-1280.png" width="960" height="480" loading="lazy" alt="The inn’s page on a short laptop window"><figcaption>1280 × 640</figcaption></figure>
-      <figure style="--w:1440"><img src="assets/readme/size-1440.png" width="1080" height="675" loading="lazy" alt="The inn’s page on a desktop"><figcaption>1440 × 900</figcaption></figure>
+      <figure style="--w:390"><img src="assets/readme/size-390.png" width="390" height="844" loading="lazy" alt="The new gigs page on a phone"><figcaption>390 × 844</figcaption></figure>
+      <figure style="--w:768"><img src="assets/readme/size-768.png" width="768" height="1024" loading="lazy" alt="The new gigs page on a tablet"><figcaption>768 × 1024</figcaption></figure>
+      <figure style="--w:1280"><img src="assets/readme/size-1280.png" width="960" height="480" loading="lazy" alt="The new gigs page on a short laptop window"><figcaption>1280 × 640</figcaption></figure>
+      <figure style="--w:1440"><img src="assets/readme/size-1440.png" width="1080" height="675" loading="lazy" alt="The new gigs page on a desktop"><figcaption>1440 × 900</figcaption></figure>
     </div>
+  </section>
+
+  <section class="any">
+    <div class="say">
+      <h2>Any frontend framework</h2>
+      <p>If it runs in Chrome, Loupe can design on it. What you approve is built in your own framework, with the components and styles you already use.</p>
+    </div>
+    <ul><li>React</li><li>Next.js</li><li>Vue</li><li>Nuxt</li><li>Svelte</li><li>Angular</li><li>Solid</li><li>Astro</li><li>Lit</li><li>htmx</li><li>Plain HTML</li><li>Electron</li></ul>
   </section>
 
   <section class="panel">
     <picture><source media="(prefers-color-scheme: dark)" srcset="assets/readme/panel-dark.png"><img src="assets/readme/panel-light.png" width="840" height="1800" loading="lazy" alt="The side panel: a finding on its screenshot, how to fix it, and Approve and Deny"></picture>
     <div class="say">
       <h2>Your code waits for your yes</h2>
-      <p>Approve a page and Loupe builds it in your code’s own patterns, then compares the app with the page until they match. Nothing is built before that, and Loupe never commits or deploys.</p>
-      <p>In Orca and Antigravity it sits beside your chat, so an answer is one key away.</p>
+      <p>Nothing is built until you approve it. In Orca and Antigravity, Loupe sits beside your chat, so an answer is one key away.</p>
     </div>
   </section>
 

@@ -11,13 +11,13 @@
 
 # Loupe
 
-**Loupe turns your app into a booklet you can design in**, whether it is years old or you started it this morning. Every screen becomes a page. Mark what should change, and your agent redraws the page while you watch. When you like it, approve it, and Loupe builds it into your code and compares the two until they match.
+**Loupe is the design studio for your app**, whether it is years old or you started it this morning. Every screen becomes a page in a booklet. Change it yourself, on the page, or mark what should change and your agent redraws it while you watch. When you like it, approve it, and Loupe builds it into your code and compares the two until they match.
 
 It is a plugin for **Claude Code** and **Google Antigravity**, with a side panel in **Orca**. It works with anything that runs in Chrome: React, Vue, Svelte, Angular, plain HTML, Electron and the rest.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="assets/readme/page-dark.png">
-  <img src="assets/readme/page-light.png" alt="A page of the booklet. An area of the app is drawn around, and what should change is being written beside it. An earlier mark is answered: Print and More are quiet outlines now, so New booking leads." width="100%">
+  <img src="assets/readme/page-light.png" alt="A page of the booklet. An area of the app is drawn around, and what should change is being written beside it. An earlier mark is answered: night colours, and the city in large type." width="100%">
 </picture>
 
 [Website](https://traves-theberge.github.io/loupe/) | [The booklet](#the-booklet) | [The design system](#the-design-system) | [Install](#install) | [How it goes](#how-it-goes) | [Reviews](#reviews) | [The side panel](#the-side-panel) | [Safety](#safety) | [For contributors](#for-contributors)
@@ -31,7 +31,7 @@ Loupe copies your app screen by screen, with the menus and dialogs that open fro
 <td width="50%" valign="top">
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="assets/readme/cover-dark.png">
-  <img src="assets/readme/cover-light.png" alt="The booklet's cover, with the app's name and its contents: Today, New booking, Rooms and Guests">
+  <img src="assets/readme/cover-light.png" alt="The booklet's cover, with the app's name and its contents: Tonight, A gig, Venues and Tickets">
 </picture>
 <b>The whole app, in order.</b> Places, screens, and what opens from each.
 </td>
@@ -65,6 +65,11 @@ The same screens also open live on one board: `gallery.mjs .loupe --app`. It sho
 ## The design system
 
 Loupe goes to every page your app links to, opens every menu, submenu and dialog, and measures what all of it is made of: colours, type, spacing, corners, shadows and components, each with a picture and where it is used. It is under **System**, beside the booklet.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="assets/readme/system-dark.png">
+  <img src="assets/readme/system-light.png" alt="The design system of a gigs app: its old and new headers and menus side by side, and the four posters it found as a component" width="100%">
+</picture>
 
 It keeps up with you:
 
@@ -135,7 +140,7 @@ A full review walks your users' main tasks, tries the controls at every screen s
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="assets/readme/findings-dark.png">
-  <img src="assets/readme/findings-light.png" alt="A page of the booklet with three findings on it. The first, Three buttons shout at once, is open, with Fix it and Leave it" width="100%">
+  <img src="assets/readme/findings-light.png" alt="A page of the booklet with three findings on it. The first, No gig on a page for finding gigs, is open, with Fix it and Leave it" width="100%">
 </picture>
 
 Press **Fix it** to turn a finding into a mark, or **Leave it**, and Loupe remembers that you chose to. Every finding rests on a numbered check in [the rubric](docs/rubric.md), your own design system or a product you like. [How Loupe reviews](docs/expert.md) has the rest.
