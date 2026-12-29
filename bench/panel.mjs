@@ -408,7 +408,6 @@ async function drive(host, port, serve) {
       const text = await conn.evaluate('__messages[0]?.content?.[0]?.text')
       check('with what was decided', text?.includes(NEW) && text.includes('2 approved, 1 denied, 1 mark (U1)'), text)
       await exec('node', [script('feedback.mjs'), 'ack', runDir])
-      await click(q('#runBtn'))
       await click(q('#refreshBtn'))
       check('a refresh shows "applied"', await until(`document.querySelector('#status').textContent.includes('applied by Loupe')`))
     }
@@ -419,15 +418,15 @@ async function drive(host, port, serve) {
     mkdirSync(join(next, 'shots'), { recursive: true })
     writeFileSync(join(next, 'run.json'), JSON.stringify({ mode: 'audit', request: 'the next review', stage: 'review' }))
     writeFileSync(join(next, 'shots', 'home-1440.png'), png(720, 450, [10, 80, 90]))
-    if (host === 'mcp') { await click(q('#runBtn')); await click(q('#refreshBtn')) }
+    if (host === 'mcp') { await click(q('#refreshBtn')) }
     check(host === 'orca' ? 'follows a new run by itself' : 'a refresh goes to the new run', await until(`document.querySelector('.title')?.textContent === 'the next review' && ${picture} === 720`), await run(`document.querySelector('.title')?.textContent`))
 
     writeFileSync(join(next, 'run.json'), JSON.stringify({ mode: 'fix', request: 'the next review', stage: 'fix' }))
-    if (host === 'mcp') { await click(q('#runBtn')); await click(q('#refreshBtn')) }
+    if (host === 'mcp') { await click(q('#refreshBtn')) }
     check('a fix under way is not called clean', await until(`document.querySelector('#list').innerText.includes('making the change') && !document.body.innerText.includes('Waiting for findings')`), await run(`document.body.innerText.slice(0, 300)`))
 
     // A quick fix shows its plan, then before and after, then that it is done.
-    const refresh = async () => { if (host === 'mcp') { await click(q('#runBtn')); await click(q('#refreshBtn')) } }
+    const refresh = async () => { if (host === 'mcp') { await click(q('#refreshBtn')) } }
     const quick = (stage, review, fix) => writeFileSync(join(next, 'run.json'), JSON.stringify({ mode: 'fix', request: 'the next review', stage, steps: [{ name: 'discover', status: 'done', note: '1 screen · 2 states' }, { name: 'review', status: review, note: '' }, { name: 'fix', status: fix, note: 'cycle 1' }, { name: 'handoff', status: stage === 'done' ? 'skipped' : 'pending', note: '' }] }))
     const plan = `[...document.querySelectorAll('.plan li')].map((e) => e.className).join()`
     quick('fix', 'done', 'running')
@@ -519,7 +518,6 @@ async function drive(host, port, serve) {
         mkdirSync(old, { recursive: true })
         writeFileSync(join(old, 'run.json'), JSON.stringify({ request: `old ${i}`, stage: 'summary' }))
       }
-      await click(q('#runBtn'))
       await click(q('#refreshBtn'))
       await until(`document.querySelector('#sheet').hidden`)
       await click(q('#runBtn'))

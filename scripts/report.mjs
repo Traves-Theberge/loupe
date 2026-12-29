@@ -117,6 +117,7 @@ a{color:inherit;text-decoration-color:var(--line2);text-underline-offset:3px}a:h
 .wrap{max-width:1320px;margin:0 auto;padding:40px 40px 96px}
 .brand{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align-items:center;gap:16px;color:var(--mute);font-size:13.5px;padding:10px 16px;min-width:0}
 .brand .lead{display:flex;align-items:center;gap:10px;min-width:0}.brand .end{display:flex;align-items:center;justify-content:flex-end;gap:8px;min-width:0;font-size:12.5px}
+.brand .again{flex:none;display:grid;place-items:center;width:40px;height:40px;padding:0;border:0;border-radius:var(--r2);background:none;color:var(--mute);cursor:pointer}.brand .again:hover{background:var(--hover);color:var(--fg)}.brand .again svg{width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}.brand .again[aria-busy] svg{animation:again .9s linear infinite}@keyframes again{to{transform:rotate(1turn)}}@media (prefers-reduced-motion:reduce){.brand .again[aria-busy]{opacity:.5}.brand .again[aria-busy] svg{animation:none}}
 .brand b{color:var(--fg);font-weight:600;font-size:14.5px;letter-spacing:-.015em}.brand .sep{color:var(--field)}
 .brand .run{font-family:var(--mono);font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
 /* where one is: a raised piece in a sunk track, its corners inside the track's */
@@ -670,18 +671,21 @@ summary();drawMarks();
 })()</script>`
 
 /** The header every page has: where one is, the places to go, and what there is to say. */
+/** Look again now, on every page that is served. What it does is up to the page. */
+export const REFRESH = '<button type="button" class="again" id="refresh" title="Refresh" aria-label="Refresh"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M13.2 8a5.2 5.2 0 1 1-1.6-3.8M13.2 2v2.9h-2.9"/></svg></button>'
+const RELOAD = `<script>document.getElementById('refresh').onclick=(e)=>{const b=e.currentTarget;b.setAttribute('aria-busy','true');(function go(){if(window.loupeBusy)return setTimeout(go,150);sessionStorage.setItem('loupe-y',String(scrollY));location.reload()})()}</script>`
 export const brandBar = ({ crumb = '', nav = '', end = '' } = {}) => `<div class="brand"><span class="lead">${LOGO}<b>Loupe</b>${crumb ? `<span class="sep">/</span>${crumb}` : ''}</span>${nav ? `<nav aria-label="Loupe">${nav}</nav>` : ''}<span class="end">${end}</span></div>
 <script>addEventListener('DOMContentLoaded',()=>{${TIPS_JS}})</script>
 `
 
 /** A whole page: brand line, body, optional live reload. Shared with gallery.mjs. */
 export function shell(title, body, { live = false, crumb = '', nav = '', tail = '', sidecar = false } = {}) {
-  const bar = brandBar({ crumb, nav })
+  const bar = brandBar({ crumb, nav, end: live ? REFRESH : '' })
   return `<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="color-scheme" content="light dark">${WHOLE}<meta name="viewport" content="width=device-width,initial-scale=1">
 <title>${esc(title)}</title>${ICON}<style>${CSS}</style></head><body${sidecar ? ' class="sidecar"' : ''}>${sidecar ? '' : bar}<div class="wrap">${sidecar ? bar : ''}
 <main>${body}</main>
-</div>${PAGE_JS}${tail}${live ? LIVE : ''}<i id="page-end" hidden></i></body></html>`
+</div>${PAGE_JS}${tail}${live ? LIVE + RELOAD : ''}<i id="page-end" hidden></i></body></html>`
 }
 
 // ---------------------------------------------------------------- where the run is

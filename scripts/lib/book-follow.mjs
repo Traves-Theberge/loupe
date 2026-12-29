@@ -1,7 +1,7 @@
 // Loupe — copies screens again while the booklet is open and the app's files change. Its own
 // process, started by lib/book-live.mjs: it keeps one hidden browser warm, so a page is new about a
 // second after a save, and ends with the gallery. Messages in: { root, first, only }: the screen
-// being looked at, and the screens the change concerns (null: all); { root, check, first }: pages
+// being looked at, and the screens the change concerns (null: all), `saved` after a save; { root, check, first }: pages
 // were redrawn or built, check them, `first` before the rest. Out: { at: <page>, left } and
 // { changed }, { done }, { problem }.
 import { rmSync } from 'node:fs'
@@ -53,7 +53,7 @@ async function work() {
       if (app.screensFrom && app.pending && !app.errors.length) app = await resolveScreens(project)
       let up = await probe(app.url, 8000)
       // A development server starts itself anew after a save: give it a moment.
-      for (const end = Date.now() + 10000; !up.ok && !app.errors.length && job === me && Date.now() < end;) { await wait(500); up = await probe(app.url, 3000) }
+      for (const end = Date.now() + (me.saved ? 10000 : 0); !up.ok && !app.errors.length && job === me && Date.now() < end;) { await wait(500); up = await probe(app.url, 3000) }
       if (job !== me) continue
       if (app.errors.length || !up.ok) { say({ problem: app.errors[0]?.message ?? up.message }); if (job === me) job = null; continue }
       const profile = loadProfile(project), rules = { never: neverPattern(profile), own: profileNever(profile), max: 16 }
@@ -70,7 +70,7 @@ async function work() {
         try {
           let r = await once()
           // Nothing new right after a save: a build may still be running.
-          if (!i && !depth && readPage(root, slug(s.id)) === was && !r.stayed.length && job === me) { await wait(1200); r = await once() }
+          if (me.saved && !i && !depth && readPage(root, slug(s.id)) === was && !r.stayed.length && job === me) { await wait(1200); r = await once() }
           say({ changed: r.changed })
           const mine = r.pages.filter((p) => p.screen === s.id && !!p.of === !!depth).map((p) => p.id).filter((id) => onItsWay(root, id))
           if (mine.length && job === me) { await bringIn(await browser(), root, mine); toCheck = { root, first: mine[0] } }

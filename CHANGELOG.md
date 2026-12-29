@@ -11,6 +11,12 @@ From `git log --oneline`, newest first.
 - Fixed: `a11y` took the second of two buttons with the same path (cards, rows) for the end of the page. It skipped the focus checks on the rest and hinted at a keyboard trap.
 - **A fixing benchmark** (`bench/fix.mjs`): two versions of Loupe improve the same page, and judges who don't know which is which use and compare the results.
 
+## 0.25.0 — 2026-12-29
+
+- **Refresh, everywhere.** A button at the top right of the side panel, the booklet, the app board and the reports. In the booklet it also takes the app's pages again. It turns until all of them are in, and keeps your place and what you wrote.
+- **The arrows stay put.** In the booklet they keep their size and their distance from the tools at every window, page and page size.
+- Fixed: after an update, opening the booklet or the board again showed the old Loupe, because its server was still running. The new version now takes its place, and an open booklet loads itself again.
+
 ## 0.24.0 — 2026-12-28
 
 - **Checking happens by itself.** A page of the booklet is measured beside what it was, at desktop and phone size, once its last mark is done or it was changed by hand, and again when it is built. Only what got worse shows, as findings on the page: Fix it or Leave it. `book.mjs check` does it again after a fix.

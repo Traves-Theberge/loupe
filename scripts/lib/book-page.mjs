@@ -1,7 +1,7 @@
 // Loupe — the booklet itself: a cover, the contents, one page of the app at a time to mark and
 // design in, and the marks in its margin. Everything from the project is put in as text; the
 // pages are sandboxed frames that talk with it by message (lib/book-inside.mjs).
-import { CSS, WHOLE, brandBar, given } from '../report.mjs'
+import { CSS, REFRESH, WHOLE, brandBar, given } from '../report.mjs'
 import { ICON } from './look.mjs'
 
 const STYLE = `
@@ -52,11 +52,13 @@ html,body{height:100%}body{overflow:hidden}[hidden]{display:none!important}
 #view{flex:1;min-height:0;position:relative;margin:0 28px}
 .sheet{position:absolute;overflow:hidden;border-radius:var(--r3);box-shadow:0 0 0 1px #0000001a,0 24px 60px -30px #0000006b,0 2px 6px #00000014}
 .sheet iframe{position:absolute;inset:0;border:0;transform-origin:0 0;background:#fff}.sheet:not(.up){opacity:0}
+/* the arrows keep their size and their distance from the tools at every window, page and size */
 .rail{flex:none;display:flex;justify-content:center;align-items:center;gap:10px;padding:14px 12px 16px}
-.rail>.turn{width:48px;height:48px;padding:0;display:grid;place-items:center;background:var(--surface);border-radius:var(--r3);box-shadow:0 0 0 1px var(--line2),0 12px 30px -16px #0006}.rail>.turn svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+.rail>.turn{width:48px;height:48px;padding:0!important;display:grid;place-items:center;background:var(--surface);border-radius:var(--r3);box-shadow:0 0 0 1px var(--line2),0 12px 30px -16px #0006}.rail>.turn svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
 .rail>div{display:flex;align-items:center;gap:2px;background:var(--surface);border-radius:var(--r3);padding:5px;box-shadow:0 0 0 1px var(--line2),0 12px 30px -16px #0006;min-width:0;max-width:100%;overflow-x:auto;scrollbar-width:none}
 .rail button,.rail select{min-height:38px;padding:0 14px;border-radius:calc(var(--r3) - 5px);white-space:nowrap;font-weight:500;flex:none}.rail button:hover:not(:disabled),.rail select:hover{background:var(--hover)}
 .rail button[aria-pressed=true]{background:var(--fg);color:var(--bg)}.rail button[aria-pressed=true]:hover{background:var(--fg)}
+.rail #size{width:122px}.rail #theme{width:64px;padding:0;text-align:center}
 .rail hr{width:1px;height:20px;border:0;background:var(--line2);margin:0 6px;flex:none}
 /* the margin */
 .step{display:flex;flex-wrap:wrap;gap:4px 12px;align-items:center;margin:0 0 14px;padding:12px 16px;border-radius:var(--r3);background:var(--sunk);font-size:13.5px;line-height:1.45}.step b{font-weight:600;flex:1;min-width:0}.step button{font-size:12.5px;color:var(--mute);padding:3px 0;min-height:24px;text-decoration:underline;text-decoration-color:var(--line2);text-underline-offset:3px}.step button:hover{color:var(--fg)}
@@ -87,13 +89,14 @@ html,body{height:100%}body{overflow:hidden}[hidden]{display:none!important}
 #say{position:absolute;left:50%;bottom:86px;transform:translateX(-50%);background:var(--fg);color:var(--bg);font-size:13.5px;padding:9px 16px;border-radius:var(--r3);max-width:min(90%,440px);z-index:4}
 .empty-book{max-width:560px;margin:0 auto;text-align:center}.empty-book code{display:inline-block;background:var(--sunk);padding:8px 12px;border-radius:var(--r2);font-size:12.5px;overflow-wrap:anywhere}
 #to-pages,#to-marks{display:none}
-@media (max-width:1100px){.open{grid-template-columns:minmax(0,1fr) 300px}.desk{margin-left:10px}.rail-left{display:none}.rail{padding-left:8px;padding-right:8px;gap:8px}.rail button,.rail select{padding-left:11px;padding-right:11px}.rail hr{margin:0 3px}.open.pages>.rail-left{display:flex;position:fixed;z-index:25;inset:10px auto 10px 10px;width:min(320px,88vw);padding-top:12px;background:var(--bg);border-radius:var(--r4);box-shadow:0 0 0 1px var(--line),0 20px 60px #0005}#to-pages{display:block}}
+@media (max-width:1440px){.open{grid-template-columns:240px minmax(0,1fr) 316px}.rail button,.rail select{padding:0 9px}.rail hr{margin:0 3px}.rail #size{width:112px}.rail #theme{width:56px}}
+@media (max-width:1100px){.open{grid-template-columns:minmax(0,1fr) 300px}.desk{margin-left:10px}.rail-left{display:none}.rail button,.rail select{padding-left:11px;padding-right:11px}.rail hr{margin:0 3px}.open.pages>.rail-left{display:flex;position:fixed;z-index:25;inset:10px auto 10px 10px;width:min(320px,88vw);padding-top:12px;background:var(--bg);border-radius:var(--r4);box-shadow:0 0 0 1px var(--line),0 20px 60px #0005}#to-pages{display:block}}
 @media (max-width:820px){
   .cover{display:block;overflow:auto}.cover .face{height:min(72dvh,600px);margin:0 6px;padding:0 20px}.lens{width:128vw}.cover .contents{overflow:visible;padding:24px 20px 60px}
   .open{grid-template-columns:minmax(0,1fr)}.margin{display:none}.desk{margin:0 6px 6px}.open.marks .margin{display:flex;position:fixed;z-index:25;inset:auto 6px 6px;max-height:72dvh;padding-top:14px;background:var(--bg);border-radius:var(--r4);box-shadow:0 -20px 60px #0005;overflow:hidden}#to-marks{display:block;order:-1}#to-pages{order:-2}.rail #size,.rail hr{display:none}
   /* what is written about stays in sight above the note */
   .open.marks .write:not([hidden]):not(:has(.knobs))~*{display:none}.write .row{flex-flow:row nowrap;justify-content:flex-start}.write .row button{width:auto;margin:0}
-  .book>.brand{grid-template-columns:auto minmax(0,1fr);gap:8px;padding:8px 12px}.book>.brand nav{grid-column:1/-1;grid-row:2}.brand nav a{flex:1;text-align:center;padding:7px 8px!important}.titles{padding:10px 14px}.titles h1{font-size:26px}.titles button{font-size:20px}#view{margin:0 10px}.rail{padding:10px 8px;gap:6px}.rail>.turn{width:44px}.rail>div{justify-content:flex-start}.rail button{padding-left:10px;padding-right:10px}.rail button,.rail select{min-height:44px}
+  .book>.brand{grid-template-columns:auto minmax(0,1fr);gap:8px;padding:8px 12px}.book>.brand nav{grid-column:1/-1;grid-row:2}.brand nav a{flex:1;text-align:center;padding:7px 8px!important}.titles{padding:10px 14px}.titles h1{font-size:26px}.titles button{font-size:20px}#view{margin:0 10px}.rail>div{justify-content:flex-start;padding:2px 5px}.rail button{padding-left:10px;padding-right:10px}.rail button,.rail select{min-height:44px}
 }
 `
 
@@ -186,7 +189,7 @@ function draw() {
   }
   drawList()
   $('titles').replaceChildren(el('h1', { textContent: p.is }), ...(p.at ? [p.of ? el('button', { type: 'button', textContent: p.at, title: 'Back to this state', onclick: () => go(p.of) }) : el('span', { textContent: p.at })] : []), ...(p.of ? [el('span', { textContent: opened(p) })] : []))
-  $('theme').hidden = !p.twin; if (p.twin) { $('theme').textContent = p.twin.theme === 'light' ? 'Light' : 'Dark'; $('theme').setAttribute('aria-pressed', String(!!p.twin.on)) }
+  $('theme').hidden = !data.pages.some((x) => x.twin); $('theme').disabled = !p.twin; if (!p.twin) $('theme').setAttribute('aria-pressed', 'false'); else { $('theme').textContent = p.twin.theme === 'light' ? 'Light' : 'Dark'; $('theme').setAttribute('aria-pressed', String(!!p.twin.on)) }
   for (const m of ['use', 'pick', 'draw', 'edit']) $('m-' + m).setAttribute('aria-pressed', String(mode === m && !original))
   for (const m of ['pick', 'draw', 'edit']) $('m-' + m).disabled = original
   for (const [id, by, say] of [['back', -1, 'Previous'], ['on', 1, 'Next']]) { const to = beside(by), t = to ? say + ': ' + wordsFor(to).join(', ') : say + ' page'; $(id).disabled = !to; $(id).title = t + (by < 0 ? ' (←)' : ' (→)'); $(id).setAttribute('aria-label', t) }
@@ -386,10 +389,20 @@ function sayLive(l) {
   if ($('live-t').textContent !== wrong) $('live-t').textContent = wrong
   $('live').title = !l ? 'Start the gallery again. What you wrote is kept.' : wrong ? l.problem + '. The pages show it as it was last.' : ''
 }
+/** Take the app's pages again now, and draw this one anew. The button turns until all of them are in. */
+let version = null, renewing = false
+const renewed = (say) => { renewing = false; $('refresh').removeAttribute('aria-busy'); if (say) toast(say) }
+$('refresh').onclick = async () => {
+  if (renewing) return
+  $('refresh').setAttribute('aria-busy', 'true')
+  try { await saving; await post('refresh', { page: at }); drawn = ''; await load(); renewing = true } catch { renewed('Loupe is not answering. Open the booklet again from its panel or your chat.') }
+}
 async function look() {
-  try { const n = await get('/book/now.json?page=' + encodeURIComponent(at ?? '')), changed = JSON.stringify([n.book, n.marks, n.pages, n.reviews]) !== JSON.stringify([now?.book, now?.marks, now?.pages, now?.reviews]); if (data.waiting !== n.waiting) { data.waiting = n.waiting; if (at) margin() } if (changed) { await saving; await load() } sayLive(n.live) } catch { sayLive(null) }
+  try { const n = await get('/book/now.json?page=' + encodeURIComponent(at ?? '')), changed = JSON.stringify([n.book, n.marks, n.pages, n.reviews]) !== JSON.stringify([now?.book, now?.marks, now?.pages, now?.reviews]); if (data.waiting !== n.waiting) { data.waiting = n.waiting; if (at) margin() } if (changed) { await saving; await load() } sayLive(n.live); if (renewing && !n.live?.busy) renewed(n.live?.problem ? 'The app is not running. These are its last pages.' : 'Up to date'); newer(n.version) } catch { sayLive(null) }
   setTimeout(look, document.hidden ? 2000 : 400)
 }
+/** Loupe was updated behind this page: load it anew, but not while something is being written. */
+function newer(v) { version ??= v; if (v !== version && !typed && ![...document.querySelectorAll('textarea,input[type=text]')].some((x) => x.value.trim() && x.offsetParent)) location.reload() }
 /** The page before or after this one, in the order of the list. */
 const beside = (by) => { const i = order.findIndex((p) => p.id === shown()); return i < 0 ? null : order[i + by] ?? null }
 const turn = (by) => { const to = beside(by); if (to) go(to.id) }
@@ -431,7 +444,7 @@ const B = (id, label, more = '') => `<button type="button" id="${id}"${more}>${l
 export const bookPage = ({ nav = '', sidecar = false, data = null } = {}) => `<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="color-scheme" content="light dark">${WHOLE}<meta name="viewport" content="width=device-width,initial-scale=1"><title>Loupe booklet</title>${ICON}<style>${CSS}${STYLE}</style></head>
 <body${sidecar ? ' data-sidecar' : ''}><div class="book">
-${brandBar({ crumb: B('cover', '<span id="name"></span>', ' title="To the cover"'), nav, end: '<span class="live" id="live" role="status" hidden><i></i><span id="live-t"></span></span>' })}
+${brandBar({ crumb: B('cover', '<span id="name"></span>', ' title="To the cover"'), nav, end: '<span class="live" id="live" role="status" hidden><i></i><span id="live-t"></span></span>' + REFRESH })}
 <main class="cover"><div class="face"><i class="lens"></i><i class="lens edge"></i><h1 id="title"></h1><p class="sub" id="sub"></p><div class="go">${B('begin', 'Open the booklet', ' class="main"')}<div class="empty-book" id="how" hidden><code class="mono" id="how-code"></code><p>${B('how-copy', 'Copy', ' class="main"')}</p></div></div></div><div class="contents scrolls" id="cover-list"></div></main>
 <div class="open" hidden><div class="rail-left"><div class="find"><svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="7" cy="7" r="4.5"/><path d="M10.5 10.5 14 14"/></svg><input id="q" type="search" placeholder="Find a screen" aria-label="Find a screen" autocomplete="off"></div><nav class="contents scrolls" id="list" aria-label="Screens"></nav></div>
 <main class="desk"><div class="titles" id="titles"></div><div id="view"></div><div id="say" role="status" hidden></div>

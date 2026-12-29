@@ -42,7 +42,7 @@ const SAY = fileURLToPath(new URL('../book.mjs', import.meta.url)).replaceAll('\
 const str = (v, n) => (typeof v === 'string' ? v.replace(/[\u0000-\u0008\u000b-\u001f]/g, '').slice(0, n) : '')
 const num = (v) => (Number.isFinite(v) ? v : 0)
 
-export function createBooklet({ root, sidecar = false, nav = () => '', send, sameOrigin, readBody }) {
+export function createBooklet({ root, sidecar = false, nav = () => '', send, sameOrigin, readBody, version = '' }) {
   const live = createLive()
   /** All that is asked for again and again: what the booklet shows changes when this does. */
   const all = (r) => ({ ...stamps(r), reviews: reviewStamp(r) })
@@ -76,6 +76,7 @@ export function createBooklet({ root, sidecar = false, nav = () => '', send, sam
       const chat = await sendToChat(r, `${short} Read what is asked with: node "${SAY}" read "${r.replaceAll('\\', '/')}"`).catch((e) => ({ why: e.message }))
       return ok({ via: chat?.sent ? 'chat' : 'next', text })
     }
+    if (path === '/book/refresh') { if (readBook(r)) live.again(r, page); return ok() }
     if (path === '/book/marks') {
       if (b.add) {
         const a = b.add, on = pages.find((p) => p.id === a.page)?.id, note = str(a.note, 4000).trim()
@@ -154,7 +155,7 @@ export function createBooklet({ root, sidecar = false, nav = () => '', send, sam
     // A page opened by its address is as closed as one in the booklet.
     if (!sameOrigin(req) && !(path.startsWith('/book/page/') && req.headers['sec-fetch-site'] === 'none')) return end(403, 'text/plain', 'only the booklet itself')
     if (path === '/book/data.json') return end(200, JSON_TYPE, JSON.stringify(data(r)))
-    if (path === '/book/now.json') return end(200, JSON_TYPE, JSON.stringify({ ...all(r), waiting: isWaiting(r), live: readBook(r) ? live.look(r, new URL(req.url, 'http://x').searchParams.get('page')) : null }))
+    if (path === '/book/now.json') return end(200, JSON_TYPE, JSON.stringify({ ...all(r), version, waiting: isWaiting(r), live: readBook(r) ? live.look(r, new URL(req.url, 'http://x').searchParams.get('page')) : null }))
     const m = /^\/book\/(page|known)\/([\w-]+)(\.json)?$/.exec(path)
     if (m && ID.test(m[2]) && readBook(r)?.pages.some((p) => p.id === m[2])) {
       if (m[1] === 'known') return end(200, JSON_TYPE, JSON.stringify(knownOf(r, m[2])))

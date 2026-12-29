@@ -48,6 +48,10 @@ const MAX_BODY = 256 * 1024
 const KINDS = ['issue', 'idea', 'keep']
 const DECISIONS = ['approve', 'deny']
 
+const VERSION = JSON.parse(readFileSync(new URL('../plugin.json', import.meta.url), 'utf8')).version
+/** Is `a` a later version than `b`? One without a number is from before 0.25.0. */
+export const later = (a, b) => { const [x, y] = [a, b].map((v) => String(v ?? '0').split('.').map(Number)), i = [0, 1, 2].find((n) => (x[n] || 0) !== (y[n] || 0)); return i !== undefined && (x[i] || 0) > (y[i] || 0) }
+
 export const loupeTmpDir = join(tmpdir(), 'loupe')
 export const sidecarInfoFile = join(loupeTmpDir, 'sidecar.json')
 
@@ -344,7 +348,7 @@ ${shots.length ? `<section class="block" data-set><h3>Captured</h3><div class="t
 
   const board = createBoard({ root: currentRoot, port: currentPort, sidecar, nav: () => navHtml().replace('href="/app"', 'href="/app" aria-current="page"'), send })
 
-  const booklet = createBooklet({ root: currentRoot, sidecar, nav: () => navHtml().replace('href="/book"', 'href="/book" aria-current="page"'), send, sameOrigin, readBody })
+  const booklet = createBooklet({ root: currentRoot, sidecar, version: VERSION, nav: () => navHtml().replace('href="/book"', 'href="/book" aria-current="page"'), send, sameOrigin, readBody })
 
   const server = createServer(async (req, res) => {
     const baseUrl = `http://127.0.0.1:${currentPort()}/`
@@ -358,6 +362,7 @@ ${shots.length ? `<section class="block" data-set><h3>Captured</h3><div class="t
           recent: recentRoots(),
           port: currentPort(),
           pid: process.pid,
+          version: VERSION,
         }))
       }
       if (sidecar && path === '/__root') {
@@ -493,11 +498,17 @@ if (isMain) {
 
   if (!routedToSidecar && !routedToOrca) {
     const server = createGalleryServer({ root, port, sidecar: false })
+    let tries = 0
 
     server.on('error', async (err) => {
       if (err.code === 'EADDRINUSE') {
         const other = await fetch(url() + '__status', { signal: AbortSignal.timeout(2000) }).then((r) => r.json()).catch(() => null)
         if (other?.root && rootKey(other.root) === rootKey(root)) {
+          // One left from before an update would go on showing the old Loupe: this one takes its place.
+          if (other.mode === 'standalone' && later(VERSION, other.version) && Number.isInteger(other.pid) && tries++ < 20) {
+            if (tries === 1) try { process.kill(other.pid) } catch { tries = 99 }
+            if (tries < 99) return void setTimeout(() => server.listen(at, '127.0.0.1'), 150)
+          }
           console.log(`gallery already running: ${url()}`)
           opened()
           setTimeout(() => process.exit(0), 300)

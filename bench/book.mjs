@@ -128,6 +128,19 @@ try {
   await ev(`$('back').click()`); const before = await place(); await key('ArrowRight')
   check('arrows go back and forth through the pages, and stop at the ends', last && before.includes('Options') && await until(async () => (await place()) === 'People') && await ev(`$('on').disabled && $('back').title`) === 'Previous: Home, Options (←)', [last, before, await place(), await ev(`$('back').title`)])
 
+  // ---- the arrows stay where they are, whatever the window, the size or the page
+  const row = async () => { await wait(120); return ev(`(() => { const r = (q) => document.querySelector(q).getBoundingClientRect(), a = r('#back'), b = r('.rail>div'), c = r('#on'); return [a.width, a.height, c.width, c.height, b.x - a.right, c.x - b.right, r('.desk').bottom - a.bottom].map(Math.round).join() })()`) }, rows = new Set()
+  for (const w of [1600, 1280, 1000, 700, 390]) { await c.call('Emulation.setDeviceMetricsOverride', { width: w, height: 800, deviceScaleFactor: 1, mobile: false }); rows.add(await row()) }
+  await c.call('Emulation.setDeviceMetricsOverride', { width: 1280, height: 800, deviceScaleFactor: 1, mobile: false })
+  const where = () => ev(`Math.round($('back').getBoundingClientRect().x) + ',' + Math.round($('on').getBoundingClientRect().x)`), spots = new Set()
+  for (const s of ['390x844', '1440x900']) { await ev(`(() => { $('size').value = '${s}'; $('size').onchange({ target: $('size') }) })()`); await wait(120); spots.add(await where()) }
+  check('the arrows keep their size and distance at every window and page size', rows.size === 1 && spots.size === 1 && [...rows][0] === '48,48,48,48,10,10,16', [[...rows], [...spots]])
+  await c.call('Emulation.clearDeviceMetricsOverride')
+
+  // ---- refresh
+  await ev(`$('refresh').click()`)
+  check('refresh turns, ends, and stays at the page', await until(() => ev(`$('refresh').hasAttribute('aria-busy')`)) && await until(() => ev(`!$('refresh').hasAttribute('aria-busy') && $('say').textContent === 'Up to date' && $('titles').querySelector('h1').textContent === 'People'`), 25000), await ev(`$('say').textContent`))
+
   // ---- the app changes while the booklet is open
   const other = 'pages/' + pages[2].id + '.html', t0 = Date.now()
   writeFileSync(join(live, 'other.html'), '<!doctype html><title>People</title><h1>Everyone here</h1>')

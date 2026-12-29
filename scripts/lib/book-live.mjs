@@ -36,7 +36,7 @@ export function createLive({ idle = 60000 } = {}) {
     c.unref(); c.channel?.unref()
     return c
   }
-  const ask = (first, only) => { state = { ...state, busy: true, screen: first, problem: null }; worker().send({ root, first, only }) }
+  const ask = (first, only, saved = true) => { state = { ...state, busy: true, screen: first, problem: null }; worker().send({ root, first, only, saved }) }
   /** The booklet asks how things are; `page` is the one on its desk. */
   const look = (r, page) => {
     if (root !== r) { stop(); start(r) }
@@ -54,5 +54,5 @@ export function createLive({ idle = 60000 } = {}) {
     else if (!still.asked && Date.now() - still.at > 1500) { still.asked = true; if (due(r, pathsOf(r)).length) worker().send({ root: r, check: true, first: page }) }
     return { ...state, watching: true }
   }
-  return { look, stop, again: (r, page) => { look(r, page); ask(readBook(r)?.pages.find((p) => p.id === page)?.screen ?? null, null) } }
+  return { look, stop, again: (r, page) => { look(r, page); ask(readBook(r)?.pages.find((p) => p.id === page)?.screen ?? null, null, false) } }
 }

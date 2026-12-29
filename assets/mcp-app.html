@@ -46,7 +46,8 @@ svg{display:block;flex:none;fill:none;stroke:currentColor;stroke-width:1.75;stro
 
 /* what am I looking at: one line of title, one quiet line; opens everything else */
 .top{flex:none;display:flex;align-items:center}.top h1{flex:1;min-width:0;margin:0;font:inherit}
-#bookBtn{flex:none;display:flex;align-items:center;gap:7px;height:36px;margin-right:14px;padding:0 12px 0 10px;border-radius:var(--r2);font-weight:500;color:var(--fg2);background:var(--surface);box-shadow:0 0 0 1px color-mix(in srgb,var(--fg) 9%,transparent),0 1px 3px #0000001a}#bookBtn[hidden]{display:none}#bookBtn:hover{color:var(--fg)}#bookBtn[aria-busy]{opacity:.6}
+#bookBtn{flex:none;display:flex;align-items:center;gap:7px;height:36px;margin-right:4px;padding:0 12px 0 10px;border-radius:var(--r2);font-weight:500;color:var(--fg2);background:var(--surface);box-shadow:0 0 0 1px color-mix(in srgb,var(--fg) 9%,transparent),0 1px 3px #0000001a}#bookBtn[hidden]{display:none}#bookBtn:hover{color:var(--fg)}#bookBtn[aria-busy]{opacity:.6}
+#refreshBtn{flex:none;display:grid;place-items:center;width:36px;height:36px;margin-right:10px;border-radius:var(--r2);color:var(--mute)}#refreshBtn:hover{background:color-mix(in srgb,var(--fg) 7%,transparent);color:var(--fg)}#refreshBtn[aria-busy] svg{animation:again .9s linear infinite}@keyframes again{to{transform:rotate(1turn)}}
 @media (max-width:460px){#bookBtn{padding:0 10px}#bookBtn span{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}}
 .head{display:flex;align-items:center;gap:12px;width:100%;padding:12px 16px 12px 12px}
 .head:focus-visible{outline-offset:-2px}
@@ -278,7 +279,8 @@ svg{display:block;flex:none;fill:none;stroke:currentColor;stroke-width:1.75;stro
   #sheet>div+div .group{margin-top:0}
 }
 /* Orca's narrowest: words use the whole width */
-@media (max-width:360px){.head{gap:8px;padding-right:8px}.head .stage-now{padding:3px 8px}#bookBtn{margin-right:8px;padding:0 9px}}
+@media (max-width:360px){.head{gap:8px;padding-right:8px}.head .stage-now{padding:3px 8px}#bookBtn{margin-right:2px;padding:0 9px}#refreshBtn{width:32px;margin-right:6px}}
+@media (max-width:330px){.head .stage-now{display:none}}
 @media (max-width:339px){.title{white-space:normal;display:-webkit-box!important;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow-wrap:anywhere}}
 @media (max-width:299px){
   .work,#sheet{margin:0 3px;border-radius:var(--r3)}.stage{margin:4px 4px 0;border-radius:calc(var(--r3) - 4px)}.tools{padding:6px 6px 2px 10px}.rows{padding-left:0}.list-row.now{margin:4px;width:calc(100% - 8px);padding:10px}.acts.answer{gap:6px}.acts .btn{padding:0 8px}.head{gap:8px;padding:10px}.dock{padding:8px 10px 10px}.say .btn{padding:0 11px}
@@ -297,7 +299,7 @@ svg{display:block;flex:none;fill:none;stroke:currentColor;stroke-width:1.75;stro
 <div class="top"><h1><button type="button" class="head" id="runBtn">
   <svg class="back" width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M10 3L5 8l5 5"/></svg>
   <span class="txt"><span class="title" id="title" style="display:block">Loupe</span><span class="sub" id="sub"><span class="where">Loading the latest run…</span></span></span><span class="stage-now"></span>
-</button></h1><button type="button" id="bookBtn" title="Open the booklet in your browser" hidden><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d=""/></svg><span>Booklet</span></button></div>
+</button></h1><button type="button" id="bookBtn" title="Open the booklet in your browser" hidden><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d=""/></svg><span>Booklet</span></button><button type="button" id="refreshBtn" title="Refresh" aria-label="Refresh"><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M13.2 8a5.2 5.2 0 1 1-1.6-3.8M13.2 2v2.9h-2.9"/></svg></button></div>
 <main class="work plain" id="work">
   <div class="stage" id="stage" role="group" tabindex="0" aria-label="Screenshot. Enter zooms, arrow keys move" hidden><div class="sheet"><img alt=""></div><div class="msg" hidden></div></div>
   <div class="tools" id="tools" hidden></div>
@@ -426,7 +428,7 @@ container holding the app. Specify either width or maxWidth, and either height o
   // Two hosts, one page: Orca's plugin panel (its worker, orca/worker.mjs, answers under
   // the MCP tools' names), or an MCP App host such as Antigravity.
   const orca = window.orca?.plugin ? window.orca : null;
-  const app = orca ? null : new App({ name: 'Loupe', version: '0.24.0' }, {});
+  const app = orca ? null : new App({ name: 'Loupe', version: '0.25.0' }, {});
   const call = async (name, args = {}) => {
     // A request lost while the plugin restarts would otherwise be waited for forever.
     if (orca) return Promise.race([orca.plugin.request(name, args), new Promise((_, no) => setTimeout(() => no(new Error('Loupe did not answer')), 20000))]);
@@ -530,6 +532,7 @@ container holding the app. Specify either width or maxWidth, and either height o
       // A review opens on its next question, not at the top of what was answered.
       if (moved && !state.menu) { $('#list').scrollTop = 0; reveal(); if (state.follow) ($('.row.open>button') ?? $('#runBtn')).focus({ preventScroll: true }); }
       state.follow = false;
+      return true;
     } catch (e) {
       if (mine !== loads) return;
       $('#dock').hidden = true;
@@ -1213,7 +1216,6 @@ container holding the app. Specify either width or maxWidth, and either height o
           web ? el('a', { href: r.source, target: '_blank', rel: 'noopener noreferrer', text: address, onclick: (e) => { if (!orca) { e.preventDefault(); app.openLink({ url: r.source }).catch(() => toast('Could not open the page')); } } }) : null) : null);
     })));
     learned.push(...projectRows('Other projects'));
-    if (!orca) out.push(el('div', { class: 'acts', style: 'padding:0 12px' }, el('button', { type: 'button', class: 'btn', id: 'refreshBtn', text: 'Refresh', onclick: () => { state.menu = false; loadRun(); } })));
     if (!out.length) out.push(el('div', { class: 'quiet', text: 'No reviews yet.' }));
     $('#sheet').replaceChildren(el('div', {}, ...out), ...(learned.length ? [el('div', {}, ...learned)] : []));
   }
@@ -1294,6 +1296,14 @@ container holding the app. Specify either width or maxWidth, and either height o
   }
   $('#bookBtn path').setAttribute('d', BOOK);
   $('#bookBtn').addEventListener('click', (e) => openPage(e.currentTarget, 'book'));
+  $('#refreshBtn').addEventListener('click', async (e) => {
+    const b = e.currentTarget, turn = (b.turn = (b.turn ?? 0) + 1);
+    b.setAttribute('aria-busy', 'true');
+    const [ok] = await Promise.all([loadRun(), new Promise((r) => setTimeout(r, 450))]);
+    if (b.turn !== turn) return;
+    b.removeAttribute('aria-busy');
+    if (ok) toast('Up to date');
+  });
   $('#undoBtn').addEventListener('click', () => { state.undo?.(); scheduleSave(); render(); });
   const showKeys = () => {
     const pop = dialog('Keyboard shortcuts',
