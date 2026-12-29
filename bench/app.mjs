@@ -7,51 +7,57 @@
 // the real scripts and the real gallery against it, in headless browsers of its own with real
 // input. Each part has its own ports and its own copy, so the parts run side by side; without
 // --part they all do, three at a time. Exit 1 if any check fails.
-import { spawn } from 'node:child_process'
-import { existsSync } from 'node:fs'
-import { dirname, join } from 'node:path'
-import { fileURLToPath } from 'node:url'
-
-const here = dirname(fileURLToPath(import.meta.url))
-const argv = process.argv.slice(2)
-const opt = (n, d) => (argv.includes(`--${n}`) ? argv[argv.indexOf(`--${n}`) + 1] : d)
-const PARTS = ['reader', 'board', 'live', 'down', 'asked', 'playbook', 'findings', 'review', 'hosts', 'docs'].filter((p) => existsSync(join(here, 'app', `${p}.mjs`)))
-const part = opt('part', '')
-if (part && !PARTS.includes(part)) { console.error(`--part is one of ${PARTS.join(', ')}`); process.exit(2) }
-
+import { spawn } from 'node:child_process';
+import { existsSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+const here = dirname(fileURLToPath(import.meta.url));
+const argv = process.argv.slice(2);
+const opt = (n, d) => (argv.includes(`--${n}`) ? (argv[argv.indexOf(`--${n}`) + 1] ?? d) : d);
+const PARTS = ['reader', 'board', 'live', 'down', 'asked', 'playbook', 'findings', 'review', 'hosts', 'docs'].filter((p) => existsSync(join(here, 'app', `${p}.mjs`)));
+const part = opt('part', '');
+if (part && !PARTS.includes(part)) {
+    console.error(`--part is one of ${PARTS.join(', ')}`);
+    process.exit(2);
+}
 if (part) {
-  let n = 0, failed = 0, was = Date.now()
-  const check = (name, ok, detail = '') => {
-    n++
-    if (!ok) failed++
-    const s = (Date.now() - was) / 1000
-    was = Date.now()
-    console.log(`${ok ? 'pass' : 'FAIL'}  ${name}${s > 3 ? ` (${s.toFixed(0)} s)` : ''}${ok || !detail ? '' : `  — ${typeof detail === 'string' ? detail : JSON.stringify(detail)}`}`)
-  }
-  const at = PARTS.indexOf(part)
-  try {
-    const { default: run } = await import(`./app/${part}.mjs`)
-    await run({ check, shots: opt('shots', ''), ports: { cdp: 9460 + at, app: 4610 + at, gallery: 4630 + at, browser: 9480 + at } })
-  } catch (e) { check(`${part} ran to the end`, false, e.stack ?? String(e)) }
-  console.log(`${part}: ${n - failed} of ${n} checks passed`)
-  process.exit(failed ? 1 : 0)
+    let n = 0;
+    let failed = 0;
+    let was = Date.now();
+    const check = (name, ok, detail = '') => {
+        n++;
+        if (!ok)
+            failed++;
+        const s = (Date.now() - was) / 1000;
+        was = Date.now();
+        console.log(`${ok ? 'pass' : 'FAIL'}  ${name}${s > 3 ? ` (${s.toFixed(0)} s)` : ''}${ok || !detail ? '' : `  — ${typeof detail === 'string' ? detail : JSON.stringify(detail)}`}`);
+    };
+    const at = PARTS.indexOf(part);
+    try {
+        const { default: run } = (await import(`./app/${part}.mjs`));
+        await run({ check, shots: opt('shots', ''), ports: { cdp: 9460 + at, app: 4610 + at, gallery: 4630 + at, browser: 9480 + at } });
+    }
+    catch (e) {
+        check(`${part} ran to the end`, false, e instanceof Error ? (e.stack ?? e.message) : String(e));
+    }
+    console.log(`${part}: ${n - failed} of ${n} checks passed`);
+    process.exit(failed ? 1 : 0);
 }
-
-const queue = [...PARTS]
-const totals = []
+const queue = [...PARTS];
+const totals = [];
 const work = async () => {
-  for (let p; (p = queue.shift());) {
-    const { code, out } = await new Promise((done) => {
-      const child = spawn(process.execPath, [fileURLToPath(import.meta.url), '--part', p, ...(opt('shots', '') ? ['--shots', opt('shots')] : [])])
-      let out = ''
-      child.stdout.on('data', (d) => (out += d))
-      child.stderr.on('data', (d) => (out += d))
-      child.on('close', (code) => done({ code, out }))
-    })
-    process.stdout.write(out)
-    totals.push({ p, code, line: out.trim().split('\n').at(-1) })
-  }
-}
-await Promise.all([work(), work(), work()])
-console.log(`\napp: ${totals.filter((t) => !t.code).length} of ${totals.length} parts pass\n${totals.map((t) => `  ${t.line}`).join('\n')}`)
-process.exit(totals.some((t) => t.code) ? 1 : 0)
+    for (let p; (p = queue.shift());) {
+        const { code, out } = await new Promise((done) => {
+            const child = spawn(process.execPath, [fileURLToPath(import.meta.url), '--part', p, ...(opt('shots', '') ? ['--shots', opt('shots', '')] : [])]);
+            let out = '';
+            child.stdout.on('data', (d) => (out += d));
+            child.stderr.on('data', (d) => (out += d));
+            child.on('close', (code) => done({ code, out }));
+        });
+        process.stdout.write(out);
+        totals.push({ p, code, line: out.trim().split('\n').at(-1) });
+    }
+};
+await Promise.all([work(), work(), work()]);
+console.log(`\napp: ${totals.filter((t) => !t.code).length} of ${totals.length} parts pass\n${totals.map((t) => `  ${t.line}`).join('\n')}`);
+process.exit(totals.some((t) => t.code) ? 1 : 0);
