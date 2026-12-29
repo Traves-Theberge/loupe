@@ -3,7 +3,7 @@
 import { existsSync, readdirSync, statSync, watch } from 'node:fs'
 import { join, relative } from 'node:path'
 
-const SKIP = /(^|[\\/])(node_modules|\.git|\.loupe|\.next|\.nuxt|\.svelte-kit|\.turbo|\.cache|dist|coverage)([\\/]|$)|[~]$|\.(tmp|swp|log)$|\.tmp\./i
+const SKIP = /(^|[\\/])(node_modules|\.git|\.loupe|\.next|\.nuxt|\.svelte-kit|\.turbo|\.cache|dist|coverage|\.?venv|site-packages|__pycache__|obj)([\\/]|$)|[~]$|\.(tmp|swp|log)$|\.tmp\./i
 const QUIET = 150, LONGEST = 1000, MOST = 20000
 
 export function createWatch(project, names) {

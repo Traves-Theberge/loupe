@@ -3,7 +3,7 @@
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/version-0.28.0-345a3d?style=flat-square&labelColor=1c1e1c" alt="Version 0.28.0">
+  <img src="https://img.shields.io/badge/version-0.29.0-345a3d?style=flat-square&labelColor=1c1e1c" alt="Version 0.29.0">
   <img src="https://img.shields.io/badge/node-22%2B-345a3d?style=flat-square&labelColor=1c1e1c" alt="Node 22 or later">
   <img src="https://img.shields.io/badge/dependencies-0-345a3d?style=flat-square&labelColor=1c1e1c" alt="No dependencies">
   <img src="https://img.shields.io/badge/license-MIT-345a3d?style=flat-square&labelColor=1c1e1c" alt="MIT license">
@@ -13,7 +13,7 @@
 
 **Loupe is the design studio for your app**, whether it is years old or you started it this morning. Every screen becomes a page in a booklet. Make targeted changes or edits to any of them. Mark it, redraw, approve, and Loupe builds it into your code and compares the two until they match.
 
-It is a plugin for **Claude Code** and **Google Antigravity**, with a side panel in **Orca**. It works with anything that runs in Chrome: React, Vue, Svelte, Angular, plain HTML, Electron and the rest.
+It is a plugin for **Claude Code** and **Google Antigravity**, with a side panel in **Orca**. It works with anything that runs in Chrome: React, Vue, Svelte, Angular and plain HTML; Streamlit, Gradio, Dash and Django in Python; Blazor, Laravel, Rails and Phoenix; Electron and Tauri. [All it knows by name](docs/frameworks.md).
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="assets/readme/page-dark.png">
@@ -227,6 +227,7 @@ node bench/panel.mjs       # the side panel, in Orca and in Antigravity
 node bench/feedback.mjs    # answers, from the page to the agent
 node bench/coverage.mjs    # a review that skipped something fails
 node bench/research.mjs    # studying a product whole
+node bench/stack.mjs       # knowing what a project is made with
 node bench/system.mjs      # every page and nested menu, and the design system
 node bench/standards.mjs   # all of WCAG 2.2 AA, Lighthouse and IBM Equal Access
 node bench/screens.mjs     # a clean picture of every screen

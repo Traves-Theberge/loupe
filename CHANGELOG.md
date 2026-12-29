@@ -2,6 +2,12 @@
 
 From `git log --oneline`, newest first.
 
+## 0.29.0 — 2026-12-29
+
+- **It knows far more by name.** Loupe now recognises Python apps (Streamlit, Gradio, Dash, NiceGUI, Reflex, Panel, Shiny, Django, Flask and more), Blazor, ASP.NET, Laravel, Symfony, WordPress, Rails, Phoenix, and apps in Rust, Go and Java. It finds their pages, and says where they run and how to start them.
+- **55 UI libraries, up from 18**, each with its documentation: Base UI, React Aria, HeroUI, Nuxt UI, Quasar, MudBlazor, Filament and others.
+- Installed Python packages and build folders are no longer read as part of the project.
+
 ## 0.28.0 — 2026-12-29
 
 - **Add things to a page.** **Add** puts in a heading, text, button, picture, box, circle or line. It goes after what is chosen, or into the box that is chosen, and looks like the app's own. Words can be typed at once.

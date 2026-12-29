@@ -193,7 +193,7 @@ export async function loadApp(project) {
     .filter((r) => !/[:*[\]$()]/.test(r)).map((r) => (/^[/#]/.test(r) ? r : `/${r}`))
   const list = placesOf([...new Set(paths.length ? paths : ['/'])])
   const { app: guess, errors } = checkApp({ url, screens: list }, { project, remote: settings(project).remote })
-  return { ...app, ...guess, errors, from: 'guessed', guessed: true, start: app.start ?? (found.scripts?.dev?.[0] ? `npm run ${found.scripts.dev[0].name}` : null), screens: guess.screens.map((s) => ({ ...s, guessed: true })) }
+  return { ...app, ...guess, errors, from: 'guessed', guessed: true, start: app.start ?? (found.scripts?.dev?.[0] ? `npm run ${found.scripts.dev[0].name}` : found.frameworks?.find((f) => f.start)?.start ?? null), screens: guess.screens.map((s) => ({ ...s, guessed: true })) }
 }
 
 /** Routes as places people know: "/settings/team-members" is Team members in Settings. */

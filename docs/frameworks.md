@@ -2,7 +2,7 @@
 
 Loupe judges the rendered page, so it works with anything that renders in a Chromium engine. What changes per stack is only **how to start it, where its routes and design system live, and how a change reaches the screen**. Discovery uses this table; a project profile (`.claude/loupe.json`) overrides it.
 
-Detect by `package.json` dependencies (and config files), most specific first.
+Detect by `package.json` dependencies, the package files of other languages (`requirements.txt`, `pyproject.toml`, `composer.json`, `Gemfile`, `mix.exs`, `*.csproj`, `Cargo.toml`, `go.mod`, `pom.xml`), a Python script's imports, and config files. `discover.mjs` does it (`lib/stack.mjs`), and says how each is started.
 
 | Stack | Detect | Dev server (default URL) | Routes live in | Design system usually in | A change reaches the screen by |
 | --- | --- | --- | --- | --- | --- |
@@ -18,11 +18,23 @@ Detect by `package.json` dependencies (and config files), most specific first.
 | **Preact** | `preact` | `vite` (`:5173`) | `preact-iso` / router config | CSS vars, Tailwind | HMR |
 | **Lit / web components** | `lit`, `@lit/*` | `vite` / `web-dev-server` (`:8000`) | app router or `index.html` | `:host` CSS custom properties, design tokens package | HMR / reload |
 | **Ember** | `ember-source` | `ember serve` (`:4200`) | `app/router.js` | `app/styles/**` | live reload |
-| **htmx / server-rendered** (Rails, Django, Laravel, Phoenix, Go templates) | `htmx.org`, framework files | the app server (`:3000`/`:8000`/`:4000`) | the server's routes file | `app/assets`, `static/css`, Tailwind | reload after a template/CSS change |
+| **htmx / server-rendered** (any language) | `htmx.org`, framework files | the app server (`:3000`/`:8000`/`:4000`) | the server's routes file | `app/assets`, `static/css`, Tailwind | reload after a template/CSS change |
 | **Plain HTML / static** | `index.html`, no framework | any static server (`npx serve`, `:3000`) | files | the CSS files | reload |
 | **Electron** | `electron` | `electron . --remote-debugging-port=9222` | the renderer's router | as its renderer framework | reload, or rebuild the renderer then reload |
 | **Tauri** | `@tauri-apps/api`, `src-tauri/` | the frontend dev server (open it in Chrome) | the frontend's router | as its frontend | HMR in the dev server |
 | **Capacitor / Ionic** | `@capacitor/core`, `@ionic/*` | the web dev server (`:8100`/`:5173`) | the framework's router | Ionic theme variables (`variables.css`) | HMR |
+| **Gatsby / Docusaurus / VitePress / Eleventy** | `gatsby`, `@docusaurus/core`, `vitepress`, `@11ty/eleventy` | `:8000` / `:3000` / `:5173` / `:8080` | `src/pages/**`, `docs/**` | theme CSS variables | HMR |
+| **Streamlit** | `streamlit` (package file or import) | `streamlit run app.py` (`:8501`) | the script, `pages/*.py`, `st.Page` | `.streamlit/config.toml` `[theme]` | reruns on save |
+| **Gradio** | `gradio` | `python app.py` (`:7860`) | one page, `demo.route` | `gr.themes.*`, `css=` | restart, or `gradio app.py` |
+| **Dash** | `dash` | `python app.py` (`:8050`) | `register_page` | `assets/*.css`, Dash Bootstrap / Mantine theme | hot reload with `debug=True` |
+| **NiceGUI / Reflex** | `nicegui`, `reflex` | `:8080` / `:3000` | `@ui.page`, `@rx.page` | `ui.colors`, Tailwind classes / `rx.theme` | reload on save |
+| **Panel, Shiny, Solara, marimo, Mesop, Taipy, Chainlit** | the package | `:5006`, `:8000`, `:8765`, `:2718`, `:32123`, `:5000`, `:8000` | the script | the framework's theme, a CSS file | reload on save, or restart |
+| **Django / Flask / FastAPI / FastHTML** | the package | `:8000` / `:5000` / `:8000` / `:5001` | `urls.py`, `@app.route`, `@app.get` | `static/`, templates | reload |
+| **Blazor / ASP.NET** | `*.razor`, `*.cshtml` | `dotnet watch` (`:5000`, or as `launchSettings.json` says) | `@page` | `wwwroot/css`, `*.razor.css`, MudBlazor / Radzen theme | hot reload |
+| **Laravel / Symfony / WordPress** | `composer.json`, a theme's `style.css` | `:8000` / `:8000` / the site's own | `routes/web.php`, attributes, templates | `resources/css`, Filament / Flux theme, `theme.json` | Vite HMR or reload |
+| **Rails / Phoenix** | `Gemfile`, `mix.exs` | `:3000` / `:4000` | `config/routes.rb`, `router.ex` | `app/assets`, `assets/css` | reload |
+| **Leptos / Dioxus / Yew, templ, Vaadin, Thymeleaf** | `Cargo.toml`, `go.mod`, `pom.xml` / `build.gradle` | `:3000` / `:8080` / `:8080` | the router | the CSS files | reload |
+| **Hugo / Jekyll** | `hugo.toml`, `Gemfile` | `:1313` / `:4000` | `content/**` | the theme's CSS | live reload |
 | **Flutter web** | `pubspec.yaml` + `web/` | `flutter run -d web-server` | `GoRouter`/`MaterialApp` routes | `ThemeData` | hot reload (`r`) |
 | **Storybook** (any stack) | `.storybook/` | `storybook dev` (`:6006`) | stories (`iframe.html?id=…`) — great for capturing components in every state | the stack's | HMR |
 

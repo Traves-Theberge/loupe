@@ -11,6 +11,7 @@
 // skips node_modules, build output and VCS folders.
 import { existsSync, mkdirSync, readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs'
 import { dirname, join, relative, resolve } from 'node:path'
+import { installed, kindsOf, pagesOf } from './lib/stack.mjs'
 
 const args = process.argv.slice(2)
 if (args.includes('--help')) {
@@ -34,7 +35,7 @@ const walk = (dir, depth) => {
   for (const e of entries) {
     if (e.name.startsWith('.') && e.name !== '.storybook' && e.name !== '.claude') continue
     const p = join(dir, e.name)
-    if (e.isDirectory()) { if (!SKIP.has(e.name)) walk(p, depth + 1) }
+    if (e.isDirectory()) { if (!SKIP.has(e.name) && !installed(p)) walk(p, depth + 1) }
     else files.push(p)
   }
 }
@@ -48,6 +49,11 @@ const has = (d) => Object.keys(deps).some((k) => k === d || k.startsWith(d + '/'
 const anyFile = (re) => files.some((f) => re.test(rel(f)))
 
 const FRAMEWORKS = [
+  ['TanStack Start', () => has('@tanstack/react-start') || has('@tanstack/solid-start'), 'http://localhost:3000'],
+  ['Gatsby', () => has('gatsby'), 'http://localhost:8000'],
+  ['Docusaurus', () => has('@docusaurus/core'), 'http://localhost:3000'],
+  ['VitePress', () => has('vitepress'), 'http://localhost:5173'],
+  ['Eleventy', () => has('@11ty/eleventy'), 'http://localhost:8080'],
   ['Angular', () => has('@angular/core') || anyFile(/(^|\/)angular\.json$/), 'http://localhost:4200'],
   ['SolidStart', () => has('@solidjs/start'), 'http://localhost:3000'],
   ['Solid', () => has('solid-js'), 'http://localhost:5173'],
@@ -62,6 +68,8 @@ const FRAMEWORKS = [
   ['Preact', () => has('preact'), 'http://localhost:5173'],
   ['React', () => has('react'), 'http://localhost:5173'],
   ['Lit', () => has('lit'), 'http://localhost:8000'],
+  ['Stencil', () => has('@stencil/core'), 'http://localhost:3333'],
+  ['Alpine.js', () => has('alpinejs'), null],
   ['Ember', () => has('ember-source'), 'http://localhost:4200'],
   ['htmx', () => has('htmx.org') || files.some((f) => /\.(html|erb|jinja|j2|heex|blade\.php|tmpl)$/.test(f) && read(f).includes('hx-')), null],
   ['Electron', () => has('electron'), null],
@@ -71,6 +79,8 @@ const FRAMEWORKS = [
   ['Storybook', () => anyFile(/(^|\/)\.storybook\//) || has('storybook'), 'http://localhost:6006'],
 ]
 const frameworks = FRAMEWORKS.filter(([, test]) => test()).map(([name, , url]) => ({ name, url }))
+// A server's own pages come first: what it carries from npm is there to serve them.
+for (const k of kindsOf(root, files).reverse()) frameworks.unshift(k)
 if (!frameworks.length && anyFile(/(^|\/)index\.html$/)) frameworks.push({ name: 'Plain HTML', url: null })
 
 const scripts = Object.assign({}, ...pkgs.map((p) => p.json.scripts ?? {}))
@@ -79,7 +89,7 @@ const pick = (re) => Object.entries(scripts).filter(([k]) => re.test(k)).map(([k
 // Routes: file-route folders and declared paths
 const routeFiles = files.filter((f) => /(^|\/)(app|pages|routes|src\/routes|src\/pages|src\/app)\/.*\.(tsx|jsx|ts|js|vue|svelte|astro|mdx?)$/.test(rel(f)) && !/\.(test|spec|stories)\./.test(f) && !/(^|\/)(api|_components|components)\//.test(rel(f)))
 const fileRoutes = routeFiles.map((f) => rel(f).replace(/^.*?(app|pages|routes)\//, '/').replace(/\/(page|index|\+page|\+layout|layout|route)\.[a-z]+$/, '/').replace(/\.[a-z]+$/, '').replace(/\/+$/, '') || '/').filter((r, i, a) => a.indexOf(r) === i).slice(0, 80)
-const declared = []
+const declared = pagesOf(root, files)
 for (const f of files.filter((f) => /\.(tsx?|jsx?|vue)$/.test(f) && /rout/i.test(f) && !/node_modules/.test(f)).slice(0, 60)) {
   for (const m of read(f).matchAll(/\bpath\s*:\s*['"`]([^'"`]+)['"`]/g)) declared.push(m[1])
 }

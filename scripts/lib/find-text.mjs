@@ -3,7 +3,7 @@
 import { readFileSync, readdirSync, statSync } from 'node:fs'
 import { join, relative } from 'node:path'
 
-const SKIP = /^(node_modules|\..*|dist|build|out|coverage|vendor|target|__pycache__|bench|tests?|__tests__|docs)$/i
+const SKIP = /^(node_modules|\..*|dist|build|out|coverage|vendor|target|__pycache__|venv|env|site-packages|obj|bench|tests?|__tests__|docs)$/i
 const SOURCE = /\.(html?|[cm]?[jt]sx?|vue|svelte|astro|php|erb|twig|liquid|hbs|ejs|py|rb|go|rs|cs|cshtml|razor|blade\.php|md|mdx|json|ya?ml)$/i
 
 export function findText(project, { text = '', id = '', near = '', classes = [], first = [] }) {

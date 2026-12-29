@@ -25,6 +25,7 @@ import { readLaunched } from './lib/cdp-connect.mjs'
 import { cdp, freePort } from './lib/quiet-tab.mjs'
 import { missing, study, studied, studyOf } from './lib/study.mjs'
 import { WHERE, whereText } from './lib/where.mjs'
+import { packagesOf, quickFiles } from './lib/stack.mjs'
 
 const TARGET_VIEWPORTS = {
   all: ['390x844', '768x1024', '1280x800', '1440x900'],
@@ -55,6 +56,43 @@ const LIBRARY_DOCS = [
   { id: 'ark-ui', name: 'Ark UI', match: (deps) => hasDep(deps, /^@ark-ui\//), docs: 'https://ark-ui.com/docs/overview/introduction' },
   { id: 'bootstrap', name: 'Bootstrap', match: (deps) => hasDep(deps, /^bootstrap$|^react-bootstrap$/), docs: 'https://getbootstrap.com/docs/' },
   { id: 'ionic', name: 'Ionic Framework', match: (deps) => hasDep(deps, /^@ionic\//), docs: 'https://ionicframework.com/docs/components', theming: 'https://ionicframework.com/docs/theming/basics' },
+  { id: 'base-ui', name: 'Base UI', match: (deps, root, has) => hasDep(deps, /^@base-ui(-components)?\/react$/), docs: 'https://base-ui.com/react/overview/quick-start' },
+  { id: 'react-aria', name: 'React Aria', match: (deps, root, has) => hasDep(deps, /^react-aria(-components)?$|^@react-aria\//), docs: 'https://react-aria.adobe.com/' },
+  { id: 'heroui', name: 'HeroUI', match: (deps, root, has) => hasDep(deps, /^@heroui\/|^@nextui-org\//), docs: 'https://www.heroui.com/docs' },
+  { id: 'primer', name: 'GitHub Primer', match: (deps, root, has) => hasDep(deps, /^@primer\//), docs: 'https://primer.style' },
+  { id: 'nuxt-ui', name: 'Nuxt UI', match: (deps, root, has) => hasDep(deps, /^@nuxt\/ui$/), docs: 'https://ui.nuxt.com/docs' },
+  { id: 'reka-ui', name: 'Reka UI', match: (deps, root, has) => hasDep(deps, /^reka-ui$|^radix-vue$/), docs: 'https://reka-ui.com/docs/overview/introduction' },
+  { id: 'element-plus', name: 'Element Plus', match: (deps, root, has) => hasDep(deps, /^element-plus$/), docs: 'https://element-plus.org/en-US/component/overview.html' },
+  { id: 'quasar', name: 'Quasar', match: (deps, root, has) => hasDep(deps, /^quasar$/), docs: 'https://quasar.dev/components' },
+  { id: 'bits-ui', name: 'Bits UI', match: (deps, root, has) => hasDep(deps, /^bits-ui$/), docs: 'https://bits-ui.com/docs' },
+  { id: 'kobalte', name: 'Kobalte', match: (deps, root, has) => hasDep(deps, /^@kobalte\//), docs: 'https://kobalte.dev/docs/core/overview/introduction' },
+  { id: 'ng-zorro', name: 'NG-ZORRO', match: (deps, root, has) => hasDep(deps, /^ng-zorro-antd$/), docs: 'https://ng.ant.design/components/overview/en' },
+  { id: 'taiga-ui', name: 'Taiga UI', match: (deps, root, has) => hasDep(deps, /^@taiga-ui\//), docs: 'https://taiga-ui.dev' },
+  { id: 'spartan', name: 'Spartan UI', match: (deps, root, has) => hasDep(deps, /^@spartan-ng\//), docs: 'https://spartan.ng/documentation/introduction' },
+  { id: 'web-awesome', name: 'Web Awesome / Shoelace', match: (deps, root, has) => hasDep(deps, /^@awesome\.me\/webawesome$|^@shoelace-style\/shoelace$/), docs: 'https://webawesome.com/docs/' },
+  { id: 'material-web', name: 'Material Web', match: (deps, root, has) => hasDep(deps, /^@material\/web$/), docs: 'https://material-web.dev' },
+  { id: 'unocss', name: 'UnoCSS', match: (deps, root, has) => hasDep(deps, /^unocss$/), docs: 'https://unocss.dev' },
+  { id: 'bulma', name: 'Bulma', match: (deps, root, has) => hasDep(deps, /^bulma$/), docs: 'https://bulma.io/documentation/' },
+  { id: 'pico', name: 'Pico CSS', match: (deps, root, has) => hasDep(deps, /^@picocss\/pico$/), docs: 'https://picocss.com/docs' },
+  { id: 'uikit', name: 'UIkit', match: (deps, root, has) => hasDep(deps, /^uikit$/), docs: 'https://getuikit.com/docs/introduction' },
+  { id: 'foundation', name: 'Foundation', match: (deps, root, has) => hasDep(deps, /^foundation-sites$/), docs: 'https://get.foundation/sites/docs/' },
+  { id: 'uswds', name: 'US Web Design System', match: (deps, root, has) => hasDep(deps, /^@uswds\/uswds$|^uswds$/), docs: 'https://designsystem.digital.gov/components/overview/' },
+  { id: 'govuk', name: 'GOV.UK Design System', match: (deps, root, has) => hasDep(deps, /^govuk-frontend$/), docs: 'https://design-system.service.gov.uk/components/' },
+  { id: 'streamlit', name: 'Streamlit', match: (deps, root, has) => has('py:streamlit'), docs: 'https://docs.streamlit.io/develop/api-reference', theming: 'https://docs.streamlit.io/develop/concepts/configuration/theming' },
+  { id: 'gradio', name: 'Gradio', match: (deps, root, has) => has('py:gradio'), docs: 'https://www.gradio.app/docs', theming: 'https://www.gradio.app/guides/theming-guide' },
+  { id: 'nicegui', name: 'NiceGUI', match: (deps, root, has) => has('py:nicegui'), docs: 'https://nicegui.io/documentation' },
+  { id: 'dash', name: 'Plotly Dash', match: (deps, root, has) => has('py:dash'), docs: 'https://dash.plotly.com/' },
+  { id: 'dash-bootstrap', name: 'Dash Bootstrap Components', match: (deps, root, has) => has('py:dash-bootstrap-components'), docs: 'https://www.dash-bootstrap-components.com/docs' },
+  { id: 'dash-mantine', name: 'Dash Mantine Components', match: (deps, root, has) => has('py:dash-mantine-components'), docs: 'https://www.dash-mantine-components.com/' },
+  { id: 'reflex', name: 'Reflex', match: (deps, root, has) => has('py:reflex'), docs: 'https://reflex.dev/docs/library/' },
+  { id: 'panel', name: 'Panel', match: (deps, root, has) => has('py:panel'), docs: 'https://panel.holoviz.org/reference/index.html' },
+  { id: 'shiny-python', name: 'Shiny for Python', match: (deps, root, has) => has('py:shiny'), docs: 'https://shiny.posit.co/py/components/' },
+  { id: 'mudblazor', name: 'MudBlazor', match: (deps, root, has) => has('net:mudblazor'), docs: 'https://mudblazor.com/components/list' },
+  { id: 'radzen', name: 'Radzen Blazor', match: (deps, root, has) => has('net:radzen.blazor'), docs: 'https://blazor.radzen.com/' },
+  { id: 'fluentui-blazor', name: 'Fluent UI Blazor', match: (deps, root, has) => has('net:microsoft.fluentui.aspnetcore.components'), docs: 'https://www.fluentui-blazor.net/' },
+  { id: 'filament', name: 'Filament', match: (deps, root, has) => has('php:filament/filament'), docs: 'https://filamentphp.com/docs' },
+  { id: 'flux', name: 'Flux UI', match: (deps, root, has) => has('php:livewire/flux'), docs: 'https://fluxui.dev/docs' },
+  { id: 'vaadin', name: 'Vaadin', match: (deps, root, has) => has('jvm:vaadin', 'jvm:vaadin-spring-boot-starter'), docs: 'https://vaadin.com/docs/latest/components' },
 ]
 
 function hasDep(deps, re) {
@@ -66,8 +104,9 @@ export function detectDesignStack(projectDir = '.') {
   let pkg = {}
   try { pkg = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8')) } catch {}
   const deps = { ...(pkg.dependencies ?? {}), ...(pkg.devDependencies ?? {}), ...(pkg.peerDependencies ?? {}) }
+  const packages = packagesOf(root, quickFiles(root)), has = (...names) => names.some((n) => packages.has(n))
   const libraries = LIBRARY_DOCS
-    .filter((lib) => lib.match(deps, root))
+    .filter((lib) => lib.match(deps, root, has))
     .map(({ id, name, docs, theming, components }) => ({
       id,
       name,
