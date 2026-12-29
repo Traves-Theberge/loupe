@@ -25,17 +25,31 @@
 <main id="main">
   <section class="hero">
     <h1>Design your app, page by page</h1>
-    <p>Loupe turns an app into a booklet, whether it is years old or you started it this morning. Mark what should change, and your agent redraws the page while you watch. What you approve is built into your code.</p>
-    <a class="go" href="#install">Install Loupe</a>
+    <div>
+      <p>Loupe turns an app into a booklet, whether it is years old or you started it this morning. Mark what should change, and your agent redraws the page.</p>
+      <a class="go" href="#install">Install Loupe</a>
+    </div>
   </section>
 
-  <figure class="demo">
-    <div class="stage" id="stage" tabindex="0" role="slider" aria-label="Lens over the page" aria-valuemin="0" aria-valuemax="100" aria-valuenow="82" aria-valuetext="Over the rooms: those being cleaned come first, with their times">
-      <img src="assets/readme/before.png" width="2160" height="1230" alt="An inn's front desk page: three solid red buttons, today's guests, and a list of rooms" draggable="false">
-      <img class="after" src="assets/readme/after.png" width="2160" height="1230" alt="The same page redrawn: one red button, and the rooms being cleaned come first with the time they are ready" draggable="false">
-      <i class="lens" aria-hidden="true"></i>
+  <figure class="demo" aria-label="How Loupe works">
+    <div class="scene" id="scene" role="img" aria-label="An inn’s front desk page in Loupe. Someone draws around the list of rooms and asks for the ones being cleaned to come first. The list is redrawn, the page is approved, and it is built into the code.">
+      <div class="view"><div class="sheet">
+        <img src="assets/readme/before.png" width="2160" height="1230" alt="">
+        <div class="part"><img src="assets/readme/after.png" width="2160" height="1230" alt=""></div>
+        <i class="lens"></i><i class="box"></i><b class="pin">1</b>
+      </div></div>
+      <div class="side">
+        <div class="pane first"><h3>Today</h3><p>Draw around what should change.</p></div>
+        <div class="pane ask"><h3>This area</h3><p class="field"><span></span><i></i></p><b class="add">Add mark</b></div>
+        <div class="pane told"><h3>Your marks</h3><p class="mine"><b>1</b><span></span></p><p class="busy">Redrawing…</p><p class="answer">The rooms to chase come first now, each with the time it is ready.</p><p class="good">Checked. Nothing got worse.</p></div>
+        <b class="approve"><span>Approve this page</span><span>Built into your code</span></b>
+      </div>
+      <svg class="hand" viewBox="0 0 24 24" width="26" height="26"><path d="M5 3l14 8.2-6.2 1.5L9.4 18.6z" fill="#212420" stroke="#fff" stroke-width="1.6" stroke-linejoin="round"/></svg>
     </div>
-    <figcaption>Move the lens. Outside it is the page as it was, inside it the same page, redrawn.</figcaption>
+    <div class="beats">
+      <ol><li><button type="button">Draw on the page</button></li><li><button type="button">Say what should change</button></li><li><button type="button">Your agent redraws it</button></li><li><button type="button">Approve it, and it’s built</button></li></ol>
+      <button type="button" class="hold" id="hold" hidden>Pause</button>
+    </div>
   </figure>
 
   <section class="both">
