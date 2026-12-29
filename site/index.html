@@ -26,28 +26,28 @@
   <section class="hero">
     <h1>Design your app, page by page</h1>
     <div>
-      <p>Loupe turns an app into a booklet, whether it is years old or you started it this morning. Mark what should change, and your agent redraws the page.</p>
+      <p>Loupe turns your app, new or years old, into a booklet. Mark what should change, and your agent redraws the page. It works with any frontend framework.</p>
       <a class="go" href="#install">Install Loupe</a>
     </div>
   </section>
 
   <figure class="demo" aria-label="How Loupe works">
-    <div class="scene" id="scene" role="img" aria-label="An inn’s front desk page in Loupe. Someone draws around the list of rooms and asks for the ones being cleaned to come first. The list is redrawn, the page is approved, and it is built into the code.">
+    <div class="scene" id="scene" role="img" aria-label="An inn’s front desk page in Loupe. Someone draws around the buttons, the list of rooms and the list of guests, writes what should change in each, and sends the marks. Each is redrawn in turn. Then the page is approved and built into the code.">
       <div class="view"><div class="sheet">
         <img src="assets/readme/before.png" width="2160" height="1230" alt="">
         <div class="part"><img src="assets/readme/after.png" width="2160" height="1230" alt=""></div>
-        <i class="lens"></i><i class="box"></i><b class="pin">1</b>
+        <i class="lens"></i><i class="box"></i>
       </div></div>
       <div class="side">
         <div class="pane first"><h3>Today</h3><p>Draw around what should change.</p></div>
         <div class="pane ask"><h3>This area</h3><p class="field"><span></span><i></i></p><b class="add">Add mark</b></div>
-        <div class="pane told"><h3>Your marks</h3><p class="mine"><b>1</b><span></span></p><p class="busy">Redrawing…</p><p class="answer">The rooms to chase come first now, each with the time it is ready.</p><p class="good">Checked. Nothing got worse.</p></div>
-        <b class="approve"><span>Approve this page</span><span>Built into your code</span></b>
+        <div class="pane told"><h3>Your marks</h3><div class="mine"><p></p><p class="busy">Redrawing…</p><p class="answer"></p></div><p class="good">Checked. Nothing got worse.</p></div>
+        <b class="approve"><span>Send marks</span><span>Approve this page</span><span>Approved</span><span>Built into your code</span></b>
       </div>
       <svg class="hand" viewBox="0 0 24 24" width="26" height="26"><path d="M5 3l14 8.2-6.2 1.5L9.4 18.6z" fill="#212420" stroke="#fff" stroke-width="1.6" stroke-linejoin="round"/></svg>
     </div>
     <div class="beats">
-      <ol><li><button type="button">Draw on the page</button></li><li><button type="button">Say what should change</button></li><li><button type="button">Your agent redraws it</button></li><li><button type="button">Approve it, and it’s built</button></li></ol>
+      <ol><li><button type="button">Mark what should change</button></li><li><button type="button">Your agent redraws it</button></li><li><button type="button">You approve the page</button></li><li><button type="button">It’s built into your code</button></li></ol>
       <button type="button" class="hold" id="hold" hidden>Pause</button>
     </div>
   </figure>
@@ -61,6 +61,14 @@
       <h2>For the one you’re starting</h2>
       <p>Loupe studies good products first and writes down what to borrow. As soon as your first screen runs, it is a page you can mark, and so is each one after it.</p>
     </div>
+  </section>
+
+  <section class="any">
+    <div class="say">
+      <h2>Any frontend framework</h2>
+      <p>If it runs in Chrome, Loupe can design on it. What you approve is built in your own framework, with the components and styles you already use.</p>
+    </div>
+    <ul><li>React</li><li>Next.js</li><li>Vue</li><li>Nuxt</li><li>Svelte</li><li>Angular</li><li>Solid</li><li>Astro</li><li>Lit</li><li>htmx</li><li>Plain HTML</li><li>Electron</li></ul>
   </section>
 
   <section class="steps" id="steps">

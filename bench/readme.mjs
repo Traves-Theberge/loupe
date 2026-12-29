@@ -41,13 +41,17 @@ try {
   await c.call('Emulation.setScrollbarsHidden', { hidden: true })
   for (const [w, h] of [[390, 844], [768, 1024], [1280, 640], [1440, 900]]) { await size(w, h, w < 1000 ? 1 : .75); await wait(200); put(join(out, `size-${w}.png`), await shot()) }
   await c.call('Emulation.setScrollbarsHidden', { hidden: false })
-  // And for its lens: the page as it is, and as it could be.
+  // And for its opening: the page as it is, and with its three marks redrawn.
   await size(1440, 820, 1.5); put(join(out, 'before.png'), await shot())
   await ev(`(() => { const q = (s) => document.querySelector(s), all = (s) => [...document.querySelectorAll(s)]
     q('.print').classList.add('plain'); q('.more').classList.add('plain')
     const list = q('.rooms ul'), [ready, ...cleaning] = list.children; list.append(ready)
     cleaning.forEach((r, i) => { r.querySelector('small').textContent = 'Being cleaned'; r.lastElementChild.innerHTML = '<b style="font:400 25px var(--serif);color:var(--brick)">' + ['14:30', '15:15'][i] + '</b>' })
-    q('.rooms h2').textContent = 'Rooms to chase'; all('.guest .wait').forEach((e, i) => { e.textContent = 'Ready ' + ['14:30', '15:15'][i] }) })()`)
+    q('.rooms h2').textContent = 'Rooms to chase'; all('.guest .wait').forEach((e, i) => { e.textContent = 'Ready ' + ['14:30', '15:15'][i] })
+    for (const g of all('.guest')) { const at = g.querySelector('.at'), when = at.textContent.replace('from ', ''), from = when !== at.textContent
+      g.style.height = g.getBoundingClientRect().height + 'px'; g.style.gridTemplateColumns = '138px minmax(0,1fr) 130px'; g.querySelector('.face').remove(); g.prepend(at)
+      at.style.cssText = 'font:400 31px/1 var(--serif);display:flex;align-items:baseline;justify-content:flex-end;gap:7px;padding-right:14px'; at.innerHTML = (from ? '<small style="font-size:14px">from</small>' : '') + when
+      const s = g.querySelector('.state'); s.style.cssText = 'justify-self:end;padding:5px 12px;border-radius:99px;background:' + (s.classList.contains('wait') ? '#fbe9c4' : '#e3efec') } })()`)
   put(join(out, 'after.png'), await shot()); console.log('lens')
   const finding = (id, severity, axis, title, detail, selector, fix) => ({ id, screen: 'today', viewport: '1440', axis, severity, title, detail, selector, fix, status: 'open' })
   const F = [finding('F1', 'high', 'colour', 'Three buttons shout at once', 'New booking, Print and More are all solid red, so none of them leads.', '.print', 'Keep New booking solid. Give the other two a quiet outline.'), finding('F2', 'medium', 'layout', 'The rooms to clean come last', 'What the front desk has to chase is below a room that is ready.', '.side .rooms', 'List the rooms being cleaned first, with the time they are ready.'), finding('F3', 'low', 'intent', 'Being cleaned doesn’t say until when', 'The time is only in the other column.', '.guest .state.wait', 'Put the time beside it.')]
