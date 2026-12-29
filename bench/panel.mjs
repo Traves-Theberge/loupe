@@ -582,6 +582,7 @@ async function drive(host, port, serve) {
     writeFileSync(newest, JSON.stringify({ ...doc, findings: doc.findings.map((f) => ({ ...f, status: 'fixed' })) }))
     await reload()
     check('with the newest review done, the panel opens at the booklet', await until(`!document.querySelector('#sheet').hidden && document.querySelector('#sheet .list-row')?.dataset.k === 'book'`), await run(`document.body.innerText.slice(0, 400)`))
+    check('and does not ask for more answers', await run(`document.querySelector('.now .go').textContent`) === 'Open')
     check('with the screens something is open on', await run(`[...document.querySelectorAll('.leaf')].map((e) => e.innerText.replace(/\\s+/g, ' ')).join('|')`) === 'People 1 mark', await run(`document.querySelector('#sheet').innerText`))
     if (host === 'orca') { await click(q('.leaf')); check('a screen opens at its page of the booklet', await settle(() => world.opened?.at === 'people' && world.opened.page === 'book'), world.opened) }
     await shot('6-booklet')

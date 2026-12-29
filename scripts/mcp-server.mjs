@@ -149,7 +149,7 @@ function handleRequest(req) {
           tools: { listChanged: false },
           resources: { subscribe: false, listChanged: false },
         },
-        serverInfo: { name: 'loupe', version: '0.23.1' },
+        serverInfo: { name: 'loupe', version: '0.23.2' },
       })
     }
     if (method === 'ping') return ok(id, {})

@@ -11,6 +11,11 @@ From `git log --oneline`, newest first.
 - Fixed: `a11y` took the second of two buttons with the same path (cards, rows) for the end of the page. It skipped the focus checks on the rest and hinted at a keyboard trap.
 - **A fixing benchmark** (`bench/fix.mjs`): two versions of Loupe improve the same page, and judges who don't know which is which use and compare the results.
 
+## 0.23.2 — 2026-12-28
+
+- Fixed: "The app board did not start: Unknown command" in Orca, for the app board and the booklet. Orca now runs plugins on a program of its own that can't run scripts, so Loupe starts its boards with Node.
+- Fixed: in the side panel, a review with nothing left to answer still said "Go on answering". It says Open.
+
 ## 0.23.1 — 2026-12-28
 
 - **The booklet shows in the side panel.** Its screens are listed with what is going on in each, and one press opens that page. Every review has a button for it, and once a review has nothing left to answer the panel opens at the booklet.

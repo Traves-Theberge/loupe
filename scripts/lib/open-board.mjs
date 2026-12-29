@@ -3,27 +3,40 @@
 // already runs is used again. Shared by orca/worker.mjs and scripts/mcp-server.mjs.
 import { spawn } from 'node:child_process'
 import { closeSync, existsSync, mkdirSync, openSync, readFileSync, rmSync } from 'node:fs'
-import { tmpdir } from 'node:os'
+import { homedir, tmpdir } from 'node:os'
 import { basename, dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 const gallery = fileURLToPath(new URL('../gallery.mjs', import.meta.url))
 let n = 0
 
+/** The program that can run a script. Orca's plugin host was Electron, which can; now it is a program of its own, which can't, so Node is looked up. */
+export function nodeProgram({ exec = process.execPath, versions = process.versions, env = process.env, platform = process.platform, home = homedir(), has = existsSync } = {}) {
+  if (versions.electron || /(^|[\\/])node(\.exe)?$/i.test(exec)) return exec
+  const win = platform === 'win32', get = (k) => Object.entries(env).find(([n]) => (win ? n.toUpperCase() === k : n === k))?.[1]
+  const dirs = [...(get('PATH') ?? '').split(win ? ';' : ':').map((d) => d.replace(/^"|"$/g, '')).filter(Boolean),
+    ...(win ? [`${get('PROGRAMFILES') ?? 'C:\\Program Files'}\\nodejs`, ...(get('APPDATA') ? [`${get('APPDATA')}\\fnm\\aliases\\default`] : []), `${home}\\.volta\\bin`]
+      : ['/opt/homebrew/bin', '/usr/local/bin', '/usr/bin', `${home}/.volta/bin`, `${home}/.local/share/fnm/aliases/default/bin`])]
+  const found = dirs.map((d) => d.replace(/[\\/]+$/, '') + (win ? '\\node.exe' : '/node')).find((f) => has(f))
+  if (!found) throw new Error('The app board needs Node, and it was not found on this computer. Install it from nodejs.org, then restart Orca')
+  return found
+}
+
 /** Answers { url } once the board, or with `page: 'book'` the booklet, can be opened; throws a sentence when it can't. */
 export async function openBoard(root, { page = 'app', at = '', show = process.env.LOUPE_NO_BROWSER !== '1', timeout = 18000 } = {}) {
   if (!root || basename(root) !== '.loupe' || !existsSync(root)) throw new Error('This project has no .loupe folder')
   const dir = join(tmpdir(), 'loupe'), log = join(dir, `board-${process.pid}-${++n}.log`)
+  const program = nodeProgram()
   mkdirSync(dir, { recursive: true })
   // The gallery notes which chat it was started from, for "Send feedback". This one was started from none.
   const env = Object.fromEntries(Object.entries(process.env).filter(([k]) => !/^ORCA_/i.test(k)))
-  if (process.versions.electron) env.ELECTRON_RUN_AS_NODE = '1' // Orca's worker runs on Orca's own program
+  if (process.versions.electron) env.ELECTRON_RUN_AS_NODE = '1' // an Orca whose plugins run on Electron
   const read = () => { try { return readFileSync(log, 'utf8') } catch { return '' } }
   // To a file, not a pipe: the gallery goes on after whoever started it.
   const out = openSync(log, 'w')
   let ended = null
   try {
-    const child = spawn(process.execPath, [gallery, root, page === 'book' ? '--book' : '--app', ...(page === 'book' && /^[\w.-]+$/.test(at ?? '') ? ['--at', at] : []), '--standalone', ...(show ? [] : ['--no-open'])], { cwd: dirname(root), env, detached: true, windowsHide: true, stdio: ['ignore', out, out] })
+    const child = spawn(program, [gallery, root, page === 'book' ? '--book' : '--app', ...(page === 'book' && /^[\w.-]+$/.test(at ?? '') ? ['--at', at] : []), '--standalone', ...(show ? [] : ['--no-open'])], { cwd: dirname(root), env, detached: true, windowsHide: true, stdio: ['ignore', out, out] })
     child.on('error', (e) => { ended = e.message })
     child.on('exit', (code) => { ended ??= `it ended with ${code}` })
     child.unref()

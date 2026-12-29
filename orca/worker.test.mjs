@@ -3,6 +3,7 @@
 import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { nodeProgram } from '../scripts/lib/open-board.mjs'
 import { cliPath } from '../scripts/lib/orca.mjs'
 import { assert, mockHost, mountWorker, test } from 'orca/testing'
 
@@ -36,6 +37,16 @@ test("finds Orca's CLI from a worker, never the app beside it", () => {
   const from = { e: { PATH: '' }, resources: undefined, exec: join(app, 'orca.exe'), platform: 'win32' }
   assert.equal(cliPath(from), join(app, 'resources', 'bin', 'orca.exe'))
   assert.equal(cliPath({ ...from, exec: join(project, 'node.exe') }), null)
+})
+
+test("starts the boards with Node, never with Orca's own runtime", () => {
+  const from = { exec: 'C:\\Orca\\orca-runtime.exe', versions: { bun: '1' }, env: { Path: 'C:\\a;C:\\n\\' }, platform: 'win32', home: 'C:\\me' }
+  assert.equal(nodeProgram({ ...from, has: (f) => f === 'C:\\n\\node.exe' }), 'C:\\n\\node.exe')
+  assert.equal(nodeProgram({ ...from, has: (f) => f === 'C:\\Program Files\\nodejs\\node.exe' }), 'C:\\Program Files\\nodejs\\node.exe')
+  assert.equal(nodeProgram({ ...from, exec: '/opt/orca/orca-runtime', env: { PATH: '' }, platform: 'linux', has: (f) => f === '/usr/bin/node' }), '/usr/bin/node')
+  assert.equal(nodeProgram({ ...from, exec: 'C:\\x\\node.exe', has: () => false }), 'C:\\x\\node.exe')
+  assert.equal(nodeProgram({ ...from, versions: { electron: '1' }, has: () => false }), from.exec)
+  assert.throws(() => nodeProgram({ ...from, has: () => false }), /needs Node/)
 })
 
 test('shows the focused workspace and saves feedback there', async () => {
