@@ -15,7 +15,8 @@ import { tmpdir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
 import { createInterface } from 'node:readline'
 import { fileURLToPath } from 'node:url'
-import { appSummary, bookSummary } from './lib/app-findings.mjs'
+import { appSummary } from './lib/app-findings.mjs'
+import { bookSummary } from './lib/book-plan.mjs'
 import { createStore, getRunPayload, listRuns, projectName, rootIn, rootKey, saveFeedback } from './lib/app-data.mjs'
 import { openBoard } from './lib/open-board.mjs'
 
@@ -99,7 +100,7 @@ const TOOLS = [
     name: 'loupe_open_board',
     title: 'Open the app board',
     description: 'App-only tool: opens every screen of the project in the browser, live or as the booklet.',
-    inputSchema: { type: 'object', properties: { root: { type: 'string' }, page: { type: 'string', enum: ['app', 'book'] } } },
+    inputSchema: { type: 'object', properties: { root: { type: 'string' }, page: { type: 'string', enum: ['app', 'book'] }, at: { type: 'string' } } },
     _meta: { ui: { visibility: ['app'] } },
   },
   {
@@ -148,7 +149,7 @@ function handleRequest(req) {
           tools: { listChanged: false },
           resources: { subscribe: false, listChanged: false },
         },
-        serverInfo: { name: 'loupe', version: '0.23.0' },
+        serverInfo: { name: 'loupe', version: '0.23.1' },
       })
     }
     if (method === 'ping') return ok(id, {})
@@ -216,7 +217,7 @@ function handleRequest(req) {
         })
       }
       if (name === 'loupe_open_board') {
-        openBoard(a.root ? resolve(a.root) : loadState().root, { page: a.page }).then(
+        openBoard(a.root ? resolve(a.root) : loadState().root, { page: a.page, at: a.at }).then(
           (res) => ok(id, { content: [{ type: 'text', text: `Open in the browser: ${res.url}` }], structuredContent: res }),
           (e) => ok(id, { isError: true, content: [{ type: 'text', text: e.message }] }))
         return

@@ -136,7 +136,7 @@ export function createBooklet({ root, sidecar = false, nav = () => '', send, sam
     const r = root(), end = (code, type, body) => { send(res, code, type, body); return true }
     if (req.method === 'POST') return r && readBook(r) ? posted(req, res, path, r) : end(404, 'text/plain', 'no booklet')
     if (req.method !== 'GET' && req.method !== 'HEAD') return end(405, 'text/plain', 'GET or POST')
-    if (path === '/book' || path === '/book/') return end(200, HTML, bookPage({ nav: nav(), sidecar }))
+    if (path === '/book' || path === '/book/') return end(200, HTML, bookPage({ nav: nav(), sidecar, data: r && data(r) }))
     if (!r) return end(404, 'text/plain', 'no project')
     // Its data is for the booklet alone; a page's own files are asked for by the sandboxed page.
     const own = /^\/book\/(styles|assets)\/([\w-]+\.\w+)$/.exec(path) ?? (path === '/book/theme.css' ? [0, '', 'theme.css'] : null)

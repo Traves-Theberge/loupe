@@ -46,7 +46,7 @@ try {
 
   // ---- found
   check('what a review found is in the margin, worst first', await says('The button is faint') && await ev(`[...document.querySelectorAll('.note.found .link p:first-child')].map((e) => e.textContent).join()`) === 'The button is faint,The heading is dull', await margin())
-  await until(() => ev(`frame.style.visibility !== 'hidden'`)); await wait(400)
+  await until(() => ev(`frame.shown`)); await wait(400)
   await press('Fix it')
   const marks = () => json(join(book, 'marks.json')).marks
   const m = await until(() => existsSync(join(book, 'marks.json')) && marks()[0])

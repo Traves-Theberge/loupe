@@ -96,14 +96,15 @@ export function createBoard({ root, port, sidecar = false, nav = () => '', send 
     if (path !== '/app' && !path.startsWith('/app/')) return false
     if (!allowed(req)) { send(res, 403, 'text/plain', 'only the gallery itself can read the app board'); return true }
     if (req.method !== 'GET' && req.method !== 'HEAD') { send(res, 405, 'text/plain', 'read-only'); return true }
-    if (path === '/app' || path === '/app/') { send(res, 200, HTML, boardPage({ nav: nav(), sidecar })); return true }
     const p = here()
-    if (path === '/app/data.json') {
+    const listed = async () => {
       const app = p ? await current(p) : null
       const { profile = {}, screensFrom, ...rest } = app ?? { screens: [], errors: [{ code: 'no-project', message: 'No project is open here yet. Run Loupe in one and it shows up.' }], warnings: [] }
-      send(res, 200, JSON_TYPE, JSON.stringify({ ...rest, screens: rest.screens.map((s) => ({ ...s, review: p ? reviews(p, app).of.get(s.id) ?? null : null })), sizes: profileSizes(profile), list: app ? listStamp(app, p) : 'none' }))
-      return true
+      return { ...rest, screens: rest.screens.map((s) => ({ ...s, review: p ? reviews(p, app).of.get(s.id) ?? null : null })), sizes: profileSizes(profile), list: app ? listStamp(app, p) : 'none' }
     }
+    // The list comes with the page, unless reading it takes long: then the page asks for it.
+    if (path === '/app' || path === '/app/') { send(res, 200, HTML, boardPage({ nav: nav(), sidecar, data: await Promise.race([listed(), new Promise((r) => setTimeout(r, 300, null))]).catch(() => null) })); return true }
+    if (path === '/app/data.json') { send(res, 200, JSON_TYPE, JSON.stringify(await listed())); return true }
     if (path === '/app/now.json') {
       if (!p) { send(res, 200, JSON_TYPE, JSON.stringify({ stamp: '', list: 'none', last: null, problem: null })); return true }
       const app = await current(p), { stamp, last } = watching(p, app).now()

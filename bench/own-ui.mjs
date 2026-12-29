@@ -68,6 +68,7 @@ const OPEN = project('open')
 const STATES = {
   open: { root: OPEN },
   answered: { root: project('answered', { feedback: some }) },
+  grouped: { root: project('grouped', { feedback: { verdicts: Object.fromEntries(example.findings.filter((f) => f.severity === 'high').map((f) => [f.id, say('approve')])) } }) },
   sent: { root: project('sent', { feedback: { ...every, submittedAt: at } }) },
   applied: { root: project('applied', { findings: fixed, stage: 'done', after: true, feedback: { ...every, submittedAt: at, appliedAt: at } }) },
   many: { root: project('many', { findings: long, request: 'Review every page of the workspace, its dialogs, its empty states and all it does on a phone' }) },

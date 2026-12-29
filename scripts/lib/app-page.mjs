@@ -1,6 +1,6 @@
 // Loupe — the app board's page. Everything that comes from the project is put in as text.
 // The app itself runs in frames from its own address, so it can't reach the gallery.
-import { CSS, brandBar } from '../report.mjs'
+import { CSS, WHOLE, brandBar, given } from '../report.mjs'
 import { ICON } from './look.mjs'
 
 const STYLE = `
@@ -29,7 +29,7 @@ html,body{height:100%}body{overflow:hidden}
 .about h1{font-size:20px;line-height:1.25;color:var(--fg);letter-spacing:-.012em}.about .finding{flex:0 1 auto;min-width:0;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--fg)}.about .dot{margin-right:7px}.about .mono{color:var(--fg2);overflow-wrap:anywhere}
 #notice{margin:16px;padding:14px 16px;border:1px solid var(--line2);border-radius:var(--r3);background:var(--surface);font-size:14px;max-width:70ch}#notice p{margin:0 0 6px}#notice p:last-child{margin:0}#notice code{font-family:var(--mono);font-size:12.5px;background:var(--sunk);padding:3px 7px;border-radius:var(--r0);margin-right:8px;overflow-wrap:anywhere}
 #one{flex:1;min-height:0;position:relative;overflow:hidden;background:var(--sunk)}
-#one .page{position:absolute;overflow:hidden;background:#fff}#one .page.sized{box-shadow:0 0 0 1px var(--line2)}#one iframe{position:absolute;inset:0;border:0;transform-origin:0 0;background:#fff}
+iframe:not(.up),#one .page:not(.up){opacity:0}#one .page{position:absolute;overflow:hidden;background:#fff}#one .page.sized{box-shadow:0 0 0 1px var(--line2)}#one iframe{position:absolute;inset:0;border:0;transform-origin:0 0;background:#fff}
 #grid{flex:1;min-height:0;overflow:auto;display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,var(--card,320px)),1fr));grid-auto-rows:max-content;gap:18px;padding:18px 16px;align-content:start}
 .card{border:1px solid var(--line);border-radius:var(--r3);overflow:hidden;background:var(--surface);min-width:0}.card button{display:flex;align-items:baseline;gap:8px;width:100%;border:0;border-top:1px solid var(--line);border-radius:0;text-align:left;background:none;overflow-wrap:anywhere}
 .card .view{position:relative;overflow:hidden;background:var(--sunk)}.card iframe{position:absolute;left:0;top:0;border:0;transform-origin:0 0;pointer-events:none;background:#fff}
@@ -80,10 +80,19 @@ const open = (s) => s.review?.open ?? [], many = (n) => n + (n === 1 ? ' open fi
 const showRow = () => { const r = $('list').querySelector('[aria-current=true]'); if (r && r.offsetParent) { const a = r.getBoundingClientRect(), b = $('list').getBoundingClientRect(); if (a.top < b.top || a.bottom > b.bottom) $('list').scrollTop += a.top - b.top - b.height / 3 } }
 
 // ---- a page of the app, drawn at a size and scaled to its box
-const frame = (s) => el('iframe', { title: s.name, src: s.url, sandbox: 'allow-scripts allow-same-origin allow-forms allow-popups allow-modals allow-downloads', referrerPolicy: 'no-referrer' })
+/** It is seen once it is drawn, or when it takes long; until then what was there stays. */
+const frame = (s, then) => {
+  const f = el('iframe', { title: s.name, src: s.url, sandbox: 'allow-scripts allow-same-origin allow-forms allow-popups allow-modals allow-downloads', referrerPolicy: 'no-referrer' })
+  let done = false
+  const show = () => { if (done) return; done = true; f.classList.add('up'); then?.() }
+  f.addEventListener('load', () => requestAnimationFrame(() => requestAnimationFrame(show))); setTimeout(show, 1500)
+  return f
+}
 const wh = (v) => v.split('x').map(Number)
 function fitOne() {
-  const page = $('one').querySelector('.page'); if (!page) return
+  for (const page of $('one').children) fitPage(page)
+}
+function fitPage(page) {
   const box = $('one').getBoundingClientRect()
   const [w, h] = size ? wh(size) : [box.width, box.height], pad = size ? 24 : 0
   const k = size ? Math.min(1, (box.width - pad) / w, (box.height - pad) / h) : 1
@@ -91,7 +100,11 @@ function fitOne() {
   Object.assign(page.style, { width: w * k + 'px', height: h * k + 'px', left: (box.width - w * k) / 2 + 'px', top: size ? (box.height - h * k) / 2 + 'px' : '0' })
   for (const f of page.children) Object.assign(f.style, { width: w + 'px', height: h + 'px', transform: 'scale(' + k + ')' })
 }
-function drawOne() { $('one').replaceChildren(el('div', { className: 'page' }, frame(data.screens[at]))); fitOne() }
+function drawOne() {
+  const last = [...$('one').children]; for (const f of $('one').querySelectorAll('iframe')) f.dataset.old = '1'
+  const page = el('div', { className: 'page' }, frame(data.screens[at], () => { page.classList.add('up'); for (const x of last) x.remove() }))
+  $('one').prepend(page); fitOne()
+}
 
 // ---- a whole group: a frame only while its card is near what is seen
 let watcher = null
@@ -169,19 +182,19 @@ function take(next) {
   if (data.screens.length) keep(false)
   return draw(false) !== false
 }
-const load = async () => take(await get('/app/data.json')) // true when the frames were drawn anew
+const given = () => { const g = $('given'); if (!g) return null; g.remove(); return JSON.parse(g.textContent) }
+const load = async () => take(given() ?? await get('/app/data.json')) // true when the frames were drawn anew
 
 // ---- live: a changed file loads the app again, at the same place. The new page is swapped in
 // once it has loaded, so nothing blinks.
 function reload() {
   if (gone()) return
   for (const old of document.querySelectorAll('#one iframe, #grid iframe')) {
-    const s = data.screens[group ? old.parentElement.dataset.at : at], next = frame(s), box = old.parentElement
-    if (old.dataset.old) { old.remove(); continue }
-    old.dataset.old = '1'; next.style.cssText = old.style.cssText; next.style.visibility = 'hidden'
-    const swap = () => { next.style.visibility = ''; old.remove(); group ? next.parentElement && fill(box) : fitOne() }
-    next.onload = swap; setTimeout(swap, 5000)
-    box.append(next)
+    const s = data.screens[group ? old.parentElement.dataset.at : at], box = old.parentElement
+    if (old.dataset.old) { if (box.children.length > 1) old.remove(); continue }
+    const next = frame(s, () => { box.classList.add('up'); old.remove(); group ? next.parentElement && fill(box) : fitOne() })
+    old.dataset.old = '1'; next.style.cssText = old.style.cssText
+    box.prepend(next)
   }
 }
 let looking = 0
@@ -223,11 +236,11 @@ addEventListener('keydown', (e) => {
 load().catch(() => {}).then(look)
 `
 
-export const boardPage = ({ nav = '', sidecar = false } = {}) => `<!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Loupe app board</title>${ICON}<style>${CSS}${STYLE}</style></head>
+export const boardPage = ({ nav = '', sidecar = false, data = null } = {}) => `<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="color-scheme" content="light dark">${WHOLE}<meta name="viewport" content="width=device-width,initial-scale=1"><title>Loupe app board</title>${ICON}<style>${CSS}${STYLE}</style></head>
 <body><div class="app">
 ${brandBar({ crumb: '<span class="name" id="name"></span>', nav })}
 <div class="side"><div class="find"><input id="q" type="search" placeholder="Find a screen" aria-label="Find a screen" autocomplete="off"><button type="button" id="close-list">Close</button></div><p id="count" role="status"></p><div id="list" class="scrolls"></div></div>
 <main class="stage"><div class="tools"><button type="button" id="open-list">Screens</button><button type="button" id="prev">Previous</button><button type="button" id="next">Next</button><button type="button" id="whole">Show whole group</button><select id="size" aria-label="Size"></select><a id="tab" target="_blank" rel="noopener">Open in a tab</a><a href="/app/pictures">Pictures</a><a id="playbook" href="/app/playbook">Playbook</a><span class="end" id="live" role="status"></span></div>
 <div class="about" id="about"></div><div id="notice" hidden></div><div id="one"></div><div id="grid" hidden></div></main>
-</div><script>${SCRIPT}</script></body></html>`.replace('<body>', () => (sidecar ? '<body data-sidecar>' : '<body>'))
+</div>${given(data)}<script>${SCRIPT}</script><i id="page-end" hidden></i></body></html>`.replace('<body>', () => (sidecar ? '<body data-sidecar>' : '<body>'))

@@ -93,11 +93,19 @@ export const pngSize = (abs) => {
 /** Loupe's mark: a ring with a handle. Shared with gallery.mjs. */
 export const LOGO = `<svg class="logo" viewBox="38 37 433 433" aria-hidden="true"><path fill="currentColor" fill-rule="evenodd" d="${MARK}"/></svg>`
 
+/** A page is first drawn when all of it is there, not while it is still being read. */
+export const WHOLE = '<link rel="expect" href="#page-end" blocking="render">'
+/** What a page starts with, sent along with it. */
+export const given = (data) => (data ? `<script type="application/json" id="given">${JSON.stringify(data).replaceAll('<', '\\u003c')}</script>` : '')
 /** One stylesheet for the report and every gallery page. */
 export const CSS = `
 ${FONTS}
 :root{color-scheme:light dark;${LIGHT};${TYPE};--shot:0 1px 2px #0000000f,0 10px 28px -14px #0000002e;--frame:#0000000f}
 @media (prefers-color-scheme:dark){:root{${DARK};--shot:0 2px 4px #0006,0 16px 38px -18px #000d;--frame:#ffffff1a}}
+/* From one tab to the next, the last page stays until the new one is drawn. */
+@view-transition{navigation:auto}
+::view-transition-group(*),::view-transition-old(*),::view-transition-new(*){animation-duration:.12s}
+@media (prefers-reduced-motion:reduce){::view-transition-group(*),::view-transition-old(*),::view-transition-new(*){animation:none!important}}
 ${CORNERS}
 *{box-sizing:border-box}
 html{-webkit-text-size-adjust:100%;scroll-padding-top:24px}
@@ -670,10 +678,10 @@ export const brandBar = ({ crumb = '', nav = '', end = '' } = {}) => `<div class
 export function shell(title, body, { live = false, crumb = '', nav = '', tail = '', sidecar = false } = {}) {
   const bar = brandBar({ crumb, nav })
   return `<!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<html lang="en"><head><meta charset="utf-8"><meta name="color-scheme" content="light dark">${WHOLE}<meta name="viewport" content="width=device-width,initial-scale=1">
 <title>${esc(title)}</title>${ICON}<style>${CSS}</style></head><body${sidecar ? ' class="sidecar"' : ''}>${sidecar ? '' : bar}<div class="wrap">${sidecar ? bar : ''}
 <main>${body}</main>
-</div>${PAGE_JS}${tail}${live ? LIVE : ''}</body></html>`
+</div>${PAGE_JS}${tail}${live ? LIVE : ''}<i id="page-end" hidden></i></body></html>`
 }
 
 // ---------------------------------------------------------------- where the run is

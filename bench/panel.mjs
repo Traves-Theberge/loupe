@@ -114,7 +114,7 @@ async function drive(host, port, serve) {
           throw new Error(`unexpected ${m} ${JSON.stringify(p)}`)
         },
       },
-    }, { ...orcaLib, orcaCli: async (args) => { if (args[1] === 'list') return { agents: world.agents }; world.sent.push(args); return {} } })
+    }, { ...orcaLib, orcaCli: async (args) => { if (args[1] === 'list') return { agents: world.agents }; world.sent.push(args); return {} }, openBoard: async (at, how) => { world.opened = how; return { url: 'http://127.0.0.1/' } } })
     answer = async ({ name, args }) => {
       if (world.down) throw new Error('worker stopped')
       const out = await handlers[name](args)
@@ -562,6 +562,29 @@ async function drive(host, port, serve) {
       await key('Escape')
       check('and after drawing', await run(seen), await run(where))
     }
+    // ---- a booklet shows by itself, and first once the newest review has nothing left to answer
+    world.focus = 'w1'
+    const last = '20291231-2359-last'
+    mkdirSync(join(loupe, 'runs', last), { recursive: true })
+    writeFileSync(join(loupe, 'runs', last, 'run.json'), JSON.stringify({ request: 'the last review', stage: 'summary' }))
+    writeFileSync(join(loupe, 'runs', last, 'findings.json'), JSON.stringify({ run: last, screens: [{ id: 'settings', name: 'Settings' }], findings: [{ id: 'F1', screen: 'settings', viewport: '1440', axis: 'dead', severity: 'low', title: 'One' }, ...['H1', 'H2', 'H3'].map((id) => ({ id, screen: 'settings', viewport: '1440', axis: 'dead', severity: 'high', title: id }))] }))
+    writeFileSync(join(loupe, 'runs', last, 'feedback.json'), JSON.stringify({ marks: [], verdicts: Object.fromEntries(['H1', 'H2', 'H3'].map((id) => [id, { decision: 'approve', note: '' }])) }))
+    await conn.call('Emulation.setDeviceMetricsOverride', { width: 420, height: 900, deviceScaleFactor: 1, mobile: false })
+    const reload = async () => { await conn.call('Page.navigate', { url: `http://127.0.0.1:${serve}/` }); await wait(300); return until(`!document.querySelector('#runBtn').disabled`) }
+    check('without a booklet there is no button for one', await reload() && await run(`document.querySelector('#bookBtn').hidden`))
+    check('a finished group is folded, and opens', await until(`document.querySelector('[data-k="fold:high"]')?.textContent === 'Show' && document.querySelectorAll('.row').length === 1`) && (await click(q('[data-k="fold:high"]')), await run(`document.querySelectorAll('.row').length === 4 && document.activeElement.dataset.k === 'fold:high'`)), await run(`document.querySelector('#list').innerText`))
+    const leaf = (id, group, title) => ({ id, group, title, name: title, screen: id, files: [] }), put = (f, v) => { mkdirSync(dirname(join(loupe, 'book', f)), { recursive: true }); writeFileSync(join(loupe, 'book', f), JSON.stringify(v)) }
+    put('book.json', { name: 'Sample', pages: [leaf('home', 'Main', 'Home'), leaf('people', 'Main', 'People')] })
+    if (host === 'orca') check('a booklet made meanwhile shows by itself', await until(`!document.querySelector('#bookBtn').hidden`, 9000))
+    else { await reload(); check('a booklet has its button on a review', await until(`!document.querySelector('#bookBtn').hidden`)) }
+    put('marks.json', { next: 2, marks: [{ id: 'U1', page: 'people', note: 'Calmer', status: 'saved', size: '1440x900' }] })
+    const newest = join(loupe, 'runs', last, 'findings.json'), doc = JSON.parse(readFileSync(newest, 'utf8'))
+    writeFileSync(newest, JSON.stringify({ ...doc, findings: doc.findings.map((f) => ({ ...f, status: 'fixed' })) }))
+    await reload()
+    check('with the newest review done, the panel opens at the booklet', await until(`!document.querySelector('#sheet').hidden && document.querySelector('#sheet .list-row')?.dataset.k === 'book'`), await run(`document.body.innerText.slice(0, 400)`))
+    check('with the screens something is open on', await run(`[...document.querySelectorAll('.leaf')].map((e) => e.innerText.replace(/\\s+/g, ' ')).join('|')`) === 'People 1 mark', await run(`document.querySelector('#sheet').innerText`))
+    if (host === 'orca') { await click(q('.leaf')); check('a screen opens at its page of the booklet', await settle(() => world.opened?.at === 'people' && world.opened.page === 'book'), world.opened) }
+    await shot('6-booklet')
     const errors = await run('__errors')
     check('no script errors', errors.length === 0, errors)
   } catch (e) {

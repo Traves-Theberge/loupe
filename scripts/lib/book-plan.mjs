@@ -9,7 +9,7 @@
 import { createHash } from 'node:crypto'
 import { existsSync, readFileSync, rmSync } from 'node:fs'
 import { at, fileOf, historyOf, keep, locked, placeOf, readBook, readMarks, readPage, takeFresh, tellEdits, withMarks, write } from './book.mjs'
-import { settleFinding } from './book-findings.mjs'
+import { findingsOn, settleFinding } from './book-findings.mjs'
 
 const hash = (t) => createHash('sha1').update(t ?? '').digest('hex').slice(0, 12)
 const now = () => new Date().toISOString()
@@ -89,4 +89,26 @@ export function tellAsked(root, { build, check }, say = 'book.mjs') {
   const pages = readBook(root).pages, name = (id) => pages.find((p) => p.id === id)
   return [build.length && `The user approved ${build.length === 1 ? 'this page' : `these ${build.length} pages`} and pressed Build:\n\n${build.map((id) => brief(root, id)).join('\n\n')}\n\nChange the project's own code until the app looks like each design, in its own patterns. Then: ${say} compare. It says what still differs; a page that matches is done.`,
     check.length && `The user wants ${check.map((id) => `"${name(id).name}" (screen ${name(id).screen}, ${name(id).url})`).join(', ')} checked: review ${check.length === 1 ? 'it' : 'them'} with Loupe under that screen id. What you find shows on the page by itself.`].filter(Boolean).join('\n\n')
+}
+
+const NEXT = ['marked', 'redrawn', 'building', 'asked', 'approved', 'built']
+/**
+ * The booklet for the side panels: its screens, how many pages are being built, the marks still
+ * open, and each screen with where it stands and the page to open for it. Null when there is none.
+ */
+export function bookSummary(root) {
+  const pages = root ? readBook(root)?.pages : null
+  if (!pages?.length) return null
+  const marks = readMarks(root).marks.filter((m) => m.status !== 'done'), found = findingsOn(root), paths = pathsOf(root, pages), leaves = new Map()
+  for (const p of pages) {
+    const key = p.group + '\n' + (p.title ?? p.name), was = leaves.get(key), state = NEXT.includes(paths[p.id].state) ? paths[p.id].state : ''
+    const l = was ?? { page: p.id, name: p.title ?? p.name, group: p.group ?? '', state: '', marks: 0, found: 0 }
+    const here = found.filter((f) => f.page === p.id).length
+    // It opens at what comes next on it.
+    if (state && (!l.state || NEXT.indexOf(state) < NEXT.indexOf(l.state))) Object.assign(l, { page: p.id, state, progress: paths[p.id].match?.progress ?? null })
+    else if (here && !l.state && !l.found) l.page = p.id
+    l.marks += marks.filter((m) => m.page === p.id).length; l.found += here
+    leaves.set(key, l)
+  }
+  return { building: Object.values(paths).filter((x) => ['asked', 'building'].includes(x.state)).length, screens: leaves.size, marks: marks.length, pages: [...leaves.values()] }
 }

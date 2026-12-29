@@ -302,6 +302,7 @@ export function inside() {
       if (d.marks) marks = d.marks
       if (d.mode && d.mode !== mode) { finish(false); mode = d.mode; typing?.blur(); over = null; draft = null; if (mode !== 'pick' && mode !== 'edit') chosen = null }
       if (d.scroll && !ready) scrollTo(...d.scroll)
+      if (!ready) { const seen = () => requestAnimationFrame(() => requestAnimationFrame(() => say('painted'))); document.readyState === 'complete' ? seen() : addEventListener('load', seen, { once: true }) }
       ready = true
       if ('chosen' in d) { const e = d.chosen == null ? null : by(d.chosen); if (e !== chosen) choose(e, !!e) }
       if ('area' in d) draft = d.area ? asBox(d.area) : null

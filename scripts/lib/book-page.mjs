@@ -1,7 +1,7 @@
 // Loupe — the booklet itself: a cover, the contents, one page of the app at a time to mark and
 // design in, and the marks in its margin. Everything from the project is put in as text; the
 // pages are sandboxed frames that talk with it by message (lib/book-inside.mjs).
-import { CSS, brandBar } from '../report.mjs'
+import { CSS, WHOLE, brandBar, given } from '../report.mjs'
 import { ICON } from './look.mjs'
 
 const STYLE = `
@@ -51,7 +51,7 @@ html,body{height:100%}body{overflow:hidden}[hidden]{display:none!important}
 .titles h1{font-size:33px;line-height:1.15;letter-spacing:-.028em;flex:none;max-width:none}
 #view{flex:1;min-height:0;position:relative;margin:0 28px}
 .sheet{position:absolute;overflow:hidden;border-radius:var(--r3);box-shadow:0 0 0 1px #0000001a,0 24px 60px -30px #0000006b,0 2px 6px #00000014}
-.sheet iframe{position:absolute;inset:0;border:0;transform-origin:0 0;background:#fff}
+.sheet iframe{position:absolute;inset:0;border:0;transform-origin:0 0;background:#fff}.sheet:not(.up){opacity:0}
 .rail{flex:none;display:flex;justify-content:center;align-items:center;gap:10px;padding:14px 12px 16px}
 .rail>.turn{width:48px;height:48px;padding:0;display:grid;place-items:center;background:var(--surface);border-radius:var(--r3);box-shadow:0 0 0 1px var(--line2),0 12px 30px -16px #0006}.rail>.turn svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
 .rail>div{display:flex;align-items:center;gap:2px;background:var(--surface);border-radius:var(--r3);padding:5px;box-shadow:0 0 0 1px var(--line2),0 12px 30px -16px #0006;min-width:0;max-width:100%;overflow-x:auto;scrollbar-width:none}
@@ -334,20 +334,25 @@ function show1() {
   if (!page() || typed || drawn === stamp()) return
   const same = drawn.startsWith(at + '@'); drawn = stamp()
   let sheet = $('view').firstChild
-  if (!sheet || !same) { sheet = el('div', { className: 'sheet' }); $('view').replaceChildren(sheet) }
-  const f = el('iframe', { title: page().name, sandbox: 'allow-scripts', src: '/book/page/' + at + '?' + (original ? 'original' : 'v=' + now.pages[at]) }), old = [...sheet.children]
-  if (old.length) f.style.visibility = 'hidden'
+  // The new page is drawn behind the one that shows, and that one goes when it is there.
+  const last = [...$('view').children]
+  if (!sheet || !same) { sheet = el('div', { className: 'sheet' + (last.some((x) => x.classList.contains('up')) ? ' up' : '') }); $('view').prepend(sheet) }
+  const f = el('iframe', { title: page().name, sandbox: 'allow-scripts', src: '/book/page/' + at + '?' + (original ? 'original' : 'v=' + now.pages[at]) }), old = [...last.filter((x) => x !== sheet), ...sheet.children]
   frame = f
   let up; f.up = new Promise((r) => { up = r })
-  f.done = () => { up(); f.style.visibility = ''; for (const o of old) o.remove() }
-  setTimeout(f.done, 5000)
-  sheet.append(f); fit()
+  f.done = () => { up(); setTimeout(f.show, 1200) }
+  f.show = () => { if (f.shown || frame !== f) return; f.shown = true; sheet.classList.add('up'); const held = old.includes(document.activeElement); for (const o of old) o.remove(); if (held) f.focus() }
+  setTimeout(f.done, 4000)
+  sheet.prepend(f); fit()
+  // The page that is going hears no more keys.
+  if (!same && document.activeElement?.localName === 'iframe') document.activeElement.blur()
 }
 const marksIn = () => (original ? [] : data.findings.filter((f) => f.page === at && f.selector).map((f) => ({ id: keyOf(f), note: f.title, selector: f.selector, found: letterOf(f), on: open === keyOf(f) })).concat(data.marks.filter((m) => m.page === at && !m.built && (!m.area || m.size === size)).map((m) => ({ id: m.id, note: m.note, lp: m.element?.lp, selector: m.element?.selector, area: m.area, done: m.status === 'done', on: on === m.id }))))
 addEventListener('message', (e) => {
   if (!frame || e.source !== frame.contentWindow || !e.data?.loupe) return
   const d = e.data
   if (d.loupe === 'ready') { tell({ loupe: 'set', mode: original ? 'use' : mode, marks: marksIn(), k, scroll: scrolls[at] ?? [0, 0], chosen: picked?.lp ?? null, area }); frame.done() }
+  else if (d.loupe === 'painted') frame.show()
   else if (d.loupe === 'scroll') scrolls[at] = d.at
   else if (d.loupe === 'chosen') { picked = d.element; area = null; if (picked && on) { on = null; tell({ loupe: 'set', marks: marksIn() }) } margin() }
   else if (d.loupe === 'area') { area = d.area; picked = null; if (on) { on = null; tell({ loupe: 'set', marks: marksIn() }) } margin(); if (!d.keep) setTimeout(() => $('write').querySelector('textarea')?.focus()) }
@@ -369,7 +374,8 @@ function follow({ href, label }) {
 async function go(id, push = true) { if (id === at && push) return; at = id; picked = area = on = open = null; told = ''; original = false; keepPlace(push); known = {}; draw(); show1(); if (id) known = await get('/book/known/' + id + '.json').catch(() => ({})) }
 function setMode(m) { original = false; mode = m; picked = area = null; draw(); show1(); tell({ loupe: 'set', mode, chosen: null, area: null }) }
 const stepBy = async (by) => { await saving; try { await post('step', { page: at, by }); drawn = ''; await load() } catch { toast(by < 0 ? 'Nothing to undo' : 'Nothing to redo') } }
-async function load() { const first = !now; data = await get('/book/data.json'); plant(); now = data.now; if (first) { readPlace(); const id = at; at = null; if (id) return go(id, false) } else if (at && !page()) at = null; draw(); if (at) { show1(); tell({ loupe: 'set', marks: marksIn() }) } }
+const given = () => { const g = $('given'); if (!g) return null; g.remove(); return JSON.parse(g.textContent) }
+async function load() { const first = !now; data = given() ?? await get('/book/data.json'); plant(); now = data.now; if (first) { readPlace(); const id = at; at = null; if (id) return go(id, false) } else if (at && !page()) at = null; draw(); if (at) { show1(); tell({ loupe: 'set', marks: marksIn() }) } }
 /** Following the app is how it should be, so it says nothing; only when it can't. */
 function sayLive(l) {
   const wrong = !l ? 'Not connected' : l.problem && !l.busy ? 'App not running' : ''
@@ -419,8 +425,8 @@ load().catch((e) => toast(e.message)).then(look)
 `
 
 const B = (id, label, more = '') => `<button type="button" id="${id}"${more}>${label}</button>`
-export const bookPage = ({ nav = '', sidecar = false } = {}) => `<!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Loupe booklet</title>${ICON}<style>${CSS}${STYLE}</style></head>
+export const bookPage = ({ nav = '', sidecar = false, data = null } = {}) => `<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="color-scheme" content="light dark">${WHOLE}<meta name="viewport" content="width=device-width,initial-scale=1"><title>Loupe booklet</title>${ICON}<style>${CSS}${STYLE}</style></head>
 <body${sidecar ? ' data-sidecar' : ''}><div class="book">
 ${brandBar({ crumb: B('cover', '<span id="name"></span>', ' title="To the cover"'), nav, end: '<span class="live" id="live" role="status" hidden><i></i><span id="live-t"></span></span>' })}
 <main class="cover"><div class="face"><i class="lens"></i><i class="lens edge"></i><h1 id="title"></h1><p class="sub" id="sub"></p><div class="go">${B('begin', 'Open the booklet', ' class="main"')}<div class="empty-book" id="how" hidden><code class="mono" id="how-code"></code><p>${B('how-copy', 'Copy', ' class="main"')}</p></div></div></div><div class="contents scrolls" id="cover-list"></div></main>
@@ -428,4 +434,4 @@ ${brandBar({ crumb: B('cover', '<span id="name"></span>', ' title="To the cover"
 <main class="desk"><div class="titles" id="titles"></div><div id="view"></div><div id="say" role="status" hidden></div>
 <div class="rail">${B('back', '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M10 3 5 8l5 5"/></svg>', ' class="turn"')}<div role="toolbar" aria-label="Tools">${B('to-pages', 'Screens', ' title="All screens (/)"')}${B('m-use', 'Use', ' title="Use the page: links lead to other pages (V)"')}${B('m-pick', 'Pick', ' title="Choose an element and say what should change (P)"')}${B('m-draw', 'Draw', ' title="Draw around an area (D)"')}${B('m-edit', 'Edit', ' title="Change it yourself (E)"')}<hr>${B('undo', 'Undo', ' title="Take back the last change to this page (Ctrl+Z)"')}${B('redo', 'Redo', ' title="Bring it back (Ctrl+Y)"')}${B('original', 'Original', ' title="Show the page as it is in the app"')}<hr>${B('theme', 'Light', ' title="See it in the other theme" hidden')}<select id="size" aria-label="Size" title="The size to see it at"></select>${B('to-marks', 'Marks')}</div>${B('on', '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="m6 3 5 5-5 5"/></svg>', ' class="turn"')}</div></main>
 <aside class="margin" aria-label="Marks"><div class="write" id="write" hidden></div><div class="notes scrolls" id="notes"></div><div class="send"><p id="told" role="status"></p>${B('send', 'Send marks', ' class="main"')}${B('also', '', ' class="quiet" hidden')}${B('copy', 'Copy it', ' class="quiet" hidden')}</div></aside></div>
-</div><script>${SCRIPT}</script></body></html>`
+</div>${given(data)}<script>${SCRIPT}</script><i id="page-end" hidden></i></body></html>`

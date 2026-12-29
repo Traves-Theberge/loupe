@@ -45,7 +45,9 @@ button{margin:0;padding:0;border:0;background:none;text-align:inherit;cursor:poi
 svg{display:block;flex:none;fill:none;stroke:currentColor;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round}
 
 /* what am I looking at: one line of title, one quiet line; opens everything else */
-.top{flex:none;margin:0;font:inherit}
+.top{flex:none;display:flex;align-items:center}.top h1{flex:1;min-width:0;margin:0;font:inherit}
+#bookBtn{flex:none;display:flex;align-items:center;gap:7px;height:36px;margin-right:14px;padding:0 12px 0 10px;border-radius:var(--r2);font-weight:500;color:var(--fg2);background:var(--surface);box-shadow:0 0 0 1px color-mix(in srgb,var(--fg) 9%,transparent),0 1px 3px #0000001a}#bookBtn[hidden]{display:none}#bookBtn:hover{color:var(--fg)}#bookBtn[aria-busy]{opacity:.6}
+@media (max-width:460px){#bookBtn{padding:0 10px}#bookBtn span{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}}
 .head{display:flex;align-items:center;gap:12px;width:100%;padding:12px 16px 12px 12px}
 .head:focus-visible{outline-offset:-2px}
 .head:disabled{cursor:default}
@@ -116,7 +118,7 @@ svg{display:block;flex:none;fill:none;stroke:currentColor;stroke-width:1.75;stro
 .group:first-child{margin-top:0}
 .group>svg{align-self:center;color:var(--ok);stroke-width:2.25}
 .group .n{font-weight:400;color:var(--mute);font-variant-numeric:tabular-nums}
-.group button{position:relative;margin-left:auto;padding:0 6px;font-weight:400;color:var(--mute)}
+.group button{position:relative;margin-left:auto;padding:0 6px;border-radius:var(--r0);font-weight:400;color:var(--mute)}
 /* a full-size target around the small words */
 .group button::after{content:"";position:absolute;inset:-6px 0}
 .group button:hover,.said button:hover{color:var(--fg);text-decoration:underline;text-underline-offset:3px}
@@ -206,7 +208,7 @@ svg{display:block;flex:none;fill:none;stroke:currentColor;stroke-width:1.75;stro
 .dock{position:relative;flex:none;padding:8px 14px 14px}
 .bar{position:absolute;left:28px;top:4px;max-width:calc(100% - 56px);height:3px;border-radius:3px;background:var(--ok);transition:width .2s}
 .said.bad{color:var(--high)}
-.said{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:24px;margin-bottom:4px;font-size:12px;color:var(--mute);font-variant-numeric:tabular-nums}
+.said{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:24px;margin-bottom:4px;padding-left:4px;font-size:12px;color:var(--mute);font-variant-numeric:tabular-nums}
 .said .ends{flex:none;display:flex;gap:4px;margin-right:-6px}
 .said button{flex:none;min-width:24px;height:24px;padding:0 6px;text-align:center;color:var(--fg)}
 .said #keysBtn{color:var(--mute)}.said kbd{display:block;width:18px;margin:auto;border-radius:var(--r0);box-shadow:0 0 0 1px var(--field);font:500 11px/18px var(--sans)}
@@ -225,6 +227,9 @@ svg{display:block;flex:none;fill:none;stroke:currentColor;stroke-width:1.75;stro
 .list-row.out{display:grid;grid-template-columns:36px minmax(0,1fr) 14px;gap:0 10px;align-items:center}
 .list-row.out>svg{color:var(--mute)}.list-row.out:hover>svg{color:var(--fg)}
 .tile{display:grid;place-items:center;width:36px;height:36px;border-radius:var(--r2);background:color-mix(in srgb,var(--ok) 13%,transparent);color:color-mix(in srgb,var(--ok) 72%,var(--fg))}
+/* the booklet's screens, under it: each opens at what comes next on it */
+.leaf{display:flex;align-items:baseline;gap:12px;width:100%;min-height:30px;padding:5px 8px 5px 54px;border-radius:var(--r2);line-height:20px}.leaf:hover{background:color-mix(in srgb,var(--fg) 5%,transparent)}.leaf:focus-visible{outline-offset:-2px}
+.leaf .name{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:400}.leaf .meta{flex:none;margin:0}.leaf .meta.you{color:var(--high)}.leaf .meta.way{color:color-mix(in srgb,var(--ok) 72%,var(--fg))}
 .list-row{display:block;width:100%;padding:6px 8px;border-radius:var(--r3)}
 .list-row .name{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
 .list-row:hover{background:color-mix(in srgb,var(--fg) 5%,transparent)}
@@ -260,19 +265,20 @@ svg{display:block;flex:none;fill:none;stroke:currentColor;stroke-width:1.75;stro
 /* a wide pane: the image beside the findings */
 @media (min-width:640px){
   /* the answer stands under the findings, and the picture gets the full height */
-  body:has(.work:not(.plain,[hidden])){display:grid;grid-template:auto minmax(0,1fr) auto auto/minmax(0,1.5fr) minmax(270px,1fr)}
+  body:has(.work:not(.plain,[hidden])){display:grid;grid-template:auto auto minmax(0,1fr) auto/minmax(0,1.5fr) minmax(270px,1fr)}
   .work:not(.plain,[hidden]){display:contents}
-  .work:not(.plain)~.dock{grid-area:3/2/5/3}
+  .work:not(.plain)~.dock{grid-area:4/2/5/3}
   .top{grid-area:1/1/2/3}
-  .stage{grid-area:2/1/4/2;height:auto!important;margin:0 0 0 8px;border-radius:var(--r4)}
-  .tools{grid-area:4/1;align-self:center;padding:8px 12px 12px 20px}
-  .work:not(.plain) .scroll{grid-area:2/2;margin:0 8px;border-radius:var(--r4);background:var(--bg);box-shadow:0 0 0 1px color-mix(in srgb,var(--fg) 7%,transparent);padding-top:6px}
+  .stage{grid-area:3/1/5/2;height:auto!important;margin:0 0 14px 8px;border-radius:var(--r4)}
+  .tools{grid-area:2/1;padding:0 12px 6px 20px}
+  .work:not(.plain) .scroll{grid-area:2/2/4/3;margin:0 8px;border-radius:var(--r4);background:var(--bg);box-shadow:0 0 0 1px color-mix(in srgb,var(--fg) 7%,transparent);padding-top:6px}
   .drawing .stage{grid-column:1/3}.drawing .tools{grid-column:1/3}
   #sheet .rows{max-width:560px}
   #sheet:has(>div+div){display:grid;grid-template-columns:1fr 1fr;align-content:start}
   #sheet>div+div .group{margin-top:0}
 }
 /* Orca's narrowest: words use the whole width */
+@media (max-width:360px){.head{gap:8px;padding-right:8px}.head .stage-now{padding:3px 8px}#bookBtn{margin-right:8px;padding:0 9px}}
 @media (max-width:339px){.title{white-space:normal;display:-webkit-box!important;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow-wrap:anywhere}}
 @media (max-width:299px){
   .work,#sheet{margin:0 3px;border-radius:var(--r3)}.stage{margin:4px 4px 0;border-radius:calc(var(--r3) - 4px)}.tools{padding:6px 6px 2px 10px}.rows{padding-left:0}.list-row.now{margin:4px;width:calc(100% - 8px);padding:10px}.acts.answer{gap:6px}.acts .btn{padding:0 8px}.head{gap:8px;padding:10px}.dock{padding:8px 10px 10px}.say .btn{padding:0 11px}
@@ -288,10 +294,10 @@ svg{display:block;flex:none;fill:none;stroke:currentColor;stroke-width:1.75;stro
 </style>
 </head>
 <body>
-<h1 class="top"><button type="button" class="head" id="runBtn">
+<div class="top"><h1><button type="button" class="head" id="runBtn">
   <svg class="back" width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M10 3L5 8l5 5"/></svg>
   <span class="txt"><span class="title" id="title" style="display:block">Loupe</span><span class="sub" id="sub"><span class="where">Loading the latest run…</span></span></span><span class="stage-now"></span>
-</button></h1>
+</button></h1><button type="button" id="bookBtn" title="Open the booklet in your browser" hidden><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d=""/></svg><span>Booklet</span></button></div>
 <main class="work plain" id="work">
   <div class="stage" id="stage" role="group" tabindex="0" aria-label="Screenshot. Enter zooms, arrow keys move" hidden><div class="sheet"><img alt=""></div><div class="msg" hidden></div></div>
   <div class="tools" id="tools" hidden></div>
@@ -420,7 +426,7 @@ container holding the app. Specify either width or maxWidth, and either height o
   // Two hosts, one page: Orca's plugin panel (its worker, orca/worker.mjs, answers under
   // the MCP tools' names), or an MCP App host such as Antigravity.
   const orca = window.orca?.plugin ? window.orca : null;
-  const app = orca ? null : new App({ name: 'Loupe', version: '0.23.0' }, {});
+  const app = orca ? null : new App({ name: 'Loupe', version: '0.23.1' }, {});
   const call = async (name, args = {}) => {
     // A request lost while the plugin restarts would otherwise be waited for forever.
     if (orca) return Promise.race([orca.plugin.request(name, args), new Promise((_, no) => setTimeout(() => no(new Error('Loupe did not answer')), 20000))]);
@@ -506,6 +512,9 @@ container holding the app. Specify either width or maxWidth, and either height o
       if (fresh && !state.sel) { state.screenId = fresh.screen; state.imageRel = fresh.rel; view.mode = 'whole'; }
       const known = (id) => fb.marks.some((m) => m.id === id) || findings().some((f) => f.id === id);
       if (!sameRun) { state.dirty = false; document.body.classList.remove('drawing'); }
+      // With nothing left to answer, the panel opens at the booklet; a new review takes over again.
+      if (!data.run) state.menu = Boolean(data.book);
+      else if (!sameRun && !state.follow && !state.pickRun) { if (data.book && over(data.run)) state.menu = state.byItself = true; else if (state.byItself) state.menu = state.byItself = false; }
       const moved = !sameRun || (state.sel && !known(state.sel));
       if (moved) {
         const first = ordered().find((f) => !verdict(f.id));
@@ -722,7 +731,7 @@ container holding the app. Specify either width or maxWidth, and either height o
     const w = nw * base * view.z, h = nh * base * view.z;
     if (view.mode !== 'free') { view.x = W / 2 - cx * base * view.z; view.y = H / 2 - cy * base * view.z; }
     view.x = w <= W ? (W - w) / 2 : Math.min(0, Math.max(W - w, view.x));
-    view.y = h <= H ? (H - h) / 2 : Math.min(0, Math.max(H - h, view.y));
+    view.y = h <= H ? (matchMedia('(min-width:640px)').matches ? 0 : (H - h) / 2) : Math.min(0, Math.max(H - h, view.y));
     view.base = base;
     sheet.classList.toggle('still', still);
     sheet.style.cssText = `width:${nw * base}px;height:${nh * base}px;--z:${view.z};transform:translate(${view.x}px,${view.y}px) scale(${view.z})`;
@@ -989,6 +998,7 @@ container holding the app. Specify either width or maxWidth, and either height o
     else if (open.top - (cut.bottom - top) >= top) list.scrollTop += cut.bottom - top;
   };
   const drawn = { sel: null, cls: {} };
+  const unfolded = new Set(); // finished groups the user opened again
   const row = (id, cls, sev, mark, name, meta, body) => {
     const open = state.sel === id;
     // Move only what just changed, not on every redraw.
@@ -1017,7 +1027,7 @@ container holding the app. Specify either width or maxWidth, and either height o
         el('div', { class: 'acts answer' },
           el('button', { type: 'button', class: 'btn ' + (v ? (v.decision === 'approve' ? 'chosen' : 'other') : 'go'), 'data-k': 'approve:' + f.id, 'data-v': 'approve', title: 'Approve (Y)', 'aria-label': (v?.decision === 'approve' ? 'Approved ' : 'Approve ') + f.id + ': ' + f.title, onclick: (e) => decide(f, 'approve', e) }, v?.decision === 'approve' ? icon(CHECK) : null, v?.decision === 'approve' ? 'Approved' : 'Approve', v ? null : el('kbd', { 'aria-hidden': 'true', text: 'Y' })),
           el('button', { type: 'button', class: 'btn' + (v ? (v.decision === 'deny' ? ' chosen' : ' other') : ''), 'data-k': 'deny:' + f.id, 'data-v': 'deny', title: 'Deny (N)', 'aria-label': (v?.decision === 'deny' ? 'Denied ' : 'Deny ') + f.id + ': ' + f.title, onclick: (e) => decide(f, 'deny', e) }, v?.decision === 'deny' ? icon(CROSS) : null, v?.decision === 'deny' ? 'Denied' : 'Deny', v ? null : el('kbd', { 'aria-hidden': 'true', text: 'N' }))),
-        v ? el('input', { class: 'field', type: 'text', maxlength: 2000, value: v.note || '', placeholder: v.decision === 'deny' ? 'Why not? (optional)' : 'Anything to add? (optional)', 'aria-label': 'Note on ' + f.id, 'data-k': 'note:' + f.id, oninput: (e) => { fb.verdicts[f.id].note = e.target.value; scheduleSave(); }, onkeydown: (e) => {
+        v ? el('input', { class: 'field', type: 'text', maxlength: 2000, value: v.note || '', placeholder: v.decision === 'deny' ? 'Why? Enter for next' : 'Add a note', 'aria-label': 'Note on ' + f.id, 'data-k': 'note:' + f.id, oninput: (e) => { fb.verdicts[f.id].note = e.target.value; scheduleSave(); }, onkeydown: (e) => {
           if (e.key !== 'Enter' && e.key !== 'Escape') return;
           // Enter goes on to the next open one; Escape back to this one, so the keys work again.
           e.preventDefault();
@@ -1092,7 +1102,9 @@ container holding the app. Specify either width or maxWidth, and either height o
     for (const [sev, label] of [...SEVERITY, [null, 'Other']]) {
       const items = all.filter((f) => (sev ? f.severity === sev : !SEVERITY.some(([s]) => s === f.severity)));
       if (!items.length) continue;
-      const left = items.filter((f) => !verdict(f.id));
+      const left = items.filter((f) => !verdict(f.id)), k = state.runId + '|' + sev;
+      // A finished group of some length folds while others are left; at the end all of it shows, to look over before it is sent.
+      const done = !left.length && items.length > 2 && all.some((f) => !verdict(f.id)) && !items.some((f) => f.id === state.sel), folded = done && !unfolded.has(k);
       out.push(heading(label, left.length && left.length < items.length ? items.length - left.length + ' of ' + items.length : items.length, left.length > 1 ? el('button', { type: 'button', 'data-k': 'all:' + sev, 'aria-label': 'Approve all ' + label.toLowerCase(), text: 'Approve all', onclick: () => {
         const before = { ...fb.verdicts }, undo = () => { fb.verdicts = before; };
         for (const f of ordered().filter((x) => !verdict(x.id) && (sev ? x.severity === sev : !SEVERITY.some(([s]) => s === x.severity)))) fb.verdicts[f.id] = { decision: 'approve', note: '', at: new Date().toISOString() };
@@ -1103,7 +1115,7 @@ container holding the app. Specify either width or maxWidth, and either height o
         state.undo = undo;
         render();
         reveal();
-      } }) : null, !left.length), el('ul', { class: 'rows' }, ...items.map(findingRow)));
+      } }) : done ? el('button', { type: 'button', 'data-k': 'fold:' + sev, 'aria-expanded': String(!folded), 'aria-label': (folded ? 'Show ' : 'Hide ') + label.toLowerCase(), text: folded ? 'Show' : 'Hide', onclick: () => { folded ? unfolded.add(k) : unfolded.delete(k); render(); } }) : null, !left.length), ...(folded ? [] : [el('ul', { class: 'rows' }, ...items.map(findingRow))]));
     }
     const at = progress(run);
     if (!all.length && ['onboard', 'discover', 'review', 'critique'].includes(at.stage)) out.push(
@@ -1142,22 +1154,31 @@ container holding the app. Specify either width or maxWidth, and either height o
     const rows = state.payload?.run ? list : list.filter((p) => !p.active);
     return rows.some((p) => !p.active) ? [heading(title, null), el('div', { class: 'rows' }, ...rows.filter((p) => !p.active).map((p) => line(p.name, p.runs + (p.runs === 1 ? ' review' : ' reviews'), p.active, () => open(p.root, null))))] : [];
   };
-  /** The two pages that need more room than a side panel: both open in the browser. */
-  const opener = (page, path, name, meta, aria) => el('button', { type: 'button', class: 'list-row out', 'data-k': page === 'book' ? 'book' : 'board', 'aria-label': aria + '. ' + meta, onclick: async (e) => {
-    const b = e.currentTarget, m = $('.meta', b);
+  /** The booklet and the board need more room than a side panel: both open in the browser. */
+  const openPage = async (b, page, at) => {
     if (b.getAttribute('aria-busy')) return;
-    b.setAttribute('aria-busy', 'true'); m.textContent = 'Opening…';
-    try { await call('loupe_open_board', { root: state.root, page }); toast('Opened in your browser'); }
+    const m = $('.meta', b), was = m?.textContent;
+    b.setAttribute('aria-busy', 'true'); if (m) m.textContent = 'Opening…';
+    try { await call('loupe_open_board', { root: state.root, page, ...(at ? { at } : {}) }); toast('Opened in your browser'); }
     catch (err) { toast(err?.message || 'It did not open', 5000); }
-    b.removeAttribute('aria-busy'); m.textContent = meta;
-  } }, el('span', { class: 'tile' }, icon(path, 16)), el('span', {}, el('span', { class: 'name', text: name }), el('span', { class: 'meta', text: meta })), icon(OUT));
+    b.removeAttribute('aria-busy'); if (m) m.textContent = was;
+  };
+  const opener = (page, path, name, meta, aria) => el('button', { type: 'button', class: 'list-row out', 'data-k': page === 'book' ? 'book' : 'board', 'aria-label': aria + '. ' + meta, onclick: (e) => openPage(e.currentTarget, page) }, el('span', { class: 'tile' }, icon(path, 16)), el('span', {}, el('span', { class: 'name', text: name }), el('span', { class: 'meta', text: meta })), icon(OUT));
   const count = (n, one) => n + ' ' + one + (n === 1 ? '' : 's');
+  /** The booklet's screens where something is going on, else the first few. */
+  const leaves = (book) => {
+    const list = book?.pages ?? [], says = (l) => (l.marks ? [count(l.marks, 'mark'), 'you'] : l.state === 'redrawn' ? ['To approve', 'you'] : l.state === 'approved' ? ['Approved', 'way'] : l.state === 'asked' ? ['Sent to be built', 'way'] : l.state === 'building' ? ['Being built' + (l.progress ? ', ' + Math.round(l.progress * 100) + '%' : ''), 'way'] : l.found ? [count(l.found, 'finding'), 'you'] : l.state === 'built' ? ['Built', ''] : ['', '']);
+    const busy = list.filter((l) => says(l)[1]), twice = (l) => list.some((x) => x !== l && x.name === l.name);
+    return (busy.length ? busy.slice(0, 8) : list.slice(0, 5)).map((l) => { const [text, kind] = says(l), name = twice(l) && l.group ? l.group + ' › ' + l.name : l.name; return el('button', { type: 'button', class: 'leaf', 'data-k': 'leaf:' + l.page, title: 'Open in the booklet', onclick: (e) => openPage(e.currentTarget, 'book', l.page) }, el('span', { class: 'name', text: name }), el('span', { class: 'meta ' + kind, text })); });
+  };
+  /** Everything answered and nothing left to fix: the review is history, and the app is what counts. */
+  const over = (run) => !run || ((!run.findings?.length || run.findings.every((f) => (f.status && !['open', 'approved'].includes(f.status)) || verdict(f.id) === 'deny')) && !progress(run).live && (run.findings?.length || progress(run).label === STAGE.done || progress(run).stage === 'fixed'));
   /** The whole app: to design in, to look at live, and where findings are open. */
   const appRows = () => {
     const a = state.payload?.app, book = state.payload?.book;
     if (!a && !book) return [];
     return [heading('Your app', null), el('div', { class: 'rows' },
-      opener('book', BOOK, 'Booklet', book ? commas(count(book.screens, 'screen'), book.marks ? count(book.marks, 'open mark') : book.building ? count(book.building, 'page') + ' being built' : 'to mark and redraw') : 'Not made yet', 'Open the booklet in your browser'),
+      opener('book', BOOK, 'Booklet', book ? commas(count(book.screens, 'screen'), book.marks ? count(book.marks, 'open mark') : book.building ? count(book.building, 'page') + ' being built' : 'to mark and redraw') : 'Not made yet', 'Open the booklet in your browser'), ...leaves(book),
       a ? opener('app', GRID, 'The whole app, live', a.reviewed + ' of ' + a.listed + ' screens reviewed, ' + count(a.open, 'open finding'), 'Open the whole app in your browser') : null),
       ...(a?.screens.length ? [heading('Where findings are open', null), el('div', { class: 'rows' }, ...a.screens.map((s) => { const r = line(s.name, count(s.open, 'open finding'), false, () => { if (s.run === state.runId) { state.menu = false; render(); } else open(state.root, s.run); }); r.dataset.app = s.id; return r; }))] : [])];
   };
@@ -1173,9 +1194,11 @@ container holding the app. Specify either width or maxWidth, and either height o
       const card = line(now.request, how(now), true, go(now), stateOf(now)), waits = now.counts.total && !now.sent;
       card.classList.add('now');
       card.append(el('span', { class: 'go' + (waits ? '' : ' calm'), text: waits ? (now.decided ? 'Go on answering' : 'Answer') : 'Open' }));
+      if (state.payload.book && over(state.payload.run)) out.push(...appRows());
       out.push(heading(now.id === runs[0].id ? 'Newest review' : 'The review you were in', null), el('div', { class: 'rows' }, card));
     }
-    out.push(...appRows());
+    if (!now || !state.payload.book || !over(state.payload.run)) out.push(...appRows());
+    if (!state.payload?.run) out.push(el('div', { class: 'quiet' }, el('h2', { text: 'No reviews yet' }), el('p', { text: 'Ask Claude to “inspect the UI with Loupe”. Screenshots and findings appear here as it works.' }), askButton()));
     // A long history is folded, so the rest stays in reach.
     const before = runs.filter((r) => r !== now), folded = runs.length > 8 && !state.allRuns, listed = folded ? before.slice(0, 5) : before;
     if (before.length) out.push(heading(now ? 'Other reviews' : 'Reviews', before.length, folded ? el('button', { type: 'button', 'data-k': 'allRuns', 'aria-label': 'Show all reviews', text: 'Show all', onclick: () => { state.allRuns = true; render(); $('#sheet .list-row')?.focus({ preventScroll: true }); } }) : null), el('div', { class: 'rows' }, ...listed.map((r) => line(r.request, how(r), false, go(r), stateOf(r)))));
@@ -1205,6 +1228,7 @@ container holding the app. Specify either width or maxWidth, and either height o
       if (applied) { label = 'Applied'; rest = true; }
       else if (sent) { label = state.missed === state.root + '|' + state.runId ? 'Not sent' : 'Sent'; rest = label === 'Sent'; }
       else if (!all.length) { label = 'Nothing found'; rest = true; }
+      else if (over(run)) { label = 'Done'; rest = true; }
       else if (all.every((f) => verdict(f.id))) label = 'Ready to send';
     }
     const now = $('.stage-now');
@@ -1257,9 +1281,10 @@ container holding the app. Specify either width or maxWidth, and either height o
     $('#runBtn').disabled = !run;
     $('.back path').setAttribute('d', state.menu ? MARK : 'M10 3L5 8l5 5');
     $('#runBtn').title = state.menu ? 'Back to the review (Esc)' : 'Home';
-    $('#runBtn').setAttribute('aria-label', state.menu ? title + ', home: back to the review' : run ? title + ': go to the home of ' + state.payload.project : title);
+    $('#runBtn').setAttribute('aria-label', state.menu ? title + (run ? ', home: back to the review' : ', home') : run ? title + ': go to the home of ' + state.payload.project : title);
     $('.where').textContent = $('.where').title = state.menu ? 'Home' : run ? commas(state.payload.project, dayOf(run.id)) : state.payload?.project || 'No project';
     $('#runBtn').classList.toggle('home', Boolean(state.menu));
+    $('#bookBtn').hidden = Boolean(state.menu) || !state.payload?.book;
     $('#work').hidden = Boolean(state.menu);
     $('#sheet').hidden = !state.menu;
     if (state.menu) renderSheet();
@@ -1267,6 +1292,8 @@ container holding the app. Specify either width or maxWidth, and either height o
     updateDock();
     if (focus) [...document.querySelectorAll('[data-k]')].find((n) => n.dataset.k === focus)?.focus({ preventScroll: true });
   }
+  $('#bookBtn path').setAttribute('d', BOOK);
+  $('#bookBtn').addEventListener('click', (e) => openPage(e.currentTarget, 'book'));
   $('#undoBtn').addEventListener('click', () => { state.undo?.(); scheduleSave(); render(); });
   const showKeys = () => {
     const pop = dialog('Keyboard shortcuts',
@@ -1275,7 +1302,7 @@ container holding the app. Specify either width or maxWidth, and either height o
     $('.btn', pop).focus();
   };
   $('#keysBtn').addEventListener('click', showKeys);
-  $('#runBtn').addEventListener('click', () => { state.menu = !state.menu; state.allRuns = false; render(); });
+  $('#runBtn').addEventListener('click', () => { state.menu = !state.menu; state.byItself = false; state.allRuns = false; render(); });
   addEventListener('keydown', (e) => {
     if (e.key.toLowerCase() === 'z' && !e.shiftKey && !e.altKey && state.undo && !state.menu && !$('.pop') && !/^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)) { e.preventDefault(); $('#undoBtn').click(); reveal(); return; }
     if (e.ctrlKey || e.metaKey || e.altKey || $('.pop') || /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)) return;

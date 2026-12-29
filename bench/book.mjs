@@ -63,7 +63,7 @@ try {
   // ---- marking, through the page itself
   await go(`${at}/book`)
   check('the booklet opens on its cover', await until(() => ev(`document.getElementById('title').textContent === 'Sample' && !document.querySelector('.cover').hidden`)))
-  await ev(`document.getElementById('begin').click()`); await until(() => ev(`frame && frame.style.visibility !== 'hidden' && drawn && $('m-pick').click() === undefined`)); await wait(500)
+  await ev(`document.getElementById('begin').click()`); await until(() => ev(`frame && frame.shown && drawn && $('m-pick').click() === undefined`)); await wait(500)
   /** Where something of the page is on the screen. */
   const spot = async (find) => { const [s, k] = await ev(`(() => { const r = frame.getBoundingClientRect(); return [[r.left, r.top], k] })()`), p = await inner(find); return [s[0] + p[0] / k, s[1] + p[1] / k] }
   const probe = await fetch(`http://127.0.0.1:${port}/json/new?about:blank`, { method: 'PUT' }).then((r) => r.json())
@@ -155,7 +155,7 @@ try {
     await mouse('mouseReleased', x, y); await wait(200)
   }
   const box = () => ev('area'), near = (a, b, by = 9) => a?.length === 4 && a.every((v, i) => Math.abs(v - b[i]) <= by)
-  await c.call('Page.bringToFront'); await until(() => ev('frame.style.visibility !== "hidden"')); await wait(500)
+  await c.call('Page.bringToFront'); await until(() => ev('frame.shown')); await wait(500)
   await ev('setMode("draw")'); await wait(150)
   await pull([700, 420], [1000, 600]); const drew = await box()
   check('a drawn box stays, with the words about it asked for', near(drew, [700, 420, 300, 180]) && await until(() => ev('document.activeElement.tagName === "TEXTAREA"')), drew)

@@ -4,6 +4,7 @@
 // (orca/worker.mjs); same files and feedback.json schema as scripts/gallery.mjs
 // and scripts/feedback.mjs. No side effects on import.
 import { closeSync, existsSync, mkdirSync, openSync, readdirSync, readFileSync, readSync, renameSync, statSync, writeFileSync } from 'node:fs'
+import { stamps } from './book.mjs'
 import { basename, dirname, extname, isAbsolute, join, normalize, relative, resolve, sep } from 'node:path'
 
 /** Heartbeat file `feedback.mjs wait` keeps fresh in the run folder. */
@@ -339,7 +340,7 @@ export function versionOf(root, run = null) {
   const dir = join(root, 'runs', runs.includes(run) ? run : runs.at(-1) ?? '')
   const pictures = !runs.length ? [] : ['shots', 'marked'].flatMap((d) => list(join(dir, d)).map((f) => at(join(dir, d, f.name))))
   const files = [...runs.flatMap((r) => ['run.json', 'findings.json'].map((f) => join(root, 'runs', r, f))), ...refs.map((r) => join(root, 'references', r, 'ref.json'))].map(at)
-  return [Math.max(0, ...files, ...pictures), runs.length, refs.length, pictures.length, files.filter(Boolean).length, (runs.length && readJson(join(dir, 'feedback.json'))?.appliedAt) || ''].join(':')
+  return [Math.max(0, ...files, ...pictures), runs.length, refs.length, pictures.length, files.filter(Boolean).length, (runs.length && readJson(join(dir, 'feedback.json'))?.appliedAt) || '', existsSync(join(root, 'book', 'book.json')) ? JSON.stringify(stamps(root)).split('').reduce((h, c) => (h * 31 + c.charCodeAt(0)) >>> 0, 7) : ''].join(':')
 }
 
 /** True while `feedback.mjs wait` watches this run: it wakes the agent itself, so nothing else should. */

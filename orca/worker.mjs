@@ -9,7 +9,8 @@
 import { existsSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { getRunPayload, isAwaited, isInside, projectName, readImage, rootIn, saveFeedback, versionOf } from '../scripts/lib/app-data.mjs'
-import { appSummary, bookSummary } from '../scripts/lib/app-findings.mjs'
+import { appSummary } from '../scripts/lib/app-findings.mjs'
+import { bookSummary } from '../scripts/lib/book-plan.mjs'
 import { openBoard as startBoard } from '../scripts/lib/open-board.mjs'
 import * as orcaLib from '../scripts/lib/orca.mjs'
 
@@ -81,10 +82,10 @@ export function createHandlers(orca, { orcaCli, lastRoot, knownRoots, sessionFor
       return { root, version: versionOf(root, run) }
     },
 
-    /** The whole app in the browser: live, or `page: 'book'` as the booklet. */
-    async loupe_open_board({ root: asked, page } = {}) {
+    /** The whole app in the browser: live, or `page: 'book'` as the booklet, `at` one of its pages. */
+    async loupe_open_board({ root: asked, page, at } = {}) {
       const { root } = await locate(asked)
-      return openBoard(root, { page })
+      return openBoard(root, { page, at })
     },
 
     async loupe_save_feedback(input = {}) {

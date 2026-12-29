@@ -433,7 +433,7 @@ if (isMain) {
     console.log(usage)
     process.exit(0)
   }
-  const unknown = args.filter((a) => a.startsWith('--') && !['--port', '--no-open', '--standalone', '--app', '--book'].includes(a))
+  const unknown = args.filter((a) => a.startsWith('--') && !['--port', '--no-open', '--standalone', '--app', '--book', '--at'].includes(a))
   if (unknown.length) {
     console.error(`unknown option ${unknown[0]}\n${usage}`)
     process.exit(2)
@@ -448,13 +448,13 @@ if (isMain) {
   const port = Number(flag('port', process.env.LOUPE_GALLERY_PORT ?? 4477))
   const shouldOpen = !args.includes('--no-open')
   let at = port
-  const showBook = args.includes('--book'), showApp = args.includes('--app') || showBook
+  const showBook = args.includes('--book'), showApp = args.includes('--app') || showBook, leaf = args.includes('--at') ? args[args.indexOf('--at') + 1] : ''
   const url = () => `http://127.0.0.1:${at}/`
   // Under the app's own name for this computer, or the browser keeps its cookies from the frames.
   const boardUrl = (port) => {
     let host = '127.0.0.1'
     try { if (new URL(readApp(dirname(root)).url).hostname === 'localhost') host = 'localhost' } catch {}
-    return `http://${host}:${port}/${showBook ? 'book' : 'app'}`
+    return `http://${host}:${port}/${showBook ? 'book' + (leaf ? `#page=${encodeURIComponent(leaf)}` : '') : 'app'}`
   }
   const opened = () => { if (showApp) console.log(`app board: ${boardUrl(at)}`); if (shouldOpen) openInBrowser(showApp ? boardUrl(at) : url()) }
 
