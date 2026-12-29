@@ -5,12 +5,14 @@ disable-slash-command: true
 description: Explain a UI component with Loupe — what it is, the file it lives in, its props with types and docs, its variants, real call sites as examples, and every state Loupe has seen it in. Use when the user asks which component something is, where a button or field comes from, how to use or invoke a component, or what is behind a finding ("what is F3?", "explain the Save button", "how do I use FormSection?", "which component is this?").
 argument-hint: "[component name | finding id like F3 | element — a selector, text=…, or a description]"
 ---
+Provider runtime: follow [docs/providers.md](../../docs/providers.md) before using host tools, paths, or another Loupe skill.
+
 
 # Loupe — explain
 
 Asked about: $ARGUMENTS
 
-Contract: `${CLAUDE_PLUGIN_ROOT}/docs/pipeline.md` → *Explain*. `components` = `node "${CLAUDE_PLUGIN_ROOT}/scripts/components.mjs"`. Read-only — nothing is changed, clicked or saved.
+Contract: `<loupe-root>/docs/pipeline.md` → *Explain*. `components` = `node "<loupe-root>/scripts/components.mjs"`. Read-only — nothing is changed, clicked or saved.
 
 Show the progress line `Loupe · Explain — reading <what was asked>` (`summary-format.md` §0, no `n/m`).
 

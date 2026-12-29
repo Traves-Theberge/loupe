@@ -2,6 +2,7 @@
 import { symlinkSync } from 'node:fs'
 import { join } from 'node:path'
 import { checkApp, loadApp, placesOf, resolveScreens } from '../../scripts/lib/app-list.mjs'
+import { loadProfile } from '../../scripts/lib/cdp-connect.mjs'
 import { appJson, node, project, script, serveApp, TOUR } from './sample.mjs'
 import type { BenchContext, SampleProject } from './sample.mjs'
 
@@ -73,6 +74,9 @@ export default async function ({ check, ports }: BenchContext): Promise<void> {
     p.write('.claude/loupe.json', { app: '../x.json' })
     a = await loadApp(p.dir)
     check('a named file outside the project', a.errors[0]?.code === 'outside', a.errors)
+    p.write('.loupe/profile.json', { app: '.loupe/current.json' })
+    check('the host-neutral profile wins over the legacy Claude path', loadProfile(p.dir).app === '.loupe/current.json', loadProfile(p.dir))
+    p.write('.loupe/profile.json', { app: '.loupe/app.json' })
 
     // ---- no file: a guess from the routes
     const g = project({ app: null, profile: { app: undefined, url: 'http://localhost:5173' }, files: { 'src/router.js': `const routes = [{ path: '/' }, { path: '/loans' }, { path: '/members/:id' }, { path: '*' }]` } }); empty.push(g)

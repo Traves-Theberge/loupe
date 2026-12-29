@@ -5,6 +5,8 @@ disable-slash-command: true
 description: Add a design reference for Loupe to learn from — a URL or an image, captured and measured, with what to borrow and what to avoid. Use when the user names a product or page they like (make it feel like Linear) or shares a screenshot or mockup. Triggers — "make it feel like Linear", "use this screenshot as a reference", "learn from this page".
 argument-hint: "[url or image path] [what you like about it, which screens it's for]"
 ---
+Provider runtime: follow [docs/providers.md](../../docs/providers.md) before using host tools, paths, or another Loupe skill.
+
 
 Use the `loupe:ground-references` skill to add this reference:
 

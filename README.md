@@ -3,7 +3,7 @@
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/version-0.30.0-345a3d?style=flat-square&labelColor=1c1e1c" alt="Version 0.30.0">
+  <img src="https://img.shields.io/badge/version-0.31.0-345a3d?style=flat-square&labelColor=1c1e1c" alt="Version 0.31.0">
   <img src="https://img.shields.io/badge/node-22%2B-345a3d?style=flat-square&labelColor=1c1e1c" alt="Node 22 or later">
   <img src="https://img.shields.io/badge/dependencies-0-345a3d?style=flat-square&labelColor=1c1e1c" alt="No dependencies">
   <img src="https://img.shields.io/badge/license-MIT-345a3d?style=flat-square&labelColor=1c1e1c" alt="MIT license">
@@ -13,7 +13,7 @@
 
 **Loupe is the design studio for your app**, whether it is years old or you started it this morning. Every screen becomes a page in a booklet. Make targeted changes or edits to any of them. Mark it, redraw, approve, and Loupe builds it into your code and compares the two until they match.
 
-It is a plugin for **Claude Code** and **Google Antigravity**, with a side panel in **Orca**. It works with anything that runs in Chrome: React, Vue, Svelte, Angular and plain HTML; Streamlit, Gradio, Dash and Django in Python; Blazor, Laravel, Rails and Phoenix; Electron and Tauri. [All it knows by name](docs/frameworks.md).
+It is a plugin for **Claude Code**, **GitHub Copilot**, and **Google Antigravity**, with a side panel in **Orca**. It works with anything that runs in Chrome: React, Vue, Svelte, Angular and plain HTML; Streamlit, Gradio, Dash and Django in Python; Blazor, Laravel, Rails and Phoenix; Electron and Tauri. [All it knows by name](docs/frameworks.md).
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="assets/readme/page-dark.png">
@@ -88,6 +88,13 @@ You need Node 22 or later, Chrome or Edge, and your app running on your computer
 /plugin install loupe@loupe
 ```
 
+**GitHub Copilot CLI**
+
+```bash
+copilot plugin marketplace add Traves-Theberge/loupe
+copilot plugin install loupe@loupe
+```
+
 **Orca**, for the side panel beside Claude Code. Orca lists the access it asks for and prints the command that approves it.
 
 ```bash
@@ -106,11 +113,17 @@ ln -s "$(pwd)" ~/.gemini/config/plugins/loupe
 New-Item -ItemType Junction -Path "$env:USERPROFILE\.gemini\config\plugins\loupe" -Target (Get-Location)
 ```
 
-Then, with your app running, open your project and type:
+Then, with your app running, open your project and invoke Loupe. Claude Code
+uses the plugin namespace:
 
 ```text
 /loupe:1-start
 ```
+
+In GitHub Copilot and Antigravity, the same public skill is `/1-start`; all
+three hosts also route a plain-language request such as "set up Loupe for this
+project" to it. The remaining public skills are `2-research`, `3-design`,
+`4-check`, and `5-build`.
 
 Loupe asks a few questions, copies your app and opens the booklet.
 

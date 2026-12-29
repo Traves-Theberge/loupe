@@ -4,6 +4,8 @@ description: Loupe craft — Layout. Judge and improve structure — alignment, 
 user-invocable: false
 disable-slash-command: true
 ---
+Provider runtime: follow [docs/providers.md](../../docs/providers.md) before using host tools, paths, or another Loupe skill.
+
 
 # Craft · Layout
 

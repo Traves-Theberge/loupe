@@ -3,6 +3,8 @@ name: 4-check
 description: "A full review when you want one — real screenshots, 9-axis critique, WCAG 2.2 AA accessibility, and what was found marked on the page (read-only)."
 argument-hint: "[screens or focus, e.g. settings, or 'a11y on checkout', or 'what changed since last time']"
 ---
+Provider runtime: follow [docs/providers.md](../../docs/providers.md) before using host tools, paths, or another Loupe skill.
+
 
 Use the `loupe:look` skill in **audit** mode (**a11y** when asked for accessibility, contrast or WCAG; **verify** when asked what changed since the last run) on:
 

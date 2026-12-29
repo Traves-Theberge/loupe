@@ -1,14 +1,14 @@
 {
   "$schema": "https://anthropic.com/claude-code/marketplace.schema.json",
   "name": "loupe",
-  "description": "Loupe — a design partner for Claude Code.",
+  "description": "Loupe — a design partner for Claude Code, GitHub Copilot, and Antigravity.",
   "owner": {
     "name": "Traves Theberge"
   },
   "plugins": [
     {
       "name": "loupe",
-      "description": "A design partner for Claude Code: classifies your UI request, then runs Discovery → Review → Critique → Summary → Elicit → Fix — live screenshots through Chrome DevTools, findings marked on the images, your direction before any change, and a loop until the screens are clean.",
+      "description": "A design partner for Claude Code, GitHub Copilot, and Antigravity: runs Discovery → Review → Critique → Summary → Elicit → Fix with live screenshots, marked findings, your direction before changes, and a checked loop until the screens are clean.",
       "source": "./",
       "category": "design"
     }

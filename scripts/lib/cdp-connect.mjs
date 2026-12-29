@@ -76,8 +76,17 @@ export function jsonOut(a) {
     return a.argv.splice(i, 1)[0];
 }
 // ------------------------------------------------------------------ profile and target
+export const PROFILE_FILE = '.loupe/profile.json';
+export const LEGACY_PROFILE_FILE = '.claude/loupe.json';
+export function profilePath(cwd = process.cwd()) {
+    const current = join(cwd, '.loupe', 'profile.json');
+    if (existsSync(current))
+        return current;
+    const legacy = join(cwd, '.claude', 'loupe.json');
+    return existsSync(legacy) ? legacy : current;
+}
 export function loadProfile(cwd = process.cwd()) {
-    const file = join(cwd, '.claude', 'loupe.json');
+    const file = profilePath(cwd);
     if (!existsSync(file))
         return {};
     try {

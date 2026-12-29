@@ -1,5 +1,5 @@
 {
-  "$comment": "loupe project profile. Copy to .claude/loupe.json in your project and fill in. Every field is optional; loupe infers what it can and asks for the rest.",
+  "$comment": "Loupe project profile. Copy to .loupe/profile.json in your project and fill in. Every field is optional; Loupe infers what it can and asks for the rest.",
   "url": "http://localhost:5173",
   "cdp": {
     "port": 9222,

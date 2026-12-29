@@ -1,6 +1,6 @@
 # Frameworks — how Loupe finds, reaches and reloads any web UI
 
-Loupe judges the rendered page, so it works with anything that renders in a Chromium engine. What changes per stack is only **how to start it, where its routes and design system live, and how a change reaches the screen**. Discovery uses this table; a project profile (`.claude/loupe.json`) overrides it.
+Loupe judges the rendered page, so it works with anything that renders in a Chromium engine. What changes per stack is only **how to start it, where its routes and design system live, and how a change reaches the screen**. Discovery uses this table; a project profile (`.loupe/profile.json`) overrides it.
 
 Detect by `package.json` dependencies, the package files of other languages (`requirements.txt`, `pyproject.toml`, `composer.json`, `Gemfile`, `mix.exs`, `*.csproj`, `Cargo.toml`, `go.mod`, `pom.xml`), a Python script's imports, and config files. `discover.mjs` does it (`lib/stack.mjs`), and says how each is started.
 

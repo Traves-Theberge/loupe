@@ -1,8 +1,8 @@
 {
   "name": "loupe",
   "displayName": "Loupe",
-  "version": "0.30.0",
-  "description": "Visual design and UI QA partner: captures live screenshots through Chrome DevTools, marks findings on them, shows them in the Loupe side pane, and fixes what you approve in a screenshot-checked loop.",
+  "version": "0.31.0",
+  "description": "Visual design and UI QA partner for Google Antigravity, GitHub Copilot, and Claude Code: captures live screenshots through Chrome DevTools, marks findings, and fixes what you approve in a screenshot-checked loop.",
   "logo": "assets/logo.png",
   "suggestedPrompts": [
     "Audit our main screen and show marked screenshots in chat",

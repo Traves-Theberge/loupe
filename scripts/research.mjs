@@ -21,7 +21,7 @@ import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { picturesPage } from './lib/app-pictures.mjs';
-import { readLaunched } from './lib/cdp-connect.mjs';
+import { loadProfile, readLaunched } from './lib/cdp-connect.mjs';
 import { cdp, freePort } from './lib/quiet-tab.mjs';
 import { missing, study, studied, studyOf } from './lib/study.mjs';
 import { WHERE, whereText } from './lib/where.mjs';
@@ -543,7 +543,7 @@ if (isMain) {
     }
     const readProfileViewports = () => {
         try {
-            const p = JSON.parse(readFileSync(resolve('.claude/loupe.json'), 'utf8'));
+            const p = loadProfile();
             const v = p?.viewports;
             if (!v)
                 return null;

@@ -2,23 +2,33 @@
 name: clean
 user-invocable: false
 disable-slash-command: true
-description: Clean up after Loupe — close the browsers it launched and delete their temporary profiles, stop the gallery, remove stray temp folders, and prune old runs (keeping the newest few, with their marked screenshots and reports). Never touches the brief, design-system model, references or decisions. Use when the user asks to tidy up Loupe's files or processes, at the end of a session, or when a project is finished: then it folds every review into one small one with all a later change needs, and removes the rest. Triggers — "I'm done with this project", "finish the project", "archive the reviews", "clean up Loupe", "close Loupe's browsers", "stop the gallery", "prune old runs".
+description: >-
+  Clean up after Loupe — close the browsers it launched and delete their temporary profiles,
+  stop the gallery, remove stray temp folders, and prune old runs (keeping the newest few,
+  with their marked screenshots and reports). Never touches the brief, design-system model,
+  references or decisions. Use when the user asks to tidy up Loupe's files or processes, at
+  the end of a session, or when a project is finished: then it folds every review into one
+  small one with all a later change needs, and removes the rest. Triggers include "I'm done
+  with this project", "finish the project", "archive the reviews", "clean up Loupe", "close
+  Loupe's browsers", "stop the gallery", and "prune old runs".
 argument-hint: "[finish] [--keep 5] [--all] [--keep-gallery] [--slim] [--dry-run]"
 ---
+Provider runtime: follow [docs/providers.md](../../docs/providers.md) before using host tools, paths, or another Loupe skill.
 
-Contract: `${CLAUDE_PLUGIN_ROOT}/docs/pipeline.md` → *Clean*. Show `Loupe · Clean — tidying up` (`docs/summary-format.md` §0).
+
+Contract: `<loupe-root>/docs/pipeline.md` → *Clean*. Show `Loupe · Clean — tidying up` (`docs/summary-format.md` §0).
 
 Is the **project** done, or is this only tidying? Done → *Finishing* below.
 
 ## Tidying
 
-Run `node "${CLAUDE_PLUGIN_ROOT}/scripts/clean.mjs" .loupe $ARGUMENTS` from the project root. If the user gave no flags, do a `--dry-run` first, show what would go, and run it for real once they agree. Report what was removed in one short list. This call stops the gallery too; the end of a pipeline flow uses `--keep-gallery` instead, so the user can keep looking. Kept runs keep all their files — `findings.json` and the report point at `shots/`; `--slim` (only when the user asks to save space) removes, from kept runs other than the newest, the raw shots no finding refers to.
+Run `node "<loupe-root>/scripts/clean.mjs" .loupe $ARGUMENTS` from the project root. If the user gave no flags, do a `--dry-run` first, show what would go, and run it for real once they agree. Report what was removed in one short list. This call stops the gallery too; the end of a pipeline flow uses `--keep-gallery` instead, so the user can keep looking. Kept runs keep all their files — `findings.json` and the report point at `shots/`; `--slim` (only when the user asks to save space) removes, from kept runs other than the newest, the raw shots no finding refers to.
 
 It closes only this project's browsers and gallery, and names the others it left open. Close those (`--everything`) only when the user says so.
 
 ## Finishing
 
-`finish` = `node "${CLAUDE_PLUGIN_ROOT}/scripts/finish.mjs"`. From the project root:
+`finish` = `node "<loupe-root>/scripts/finish.mjs"`. From the project root:
 
 1. `finish .loupe` changes nothing. It prints what it would `keep`, `remove` and `drop`, and why it would `stop`.
 2. **`stop`** → deal with it first: apply the user's answers (`loupe:stage-fix`) and `feedback.mjs ack <run>`, or let the run end. `--anyway` only when the user says to leave it.

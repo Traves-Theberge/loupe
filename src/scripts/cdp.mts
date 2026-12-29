@@ -9,7 +9,7 @@
 //   --viewport WxH    run the command at an emulated viewport (LOUPE_VIEWPORT)
 //   --page <text>     page whose title or URL contains <text> (LOUPE_PAGE,
 //                     profile cdp.page; default: the first ordinary page)
-// The profile is .claude/loupe.json in the working folder, when it exists;
+// The profile is .loupe/profile.json in the working folder, with legacy .claude/loupe.json fallback;
 // its safety.never labels are added to the click guard.
 // Commands that print JSON also write it to a file: `--json <file>` (or a
 // positional argument ending in .json). --help prints this usage; a usage

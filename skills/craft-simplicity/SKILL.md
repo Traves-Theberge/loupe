@@ -4,6 +4,8 @@ description: Loupe craft — Simplicity. Find and remove what makes an interface
 user-invocable: false
 disable-slash-command: true
 ---
+Provider runtime: follow [docs/providers.md](../../docs/providers.md) before using host tools, paths, or another Loupe skill.
+
 
 # Craft · Simplicity
 

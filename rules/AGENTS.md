@@ -1,12 +1,12 @@
 # Loupe — Antigravity Runtime Rules & Complete Tool Matrix
 
-Loupe is dual-targeted for **Google Antigravity** and **Claude Code**. This file is always active when the Loupe plugin is enabled in Antigravity. Follow it across all Loupe skills (`skills/*/SKILL.md`), docs (`docs/*.md`), and [`agents/worker.md`](../agents/worker.md).
+Loupe is shared by **Google Antigravity**, **GitHub Copilot**, and **Claude Code**. This file is always active when the Loupe plugin is enabled in Antigravity. Follow it across all Loupe skills (`skills/*/SKILL.md`), docs (`docs/*.md`), and [`agents/worker.md`](../agents/worker.md). Read [`docs/providers.md`](../docs/providers.md) first when adapting a workflow to the active host.
 
 ---
 
 ## 1. The 5-Step Public Workflow & Native Intent Routing
 
-Loupe surfaces **5 numbered slash commands** in exact lifecycle order (all other 45 skills are hidden from `/` via `user-invocable: false` + `disable-slash-command: true` and invoked automatically by the agent):
+Loupe surfaces **5 numbered skills** in exact lifecycle order (all other 45 skills are hidden from `/` via `user-invocable: false` + `disable-slash-command: true` and invoked automatically by the agent). Antigravity exposes them as `/1-start` through `/5-build`; Claude Code uses `/loupe:<name>`.
 
 | Step / Command | User Intent | Routes To | Primary Output in Antigravity Chat |
 | --- | --- | --- | --- |
@@ -57,9 +57,11 @@ Always use Loupe's built-in zero-dependency Node 22+ scripts (`node "<plugin_roo
 
 ---
 
-## 3. Plugin Root (`${CLAUDE_PLUGIN_ROOT}`) & Antigravity Tool Mapping
+## 3. Plugin Root (`<loupe-root>`) & Antigravity Tool Mapping
 
-Antigravity does not set `CLAUDE_PLUGIN_ROOT`. Substitute `<plugin_root>` = the absolute path two levels up from any Loupe `skills/<name>/SKILL.md` path in your `<skills>` list.
+Resolve `<loupe-root>` as the absolute path two levels above the loaded
+`skills/<name>/SKILL.md`. The complete cross-provider mapping is in
+[`docs/providers.md`](../docs/providers.md).
 
 | Loupe skill reference | Antigravity tool |
 | --- | --- |
@@ -68,8 +70,8 @@ Antigravity does not set `CLAUDE_PLUGIN_ROOT`. Substitute `<plugin_root>` = the 
 | `Edit` / `Write` | `edit_file` / `write_file` |
 | `Glob` / `Grep` | file/text search tools or `run_command` |
 | `AskUserQuestion` | `ask_question` |
-| `Skill` (`loupe:<name>`) | `read_file` on `<plugin_root>/skills/<name>/SKILL.md` |
-| `Agent` (`loupe:worker`) | `invoke_subagent` with `TypeName: "self"`, `Role: "Loupe Worker"` (passing `<plugin_root>/agents/worker.md`, mode, run folder, user words, `autonomous`, decisions, and `<plugin_root>`) |
+| `Skill` (`loupe:<name>`) | `read_file` on `<loupe-root>/skills/<name>/SKILL.md` |
+| `Agent` (`loupe:worker`) | `invoke_subagent` with `TypeName: "self"`, `Role: "Loupe Worker"` (passing `<loupe-root>/agents/worker.md`, mode, run folder, user words, `autonomous`, decisions, and `<loupe-root>`) |
 
 ---
 
@@ -79,7 +81,7 @@ Loupe ships a native Antigravity **MCP App** (`mcp_config.json` → `scripts/mcp
 
 - **Auto-open Loupe side-by-side with chat:** Call the `loupe_open` MCP tool (server `loupe_loupe`) with `{ root: "<abs-path-to-.loupe>", run: "<run-id>" }` (or `{}` for the latest run). It declares both `aux_pane` (auto-opens next to chat) and `global` (adds **Loupe** directly to Antigravity's left sidebar).
 - **Direct bidirectional feedback (`app.sendMessage`):** Users approve/deny findings, draw `U1`..`Un` annotation boxes (`A`), add a general note, and click **Send feedback** — the MCP App saves `<run>/feedback.json` via `loupe_save_feedback` AND calls `app.sendMessage()` to send the feedback straight back into the active conversation automatically.
-- **CLI feedback helpers (both providers):**
+- **CLI feedback helpers (all providers):**
   - **Read:** `node "<plugin_root>/scripts/feedback.mjs" read <run>`
   - **Acknowledge:** After recording verdicts/marks/note into `findings.json` / `decisions.json`, run `node "<plugin_root>/scripts/feedback.mjs" ack <run>`.
 

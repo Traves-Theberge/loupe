@@ -2,6 +2,14 @@
 
 From `git log --oneline`, newest first.
 
+## 0.31.0 — 2026-12-29
+
+- **GitHub Copilot is now a first-class host.** Loupe can be installed from its Copilot marketplace with `copilot plugin marketplace add Traves-Theberge/loupe` and `copilot plugin install loupe@loupe`; the isolated install check discovers and loads all 50 skills.
+- **One skill contract, three providers.** Every skill includes the same provider adapter for plugin-root resolution, host-native tools, arguments, worker fallback, and browser or side-panel output. Claude keeps `/loupe:<skill>`; Copilot and Antigravity use `/<skill>`, and all hosts can route plain-language requests.
+- **Provider-neutral project profiles.** New projects write `.loupe/profile.json`. Existing `.claude/loupe.json` projects continue to work, while `.loupe/profile.json` wins if both exist.
+- **Stricter plugin packaging.** Copilot rejected one unquoted YAML description during the release check; all 50 skill frontmatters now load successfully, and the app bench verifies that the provider adapter and install path cannot regress.
+- Loupe stays on its strict TypeScript/Node 22 runtime with **zero runtime npm dependencies**. No per-platform binaries or second implementation are required.
+
 ## 0.30.0 — 2026-12-29
 
 - **Rewritten in strict TypeScript from end to end.** All 112 Node modules (`scripts/`, `scripts/lib/`, `sidecars/gallery/`, `orca/`, `bench/`, `site/build.mjs`, `tools/build-web.mjs`) and both browser bundles (`assets/mcp-app.html`, `site/page.js`) now live under `src/` and compile cleanly under TypeScript 7 (`strict`, `erasableSyntaxOnly`, `verbatimModuleSyntax`, `@types/node` 22.x) and `esbuild` with **zero runtime dependencies**.

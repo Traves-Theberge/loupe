@@ -1,6 +1,6 @@
 # AGENTS.md — Loupe
 
-Loupe is a **dual-provider visual design & UI QA plugin** for **Google Antigravity** and **Claude Code** (Node 22+, zero npm dependencies, Chrome DevTools Protocol).
+Loupe is a **multi-provider visual design & UI QA plugin** for **Claude Code**, **GitHub Copilot**, and **Google Antigravity** (Node 22+, zero runtime dependencies, Chrome DevTools Protocol).
 
 For the complete Antigravity runtime rules, tool mappings, sidecar bridge, and rich chat output contract, see [`rules/AGENTS.md`](rules/AGENTS.md). For the full stage-by-stage file contract, see [`docs/pipeline.md`](docs/pipeline.md).
 
@@ -8,7 +8,7 @@ For the complete Antigravity runtime rules, tool mappings, sidecar bridge, and r
 
 ## 1. The 5-Step Public Workflow
 
-Both Claude Code and Antigravity expose the same **5 numbered slash commands** (the everyday path is design, then build; all other 45 skills carry `user-invocable: false` + `disable-slash-command: true` and are invoked automatically by the agent):
+All three hosts expose the same **5 numbered skills** (the everyday path is design, then build; all other 45 skills carry `user-invocable: false` + `disable-slash-command: true` and are invoked automatically by the agent). Claude Code prefixes them with `/loupe:`; Copilot and Antigravity use the skill name directly, for example `/1-start`.
 
 1. `/loupe:1-start` — Project brief, target screens, design-system model, profile, and the app as a booklet; once per project (`skills/1-start/SKILL.md`)
 2. `/loupe:2-research` — Detect project UI library/design system docs, search fresh award-winning apps online, capture all target screen sizes, write borrow/avoid + plan; for a redesign or a new app only (`skills/2-research/SKILL.md`)
@@ -50,14 +50,14 @@ Every script is standalone ESM Node 22+ with zero npm dependencies (`--help` pri
 
 ---
 
-## 3. Repository Layout & Dual-Provider Rules
+## 3. Repository Layout & Multi-Provider Rules
 
 ```text
 src/                          # Strict TypeScript source of truth (.mts for Node -> in-place .mjs; src/web/*.ts -> esbuild)
 package.json                  # Zero runtime dependencies; devDependencies only (typescript, @types/node, esbuild)
 tsconfig.json                 # Node 22+ strict ESM config (src/**/*.mts -> in-place .mjs)
 tsconfig.web.json             # Browser strict TS config for src/web/ (mcp-app.ts, site-page.ts)
-plugin.json                   # Antigravity native plugin manifest (keep synced with .claude-plugin/plugin.json)
+plugin.json                   # Copilot + Antigravity plugin manifest
 .claude-plugin/               # Claude Code plugin + marketplace manifests
 rules/AGENTS.md               # Antigravity always-on plugin runtime rules
 orca-plugin.json              # Orca sidebar plugin manifest (its panel is assets/mcp-app.html, shared with Antigravity)
@@ -72,10 +72,10 @@ bench/                        # Deterministic fixtures, feedback.mjs (21 checks)
 
 ### When modifying Loupe itself
 
-- **Edit TypeScript under `src/`, never hand-edit generated `.mjs` files**, then run `npm run verify` (`npm run typecheck && npm run build`) and commit the updated compiled outputs so Antigravity, Claude Code, and Orca work directly from a clone with zero install step.
+- **Edit TypeScript under `src/`, never hand-edit generated `.mjs` files**, then run `npm run verify` (`npm run typecheck && npm run build`) and commit the updated compiled outputs so every host works directly from a clone with zero install step.
 - **Keep zero runtime npm dependencies** (`dependencies` must stay empty; build tools belong in `devDependencies` only) and Node 22+ ESM compatibility across all `scripts/` and `sidecars/`.
-- **Preserve dual-provider compatibility:**
-  - Keep `package.json`, `plugin.json` (Antigravity), `.claude-plugin/plugin.json` (Claude Code) and `orca-plugin.json` (Orca) valid and at the same version.
+- **Preserve multi-provider compatibility:**
+  - Keep `package.json`, `plugin.json` (Copilot and Antigravity), `.claude-plugin/plugin.json` (Claude Code marketplace compatibility) and `orca-plugin.json` (Orca) valid and at the same version.
   - `assets/mcp-app.html` (built from `src/web/mcp-app.template.html` + `src/web/mcp-app.ts`) runs in both Orca (`window.orca`) and MCP App hosts; an Orca answer must stay under 1 MiB, so images go through `loupe_get_image`.
   - Hide any non-public skill with **both** `user-invocable: false` (Claude Code) and `disable-slash-command: true` (Antigravity).
   - Scope Antigravity side-pane CSS strictly under `body.sidecar` in `src/scripts/report.mts` so standalone `report.html` and Claude Code's browser gallery stay untouched.

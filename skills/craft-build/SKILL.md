@@ -4,6 +4,8 @@ description: Loupe craft — Building the fix. Turn a finding into a change that
 user-invocable: false
 disable-slash-command: true
 ---
+Provider runtime: follow [docs/providers.md](../../docs/providers.md) before using host tools, paths, or another Loupe skill.
+
 
 # Craft · Build
 

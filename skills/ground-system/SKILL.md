@@ -1,19 +1,21 @@
 ---
 name: ground-system
-description: Loupe stage 1 — Ground system, part of Discover (also used by Onboard and /loupe:learn-system). Builds (or refreshes) .loupe/system.json and system.md — tokens (colour roles, spacing, radii, type scale, shadows, motion), shared components and their variants, and the written rules — from the code and design docs, then checks them against the values the live app actually renders. Run in Discovery when no model exists or it is stale, and whenever the user says "use our design system".
+description: Loupe stage 1 — Ground system, part of Discover (also used by Onboard and the learn-system skill). Builds (or refreshes) .loupe/system.json and system.md — tokens (colour roles, spacing, radii, type scale, shadows, motion), shared components and their variants, and the written rules — from the code and design docs, then checks them against the values the live app actually renders. Run in Discovery when no model exists or it is stale, and whenever the user says "use our design system".
 user-invocable: false
 disable-slash-command: true
 ---
+Provider runtime: follow [docs/providers.md](../../docs/providers.md) before using host tools, paths, or another Loupe skill.
+
 
 # Design system
 
-Contract: `${CLAUDE_PLUGIN_ROOT}/docs/pipeline.md` → *Ground · System*. Show the progress line `Loupe · System — reading tokens and components` when called directly; inside Discover it is part of that step and has no line of its own.
+Contract: `<loupe-root>/docs/pipeline.md` → *Ground · System*. Show the progress line `Loupe · System — reading tokens and components` when called directly; inside Discover it is part of that step and has no line of its own.
 
 The critique is only as good as its yardstick. This stage writes the yardstick down, from evidence, so every finding can say *which rule* it breaks.
 
 ## 1. Read the declared system (code and docs)
 
-Start from `node "${CLAUDE_PLUGIN_ROOT}/scripts/discover.mjs" .` (token sources ranked by custom-property count, Tailwind `@theme` files, theme configs, component folders, design docs) and `node "${CLAUDE_PLUGIN_ROOT}/scripts/research.mjs" --detect-stack .` (detects third-party design systems / UI libraries such as shadcn/ui, Radix UI, Tailwind CSS, MUI, Angular Material, Chakra, Mantine, Ant Design, Polaris, Carbon, Fluent UI, Vuetify, daisyUI, Ionic). Then look, in this order, and record where each fact came from (for the token file *format*, see designtokens.org in `docs/references.md`):
+Start from `node "<loupe-root>/scripts/discover.mjs" .` (token sources ranked by custom-property count, Tailwind `@theme` files, theme configs, component folders, design docs) and `node "<loupe-root>/scripts/research.mjs" --detect-stack .` (detects third-party design systems / UI libraries such as shadcn/ui, Radix UI, Tailwind CSS, MUI, Angular Material, Chakra, Mantine, Ant Design, Polaris, Carbon, Fluent UI, Vuetify, daisyUI, Ionic). Then look, in this order, and record where each fact came from (for the token file *format*, see designtokens.org in `docs/references.md`):
 
 - **UI library / design-system docs** — when `--detect-stack` finds a UI library or design system, pull in its official documentation, theming/token conventions, and component APIs (from the detected `docs`/`theming`/`components` URLs or docs search) and record them in `system.json` → `libraries` so Critique and Fix always use the library's native primitives and tokens instead of fighting it.
 
@@ -29,13 +31,13 @@ Start from `node "${CLAUDE_PLUGIN_ROOT}/scripts/discover.mjs" .` (token sources 
 Copying the app into the booklet measures all of it: every page, found by its links too, and everything that opens there, menus inside menus included. It is measured again whenever a page is copied, saved or built. Read it with:
 
 ```
-node "${CLAUDE_PLUGIN_ROOT}/scripts/book.mjs" system .loupe
+node "<loupe-root>/scripts/book.mjs" system .loupe
 ```
 
 `.loupe/system/found.json` holds all of it (each component's looks, with a picture and the pages it is on), `.loupe/system/changes.json` what changed since, and `/system` in the gallery shows it. No booklet yet: `book.mjs copy` makes one. What it couldn't open (a state behind data, a second role), and an app that can't be copied, sample by hand:
 
 ```
-node "${CLAUDE_PLUGIN_ROOT}/scripts/cdp.mjs" styles .loupe/system-sample-<screen>.json
+node "<loupe-root>/scripts/cdp.mjs" styles .loupe/system-sample-<screen>.json
 ```
 
 Every colour (normalised to hex), font size, weight, line height, radius, spacing value and shadow in view, counted, with an example selector each.

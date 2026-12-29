@@ -1,6 +1,6 @@
 # CLAUDE.md — Loupe
 
-Loupe is a **dual-provider visual design & UI QA plugin** for **Claude Code** and **Google Antigravity** (Node 22+, zero npm dependencies).
+Loupe is a **multi-provider visual design & UI QA plugin** for **Claude Code**, **GitHub Copilot**, and **Google Antigravity** (Node 22+, zero runtime dependencies).
 
 See [`AGENTS.md`](AGENTS.md) for the full repository layout and cross-provider rules, [`docs/expert.md`](docs/expert.md) for how Loupe reviews (tasks, challenge pass, severity, what a finding must say), and [`docs/pipeline.md`](docs/pipeline.md) for the stage-by-stage file contract.
 
@@ -8,7 +8,7 @@ See [`AGENTS.md`](AGENTS.md) for the full repository layout and cross-provider r
 
 ## 1. The 5-Step Public Slash Commands
 
-Only 5 numbered commands are surfaced in `/loupe:` (all other 45 skills have `user-invocable: false` + `disable-slash-command: true` and are invoked automatically by natural language):
+Only 5 numbered commands are surfaced in `/loupe:` on Claude Code. Copilot and Antigravity expose the same skills as `/1-start` through `/5-build`. All other 45 skills have `user-invocable: false` + `disable-slash-command: true` and are invoked automatically by natural language.
 
 | Command | Step |
 | --- | --- |
@@ -20,35 +20,35 @@ Only 5 numbered commands are surfaced in `/loupe:` (all other 45 skills have `us
 
 ---
 
-## 2. Complete Tool Matrix (`${CLAUDE_PLUGIN_ROOT}/scripts/`)
+## 2. Complete Tool Matrix (`<loupe-root>/scripts/`)
 
 Always call Loupe's built-in scripts rather than ad-hoc commands:
 
 | Stage | Script | Invocation |
 | --- | --- | --- |
-| Discover | `discover.mjs` | `node "${CLAUDE_PLUGIN_ROOT}/scripts/discover.mjs" . --json <run>/discover.json` |
-| Discover / Fix | `patterns.mjs` | `node "${CLAUDE_PLUGIN_ROOT}/scripts/patterns.mjs" <conventions\|examples> ...` |
-| Discover / Handoff | `owners.mjs` | `node "${CLAUDE_PLUGIN_ROOT}/scripts/owners.mjs" <files...> --repo . --json <run>/owners.json` |
-| Discover / Gallery | `app.mjs` | `node "${CLAUDE_PLUGIN_ROOT}/scripts/app.mjs" <check\|list\|init>` · `scope <run> [--group <name>]… [--all]` (the whole app as one list, `.loupe/app.json`; the board is `gallery.mjs .loupe --app`) |
-| Gallery | `screens.mjs` | `node "${CLAUDE_PLUGIN_ROOT}/scripts/screens.mjs" . [--group <name>]… [--sizes WxH,…] [--flat]` (a clean picture of every screen and what opens in it, no marks → `.loupe/screens/`) |
-| Design | `book.mjs` | `node "${CLAUDE_PLUGIN_ROOT}/scripts/book.mjs" <copy [project]\|read\|wait\|done U1 "what changed"\|edits\|system\|build\|compare\|check\|hook> [.loupe]` (the booklet: the app as pages to mark, redraw, approve and build, `/book` in the gallery) |
-| Research / System | `research.mjs` | `node "${CLAUDE_PLUGIN_ROOT}/scripts/research.mjs" --detect-stack .` · `--where [need]` · `<urls...> --for "<screens>" --pages 5` · `--check` (a reference isn't studied until it exits 0) |
-| Review / Fix | `cdp.mjs` | `node "${CLAUDE_PLUGIN_ROOT}/scripts/cdp.mjs" <launch\|pages\|nav\|reload\|wait\|viewport\|shot\|inventory\|click\|key\|type\|measure\|eval\|styles\|a11y\|mark\|close>` |
-| Review | `scroll.mjs` | `node "${CLAUDE_PLUGIN_ROOT}/scripts/scroll.mjs" <list\|capture> ...` |
-| Review / Critique / Explain | `components.mjs` | `node "${CLAUDE_PLUGIN_ROOT}/scripts/components.mjs" sweep <run> <screen-id>` · `standards <run>` · `<map\|states\|usage> ...` |
-| Review / Critique | `coverage.mjs` | `node "${CLAUDE_PLUGIN_ROOT}/scripts/coverage.mjs" <run> --stage <review\|critique>` (a stage isn't done until it exits 0) |
-| Review / Fix | `health.mjs` | `node "${CLAUDE_PLUGIN_ROOT}/scripts/health.mjs" <run>/health-<id>.json --reload --seconds 6` |
-| Review | `fit.mjs` | `node "${CLAUDE_PLUGIN_ROOT}/scripts/fit.mjs" sweep <run> <screen-id>` |
-| Review | `controls.mjs` | `node "${CLAUDE_PLUGIN_ROOT}/scripts/controls.mjs" ...` |
-| Review / Fix | `tells.mjs` | `node "${CLAUDE_PLUGIN_ROOT}/scripts/tells.mjs" <run> <screen-id> --viewport 1440x900` (clutter and decoration) |
-| Review / Fix | `stress.mjs` | `node "${CLAUDE_PLUGIN_ROOT}/scripts/stress.mjs" <run> <screen-id>` (real content: longer text, long words, spacing, 200% zoom) |
-| Review | `checkers.mjs` | `node "${CLAUDE_PLUGIN_ROOT}/scripts/checkers.mjs" <run> <screen-id>` · `status` · `install` (ask the user first) (Lighthouse (axe, speed, good practice) and IBM Equal Access) |
-| Critique / Elicit / Fix | `validate.mjs` | `node "${CLAUDE_PLUGIN_ROOT}/scripts/validate.mjs" <run>/findings.json` |
-| Summary / Fix | `report.mjs` | `node "${CLAUDE_PLUGIN_ROOT}/scripts/report.mjs" <run>/findings.json` |
-| Summary / Gallery | `gallery.mjs` | `node "${CLAUDE_PLUGIN_ROOT}/scripts/gallery.mjs" .loupe` (opens `http://127.0.0.1:4477/` in Claude Code; routes to sidecar in Antigravity) |
-| Elicit / Fix | `feedback.mjs` | `node "${CLAUDE_PLUGIN_ROOT}/scripts/feedback.mjs" <read\|wait\|ack> <run>` |
-| Clean | `clean.mjs` | `node "${CLAUDE_PLUGIN_ROOT}/scripts/clean.mjs" .loupe --keep-gallery` |
-| Clean | `finish.mjs` | `node "${CLAUDE_PLUGIN_ROOT}/scripts/finish.mjs" .loupe` (the project is done: every run in one, the rest removed; only shows the plan without `--yes`) |
+| Discover | `discover.mjs` | `node "<loupe-root>/scripts/discover.mjs" . --json <run>/discover.json` |
+| Discover / Fix | `patterns.mjs` | `node "<loupe-root>/scripts/patterns.mjs" <conventions\|examples> ...` |
+| Discover / Handoff | `owners.mjs` | `node "<loupe-root>/scripts/owners.mjs" <files...> --repo . --json <run>/owners.json` |
+| Discover / Gallery | `app.mjs` | `node "<loupe-root>/scripts/app.mjs" <check\|list\|init>` · `scope <run> [--group <name>]… [--all]` (the whole app as one list, `.loupe/app.json`; the board is `gallery.mjs .loupe --app`) |
+| Gallery | `screens.mjs` | `node "<loupe-root>/scripts/screens.mjs" . [--group <name>]… [--sizes WxH,…] [--flat]` (a clean picture of every screen and what opens in it, no marks → `.loupe/screens/`) |
+| Design | `book.mjs` | `node "<loupe-root>/scripts/book.mjs" <copy [project]\|read\|wait\|done U1 "what changed"\|edits\|system\|build\|compare\|check\|hook> [.loupe]` (the booklet: the app as pages to mark, redraw, approve and build, `/book` in the gallery) |
+| Research / System | `research.mjs` | `node "<loupe-root>/scripts/research.mjs" --detect-stack .` · `--where [need]` · `<urls...> --for "<screens>" --pages 5` · `--check` (a reference isn't studied until it exits 0) |
+| Review / Fix | `cdp.mjs` | `node "<loupe-root>/scripts/cdp.mjs" <launch\|pages\|nav\|reload\|wait\|viewport\|shot\|inventory\|click\|key\|type\|measure\|eval\|styles\|a11y\|mark\|close>` |
+| Review | `scroll.mjs` | `node "<loupe-root>/scripts/scroll.mjs" <list\|capture> ...` |
+| Review / Critique / Explain | `components.mjs` | `node "<loupe-root>/scripts/components.mjs" sweep <run> <screen-id>` · `standards <run>` · `<map\|states\|usage> ...` |
+| Review / Critique | `coverage.mjs` | `node "<loupe-root>/scripts/coverage.mjs" <run> --stage <review\|critique>` (a stage isn't done until it exits 0) |
+| Review / Fix | `health.mjs` | `node "<loupe-root>/scripts/health.mjs" <run>/health-<id>.json --reload --seconds 6` |
+| Review | `fit.mjs` | `node "<loupe-root>/scripts/fit.mjs" sweep <run> <screen-id>` |
+| Review | `controls.mjs` | `node "<loupe-root>/scripts/controls.mjs" ...` |
+| Review / Fix | `tells.mjs` | `node "<loupe-root>/scripts/tells.mjs" <run> <screen-id> --viewport 1440x900` (clutter and decoration) |
+| Review / Fix | `stress.mjs` | `node "<loupe-root>/scripts/stress.mjs" <run> <screen-id>` (real content: longer text, long words, spacing, 200% zoom) |
+| Review | `checkers.mjs` | `node "<loupe-root>/scripts/checkers.mjs" <run> <screen-id>` · `status` · `install` (ask the user first) (Lighthouse (axe, speed, good practice) and IBM Equal Access) |
+| Critique / Elicit / Fix | `validate.mjs` | `node "<loupe-root>/scripts/validate.mjs" <run>/findings.json` |
+| Summary / Fix | `report.mjs` | `node "<loupe-root>/scripts/report.mjs" <run>/findings.json` |
+| Summary / Gallery | `gallery.mjs` | `node "<loupe-root>/scripts/gallery.mjs" .loupe` (opens `http://127.0.0.1:4477/` in Claude Code; routes to sidecar in Antigravity) |
+| Elicit / Fix | `feedback.mjs` | `node "<loupe-root>/scripts/feedback.mjs" <read\|wait\|ack> <run>` |
+| Clean | `clean.mjs` | `node "<loupe-root>/scripts/clean.mjs" .loupe --keep-gallery` |
+| Clean | `finish.mjs` | `node "<loupe-root>/scripts/finish.mjs" .loupe` (the project is done: every run in one, the rest removed; only shows the plan without `--yes`) |
 
 ---
 

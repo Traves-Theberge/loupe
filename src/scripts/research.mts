@@ -22,7 +22,7 @@ import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { picturesPage } from './lib/app-pictures.mjs'
 import type { PictureScreen } from './lib/app-pictures.mjs'
-import { readLaunched } from './lib/cdp-connect.mjs'
+import { loadProfile, readLaunched } from './lib/cdp-connect.mjs'
 import { cdp, freePort } from './lib/quiet-tab.mjs'
 import { missing, study, studied, studyOf } from './lib/study.mjs'
 import type { StudyMeasured } from './lib/study.mjs'
@@ -597,9 +597,7 @@ if (isMain) {
 
   const readProfileViewports = (): string[] | null => {
     try {
-      const p = JSON.parse(readFileSync(resolve('.claude/loupe.json'), 'utf8')) as {
-        viewports?: { sizes?: unknown[]; mobile?: unknown; desktop?: unknown }
-      }
+      const p = loadProfile()
       const v = p?.viewports
       if (!v) return null
       if (Array.isArray(v.sizes) && v.sizes.length) {

@@ -5,8 +5,10 @@ disable-slash-command: true
 description: Improve the Loupe plugin itself, recursively and measurably — benchmark it, find the weakest area (missed defect types, false positives, format slips, slow or costly steps, tool gaps), change the skill, rubric, tool or prompt responsible, re-benchmark, and keep the change only if the score improves with no regression. Use when working on Loupe and asked to make it better, optimise it, or fix what the benchmark shows. Triggers — "improve Loupe", "make Loupe better at accessibility", "fix what the bench shows".
 argument-hint: "[focus — e.g. recall on accessibility, fewer false positives, cost] [--rounds 3]"
 ---
+Provider runtime: follow [docs/providers.md](../../docs/providers.md) before using host tools, paths, or another Loupe skill.
 
-Loupe improving Loupe. Work in the plugin's own repository (`${CLAUDE_PLUGIN_ROOT}`), on a branch, one hypothesis at a time.
+
+Loupe improving Loupe. Work in the plugin's own repository (`<loupe-root>`), on a branch, one hypothesis at a time.
 
 ## The loop (default 3 rounds)
 

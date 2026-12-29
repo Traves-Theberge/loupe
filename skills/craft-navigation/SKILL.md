@@ -4,6 +4,8 @@ description: Loupe craft — Navigation and finding things. Judge and improve me
 user-invocable: false
 disable-slash-command: true
 ---
+Provider runtime: follow [docs/providers.md](../../docs/providers.md) before using host tools, paths, or another Loupe skill.
+
 
 # Craft · Navigation
 

@@ -1,8 +1,8 @@
 {
   "name": "loupe",
-  "version": "0.30.0",
+  "version": "0.31.0",
   "private": true,
-  "description": "Visual design studio and UI QA plugin for Claude Code, Google Antigravity, and Orca.",
+  "description": "Visual design studio and UI QA plugin for Claude Code, GitHub Copilot, Google Antigravity, and Orca.",
   "engines": {
     "node": ">=22.0.0"
   },

@@ -4,30 +4,30 @@ Every stage reads exactly what the stage before it wrote, and writes exactly wha
 
 ## Conventions
 
-**Command aliases** — run from the project root (the profile `.claude/loupe.json` supplies `cdp.port` and `cdp.page`; pass `--port` / `--page` only to override):
+**Command aliases** — run from the project root (the profile `.loupe/profile.json` supplies `cdp.port` and `cdp.page`; pass `--port` / `--page` only to override):
 
 | Alias | Command |
 | --- | --- |
-| `cdp` | `node "${CLAUDE_PLUGIN_ROOT}/scripts/cdp.mjs"` |
-| `components` | `node "${CLAUDE_PLUGIN_ROOT}/scripts/components.mjs"` |
-| `health` | `node "${CLAUDE_PLUGIN_ROOT}/scripts/health.mjs"` |
-| `scroll` | `node "${CLAUDE_PLUGIN_ROOT}/scripts/scroll.mjs"` |
-| `fit` | `node "${CLAUDE_PLUGIN_ROOT}/scripts/fit.mjs"` |
-| `controls` | `node "${CLAUDE_PLUGIN_ROOT}/scripts/controls.mjs"` |
-| `tells` | `node "${CLAUDE_PLUGIN_ROOT}/scripts/tells.mjs"` |
-| `stress` | `node "${CLAUDE_PLUGIN_ROOT}/scripts/stress.mjs"` |
-| `checkers` | `node "${CLAUDE_PLUGIN_ROOT}/scripts/checkers.mjs"` |
-| `coverage` | `node "${CLAUDE_PLUGIN_ROOT}/scripts/coverage.mjs"` |
-| `validate` | `node "${CLAUDE_PLUGIN_ROOT}/scripts/validate.mjs"` |
-| `report` | `node "${CLAUDE_PLUGIN_ROOT}/scripts/report.mjs"` |
-| `app` | `node "${CLAUDE_PLUGIN_ROOT}/scripts/app.mjs"` |
-| `gallery` | `node "${CLAUDE_PLUGIN_ROOT}/scripts/gallery.mjs"` |
-| `feedback` | `node "${CLAUDE_PLUGIN_ROOT}/scripts/feedback.mjs"` |
-| `research` | `node "${CLAUDE_PLUGIN_ROOT}/scripts/research.mjs"` |
-| `clean` | `node "${CLAUDE_PLUGIN_ROOT}/scripts/clean.mjs"` |
-| `finish` | `node "${CLAUDE_PLUGIN_ROOT}/scripts/finish.mjs"` |
+| `cdp` | `node "<loupe-root>/scripts/cdp.mjs"` |
+| `components` | `node "<loupe-root>/scripts/components.mjs"` |
+| `health` | `node "<loupe-root>/scripts/health.mjs"` |
+| `scroll` | `node "<loupe-root>/scripts/scroll.mjs"` |
+| `fit` | `node "<loupe-root>/scripts/fit.mjs"` |
+| `controls` | `node "<loupe-root>/scripts/controls.mjs"` |
+| `tells` | `node "<loupe-root>/scripts/tells.mjs"` |
+| `stress` | `node "<loupe-root>/scripts/stress.mjs"` |
+| `checkers` | `node "<loupe-root>/scripts/checkers.mjs"` |
+| `coverage` | `node "<loupe-root>/scripts/coverage.mjs"` |
+| `validate` | `node "<loupe-root>/scripts/validate.mjs"` |
+| `report` | `node "<loupe-root>/scripts/report.mjs"` |
+| `app` | `node "<loupe-root>/scripts/app.mjs"` |
+| `gallery` | `node "<loupe-root>/scripts/gallery.mjs"` |
+| `feedback` | `node "<loupe-root>/scripts/feedback.mjs"` |
+| `research` | `node "<loupe-root>/scripts/research.mjs"` |
+| `clean` | `node "<loupe-root>/scripts/clean.mjs"` |
+| `finish` | `node "<loupe-root>/scripts/finish.mjs"` |
 
-*(In Antigravity, `${CLAUDE_PLUGIN_ROOT}` is Loupe's plugin root directory; see `rules/AGENTS.md` for tool and sidecar mappings.)*
+*(In Antigravity, `<loupe-root>` is Loupe's plugin root directory; see `rules/AGENTS.md` for tool and sidecar mappings.)*
 
 **Exercising controls.** `controls` (and so the sweep) opens dropdowns, switches tabs, opens disclosures and types into filter inputs — only in the states `scope.md` lists, and it puts each back. It never picks an option, never saves, and never presses anything the click guard refuses (Save, Submit, Delete, Send, Pay, Connect, Restart, Wake…, the profile's `safety.never`, submit buttons) or a real switch.
 
@@ -172,7 +172,7 @@ The front door writes this list as `steps`, all `pending`. `onboard` is prepende
 | From | Writes | Read by |
 | --- | --- | --- |
 | look | `run.json` (identity, plan) | every stage |
-| onboard | `.loupe/brief.json`, `.claude/loupe.json`, `.loupe/system.*`, `.loupe/references/`, `.loupe/decisions.json` | discover |
+| onboard | `.loupe/brief.json`, `.loupe/profile.json`, `.loupe/system.*`, `.loupe/references/`, `.loupe/decisions.json` | discover |
 | discover | `run.json` (+ instructions, references, url, viewports, previous), `scope.md`, `discover.json`, `conventions.json`, `owners.json` | review, fix, handoff |
 | review | `shots/`, `scroll-*`, `inventory-*`, `components-*`, `states/`, `components.json`, `styles-*`, `a11y-*`, `health-*`, `fit-*`, `tooltips-*`, `controls-*`, `notes.md` | critique, explain, summary |
 | critique | `findings.json` (status `open`), `marked/` | summary, explain |
@@ -186,14 +186,14 @@ The front door writes this list as `steps`, all `pending`. `onboard` is prepende
 ## 0 · Onboard — `loupe:stage-onboard`
 
 - **Purpose.** First run in a project: learn the task, screens, feel, references and constraints once, so every later run starts informed.
-- **Inputs.** `package.json`; the design doc and tokens (via `discover.mjs`); the router; one desktop shot of the main screen if reachable; the user's answers. Existing `.claude/loupe.json` if any.
+- **Inputs.** `package.json`; the design doc and tokens (via `discover.mjs`); the router; one desktop shot of the main screen if reachable; the user's answers. Existing `.loupe/profile.json` if any.
 - **Outputs.**
   - `.loupe/brief.json` — `created`, `task[]` (modes), `screens[]`, `users[]`, `tasks[]` (who uses it, for what), `feel[]`, `sizes[]` (what the user wants it to work best at), `bugs`, `references[]` (slugs), `constraints[]`, `inferred` (true when nothing was asked).
   - `.loupe/app.json` — every screen and state of the app (*The whole app*, below), when there is time for it.
-  - `.claude/loupe.json` — from `templates/loupe.json`: `app`, `url`, `cdp`, `start`, `build`, `verify`, `designDoc`, `components`, `system`, `references`, `routes`, `viewports`, `safety`, `cycles`.
+  - `.loupe/profile.json` — from `templates/loupe.json`: `app`, `url`, `cdp`, `start`, `build`, `verify`, `designDoc`, `components`, `system`, `references`, `routes`, `viewports`, `safety`, `cycles`.
   - `.loupe/system.json` and `system.md` (via ground-system), `.loupe/references/<slug>/` (via ground-references), `.loupe/decisions.json` (constraints as rules).
   - `run.json` → `onboard` step `done` (only inside a run).
-- **Tools.** Read, Glob, Grep, AskUserQuestion; `node "${CLAUDE_PLUGIN_ROOT}/scripts/discover.mjs" .`; `cdp launch <url>`; `cdp shot <file> 1440x900`; `gallery .loupe` (references at `/refs`).
+- **Tools.** Read, Glob, Grep, AskUserQuestion; `node "<loupe-root>/scripts/discover.mjs" .`; `cdp launch <url>`; `cdp shot <file> 1440x900`; `gallery .loupe` (references at `/refs`).
 - **Done when.** `brief.json` exists and parses; the profile has `url` and `cdp`; the system model exists; each chosen reference has a `ref.json` with `borrow` and `avoid`.
 - **Shown to the user.** The progress line; one round of at most four questions (task, screens, feel, **sizes**), a short second one for references (a redesign or a new app only); the onboarding recap (`summary-format.md` §5).
 
@@ -230,7 +230,7 @@ Copying again leaves a page alone once it was redrawn (`--again` replaces it; un
 ## 1 · Discover — `loupe:stage-discover`
 
 - **Purpose.** Stage the run: this run's instructions and references, the yardsticks, the repo, the live app, and the exact list of screens and states to capture.
-- **Inputs.** `run.json` (mode, request); `.claude/loupe.json`; `.loupe/brief.json`; `.loupe/system.json`; `.loupe/references/*/ref.json`; `.loupe/decisions.json`; the previous run's `findings.json` (verify).
+- **Inputs.** `run.json` (mode, request); `.loupe/profile.json`; `.loupe/brief.json`; `.loupe/system.json`; `.loupe/references/*/ref.json`; `.loupe/decisions.json`; the previous run's `findings.json` (verify).
 - **Outputs.**
   - `run.json` → `instructions`, `references`, `url`, `viewports`, `previous` (verify).
   - `scope.md` — one checklist line per screen-id, the only list Review works from:
@@ -239,9 +239,9 @@ Copying again leaves a page alone once it was redrawn (`--again` replaces it; un
     Then `## Tasks`, one to three lines: `- task: <task-id> · <what they want done> · <who> · starts <screen-id>`.
   - `discover.json`, `conventions.json`, `owners.json`.
 - **Tools.**
-  `node "${CLAUDE_PLUGIN_ROOT}/scripts/discover.mjs" . --json <run>/discover.json` ·
-  `node "${CLAUDE_PLUGIN_ROOT}/scripts/patterns.mjs" conventions . --json <run>/conventions.json` ·
-  `node "${CLAUDE_PLUGIN_ROOT}/scripts/owners.mjs" <source files> --repo . --json <run>/owners.json` ·
+  `node "<loupe-root>/scripts/discover.mjs" . --json <run>/discover.json` ·
+  `node "<loupe-root>/scripts/patterns.mjs" conventions . --json <run>/conventions.json` ·
+  `node "<loupe-root>/scripts/owners.mjs" <source files> --repo . --json <run>/owners.json` ·
   `cdp pages` · `cdp launch <url>` · `loupe:ground-system` (missing or stale model) · `loupe:ground-references` (attached references) · `docs/frameworks.md`.
 - **Done when.** The app answers on the DevTools port; every scope line has a route and a way to reach it; `run.json` has `url` and `viewports`, and the sizes came from the user (this run's words, the brief, or asked now) unless the run is autonomous.
 - **Shown to the user.** The progress line, then the staging plan (`summary-format.md` §1). If the app isn't running or scope is unclear, the one thing needed instead.
@@ -356,7 +356,7 @@ Box coordinates are image pixels of `image`. A verdict or mark is the user's own
   - `findings.json` → `fixed` (seen fixed on a screenshot) or `wontfix` (with the reason in `fix`); new findings from re-critique added as `open`.
   - `changes.json` — `{ "files": [{ "path", "why", "findings": ["F1"] }], "cycles": [{ "n": 1, "fixed": ["F1"], "new": [] }], "checks": { "typecheck": "pass", "tests": "12 passed", "build": "pass", "console": "clean", "health": "clean" } }`.
   - `report.html` rebuilt.
-- **Tools.** Edit, Write; `node "${CLAUDE_PLUGIN_ROOT}/scripts/patterns.mjs" examples "<what>" .`; `cdp reload`; `cdp wait "document.readyState==='complete'"`; `cdp shot <run>/shots/<screen-id>-c<N>-<width>.png <W>x<H> [--scroll …]`; `health <run>/health-<screen-id>-c<N>.json --reload --seconds 6` (or `--seconds 6 --click "text=<label>"` for a state a click opens); `validate <run>/findings.json`; `report <run>/findings.json`; the profile's `verify` commands.
+- **Tools.** Edit, Write; `node "<loupe-root>/scripts/patterns.mjs" examples "<what>" .`; `cdp reload`; `cdp wait "document.readyState==='complete'"`; `cdp shot <run>/shots/<screen-id>-c<N>-<width>.png <W>x<H> [--scroll …]`; `health <run>/health-<screen-id>-c<N>.json --reload --seconds 6` (or `--seconds 6 --click "text=<label>"` for a state a click opens); `validate <run>/findings.json`; `report <run>/findings.json`; the profile's `verify` commands.
 - **Cycles.** At least `cycles.min` (default 1), at most `cycles.max` (default 5). One clean cycle is enough: Fix stops as soon as a fresh capture shows no medium or high finding, and loops again only while some remain, up to the max.
 - **Done when.** Each fixed finding's `accept` was checked and holds; a fresh capture shows no approved finding still `open` and no new high or medium, and health shows no new failures — or `cycles.max` is reached; the verify commands ran (a red check is reported as red).
 - **Shown to the user.** The progress line per cycle (`Loupe · 6/7 Fix — cycle 2 of 5`), then the after-fix summary (`summary-format.md` §3).
@@ -366,7 +366,7 @@ Box coordinates are image pixels of `image`. A verdict or mark is the user's own
 - **Purpose.** Tell the code's owners what changed and ask what only they can decide.
 - **Inputs.** `changes.json`; `findings.json` (`needsDecision`, what was left); `decisions.json`; `owners.json` (or a fresh `owners.mjs` run for the changed files); `report.html` and `marked/` paths.
 - **Outputs.** `handoff.md` (`summary-format.md` §6).
-- **Tools.** `node "${CLAUDE_PLUGIN_ROOT}/scripts/owners.mjs" <changed files> --repo . --json <run>/owners.json`; `gh` only with the user's explicit yes.
+- **Tools.** `node "<loupe-root>/scripts/owners.mjs" <changed files> --repo . --json <run>/owners.json`; `gh` only with the user's explicit yes.
 - **Done when.** `handoff.md` exists, addressed by name or handle (never email), at most five questions; the user has said how to deliver it.
 - **Shown to the user.** The progress line, the note, the recipients, and one question: how to deliver it.
 
@@ -377,7 +377,7 @@ Box coordinates are image pixels of `image`. A verdict or mark is the user's own
 - **Outputs.** `.loupe/system.json` (`updated`, `sources`, `colors`, `roles`, `spacing`, `radii`, `fontSizes`, `weights`, `shadows`, `components`, `container`, `terms`, `rules[{ rule, source }]`) — the fields `cdp styles --tokens` reads are `spacing`, `radii`, `fontSizes`, `colors`; `.loupe/system.md`; `.loupe/system-sample-<screen>.json`.
 - **Decided, from people and research.** `.loupe/system/aims.json`: `{ next, aims[{ id: "S1", kind, what, was, to, why, from: "user" | "research" | "page", source, pages, state, at, done }] }`; `state` goes `proposed` → `decided` → `in the app`, or `dropped`. `drawn.json`: what each drawn page changes, from the booklet's check, with the marks it was drawn for. Drawn → approved is decided → built is in the app. Decisions are written into `system.json` (its lists, `rules` with `aim`, and `decided.changes`) by `lib/system-aims.mjs`.
 - **Measured, by itself.** `.loupe/system/`, git-ignored like the booklet: `pages/<page>.json` (what one booklet page is made of), `found.json` (all of them together: `tokens`, `colors`, `type`, `spacing`, `radii`, `shadows`, `breakpoints`, `times`, `components[{ name, file, uses, on, within, holds, variants[{ picture, css, uses, on }] }]`), `changes.json` (`{ at, added, gone, changed }`), `pictures/`. Written whenever booklet pages are copied, by `lib/system.mjs`. It fills fields of `system.json` that nobody wrote and names them in `auto`.
-- **Tools.** `node "${CLAUDE_PLUGIN_ROOT}/scripts/discover.mjs" .`; Read, Grep; `cdp styles .loupe/system-sample-<screen>.json`.
+- **Tools.** `node "<loupe-root>/scripts/discover.mjs" .`; Read, Grep; `cdp styles .loupe/system-sample-<screen>.json`.
 - **Done when.** `system.json` parses and has the four scale fields; `system.md` lists the drift.
 - **Shown to the user.** The progress line; a digest (scales, components, rules, drift) when called directly.
 
@@ -393,7 +393,7 @@ Box coordinates are image pixels of `image`. A verdict or mark is the user's own
 ## The whole app — `.loupe/app.json`
 
 - **Purpose.** One list of every screen and state, used by the board, the review's scope and coverage, so nothing is missed. Skill: `loupe:app`.
-- **Where.** The file `app` names in `.claude/loupe.json`; without one, `.loupe/app.json`.
+- **Where.** The file `app` names in `.loupe/profile.json`; without one, `.loupe/app.json`.
 
 ```json
 {

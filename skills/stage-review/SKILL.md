@@ -4,12 +4,14 @@ description: Loupe stage 2 — Review. Capture every in-scope screen of the live
 user-invocable: false
 disable-slash-command: true
 ---
+Provider runtime: follow [docs/providers.md](../../docs/providers.md) before using host tools, paths, or another Loupe skill.
+
 
 # Review
 
-Contract: `${CLAUDE_PLUGIN_ROOT}/docs/pipeline.md` §2. Inputs: `scope.md`, `run.json` → `viewports`, `.loupe/system.json`, the profile's `safety`. Every file below is per `<screen-id>` (screen plus state, e.g. `editor-create-empty`).
+Contract: `<loupe-root>/docs/pipeline.md` §2. Inputs: `scope.md`, `run.json` → `viewports`, `.loupe/system.json`, the profile's `safety`. Every file below is per `<screen-id>` (screen plus state, e.g. `editor-create-empty`).
 
-`cdp` = `node "${CLAUDE_PLUGIN_ROOT}/scripts/cdp.mjs"` · `components` = `node "${CLAUDE_PLUGIN_ROOT}/scripts/components.mjs"` · `health` = `node "${CLAUDE_PLUGIN_ROOT}/scripts/health.mjs"` · `scroll` = `node "${CLAUDE_PLUGIN_ROOT}/scripts/scroll.mjs"` · `fit` = `node "${CLAUDE_PLUGIN_ROOT}/scripts/fit.mjs"` · `controls` = `node "${CLAUDE_PLUGIN_ROOT}/scripts/controls.mjs"` · `tells` = `node "${CLAUDE_PLUGIN_ROOT}/scripts/tells.mjs"` · `stress` = `node "${CLAUDE_PLUGIN_ROOT}/scripts/stress.mjs"` · `checkers` = `node "${CLAUDE_PLUGIN_ROOT}/scripts/checkers.mjs"` · `coverage` = `node "${CLAUDE_PLUGIN_ROOT}/scripts/coverage.mjs"`. Run from the project root; the profile supplies the port and page.
+`cdp` = `node "<loupe-root>/scripts/cdp.mjs"` · `components` = `node "<loupe-root>/scripts/components.mjs"` · `health` = `node "<loupe-root>/scripts/health.mjs"` · `scroll` = `node "<loupe-root>/scripts/scroll.mjs"` · `fit` = `node "<loupe-root>/scripts/fit.mjs"` · `controls` = `node "<loupe-root>/scripts/controls.mjs"` · `tells` = `node "<loupe-root>/scripts/tells.mjs"` · `stress` = `node "<loupe-root>/scripts/stress.mjs"` · `checkers` = `node "<loupe-root>/scripts/checkers.mjs"` · `coverage` = `node "<loupe-root>/scripts/coverage.mjs"`. Run from the project root; the profile supplies the port and page.
 
 **Start.** Set `run.json` → `stage: "review"`, this step `running`. Unless you are the worker, show the progress line (`summary-format.md` §0) — `Loupe · 2/5 Review — capturing 4 screens` — and, if the gallery is running and it hasn't been said, where to watch.
 

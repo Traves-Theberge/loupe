@@ -4,10 +4,12 @@ description: Loupe stage 1 — Discover. Stage a run — take this run's instruc
 user-invocable: false
 disable-slash-command: true
 ---
+Provider runtime: follow [docs/providers.md](../../docs/providers.md) before using host tools, paths, or another Loupe skill.
+
 
 # Discover
 
-Contract: `${CLAUDE_PLUGIN_ROOT}/docs/pipeline.md` §1. Inputs: `run.json` (mode, request — written by `loupe:look`), `.claude/loupe.json`, `.loupe/brief.json`, `.loupe/system.json`, `.loupe/references/*/ref.json`, `.loupe/decisions.json`. `cdp` = `node "${CLAUDE_PLUGIN_ROOT}/scripts/cdp.mjs"`.
+Contract: `<loupe-root>/docs/pipeline.md` §1. Inputs: `run.json` (mode, request — written by `loupe:look`), `.loupe/profile.json`, `.loupe/brief.json`, `.loupe/system.json`, `.loupe/references/*/ref.json`, `.loupe/decisions.json`. `cdp` = `node "<loupe-root>/scripts/cdp.mjs"`.
 
 **Start.** Set `run.json` → `stage: "discover"`, this step `running`. Show the progress line (`Loupe · 1/5 Discover — staging the run`) and at most one tip. No brief yet → `loupe:stage-onboard` runs first in audit, polish and redesign; in the other modes write an inferred brief and ask nothing.
 
@@ -20,14 +22,14 @@ Contract: `${CLAUDE_PLUGIN_ROOT}/docs/pipeline.md` §1. Inputs: `run.json` (mode
    If the request is vague ("make it better"), ask one question offering the brief's screens, the feel, and "attach a reference".
 2. **Yardsticks.** Read the profile, the brief (feel and references steer the critique; constraints are never proposed against) and `.loupe/decisions.json`. When a run's `run.json` has `finished`, read its `finished.md` too: what was turned down there, and why, isn't proposed again. Load `.loupe/system.json`; missing, or older than the token files and design doc → run **`loupe:ground-system`**. Load the references whose `for` matches the screens in scope.
 3. **The repo, in three calls:**
-   - `node "${CLAUDE_PLUGIN_ROOT}/scripts/discover.mjs" . --json <run>/discover.json` — frameworks, scripts, routes, token sources, component folders, design docs, Storybook. Grep/Glob only for what it missed.
-   - `node "${CLAUDE_PLUGIN_ROOT}/scripts/patterns.mjs" conventions . --json <run>/conventions.json` — the house style Fix must follow.
-   - `node "${CLAUDE_PLUGIN_ROOT}/scripts/owners.mjs" <the screens' source files> --repo . --json <run>/owners.json` — the prime developers, for Handoff.
-   Identify the stack with `${CLAUDE_PLUGIN_ROOT}/docs/frameworks.md` (dev server, routes, how a change lands, caveats such as shadow DOM, canvas, hydration).
+   - `node "<loupe-root>/scripts/discover.mjs" . --json <run>/discover.json` — frameworks, scripts, routes, token sources, component folders, design docs, Storybook. Grep/Glob only for what it missed.
+   - `node "<loupe-root>/scripts/patterns.mjs" conventions . --json <run>/conventions.json` — the house style Fix must follow.
+   - `node "<loupe-root>/scripts/owners.mjs" <the screens' source files> --repo . --json <run>/owners.json` — the prime developers, for Handoff.
+   Identify the stack with `<loupe-root>/docs/frameworks.md` (dev server, routes, how a change lands, caveats such as shadow DOM, canvas, hydration).
 4. **Reach the app.** `cdp pages`. Nothing answers → follow the profile's `start` rule: start it only when `allowed`, otherwise tell the user exactly how and stop. With a dev server running and no browser on the port, `cdp launch <url>`. 
 5. **Which sizes.** The user decides what to optimise for, not Loupe. Take them from this run's words ("only mobile", "the 420px panel"), else the brief's `sizes`. Neither says → **ask before capturing**: "Which screen sizes should this work best at?" (multi-select: Phone 390 × 844 · Tablet 768 × 1024 · Laptop 1280 × 800 · Large desktop 1440 × 900, or their own), then save the answer to `brief.json` → `sizes` and the profile's `viewports` with the table in `loupe:stage-onboard` → *Sizes → the profile*, so it is asked once. Autonomous: use the defaults and name them in the staging plan. Write `url` and `viewports` to `run.json`: the profile's `desktop` and `mobile` capture sizes (default `1440x900` and `390x844`) and `sizes`, every size the fit sweep checks (default `390x844 768x1024 1280x800 1280x640 1440x900`).
 6. **Write `scope.md`** — the only list Review works from, one line per screen-id (screen plus state).
-   **When the project has `.loupe/app.json`, take the screens from it**, so none is missed: `node "${CLAUDE_PLUGIN_ROOT}/scripts/app.mjs" scope <run>`. It writes a line per screen with its address and records the choice in `run.json` → `app`. More than 40 screens are reviewed by group: it prints the groups and stops. Pick those this run's words name with `--group "<name>"` (repeat it; `--screen <id>` for a single one), ask when they name none, and in an autonomous run take the groups the brief's `screens` and `tasks` point to. Say in the staging plan what was left out. Then check which lines are `primary`, and add by hand what has no address: menus, dialogs and tabs a click opens. No `.loupe/app.json` → write the lines yourself:
+   **When the project has `.loupe/app.json`, take the screens from it**, so none is missed: `node "<loupe-root>/scripts/app.mjs" scope <run>`. It writes a line per screen with its address and records the choice in `run.json` → `app`. More than 40 screens are reviewed by group: it prints the groups and stops. Pick those this run's words name with `--group "<name>"` (repeat it; `--screen <id>` for a single one), ask when they name none, and in an autonomous run take the groups the brief's `screens` and `tasks` point to. Say in the staging plan what was left out. Then check which lines are `primary`, and add by hand what has no address: menus, dialogs and tabs a click opens. No `.loupe/app.json` → write the lines yourself:
    ```
    # Scope — <run>
    - [ ] settings-safety · Settings › Safety · hash:/settings · cdp click "text=Safety" · primary

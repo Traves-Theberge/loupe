@@ -4,10 +4,12 @@ description: Loupe stage 0 — Onboard. First-run intake — when Loupe is used 
 user-invocable: false
 disable-slash-command: true
 ---
+Provider runtime: follow [docs/providers.md](../../docs/providers.md) before using host tools, paths, or another Loupe skill.
+
 
 # Onboarding
 
-Contract: `${CLAUDE_PLUGIN_ROOT}/docs/pipeline.md` §0. Inside a run, set `run.json` → `stage: "onboard"`, this step `running`, and show the progress line (`Loupe · 1/6 Onboard — learning the project · next: four quick questions`) with the `onboard.auto` tip (`summary-format.md` §0). Called through `/loupe:setup` there is no run: the line has no `n/m`.
+Contract: `<loupe-root>/docs/pipeline.md` §0. Inside a run, set `run.json` → `stage: "onboard"`, this step `running`, and show the progress line (`Loupe · 1/6 Onboard — learning the project · next: four quick questions`) with the `onboard.auto` tip (`summary-format.md` §0). Called through the `setup` skill there is no run: the line has no `n/m`.
 
 Loupe is only as good as what it's aiming at. The first run spends two or three minutes finding out — then never asks again. It is setup, not a step of the work.
 
@@ -45,7 +47,7 @@ Optionally a last check, only if unclear from the code: **constraints** — "any
 
 `mobile` and `desktop` are the two sizes that get screenshots, component sheets and marks; every size in `sizes` gets the fit sweep and a written verdict. A narrow size that is **not a phone** (a side panel, a small desktop window) also gets `viewports.touch: false`, so it is measured with a mouse and not as a touch screen. With only small sizes picked, set `desktop` to the largest of them; with only large ones, set `mobile` to the smallest. Large desktop wins over Laptop for `desktop`.
 
-Write them to `brief.json` → `sizes` and `.claude/loupe.json` → `viewports`. Nobody to ask (autonomous, "just do it"): use all four with Phone and Large desktop captured, and say so in the recap.
+Write them to `brief.json` → `sizes` and `.loupe/profile.json` → `viewports`. Nobody to ask (autonomous, "just do it"): use all four with Phone and Large desktop captured, and say so in the recap.
 
 ## Reference starting points (suggest, never impose)
 
@@ -81,8 +83,8 @@ Pick by the user's feel too: *calm & minimal* → Linear, Vercel; *dense & power
 ```
 
 - `users` and `tasks` are what the user said, or what the code and README show (then add `"inferred": true`). Never make up a persona.
-- The profile (`.claude/loupe.json`) — create or update it from `${CLAUDE_PLUGIN_ROOT}/templates/loupe.json`, filling `url`, `cdp`, `start` (with `allowed` — whether Loupe may start the app), `verify`, `references` and `system`; drop what doesn't apply.
-- **`.loupe/app.json`** — every screen and state of the app in one list, with `loupe:app` → *Writing the list*: `node "${CLAUDE_PLUGIN_ROOT}/scripts/app.mjs" init`, make it true, then `app.mjs check`. Name it as `app` in the profile. Reviews take their screens from it, and the board (`gallery.mjs .loupe --app`) shows them live. A quick start may leave it out: drop `app` from the profile, and offer it in the recap.
+- The profile (`.loupe/profile.json`) — create or update it from `<loupe-root>/templates/loupe.json`, filling `url`, `cdp`, `start` (with `allowed` — whether Loupe may start the app), `verify`, `references` and `system`; drop what doesn't apply.
+- **`.loupe/app.json`** — every screen and state of the app in one list, with `loupe:app` → *Writing the list*: `node "<loupe-root>/scripts/app.mjs" init`, make it true, then `app.mjs check`. Name it as `app` in the profile. Reviews take their screens from it, and the board (`gallery.mjs .loupe --app`) shows them live. A quick start may leave it out: drop `app` from the profile, and offer it in the recap.
 - Build the design-system model with **`loupe:ground-system`** if it doesn't exist yet (`.loupe/system.json` with `spacing`, `radii`, `fontSizes`, `colors`).
 - Standing rules from the constraints go into `.loupe/decisions.json`.
 
@@ -90,4 +92,4 @@ Pick by the user's feel too: *calm & minimal* → Linear, Vercel; *dense & power
 
 Done when `brief.json` parses, the profile has `url` and `cdp`, the system model exists, and each chosen reference has `borrow` and `avoid`. Inside a run, set this step `done` (note: `brief written`).
 
-The **onboarding recap** in the standard format (`${CLAUDE_PLUGIN_ROOT}/docs/summary-format.md` §5) — task, screens, feel, sizes, references with what to borrow and avoid, constraints, the design-system digest — and the next step, which is usually to start the run they asked for right away ("Starting the polish of Settings now"). Later runs read the brief in Discovery: the *feel* and *references* steer the critique, the *constraints* are never proposed against.
+The **onboarding recap** in the standard format (`<loupe-root>/docs/summary-format.md` §5) — task, screens, feel, sizes, references with what to borrow and avoid, constraints, the design-system digest — and the next step, which is usually to start the run they asked for right away ("Starting the polish of Settings now"). Later runs read the brief in Discovery: the *feel* and *references* steer the critique, the *constraints* are never proposed against.

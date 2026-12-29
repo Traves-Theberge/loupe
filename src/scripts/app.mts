@@ -226,7 +226,7 @@ await main(async () => {
       checks: [],
     })
     console.log(
-      `wrote ${DEFAULT_FILE} with ${plural(app.screens.length, 'screen')} from the routes.\nNext: name and group them as people know them, add the states each has (empty, loading, error, many), then set "app": "${DEFAULT_FILE}" in .claude/loupe.json and run: app.mjs check`,
+      `wrote ${DEFAULT_FILE} with ${plural(app.screens.length, 'screen')} from the routes.\nNext: name and group them as people know them, add the states each has (empty, loading, error, many), then set "app": "${DEFAULT_FILE}" in .loupe/profile.json and run: app.mjs check`,
     )
   } else {
     usageError(usage)

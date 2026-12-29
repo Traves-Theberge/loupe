@@ -5,12 +5,14 @@ disable-slash-command: true
 description: Research UI references in depth — know where to look, study whole products (menus, sections, footers, subpages, phone menus) across all target screen sizes, pull in official design-system/UI-library docs when the project uses one, measure tokens, and write a grounded plan.
 argument-hint: "[screen type, aesthetic, or URLs — e.g. dark sidebar inspector, no purple]"
 ---
+Provider runtime: follow [docs/providers.md](../../docs/providers.md) before using host tools, paths, or another Loupe skill.
+
 
 # Loupe — research
 
 The request: $ARGUMENTS
 
-Contract: `${CLAUDE_PLUGIN_ROOT}/docs/pipeline.md` → *Ground · References* & `loupe:ground-references`. `research` = `node "${CLAUDE_PLUGIN_ROOT}/scripts/research.mjs"`.
+Contract: `<loupe-root>/docs/pipeline.md` → *Ground · References* & `loupe:ground-references`. `research` = `node "<loupe-root>/scripts/research.mjs"`.
 
 Show the progress line `Loupe · Research — checking the stack, then studying <n> products whole` (`summary-format.md` §0).
 
@@ -19,7 +21,7 @@ Show the progress line `Loupe · Research — checking the stack, then studying 
 Always inspect the project first:
 
 ```
-node "${CLAUDE_PLUGIN_ROOT}/scripts/research.mjs" --detect-stack .
+node "<loupe-root>/scripts/research.mjs" --detect-stack .
 ```
 
 - If the project uses a design system or UI component library (e.g. **shadcn/ui, Radix UI, Tailwind CSS, Material UI, Angular Material, Chakra UI, Mantine, Ant Design, Vuetify, Polaris, Carbon, Fluent UI, daisyUI, Ark UI, Ionic**):
@@ -31,8 +33,8 @@ node "${CLAUDE_PLUGIN_ROOT}/scripts/research.mjs" --detect-stack .
 
 A redesign fails on its buttons and menus before it fails on its hero. For the screens in the request:
 
-1. List the interactive components: `node "${CLAUDE_PLUGIN_ROOT}/scripts/components.mjs" sweep <run> <screen-id>` when the app runs (else from the code), and look at the sheets it makes.
-2. `node "${CLAUDE_PLUGIN_ROOT}/scripts/components.mjs" standards <run>` (or `standards button tab select …` without a run) gives the published pattern, keys, states and sources for each. Open them, and the project library's page for each component, and note `{ url, learned }`.
+1. List the interactive components: `node "<loupe-root>/scripts/components.mjs" sweep <run> <screen-id>` when the app runs (else from the code), and look at the sheets it makes.
+2. `node "<loupe-root>/scripts/components.mjs" standards <run>` (or `standards button tab select …` without a run) gives the published pattern, keys, states and sources for each. Open them, and the project library's page for each component, and note `{ url, learned }`.
 3. Look at how two or three strong design systems solve the ones that matter most (https://component.gallery/components/), and write one line per component: *what it is now → what the standard and the best examples do → what to change*.
 4. Load `loupe:craft-components` and the craft skills the request touches (usability, simplicity, navigation, data, typography, layout, colour, accessibility, responsive, forms, motion, content) and use their thresholds in the plan.
 
@@ -43,8 +45,8 @@ The plan follows `loupe:craft-redesign`: job, what to keep, inventory, anchor, s
 Say what you need before you search: a whole flow, a menu, a table, an empty screen, a typeface. Then:
 
 ```
-node "${CLAUDE_PLUGIN_ROOT}/scripts/research.mjs" --where            # every need
-node "${CLAUDE_PLUGIN_ROOT}/scripts/research.mjs" --where navigation # one
+node "<loupe-root>/scripts/research.mjs" --where            # every need
+node "<loupe-root>/scripts/research.mjs" --where navigation # one
 ```
 
 It gives the best first place, searches that work, and sources. Then:
@@ -58,7 +60,7 @@ It gives the best first place, searches that work, and sources. Then:
 ## 3. Study each one whole
 
 ```
-node "${CLAUDE_PLUGIN_ROOT}/scripts/research.mjs" <url1> <url2> <url3> --for "<screens>" --pages 5
+node "<loupe-root>/scripts/research.mjs" <url1> <url2> <url3> --for "<screens>" --pages 5
 ```
 
 A reference is never one picture of the hero. For each address this takes the whole page and cuts it into header, sections and footer; opens every menu in the header, and the phone menu; takes its controls at rest and pointed at, and tabs and sections that unfold; and does the same for `--pages` more pages, those matching `--for` first, then product, pricing, help, changelog and sign-up. It measures type by its job, colours, radii, gaps and widths at each size.
@@ -76,14 +78,14 @@ Open the pictures of the parts that matter to the request, at phone and desktop;
 - `borrow` and `avoid`: what this project should take, and what it should not, each specific enough to build from.
 
 ```
-node "${CLAUDE_PLUGIN_ROOT}/scripts/research.mjs" --check
+node "<loupe-root>/scripts/research.mjs" --check
 ```
 
 **Research isn't done until this exits 0.** It names a part that was not taken, or taken and not looked at. Then propose what this project's design system should take from it, one line for each value or rule, with the reason and the address. It is a proposal: the user agrees or not at `/system`, or tells you (`system agree S1`, `system drop S1`).
 
 ```
-node "${CLAUDE_PLUGIN_ROOT}/scripts/book.mjs" system set "Card corners" --was 16px --to 4px --from research --why "flat, tight lists fit more" --source <url>
-node "${CLAUDE_PLUGIN_ROOT}/scripts/book.mjs" system set "Menus" --to "Group by task, never more than seven in a group" --from research --why "…" --source <url>
+node "<loupe-root>/scripts/book.mjs" system set "Card corners" --was 16px --to 4px --from research --why "flat, tight lists fit more" --source <url>
+node "<loupe-root>/scripts/book.mjs" system set "Menus" --to "Group by task, never more than seven in a group" --from research --why "…" --source <url>
 ```
 
 Then compare across references: put the same part of each side by side (all menus, all footers), and say what the good ones share.

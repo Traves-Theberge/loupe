@@ -211,8 +211,18 @@ export function jsonOut(a: ParsedArgs): string {
 }
 
 // ------------------------------------------------------------------ profile and target
+export const PROFILE_FILE = '.loupe/profile.json'
+export const LEGACY_PROFILE_FILE = '.claude/loupe.json'
+
+export function profilePath(cwd: string = process.cwd()): string {
+  const current = join(cwd, '.loupe', 'profile.json')
+  if (existsSync(current)) return current
+  const legacy = join(cwd, '.claude', 'loupe.json')
+  return existsSync(legacy) ? legacy : current
+}
+
 export function loadProfile(cwd: string = process.cwd()): LoupeProfile {
-  const file = join(cwd, '.claude', 'loupe.json')
+  const file = profilePath(cwd)
   if (!existsSync(file)) return {}
   try {
     return JSON.parse(readFileSync(file, 'utf8')) as LoupeProfile

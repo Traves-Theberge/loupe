@@ -191,7 +191,7 @@ export function checkApp(doc, { project = process.cwd(), remote = false } = {}) 
             base = null;
         }
         else if (!remote && !isLocalHost(base.hostname)) {
-            add('not-local', `the url ${base.origin} isn't on this computer. To allow it, set "safety": { "remoteApp": true } in .claude/loupe.json`);
+            add('not-local', `the url ${base.origin} isn't on this computer. To allow it, set "safety": { "remoteApp": true } in the Loupe profile`);
             base = null;
         }
     }
@@ -350,7 +350,7 @@ export function readApp(project) {
             ...none,
             ...base,
             from: 'app.json',
-            errors: [{ code: 'outside', message: `.claude/loupe.json names an app file outside the project: ${file}` }],
+            errors: [{ code: 'outside', message: `The Loupe profile names an app file outside the project: ${file}` }],
         };
     }
     if (!existsSync(abs)) {
@@ -360,7 +360,7 @@ export function readApp(project) {
             ...(named
                 ? {
                     from: 'app.json',
-                    errors: [{ code: 'no-file', message: `.claude/loupe.json names ${file}, but there is no such file` }],
+                    errors: [{ code: 'no-file', message: `The Loupe profile names ${file}, but there is no such file` }],
                 }
                 : {}),
         };

@@ -5,7 +5,7 @@
 //   node scripts/feedback.mjs wait <run-dir> [--timeout 1800] [--poll 600] [--json]
 //   node scripts/feedback.mjs ack  <run-dir>
 //
-// Works identically in Claude Code and Antigravity:
+// Works identically in Claude Code, GitHub Copilot, and Antigravity:
 //   - `read` prints a concise summary of verdicts (approved/denied + notes),
 //     user marks (U1..Un), general note, and submission/applied timestamps.
 //   - `wait` watches <run>/feedback.json until the user clicks "Send feedback

@@ -290,7 +290,7 @@ export function checkApp(
     } else if (!remote && !isLocalHost(base.hostname)) {
       add(
         'not-local',
-        `the url ${base.origin} isn't on this computer. To allow it, set "safety": { "remoteApp": true } in .claude/loupe.json`,
+        `the url ${base.origin} isn't on this computer. To allow it, set "safety": { "remoteApp": true } in the Loupe profile`,
       )
       base = null
     }
@@ -443,7 +443,7 @@ export function readApp(project: string): LoadedApp {
       ...none,
       ...base,
       from: 'app.json',
-      errors: [{ code: 'outside', message: `.claude/loupe.json names an app file outside the project: ${file}` }],
+      errors: [{ code: 'outside', message: `The Loupe profile names an app file outside the project: ${file}` }],
     }
   }
   if (!existsSync(abs)) {
@@ -453,7 +453,7 @@ export function readApp(project: string): LoadedApp {
       ...(named
         ? {
             from: 'app.json' as const,
-            errors: [{ code: 'no-file', message: `.claude/loupe.json names ${file}, but there is no such file` }],
+            errors: [{ code: 'no-file', message: `The Loupe profile names ${file}, but there is no such file` }],
           }
         : {}),
     }

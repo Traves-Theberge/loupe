@@ -228,8 +228,13 @@ const componentDirs = [
 const designDocs = files
     .filter((f) => /(^|\/)(DESIGN|STYLEGUIDE|design[-_]?system|BRAND)[^/]*\.mdx?$/i.test(rel(f)) || /\/docs\/design[^/]*\.mdx?$/i.test(rel(f)))
     .map(rel);
+const profile = existsSync(join(root, '.loupe', 'profile.json'))
+    ? '.loupe/profile.json'
+    : existsSync(join(root, '.claude', 'loupe.json'))
+        ? '.claude/loupe.json'
+        : null;
 const loupe = {
-    profile: existsSync(join(root, '.claude', 'loupe.json')) ? '.claude/loupe.json' : null,
+    profile,
     brief: existsSync(join(root, '.loupe', 'brief.json')),
     system: existsSync(join(root, '.loupe', 'system.json')),
     references: existsSync(join(root, '.loupe', 'references')) ? readdirSync(join(root, '.loupe', 'references')).length : 0,

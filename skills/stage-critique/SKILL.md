@@ -4,12 +4,14 @@ description: Loupe stage 3 — Critique. Judge every captured screen, scroll pos
 user-invocable: false
 disable-slash-command: true
 ---
+Provider runtime: follow [docs/providers.md](../../docs/providers.md) before using host tools, paths, or another Loupe skill.
+
 
 # Critique
 
-Contract: `${CLAUDE_PLUGIN_ROOT}/docs/pipeline.md` §3. `cdp` = `node "${CLAUDE_PLUGIN_ROOT}/scripts/cdp.mjs"` · `components` = `…/scripts/components.mjs` · `coverage` = `…/scripts/coverage.mjs`.
+Contract: `<loupe-root>/docs/pipeline.md` §3. `cdp` = `node "<loupe-root>/scripts/cdp.mjs"` · `components` = `…/scripts/components.mjs` · `coverage` = `…/scripts/coverage.mjs`.
 
-**You are the expert in `${CLAUDE_PLUGIN_ROOT}/docs/expert.md`** — read it first: how a review goes, where a model goes wrong, severity, and what a finding must say.
+**You are the expert in `<loupe-root>/docs/expert.md`** — read it first: how a review goes, where a model goes wrong, severity, and what a finding must say.
 
 **The craft skills are how you judge**; load any that isn't in your context with the Skill tool: `loupe:craft-usability`, `loupe:craft-simplicity`, `loupe:craft-qa`, `loupe:craft-typography`, `loupe:craft-layout`, `loupe:craft-colour`, `loupe:craft-accessibility`, `loupe:craft-components`, `loupe:craft-responsive`, `loupe:craft-content` on every screen; `loupe:craft-navigation` when the run covers several screens or there is a menu, search or filters; `loupe:craft-data` for tables, charts and dashboards; `loupe:craft-build` when writing fixes; `loupe:craft-redesign` in redesign mode; `loupe:craft-forms` where there are inputs; `loupe:craft-motion` where things open, load or move.
 
@@ -17,7 +19,7 @@ Contract: `${CLAUDE_PLUGIN_ROOT}/docs/pipeline.md` §3. `cdp` = `node "${CLAUDE_
 
 ## Inputs — read all of them
 
-- **Yardsticks, in order:** this run's `instructions` and `references` (`run.json`), the brief's feel and constraints, `.loupe/system.json` (with `decided`: what the user agreed to and the app doesn't follow yet), the references' `borrow` / `avoid`, `.loupe/decisions.json`, then `${CLAUDE_PLUGIN_ROOT}/docs/rubric.md`.
+- **Yardsticks, in order:** this run's `instructions` and `references` (`run.json`), the brief's feel and constraints, `.loupe/system.json` (with `decided`: what the user agreed to and the app doesn't follow yet), the references' `borrow` / `avoid`, `.loupe/decisions.json`, then `<loupe-root>/docs/rubric.md`.
 - **Evidence, per screen-id in `scope.md`:**
   - `shots/<screen-id>-<width>.png` **and every** `shots/<screen-id>-scroll-<width>-<area>-NN.png` — a defect below the fold or inside a scrolled panel counts as much as one in the first view;
   - `notes.md` (first impressions, measurements);
@@ -32,7 +34,7 @@ Contract: `${CLAUDE_PLUGIN_ROOT}/docs/pipeline.md` §3. `cdp` = `node "${CLAUDE_
   - `checkers-<screen-id>.json` → `found` are measured failures from Lighthouse and IBM Equal Access, with their rubric id: merge them with Loupe's own by element and requirement, one cause one finding, and put the requirement's page in `evidence.source`. `look` is for your eyes, never a finding by itself. Speed goes to **I26**, as a hint. A score is not a finding;
   - `components-<screen-id>.json` → the component behind each finding's element;
   - **every size** — `fit-<screen-id>-<w>.json`, `tooltips-<screen-id>-<w>.json` and `controls-<screen-id>-<w>.json` for each size in `run.json` → `viewports.sizes` (see *Per size* below).
-- **Authority:** `${CLAUDE_PLUGIN_ROOT}/docs/references.md` when a threshold or behaviour is in doubt; cite it in `evidence.source`. Never quote a threshold from memory when it matters.
+- **Authority:** `<loupe-root>/docs/references.md` when a threshold or behaviour is in doubt; cite it in `evidence.source`. Never quote a threshold from memory when it matters.
 
 Judge against the yardsticks first, then general craft. Be harsh and specific; name what works, briefly. A finding about a value names the token or rule it breaks (`spacing scale has 12 and 16, not 14 — system.json`); one about style names the reference trait (`Linear ref: 44px rows`). A difference from a reference trait the user didn't ask to borrow is not a finding.
 
@@ -141,7 +143,7 @@ Field rules — `validate.mjs` enforces them:
 
 In **verify** mode, compare with `run.json` → `previous`: mark each old finding `fixed` or still `open`, and add regressions flagged `"regression": true`.
 
-**Validate**: `node "${CLAUDE_PLUGIN_ROOT}/scripts/validate.mjs" <run>/findings.json` — fix every error before marking.
+**Validate**: `node "<loupe-root>/scripts/validate.mjs" <run>/findings.json` — fix every error before marking.
 
 ## Mark — while the screen is still in state
 

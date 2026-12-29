@@ -4,6 +4,8 @@ description: Loupe craft — Forms. Judge and improve labels, input width, group
 user-invocable: false
 disable-slash-command: true
 ---
+Provider runtime: follow [docs/providers.md](../../docs/providers.md) before using host tools, paths, or another Loupe skill.
+
 
 # Craft · Forms
 

@@ -3,6 +3,8 @@ name: 5-build
 description: "Build what was approved into the code — booklet pages, findings or one concrete fix — and prove the app matches."
 argument-hint: "[blank for what was approved, or a fix, e.g. the button overflows on mobile]"
 ---
+Provider runtime: follow [docs/providers.md](../../docs/providers.md) before using host tools, paths, or another Loupe skill.
+
 
 The request: $ARGUMENTS
 

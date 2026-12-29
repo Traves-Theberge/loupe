@@ -4,18 +4,20 @@ description: Loupe stage 7 — Handoff. Write a message to the prime developers 
 user-invocable: false
 disable-slash-command: true
 ---
+Provider runtime: follow [docs/providers.md](../../docs/providers.md) before using host tools, paths, or another Loupe skill.
+
 
 # Handoff
 
-Contract: `${CLAUDE_PLUGIN_ROOT}/docs/pipeline.md` §7. Inputs: `changes.json`, `findings.json` (`needsDecision`, what was left), `decisions.json`, `owners.json`, the report and `marked/` paths.
+Contract: `<loupe-root>/docs/pipeline.md` §7. Inputs: `changes.json`, `findings.json` (`needsDecision`, what was left), `decisions.json`, `owners.json`, the report and `marked/` paths.
 
-**Start.** Set `run.json` → `stage: "handoff"`, this step `running` (appended to `steps` when called on its own through `/loupe:handoff`). Show the progress line with ` · next: how to deliver it`.
+**Start.** Set `run.json` → `stage: "handoff"`, this step `running` (appended to `steps` when called on its own through the `handoff` skill). Show the progress line with ` · next: how to deliver it`.
 
 Loupe is a visitor in someone's codebase. When a run changes UI code — or finds things it shouldn't decide alone — the people who own that code get a short, specific note.
 
 ## 1. Who
 
-Read `<run>/owners.json`; if it is missing or the changed files in `changes.json` aren't covered, run `node "${CLAUDE_PLUGIN_ROOT}/scripts/owners.mjs" <changed files> --repo . --json <run>/owners.json` → CODEOWNERS for those paths, then the **prime developers** by recent commits and lines changed. Address the CODEOWNERS first, else the top one or two prime developers. Use names and GitHub handles only — never put an email address in the message.
+Read `<run>/owners.json`; if it is missing or the changed files in `changes.json` aren't covered, run `node "<loupe-root>/scripts/owners.mjs" <changed files> --repo . --json <run>/owners.json` → CODEOWNERS for those paths, then the **prime developers** by recent commits and lines changed. Address the CODEOWNERS first, else the top one or two prime developers. Use names and GitHub handles only — never put an email address in the message.
 
 ## 2. What to ask — pointed, answerable, few
 
@@ -30,7 +32,7 @@ At most 5 questions. Each stands alone: the screen, the evidence (file, finding 
 
 ## 3. The message
 
-Write `<run>/handoff.md` in the format in `${CLAUDE_PLUGIN_ROOT}/docs/summary-format.md` §6: greeting by name, one-line purpose, what changed (files, with the patterns followed), what was found and left, where to look (report path, marked images), the numbered questions, how to reply. For each finding left for them to build, give its `fix` and its `accept`, so they can start and know when it is done (`loupe:craft-build`). Plain, friendly, specific — a colleague's note, not a report dump.
+Write `<run>/handoff.md` in the format in `<loupe-root>/docs/summary-format.md` §6: greeting by name, one-line purpose, what changed (files, with the patterns followed), what was found and left, where to look (report path, marked images), the numbered questions, how to reply. For each finding left for them to build, give its `fix` and its `accept`, so they can start and know when it is done (`loupe:craft-build`). Plain, friendly, specific — a colleague's note, not a report dump.
 
 ## 4. Deliver — only as the user says
 

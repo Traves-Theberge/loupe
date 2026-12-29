@@ -4,8 +4,10 @@ user-invocable: false
 disable-slash-command: true
 description: Open Loupe's live gallery in Antigravity's side pane, Orca's sidebar or the browser — the newest run's marked screenshots and findings, every past run, and your references. Use when the user wants to see Loupe's screenshots, findings or report again. Triggers — "show me the screenshots", "open the Loupe gallery", "show the report again".
 ---
+Provider runtime: follow [docs/providers.md](../../docs/providers.md) before using host tools, paths, or another Loupe skill.
 
-Start or connect the gallery: `node "${CLAUDE_PLUGIN_ROOT}/scripts/gallery.mjs" .loupe` (in the background if starting standalone).
+
+Start or connect the gallery: `node "<loupe-root>/scripts/gallery.mjs" .loupe` (in the background if starting standalone).
 
 - **In Antigravity** (when the Loupe sidecar is running): `gallery.mjs` automatically switches the sidecar to this workspace's `.loupe/` directory and prints `pane: [Loupe](sidecar://loupe/gallery/)`. Surface the `[Loupe](sidecar://loupe/gallery/)` pill so the user can open/toggle the live side pane in one click, and include the newest run's `report.html` path.
 - **In Orca** (when the Loupe plugin is approved): `gallery.mjs` opens the Loupe panel in Orca's right sidebar, prints `loupe gallery (Orca sidebar)` and exits. Tell the user it is there, and give the newest run's `report.html` path. If it starts the browser gallery instead, the plugin isn't installed or approved: say so once, with `orca plugin install Traves-Theberge/loupe`.

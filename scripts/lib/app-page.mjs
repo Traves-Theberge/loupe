@@ -143,7 +143,7 @@ function drawNotice() {
   if (data.pending) say.push('Reading the list of screens from the app…')
   $('notice').hidden = !say.length
   $('notice').replaceChildren(...say.map((t) => el('p', { textContent: t })))
-  if (problem?.code === 'not-running') $('notice').append(...(data.start ? [el('p', { textContent: 'Start it, and the screens appear here:' }), command(data.start)] : [el('p', { textContent: 'Start it the way you usually do. Put the command in .claude/loupe.json as start.command and it shows here.' })]))
+  if (problem?.code === 'not-running') $('notice').append(...(data.start ? [el('p', { textContent: 'Start it, and the screens appear here:' }), command(data.start)] : [el('p', { textContent: 'Start it the way you usually do. Put the command in .loupe/profile.json as start.command and it shows here.' })]))
 }
 // What the frames show. News about anything else (a finding, a new screen) leaves them alone.
 let drawn = ''
