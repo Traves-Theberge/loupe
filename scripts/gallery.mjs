@@ -190,7 +190,12 @@ const readBody = (req, most = MAX_BODY) => new Promise((done, fail) => {
     req.on('error', fail);
 });
 const send = (res, code, type, body) => {
-    res.writeHead(code, { 'content-type': type, 'cache-control': 'no-store', 'x-content-type-options': 'nosniff' });
+    res.writeHead(code, {
+        'content-type': type,
+        'cache-control': 'no-store',
+        'x-content-type-options': 'nosniff',
+        'referrer-policy': 'no-referrer',
+    });
     res.end(body);
 };
 const projectName = (rootPath) => {

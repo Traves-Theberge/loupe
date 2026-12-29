@@ -196,7 +196,12 @@ const readBody = (req: IncomingMessage, most = MAX_BODY): Promise<string> =>
   })
 
 const send = (res: ServerResponse, code: number, type: string, body: string | Buffer): void => {
-  res.writeHead(code, { 'content-type': type, 'cache-control': 'no-store', 'x-content-type-options': 'nosniff' })
+  res.writeHead(code, {
+    'content-type': type,
+    'cache-control': 'no-store',
+    'x-content-type-options': 'nosniff',
+    'referrer-policy': 'no-referrer',
+  })
   res.end(body)
 }
 

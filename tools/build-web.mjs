@@ -18,13 +18,16 @@ async function buildMcpApp() {
     const result = await build({
         entryPoints: [MCP_ENTRY],
         bundle: true,
+        platform: 'browser',
         format: 'iife',
         target: 'es2022',
+        minify: true,
         write: false,
         charset: 'utf8',
         legalComments: 'none',
+        logLevel: 'warning',
     });
-    const js = result.outputFiles[0]?.text ?? '';
+    const js = (result.outputFiles[0]?.text ?? '').replace(/<\/script/gi, '<\\/script');
     const template = readFileSync(MCP_TEMPLATE, 'utf8');
     if (!template.includes(MCP_MARKER)) {
         throw new Error(`Missing ${MCP_MARKER} placeholder in ${MCP_TEMPLATE}`);
@@ -38,11 +41,14 @@ async function buildSitePage() {
     await build({
         entryPoints: [SITE_ENTRY],
         bundle: true,
+        platform: 'browser',
         format: 'iife',
         target: 'es2022',
+        minify: true,
         outfile: SITE_OUT,
         charset: 'utf8',
         legalComments: 'none',
+        logLevel: 'warning',
     });
 }
 await buildMcpApp();
