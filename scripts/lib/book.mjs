@@ -105,8 +105,29 @@ export function range(html, lp) {
 }
 const encode = (t) => t.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;')
 const decode = (t) => t.replaceAll('&quot;', '"').replaceAll('&lt;', '<').replaceAll('&gt;', '>').replaceAll('&amp;', '&')
-export const STYLES = ['color', 'background-color', 'font-size', 'font-weight', 'font-style', 'line-height', 'letter-spacing', 'text-align', 'padding-top', 'padding-right', 'padding-bottom', 'padding-left', 'margin-top', 'margin-right', 'margin-bottom', 'margin-left', 'gap', 'border-radius', 'width', 'height', 'max-width', 'opacity', 'display', 'flex-direction', 'justify-content', 'align-items', 'border-width', 'border-color', 'border-style', 'box-shadow']
+export const STYLES = ['color', 'background-color', 'font-size', 'font-weight', 'font-style', 'line-height', 'letter-spacing', 'text-align', 'padding-top', 'padding-right', 'padding-bottom', 'padding-left', 'margin-top', 'margin-right', 'margin-bottom', 'margin-left', 'gap', 'border-radius', 'width', 'height', 'max-width', 'opacity', 'display', 'flex-direction', 'justify-content', 'align-items', 'border-width', 'border-color', 'border-style', 'box-shadow', 'min-height', 'aspect-ratio', 'object-fit']
 const LETTERS = /^[\w\s.,%#()+*/-]{0,120}$/
+export const PICTURE = /^\/book\/assets\/[\w-]+\.(?:png|jpe?g|webp|gif|avif|svg)$/
+const last = (html) => Math.max(0, ...[...html.matchAll(/\sdata-lp="(\d+)"/g)].map((m) => Number(m[1])))
+const attr = (tag, name, value) => { const t = tag.replace(new RegExp(`\\s${name}(?:=(?:"[^"]*"|'[^']*'|[^\\s"'>]+))?(?=[\\s/>])`, 'i'), ''); return value === null ? t : t.replace(/^<[^\s/>]+/, (m) => `${m} ${name}="${encode(value).replaceAll('"', '&quot;')}"`) }
+/** What can be added, and what it is made of when the page has nothing like it. */
+const THINGS = { heading: ['h2', 'Add a heading'], text: ['p', 'Add your text here'], button: ['button', 'Button'], picture: ['img'], box: ['div', '', 'Box'], circle: ['div', '', 'Circle'], line: ['hr', '', 'Line'] }
+/** A new thing, dressed as `like`: one of its kind that the app already has. */
+function made(html, op) {
+  const thing = Object.hasOwn(THINGS, op.kind) ? THINGS[op.kind] : null, n = last(html) + 1
+  if (!thing) throw new Error('No such thing to add')
+  if (op.kind === 'picture' && !PICTURE.test(op.src ?? '')) throw new Error("That picture can't be used")
+  const [name, words, shape] = thing, like = words && op.like != null ? range(html, op.like) : null
+  let tag = `<${name}>`, close = name === 'img' || name === 'hr' ? '' : `</${name}>`
+  if (like && /^(h[2-6]|p|a|button|div|span)$/i.test(like.name)) {
+    tag = html.slice(like.start, like.open); close = `</${like.name}>`
+    for (const a of tag.match(/\s(?:data-lp[\w-]*|id|name|title|for|disabled|value|aria-[\w-]+|target)(?==|[\s/>])/gi) ?? []) tag = attr(tag, a.trim(), null)
+    if (/^a$/i.test(like.name)) tag = attr(tag, 'href', '#')
+  } else if (name === 'button') tag = '<button type="button">'
+  if (shape) tag = attr(tag, 'data-lp-shape', shape)
+  if (op.kind === 'picture') tag = attr(attr(tag, 'alt', ''), 'src', op.src)
+  return { n, html: attr(tag, 'data-lp', String(n)) + encode(words ?? '') + close }
+}
 export function change(html, op) {
   const r = range(html, op.lp)
   if (!r) throw new Error('That element is no longer on the page')
@@ -127,9 +148,27 @@ export function change(html, op) {
     if (/<[a-z]/i.test(html.slice(r.open, r.close).replace(/<br[^>]*>/gi, ''))) throw new Error('Choose the text itself; this holds other elements')
     return html.slice(0, r.open) + encode(String(op.text ?? '').slice(0, 5000)).replace(/\n/g, '<br>') + html.slice(r.close)
   }
+  if (op.op === 'add') {
+    const spot = op.inside ? r.close : r.end, m = made(html, op), next = html.slice(0, spot) + m.html + html.slice(spot)
+    return Object.keys(op.props ?? {}).length ? change(next, { op: 'style', lp: m.n, props: op.props }) : next
+  }
+  if (op.op === 'alt') { if (!/^img$/i.test(r.name)) throw new Error('Only a picture is described'); return html.slice(0, r.start) + attr(tag, 'alt', String(op.text ?? '').slice(0, 500)) + html.slice(r.open) }
+  if (op.op === 'picture') {
+    if (!PICTURE.test(op.src ?? '')) throw new Error("That picture can't be used")
+    if (!/^img$/i.test(r.name)) {
+      const had = /\sstyle="([^"]*)"/.exec(tag), css = (decode(had?.[1] ?? '').match(/(?:[^;(]|\([^)]*\))+/g) ?? []).filter((d) => !/^\s*background-image\s*:/i.test(d))
+      return html.slice(0, r.start) + attr(tag, 'style', [...css, `background-image:url(${op.src}) !important`].join(';')) + html.slice(r.open)
+    }
+    // What it said of the old picture isn't true of this one.
+    let img = attr(attr(tag, 'src', op.src), 'alt', ''); for (const a of ['srcset', 'sizes']) img = attr(img, a, null)
+    // A <picture> would still choose one of its own.
+    const from = html.lastIndexOf('<picture', r.start), before = from >= 0 && !html.slice(from, r.start).includes('</picture') ? html.slice(0, from) + html.slice(from, r.start).replace(/<source\b(?:[^>"']|"[^"]*"|'[^']*')*>/gi, '') : html.slice(0, r.start)
+    const next = before + img + html.slice(r.open)
+    return Object.keys(op.props ?? {}).length ? change(next, { op: 'style', lp: op.lp, props: op.props }) : next
+  }
   if (op.op === 'remove') return html.slice(0, r.start) + html.slice(r.end)
   if (op.op === 'copy') {
-    let n = Math.max(...[...html.matchAll(/\sdata-lp="(\d+)"/g)].map((m) => Number(m[1])))
+    let n = last(html)
     const twin = html.slice(r.start, r.end).replace(/\sdata-lp="(\d+)"(?:\sdata-lp-of="(\d+)")?/g, (_, lp, of) => ` data-lp="${++n}" data-lp-of="${of ?? lp}"`)
     return html.slice(0, r.end) + twin + html.slice(r.end)
   }
@@ -141,19 +180,30 @@ export function change(html, op) {
   }
   throw new Error('No such change')
 }
-/** The user's own change: made on the page, and written down for whoever builds it. */
+/** The user's own change: made on the page, and written down for whoever builds it. Answers the number of what is new. */
 export const edit = (root, id, op, element) => locked(root, () => {
   const was = readPage(root, id)
   if (was === null) throw new Error('No such page')
   keepNow(root, id, 'agent')
   const next = change(was, op)
-  if (next === was) return
+  if (next === was) return null
+  const fresh = /^(add|copy)$/.test(op.op) ? last(was) + 1 : null
   write(fileOf(root, id), next); keepNow(root, id, 'you')
-  const doc = json(at(root, 'edits.json'), { edits: [] }), last = doc.edits.at(-1), now = new Date().toISOString()
+  const doc = json(at(root, 'edits.json'), { edits: [] }), prev = doc.edits.at(-1), now = new Date().toISOString()
+  // Undo gives a number back: what had it before is no more.
+  if (fresh) doc.edits = doc.edits.filter((e) => e.built || e.page !== id || (e.made !== fresh && e.op.lp !== fresh))
   // The same knob turned again is one change.
-  if (last && !last.built && last.page === id && last.op.op === op.op && last.op.lp === op.lp && op.op === 'style') { last.op.props = { ...last.op.props, ...op.props }; last.at = now } else if (last && !last.built && last.page === id && op.op === 'text' && last.op.op === 'text' && last.op.lp === op.lp) { last.op = op; last.at = now } else doc.edits.push({ page: id, op, element, at: now })
+  if (prev && !prev.built && prev.page === id && prev.op.op === op.op && prev.op.lp === op.lp && op.op === 'style') { prev.op.props = { ...prev.op.props, ...op.props }; prev.at = now } else if (prev && !prev.built && prev.page === id && /^(text|alt)$/.test(op.op) && prev.op.op === op.op && prev.op.lp === op.lp) { prev.op = op; prev.at = now } else doc.edits.push({ page: id, op, element, at: now, ...(fresh ? { made: fresh } : {}) })
   write(at(root, 'edits.json'), doc)
+  return fresh
 })
+/** What was added or doubled and is gone again, or taken away and back by Undo, is not to be built. */
+const stands = (html, all) => (e) => {
+  const has = (lp) => html.includes(` data-lp="${lp}"`)
+  if (e.op.op === 'remove') return !has(e.op.lp) && !all.some((x) => x.page === e.page && x.made === e.op.lp)
+  return e.made ? has(e.made) : e.op.op !== 'add' && has(e.op.lp)
+}
+export const openEdits = (root, page = null) => { const all = readEdits(root).filter((e) => !e.built && (!page || e.page === page)), html = new Map(); return all.filter((e) => { if (!html.has(e.page)) html.set(e.page, readPage(root, e.page) ?? ''); return stands(html.get(e.page), all)(e) }) }
 export const readEdits = (root) => json(at(root, 'edits.json'), { edits: [] }).edits
 
 // ---- marks
@@ -198,7 +248,9 @@ export const tell = (root, m) => {
     m.area && `   area: ${m.area.map(Math.round).join(', ')} (left, top, width, height)`,
     `   page: ${fileOf(root, m.page).replaceAll('\\', '/')}${p?.files?.length ? `   code: ${p.files.join(', ')}` : ''}`].filter(Boolean).join('\n')
 }
-export const tellEdits = (root, page = null) => readEdits(root).filter((e) => !e.built && (!page || e.page === page)).map((e) => `${e.page}: ${e.element?.what ?? 'element'}${e.element?.text ? ` "${e.element.text.slice(0, 60)}"` : ''}${placeOf(e.element) ? ` (${placeOf(e.element)})` : ''}: ${e.op.op === 'style' ? Object.entries(e.op.props).map(([k, v]) => `${k} ${v || 'as it was'}`).join(', ') : e.op.op === 'text' ? `text is now "${e.op.text}"` : { remove: 'removed', copy: 'doubled', move: `moved ${e.op.after ? 'after' : 'before'} data-lp ${e.op.to}` }[e.op.op]}`)
+const picture = (root, op) => `${at(root, 'assets', op.src.split('/').pop()).replaceAll('\\', '/')}${op.name ? ` (the user's ${op.name})` : ''}; put it with the app's own pictures and write its alternative text`
+const added = (root, e) => `${{ heading: 'a heading', text: 'a text', button: 'a button', picture: 'a picture', box: 'a box', circle: 'a circle', line: 'a line' }[e.op.kind]} was added ${e.op.inside ? 'in' : 'after'} it (data-lp ${e.made})${e.op.kind === 'picture' ? `: ${picture(root, e.op)}` : ''}`
+export const tellEdits = (root, page = null) => openEdits(root, page).map((e) => `${e.page}: ${e.element?.what ?? 'element'}${e.element?.text ? ` "${e.element.text.slice(0, 60)}"` : ''}${placeOf(e.element) ? ` (${placeOf(e.element)})` : ''}: ${e.op.op === 'style' ? Object.entries(e.op.props).map(([k, v]) => `${k} ${v || 'as it was'}`).join(', ') : e.op.op === 'text' ? `text is now "${e.op.text}"` : e.op.op === 'alt' ? `it is described as "${e.op.text}"` : e.op.op === 'picture' ? `the picture is now ${picture(root, e.op)}` : e.op.op === 'add' ? added(root, e) : { remove: 'removed', copy: 'doubled', move: `moved ${e.op.after ? 'after' : 'before'} data-lp ${e.op.to}` }[e.op.op]}`)
 
 /** What changed, for the booklet that is open: asked every second. */
 export function stamps(root) {

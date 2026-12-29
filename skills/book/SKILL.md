@@ -48,7 +48,7 @@ A review with screen ids from `app.json` shows its findings on the pages by itse
 
 ## Build it
 
-The user approves a page when it is as they want it, then presses **Build**. You get it as you get marks, or with `book build .loupe`: for each page the design file, the original, the address, the code files, and every mark and hand edit. Never build a page that isn't approved; a page changed after approval has to be approved again.
+The user approves a page when it is as they want it, then presses **Build**. You get it as you get marks, or with `book build .loupe`: for each page the design file, the original, the address, the code files, and every mark and hand edit. What they added (a heading, a box, a picture of theirs) is listed with the element it follows: build it from the app's own components, copy the picture to where the app keeps its pictures, and write its alternative text when they left it empty. Never build a page that isn't approved; a page changed after approval has to be approved again.
 
 1. Change the project's own code, in its own patterns, as `loupe:stage-fix` does. A mark's file is where to start; "found by its text" is a guess to check. A change that belongs to all pages goes where they share it. *In the design system* in the brief names the values to change: change the token or the component once.
 2. `book compare .loupe` copies those screens again and compares them with the design at desktop and phone size. It says how near each is and names what differs: the element, the value it should have, the value it has. While the booklet is open the same happens at each save, and the user sees it.

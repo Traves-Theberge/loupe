@@ -32,18 +32,18 @@
   </section>
 
   <figure class="demo" aria-label="How Loupe works">
-    <div class="scene" id="scene" role="img" aria-label="The front page of a gigs app in Loupe. Someone rewrites its headline on the page, then draws around two areas and writes what should change. The agent redraws the purple page as a dark one, and its three cards as a wall of posters. The page is approved and built into the code.">
+    <div class="scene" id="scene" role="img" aria-label="The front page of a gigs app in Loupe. Loupe reads the page and lists its colours, type and parts. Someone draws around two areas and writes what should change, then rewrites the headline on the page. The agent redraws the purple page as a dark one, and its three cards as a wall of posters. The page is approved and built into the code.">
       <div class="view"><div class="sheet">
         <img src="assets/readme/open-1.png" width="2160" height="1230" alt="">
         <img class="blank" src="assets/readme/open-2.png" width="2160" height="1230" alt="">
         <img class="words" src="assets/readme/open-3.png" width="2160" height="1230" alt="">
         <img class="new" src="assets/readme/open-4.png" width="2160" height="1230" alt="">
         <img class="new" src="assets/readme/open-5.png" width="2160" height="1230" alt="">
-        <i class="lens"></i><i class="pick"><span class="near"><b>−</b><b>60</b><b>+</b><b>B</b><b class="ink">A</b><b class="go2">Mark it</b></span></i><i class="caret"></i><i class="box"></i>
+        <i class="sweep"></i><i class="found"></i><i class="found"></i><i class="found"></i><i class="found"></i><i class="lens"></i><i class="pick"><span class="near"><b>−</b><b>60</b><b>+</b><b>B</b><b class="ink">A</b><b class="go2">Mark it</b></span></i><i class="caret"></i><i class="box"></i>
       </div>
-      <div class="tools"><b>Edit</b><b>Draw</b><b>Preview</b><i></i><span>Undo</span><span>Redo</span><i></i><span>Desktop</span></div></div>
+      <div class="tools"><b>Edit</b><b>Draw</b><b>Add</b><b>Preview</b><i></i><span>Undo</span><span>Redo</span><i></i><span>Desktop</span></div></div>
       <div class="side">
-        <div class="pane first"><h3>Tonight</h3><p>Click anything on the page to change it.</p></div>
+        <div class="pane first"><h3>Your app</h3><p>Loupe copies every page and learns its look.</p><ul><li>Pages<b>4</b></li><li>Colours<span class="dots"><i style="background:#7c3aed"></i><i style="background:#a855f7"></i><i style="background:#ec4899"></i><i style="background:#6b7280"></i><i style="background:#111827"></i></span></li><li>Type<b>Segoe UI</b></li><li>Buttons<b>2</b></li><li>Cards<b>3</b></li></ul></div>
         <div class="pane edit"><h3>Headline</h3><p>Type on the page, or change how it looks.</p><ul><li>Text size<b>60</b></li><li>Weight<b>800</b></li><li>Text colour<b>Purple</b></li></ul></div>
         <div class="pane ask"><h3>This area</h3><p class="field"><span></span><i></i></p><b class="add">Mark it</b></div>
         <div class="pane told"><h3>Your marks</h3><div class="mine"><p></p><p class="busy">Redrawing…</p><p class="answer"></p></div><p class="good">Checked. Nothing got worse.</p></div>
@@ -52,7 +52,7 @@
       <svg class="hand" viewBox="0 0 24 24" width="26" height="26"><path d="M5 3l14 8.2-6.2 1.5L9.4 18.6z" fill="#212420" stroke="#fff" stroke-width="1.6" stroke-linejoin="round"/></svg>
     </div>
     <div class="beats">
-      <ol><li><button type="button">Edit it</button></li><li><button type="button">Mark it</button></li><li><button type="button">Redraw</button></li><li><button type="button">Approve</button></li><li><button type="button">Built</button></li></ol>
+      <ol><li><button type="button"><i><i></i></i><b>Extract it</b><span>Every page of your app</span></button></li><li><button type="button"><i><i></i></i><b>Mark it</b><span>Say what should change</span></button></li><li><button type="button"><i><i></i></i><b>Edit it</b><span>Or change it yourself</span></button></li><li><button type="button"><i><i></i></i><b>Redraw</b><span>Your agent does the rest</span></button></li><li><button type="button"><i><i></i></i><b>Approve</b><span>When you like it</span></button></li><li><button type="button"><i><i></i></i><b>Build</b><span>It’s in your code</span></button></li></ol>
       <button type="button" class="hold" id="hold" hidden>Pause</button>
     </div>
   </figure>
@@ -98,7 +98,7 @@
   Minimal Gallery    https://minimal.gallery/</code></pre></div>
         </li>
         <li>
-          <div><h3>Design</h3><p class="when">Any time</p><p>Click something to change it, or mark it and say what you want. Loupe redraws it and checks it on desktop and phone. Your real app isn’t touched.</p><p class="you">You mark, edit and approve.</p><code>/loupe:3-design</code></div>
+          <div><h3>Design</h3><p class="when">Any time</p><p>Click something to change it, add text, buttons and your own pictures, or mark it and say what you want. Loupe redraws it and checks it on desktop and phone. Your real app isn’t touched.</p><p class="you">You mark, edit and approve.</p><code>/loupe:3-design</code></div>
           <div class="eg"><picture><source media="(prefers-color-scheme: dark)" srcset="assets/readme/page-dark.png"><img src="assets/readme/page-light.png" width="2160" height="1350" loading="lazy" alt="The gigs page in dark colours. The first mark is answered, and an area is drawn around its three cards with the note: Show tonight’s gigs here, as a wall of posters"></picture></div>
         </li>
         <li>

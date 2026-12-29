@@ -52,18 +52,20 @@ export function inside() {
   /** Words as they are written in the code: one run of text, not several put together. */
   const piece = (e) => { const w = document.createTreeWalker(e, 4); for (let n = w.nextNode(); n; n = w.nextNode()) { const t = n.data.replace(/\s+/g, ' ').trim(); if (t.length > 3) return t.slice(0, 90) } return '' }
   const spot = (e, b) => Object.assign(e.style, { left: b.x + 'px', top: b.y + 'px', width: b.w + 'px', height: b.h + 'px' })
-  const NAMES = { a: 'Link', button: 'Button', input: 'Field', textarea: 'Field', select: 'Choice', img: 'Picture', svg: 'Icon', table: 'Table', tr: 'Row', td: 'Cell', th: 'Heading cell', li: 'List item', ul: 'List', ol: 'List', nav: 'Navigation', header: 'Header', footer: 'Footer', form: 'Form', dialog: 'Dialog', main: 'Main part', aside: 'Side part', section: 'Section', label: 'Label', body: 'Page', p: 'Text', span: 'Text' }
-  const what = (e) => { const t = e.localName, r = e.getAttribute('role'); return r && !/presentation|none/.test(r) ? r[0].toUpperCase() + r.slice(1) : /^h[1-6]$/.test(t) ? 'Heading' : NAMES[t] ?? (own(e) ? 'Text' : 'Group') }
+  const NAMES = { a: 'Link', hr: 'Line', button: 'Button', input: 'Field', textarea: 'Field', select: 'Choice', img: 'Picture', svg: 'Icon', table: 'Table', tr: 'Row', td: 'Cell', th: 'Heading cell', li: 'List item', ul: 'List', ol: 'List', nav: 'Navigation', header: 'Header', footer: 'Footer', form: 'Form', dialog: 'Dialog', main: 'Main part', aside: 'Side part', section: 'Section', label: 'Label', body: 'Page', p: 'Text', span: 'Text' }
+  const what = (e) => { const t = e.localName, r = e.getAttribute('role'); return e.dataset.lpShape ? e.dataset.lpShape : r && !/presentation|none/.test(r) ? r[0].toUpperCase() + r.slice(1) : /^h[1-6]$/.test(t) ? 'Heading' : NAMES[t] ?? (own(e) ? 'Text' : 'Group') }
   const own = (e) => [...e.childNodes].some((n) => n.nodeType === 3 && n.data.trim())
   const plain = (e) => ![...e.children].some((c) => c.localName !== 'br') && !/^(input|textarea|select|img|svg|canvas|video)$/.test(e.localName)
   const words = (e) => (e.getAttribute('aria-label') || e.innerText || e.getAttribute('placeholder') || e.getAttribute('alt') || '').replace(/\s+/g, ' ').trim().slice(0, 160)
   const pathOf = (e) => { const out = []; for (let x = e; x && x !== document.documentElement && out.length < 5; x = x.parentElement) { if (x.id) { out.unshift('#' + CSS.escape(x.id)); break } const c = [...x.classList].filter((n) => n.length < 40).slice(0, 2).map((n) => '.' + CSS.escape(n)).join(''), same = x.parentElement ? [...x.parentElement.children].filter((s) => s.localName === x.localName) : []; out.unshift(x.localName + c + (same.length > 1 ? `:nth-of-type(${same.indexOf(x) + 1})` : '')) } return out.join(' > ') }
   const LOOK = ['color', 'background-color', 'font-size', 'font-weight', 'line-height', 'letter-spacing', 'text-align', 'padding-top', 'padding-right', 'padding-bottom', 'padding-left', 'gap', 'border-radius', 'display', 'flex-direction', 'justify-content', 'align-items', 'font-family']
+  /** What holds a picture that can be swapped: the picture itself, or one behind other things. */
+  const picOf = (e) => (e.localName === 'img' || /url\(/.test(getComputedStyle(e).backgroundImage) ? e.localName === 'img' ? 'img' : 'ground' : '')
   const about = (e) => {
     const s = getComputedStyle(e), chain = []
     for (let x = e; x; x = x.parentElement) if (x.dataset.lp) chain.push(Number(x.dataset.lp), ...(x.dataset.lpOf ? [Number(x.dataset.lpOf)] : []))
     const kin = (x) => (x?.dataset?.lp ? Number(x.dataset.lp) : null), r = e.getBoundingClientRect()
-    return { lp: Number(e.dataset.lp), chain, what: what(e), text: words(e), selector: pathOf(e), classes: [...e.classList].slice(0, 8), id: e.id, near: e.id ? '' : e.closest('[id]')?.id ?? '', piece: piece(e), plain: plain(e), before: kin(e.previousElementSibling), after: kin(e.nextElementSibling), box: boxOf(e), seen: [r.left, r.top, r.width, r.height], look: Object.fromEntries(LOOK.map((p) => [p, s.getPropertyValue(p)])) }
+    return { lp: Number(e.dataset.lp), chain, what: what(e), text: words(e), selector: pathOf(e), classes: [...e.classList].slice(0, 8), id: e.id, near: e.id ? '' : e.closest('[id]')?.id ?? '', piece: piece(e), plain: plain(e) && !e.dataset.lpShape, pic: picOf(e), alt: e.localName === 'img' ? e.alt : null, before: kin(e.previousElementSibling), after: kin(e.nextElementSibling), box: boxOf(e), seen: [r.left, r.top, r.width, r.height], look: Object.fromEntries(LOOK.map((p) => [p, s.getPropertyValue(p)])) }
   }
   // ---- drawn over the page
   const div = (cls, ...inside) => { const n = document.createElement('div'); n.className = cls; n.append(...inside); return n }
@@ -271,17 +273,63 @@ export function inside() {
       if (a || b) say('go', { href: a?.href ?? '', label: words(a ?? b) })
     }
   })
-  on('dblclick', (ev) => { if (mode === 'edit' && chosen && !ours(ev)) { ev.preventDefault(); type() } })
+  on('dblclick', (ev) => { if (mode === 'edit' && chosen && !ours(ev)) { ev.preventDefault(); chosen.localName === 'img' ? say('swap') : type() } })
   for (const t of ['submit', 'dragstart']) on(t, (ev) => ev.preventDefault())
   function type() {
     const e = chosen
-    if (!e || !plain(e) || typing) return
+    if (!e || !plain(e) || e.dataset.lpShape || e.localName === 'hr' || typing) return
     const was = e.innerText
     typing = e; say('typing', { on: true }); e.contentEditable = 'plaintext-only'; paint(); e.focus(); getSelection().selectAllChildren(e)
     const end = (keep) => { if (typing !== e) return; typing = null; e.removeAttribute('contenteditable'); say('typing', { on: false }); const now = e.innerText.replace(/\n$/, ''); if (!keep) e.innerText = was; else if (now !== was) say('edit', { op: { op: 'text', lp: Number(e.dataset.lp), text: now }, element: about(e) }); getSelection().removeAllRanges(); paint() }
     e.onblur = () => end(true)
     e.onkeydown = (ev) => { ev.stopPropagation(); if (ev.key === 'Escape') { ev.preventDefault(); end(false) } else if (ev.key === 'Enter' && !ev.shiftKey) { ev.preventDefault(); end(true) } }
   }
+  // ---- adding things, and swapping pictures
+  const shows = (e) => e.dataset.lp && e.getClientRects().length && /^(static|relative)$/.test(getComputedStyle(e).position)
+  const rgb = (c) => { const m = /rgba?\((\d+), (\d+), (\d+)(?:, ([\d.]+))?\)/.exec(c); return m && !(Number(m[4]) < .5) ? m.slice(1, 4).map(Number) : null }
+  /** The colour something is filled with; of a gradient, its first. */
+  const fill = (e) => { const s = getComputedStyle(e); return rgb(s.backgroundColor) ?? (/gradient/.test(s.backgroundImage) ? rgb(s.backgroundImage) : null) }
+  const strong = (c) => !!c && Math.max(...c) - Math.min(...c) > 40
+  /** Where a new thing goes: in the box that is chosen, or after what is chosen, or by what is in the middle of the view. */
+  function place() {
+    const HOLDS = /^(div|section|main|article|aside|header|footer|form|nav)$/, CLOSED = 'p,h1,h2,h3,h4,h5,h6,a,button,label,summary,ul,ol,dl,table,thead,tbody,tr,select,picture,svg'
+    const given = chosen && chosen !== document.body ? chosen : null
+    let e = given ?? document.elementsFromPoint(innerWidth / 2, innerHeight * .45).find((x) => x.dataset?.lp && x !== document.body && !/^(main|section)$/.test(x.localName))
+    if (given && HOLDS.test(e.localName) && !own(e)) return { e, inside: true }
+    if (!e) return { e: document.querySelector('main[data-lp],[role=main][data-lp]') ?? document.body, inside: true }
+    for (let p = e.parentElement; p && p !== document.body; p = e.parentElement) {
+      const s = getComputedStyle(p), row = !given && (/grid/.test(s.display) || (/flex/.test(s.display) && !/column/.test(s.flexDirection)))
+      if (!p.dataset.lp || !p.matches(CLOSED) && !p.closest('svg,table') && !row && HOLDS.test(p.localName)) break
+      e = p
+    }
+    return { e, inside: false }
+  }
+  function add({ kind, src, name }) {
+    const { e, inside } = place(), model = (q, ok = () => true) => { const all = [...document.querySelectorAll(q)].filter((x) => shows(x) && plain(x) && words(x) && ok(x)), y = boxOf(e).y; return all.sort((a, b) => Math.abs(boxOf(a).y - y) - Math.abs(boxOf(b).y - y))[0] }
+    const main = model('button,a,[role=button]', (x) => strong(fill(x)) && !x.closest('nav')) ?? model('button,a,[role=button]', (x) => fill(x) && !x.closest('nav')), like = kind === 'heading' ? model('h2') ?? model('h3') : kind === 'text' ? model('p') : kind === 'button' ? main : null
+    const own1 = main && fill(main), dye = own1 && Math.min(...own1) < 225 ? own1 : [138, 143, 152], ground = rgb(getComputedStyle(document.body).backgroundColor) ?? [255, 255, 255], css = (c) => `rgb(${c.join(', ')})`, ink = css(dye), soft = css(dye.map((v, i) => Math.round(v * .14 + ground[i] * .86)))
+    const into = getComputedStyle(inside ? e : e.parentElement ?? e), air = /flex|grid/.test(into.display) ? {} : { 'margin-top': '16px' }
+    const LOOKS = { heading: like?.localName === 'h2' ? {} : like ? { 'font-size': '28px', 'line-height': '1.25' } : { 'font-size': '32px', 'font-weight': '700', 'line-height': '1.2' }, text: {}, button: like ? {} : { 'background-color': '#1f2937', color: '#ffffff', 'font-weight': '600', 'padding-top': '12px', 'padding-bottom': '12px', 'padding-left': '20px', 'padding-right': '20px', 'border-radius': '10px', 'border-width': '0px' }, picture: { width: '480px', 'max-width': '100%', 'border-radius': '12px' }, box: { width: '360px', 'max-width': '100%', 'min-height': '160px', 'padding-top': '24px', 'padding-right': '24px', 'padding-bottom': '24px', 'padding-left': '24px', 'background-color': soft, 'border-radius': '16px' }, circle: { width: '120px', height: '120px', 'background-color': ink, 'border-radius': '50%' }, line: { width: '100%', height: '2px', 'background-color': ink, 'border-width': '0px' } }
+    say('edit', { op: { op: 'add', kind, lp: Number(e.dataset.lp), inside, ...(like ? { like: Number(like.dataset.lp) } : {}), ...(src ? { src, name } : {}), props: { ...air, ...LOOKS[kind] } }, element: about(e), redraw: true })
+  }
+  /** Another picture in the same frame: the new one fills it, whatever its own shape is. */
+  async function swap({ lp, src, name }) {
+    const e = by(lp); if (!e) return
+    const op = { op: 'picture', lp, src, name }
+    if (e.localName !== 'img') { e.style.setProperty('background-image', `url(${src})`, 'important'); return say('edit', { op, element: about(e) }) }
+    const r = e.getBoundingClientRect(), w = Math.round(r.width), h = Math.round(r.height)
+    if (w && h) op.props = { 'aspect-ratio': `${w} / ${h}`, 'object-fit': getComputedStyle(e).objectFit === 'contain' ? 'contain' : 'cover' }
+    const wear = () => { for (const [p, v] of Object.entries(op.props ?? {})) e.style.setProperty(p, v, 'important') }
+    if (e.parentElement.localName === 'picture') for (const s of e.parentElement.querySelectorAll('source')) s.remove()
+    e.removeAttribute('srcset'); e.removeAttribute('sizes'); e.alt = ''; wear(); e.src = src
+    await e.decode().catch(() => {})
+    if (op.props && Math.abs(e.getBoundingClientRect().width - w) > 1) { Object.assign(op.props, { width: w + 'px', 'max-width': '100%' }); wear() }
+    say('edit', { op, element: about(e) }); say('chosen', { element: about(e), quiet: true }); measure(); paint()
+  }
+  const files = (d) => [...(d?.files ?? [])].filter((f) => f.type.startsWith('image/'))
+  on('dragover', (ev) => { if (!ev.dataTransfer?.types.includes('Files')) return; ev.preventDefault(); if (mode !== 'edit') return; const e = hit(ev); if (e !== over) { over = e; later() } })
+  on('drop', (ev) => { ev.preventDefault(); const [f] = files(ev.dataTransfer), e = hit(ev); if (!f || mode !== 'edit') return; if (e && e !== document.body) choose(e); say('dropped', { file: f, lp: e?.localName === 'img' ? Number(e.dataset.lp) : null }) })
+  on('paste', (ev) => { const [f] = files(ev.clipboardData); if (f && mode === 'edit') { ev.preventDefault(); say('dropped', { file: f, lp: null }) } })
   // ---- by keyboard: the arrows walk the page's elements
   function key(name) {
     if (typing) return
@@ -311,7 +359,7 @@ export function inside() {
       if ('area' in d) draft = d.area ? asBox(d.area) : null
       measure()
       paint()
-    } else if (d.loupe === 'style') { const e = by(d.lp); if (e) { for (const [p, v] of Object.entries(d.props)) v ? e.style.setProperty(p, v, 'important') : e.style.removeProperty(p); paint(); if (d.tell) say('chosen', { element: about(e), quiet: true }) } } else if (d.loupe === 'show') { const e = (d.lp != null ? by(d.lp) : null) ?? seek(d.selector); if (e) e.scrollIntoView({ block: 'center', behavior: 'instant' }); else if (d.area) scrollTo(0, Math.max(0, d.area[1] - innerHeight / 3)); paint() } else if (d.loupe === 'find') say('found', { ask: d.ask, elements: d.selectors.map((s) => { const e = seek(s); return e ? about(e) : null }) }); else if (d.loupe === 'drop') { if (act) finish(true) } else if (d.loupe === 'type') type(); else if (d.loupe === 'key') key(d.key)
+    } else if (d.loupe === 'style') { const e = by(d.lp); if (e) { for (const [p, v] of Object.entries(d.props)) v ? e.style.setProperty(p, v, 'important') : e.style.removeProperty(p); paint(); if (d.tell) say('chosen', { element: about(e), quiet: true }) } } else if (d.loupe === 'show') { const e = (d.lp != null ? by(d.lp) : null) ?? seek(d.selector); if (e) e.scrollIntoView({ block: d.near ? 'nearest' : 'center', behavior: 'instant' }); else if (d.area) scrollTo(0, Math.max(0, d.area[1] - innerHeight / 3)); paint() } else if (d.loupe === 'find') say('found', { ask: d.ask, elements: d.selectors.map((s) => { const e = seek(s); return e ? about(e) : null }) }); else if (d.loupe === 'drop') { if (act) finish(true) } else if (d.loupe === 'type') type(); else if (d.loupe === 'add') add(d); else if (d.loupe === 'swap') swap(d); else if (d.loupe === 'key') key(d.key)
   })
   addEventListener('scroll', () => say('scroll', { at: [scrollX, scrollY] }), { passive: true })
   // A panel inside the page scrolls too, and what is outlined goes with it.

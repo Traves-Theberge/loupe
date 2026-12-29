@@ -10,6 +10,9 @@
 //   POST /book/marks              { add } | { change, note or area } | { remove } | { reopen }
 //   POST /book/send               hand the marks to the agent; answers how they went
 //   POST /book/edit               { page, op, element }: the user's own change to an element
+//   GET  /book/pictures.json      the pictures there are: the user's own first, then the app's
+//   GET  /book/thumb/<id>         a page, small, for the list
+//   POST /book/picture            { data }: a picture of the user's, as base64; answers its address
 //   POST /book/finding            { page, items: [{ run, id, element }], accept }: a mark of each, or denied
 //   POST /book/approve            { page, back }: this is how it should be; or not yet after all
 //   POST /book/build              hand the approved pages to the agent
@@ -22,10 +25,11 @@
 // A page comes from the project's app, so it is served sandboxed, without its scripts and as an
 // origin of its own: it can't read or call the gallery.
 import { randomBytes } from 'node:crypto'
-import { existsSync, readFileSync } from 'node:fs'
+import { createHash } from 'node:crypto'
+import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs'
 import { basename, dirname, extname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { ID, addMark, at, bookDir, edit, historyOf, isWaiting, knownOf, original, readBook, readEdits, readMarks, readPage, sendMarks, stamps, step, takeFresh, tell, withMarks } from './book.mjs'
+import { ID, PICTURE, addMark, at, bookDir, edit, historyOf, isWaiting, knownOf, original, openEdits, readBook, readMarks, readPage, sendMarks, stamps, step, takeFresh, tell, withMarks, write } from './book.mjs'
 import { answerFinding, findingsOn, lookedAt } from './book-findings.mjs'
 import { checksNow, due } from './book-checks.mjs'
 import { reviewStamp } from './app-findings.mjs'
@@ -33,6 +37,7 @@ import { approve, askBuild, askCheck, built, checked, pathsOf, readPlan, takeBac
 import { inside } from './book-inside.mjs'
 import { bookPage } from './book-page.mjs'
 import { createLive } from './book-live.mjs'
+import { readThumbs, thumbFile } from './book-thumbs.mjs'
 import { captureSizes, loadProfile } from './cdp-connect.mjs'
 import { sendToChat } from './orca.mjs'
 import { findText } from './find-text.mjs'
@@ -44,6 +49,11 @@ const SAY = fileURLToPath(new URL('../book.mjs', import.meta.url)).replaceAll('\
 const str = (v, n) => (typeof v === 'string' ? v.replace(/[\u0000-\u0008\u000b-\u001f]/g, '').slice(0, n) : '')
 const num = (v) => (Number.isFinite(v) ? v : 0)
 
+const MOST = 12e6
+/** The kind of picture by what is in the file, whatever it is called. */
+const kindOf = (b) => { const s = b.toString('latin1', 0, 12); return s.startsWith('\x89PNG') ? 'png' : s.startsWith('\xff\xd8\xff') ? 'jpg' : /^GIF8/.test(s) ? 'gif' : /^RIFF....WEBP/s.test(s) ? 'webp' : /^....ftypavi[fs]/s.test(s) ? 'avif' : /^\s*(?:<\?xml[^>]*>\s*)?(?:<!--[\s\S]*?-->\s*|<!DOCTYPE[^>]*>\s*)*<svg[\s>]/i.test(b.toString('utf8', 0, 2000)) ? 'svg' : null }
+const pictures = (r) => { try { return readdirSync(at(r, 'assets')).filter((f) => PICTURE.test(`/book/assets/${f}`)).map((f) => ({ f, s: statSync(at(r, 'assets', f)) })).filter(({ f, s }) => f.startsWith('mine-') || s.size > 90).sort((a, b) => b.f.startsWith('mine-') - a.f.startsWith('mine-') || b.s.mtimeMs - a.s.mtimeMs).slice(0, 80).map(({ f }) => ({ src: `/book/assets/${f}`, mine: f.startsWith('mine-') })) } catch { return [] } }
+
 export function createBooklet({ root, sidecar = false, nav = () => '', send, sameOrigin, readBody, version = '' }) {
   const live = createLive()
   /** All that is asked for again and again: what the booklet shows changes when this does. */
@@ -53,8 +63,8 @@ export function createBooklet({ root, sidecar = false, nav = () => '', send, sam
     if (answered.length) checked(r, answered)
     // Taken before the rest is read: a change made meanwhile is then seen at the next look.
     const now = all(r), paths = pathsOf(r), checks = checksNow(r), waits = new Set(due(r, paths))
-    const book = readBook(r), { marks } = readMarks(r), open = readEdits(r).filter((e) => !e.built)
-    return { name: book?.name ?? basename(dirname(r)), at: book?.at ?? null, sizes: [...new Set(['1440x900', '390x844', ...captureSizes(loadProfile(dirname(r)))])], marks, waiting: isWaiting(r), edits: open.length, pages: (book?.pages ?? []).map(({ files, ...p }) => ({ ...p, files: files ?? [], ...historyOf(r, p.id), step: paths[p.id], check: waits.has(p.id) ? 'due' : checks[p.id] ? (checks[p.id].failed ? 'failed' : checks[p.id].found.length ? 'worse' : 'good') : '', seen: seen[p.id] ?? null })), findings: findingsOn(r), command: `node "${SAY}" copy`, now }
+    const book = readBook(r), { marks } = readMarks(r), open = openEdits(r)
+    return { name: book?.name ?? basename(dirname(r)), at: book?.at ?? null, sizes: [...new Set(['1440x900', '390x844', ...captureSizes(loadProfile(dirname(r)))])], marks, waiting: isWaiting(r), edits: open.length, pages: (book?.pages ?? []).map(({ files, ...p }) => ({ ...p, files: files ?? [], ...historyOf(r, p.id), step: paths[p.id], check: waits.has(p.id) ? 'due' : checks[p.id] ? (checks[p.id].failed ? 'failed' : checks[p.id].found.length ? 'worse' : 'good') : '', seen: seen[p.id] ?? null })), findings: findingsOn(r), thumbs: readThumbs(r), command: `node "${SAY}" copy`, now }
   }
   /** What the page says of an element, checked, with where it comes from. */
   const elementOf = (r, page, e) => {
@@ -70,7 +80,7 @@ export function createBooklet({ root, sidecar = false, nav = () => '', send, sam
     const no = (code, why) => { send(res, code, 'text/plain', why); return true }
     if (!sameOrigin(req)) return no(403, 'only the booklet itself can change it')
     if (!/^application\/json\b/.test(String(req.headers['content-type'] ?? ''))) return no(415, 'send application/json')
-    const b = JSON.parse(await readBody(req)), pages = readBook(r)?.pages ?? [], page = pages.find((p) => p.id === b.page)?.id
+    const b = JSON.parse(await readBody(req, path === '/book/picture' ? MOST * 1.4 : undefined)), pages = readBook(r)?.pages ?? [], page = pages.find((p) => p.id === b.page)?.id
     const ok = (more = {}) => { send(res, 200, JSON_TYPE, JSON.stringify({ ok: true, ...more, now: all(r) })); return true }
     /** Give it to whoever listens: an agent that waits, the chat, or the next message. */
     const hand = async (text, short) => {
@@ -79,6 +89,13 @@ export function createBooklet({ root, sidecar = false, nav = () => '', send, sam
       return ok({ via: chat?.sent ? 'chat' : 'next', text })
     }
     if (path === '/book/refresh') { if (readBook(r)) live.again(r, page); return ok() }
+    if (path === '/book/picture') {
+      const body = Buffer.from(typeof b.data === 'string' ? b.data : '', 'base64'), kind = body.length <= MOST ? kindOf(body) : null
+      if (!kind) return no(400, body.length > MOST ? 'That picture is larger than 12 MB' : 'That is no picture Loupe can use. Try a PNG, JPG, WebP, GIF or SVG.')
+      const name = `mine-${createHash('sha1').update(body).digest('hex').slice(0, 12)}.${kind}`
+      if (!existsSync(at(r, 'assets', name))) write(at(r, 'assets', name), body)
+      return ok({ src: `/book/assets/${name}` })
+    }
     if (path === '/book/marks') {
       if (b.add) {
         const a = b.add, on = pages.find((p) => p.id === a.page)?.id, note = str(a.note, 4000).trim()
@@ -135,7 +152,7 @@ export function createBooklet({ root, sidecar = false, nav = () => '', send, sam
     if (path === '/book/approve') { try { b.back ? takeBack(r, page) : approve(r, page) } catch (e) { return no(400, e.message) } settleAims(r); return ok() }
     if (path === '/book/accept') return built(r, page) ? (settleAims(r), ok()) : no(409, 'The app still looks as it did')
     if (path === '/book/check') { askCheck(r, page); return hand(tellAsked(r, { build: [], check: [page] }, `node "${SAY}"`), `Check the page "${pages.find((p) => p.id === page).name}" of the Loupe booklet.`) }
-    if (path === '/book/edit') { if (b.seen && b.seen !== stamps(r).pages[page]) return no(409, 'The page changed just now. Try that again.'); try { edit(r, page, b.op ?? {}, elementOf(r, page, b.element)) } catch (e) { return no(400, e.message) } return ok({ history: historyOf(r, page) }) }
+    if (path === '/book/edit') { if (b.seen && b.seen !== stamps(r).pages[page]) return no(409, 'The page changed just now. Try that again.'); const op = b.op ?? {}; if (op.name) op.name = str(op.name, 80); let made; try { made = edit(r, page, op, elementOf(r, page, b.element)) } catch (e) { return no(400, e.message) } return ok({ history: historyOf(r, page), made }) }
     if (path === '/book/fresh') return takeFresh(r, page) ? ok({ history: historyOf(r, page) }) : no(409, 'the app has nothing newer')
     if (path === '/book/step') return step(r, page, b.by === 1 ? 1 : -1) ? ok({ history: historyOf(r, page) }) : no(409, 'nothing there')
     return no(404, 'not found')
@@ -163,7 +180,10 @@ export function createBooklet({ root, sidecar = false, nav = () => '', send, sam
     // A page opened by its address is as closed as one in the booklet.
     if (!sameOrigin(req) && !(path.startsWith('/book/page/') && req.headers['sec-fetch-site'] === 'none')) return end(403, 'text/plain', 'only the booklet itself')
     if (path === '/book/data.json') return end(200, JSON_TYPE, JSON.stringify(data(r)))
-    if (path === '/book/now.json') return end(200, JSON_TYPE, JSON.stringify({ ...all(r), version, waiting: isWaiting(r), live: readBook(r) ? live.look(r, new URL(req.url, 'http://x').searchParams.get('page')) : null }))
+    if (path === '/book/now.json') return end(200, JSON_TYPE, JSON.stringify({ ...all(r), version, waiting: isWaiting(r), live: readBook(r) ? live.look(r, new URL(req.url, 'http://x').searchParams.get('page')) : null, thumbs: readThumbs(r) }))
+    if (path === '/book/pictures.json') return end(200, JSON_TYPE, JSON.stringify(pictures(r)))
+    const small = /^\/book\/thumb\/([\w-]+)$/.exec(path)
+    if (small) { const f = ID.test(small[1]) && thumbFile(r, small[1]); return f && existsSync(f) ? end(200, 'image/jpeg', readFileSync(f)) : end(404, 'text/plain', 'not yet') }
     const m = /^\/book\/(page|known)\/([\w-]+)(\.json)?$/.exec(path)
     if (m && ID.test(m[2]) && readBook(r)?.pages.some((p) => p.id === m[2])) {
       if (m[1] === 'known') return end(200, JSON_TYPE, JSON.stringify(knownOf(r, m[2])))

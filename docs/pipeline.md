@@ -215,7 +215,9 @@ The front door writes this list as `steps`, all `pending`. `onboard` is prepende
 | `marks.json` | the user's marks, `saved` → `sent` → `read` → `done`, each with its `answer`; `from` names the finding it was made of; `built` once in the app. Changed only through `book.mjs` and `/book` |
 | `checks.json` | per page: what was checked (`page`, a hash; `built`, which build), `found`, or why it `failed`, and what the user `left` as it is |
 | `before/<id>.html` | what a built page was in the app before, until the build is checked |
-| `edits.json` | what the user changed by hand, for whoever builds it |
+| `edits.json` | what the user changed or added by hand, for whoever builds it; `book.mjs edits` leaves out what was undone |
+| `assets/mine-*` | the user's own pictures: copy them to the app's pictures when building, with alternative text |
+| `thumbs/` | a small picture of each page for the list, taken again when it changes |
 
 Copying again leaves a page alone once it was redrawn (`--again` replaces it; undo brings the drawing back). While `/book` is open the gallery watches `app.json`'s `watch` folders (else the usual ones) and copies again what a saved file concerns: the screens that name it in `files`, else all. Open marks find their element again. A minute after the page closes it stops, with its browser. Pages are served sandboxed, without scripts, and can't read the gallery.
 

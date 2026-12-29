@@ -112,13 +112,13 @@ function cleanFeedback(body, runDir) {
   return out
 }
 
-const readBody = (req) =>
+const readBody = (req, most = MAX_BODY) =>
   new Promise((done, fail) => {
     const chunks = []
     let size = 0
     req.on('data', (c) => {
       size += c.length
-      if (size > MAX_BODY) { fail(Object.assign(new Error('feedback is larger than 256 kB'), { status: 413 })); req.destroy() } else chunks.push(c)
+      if (size > most) { fail(Object.assign(new Error(`that is larger than ${most < 1e6 ? `${most >> 10} kB` : `${Math.floor(most / 1e6)} MB`}`), { status: 413 })); req.destroy() } else chunks.push(c)
     })
     req.on('end', () => done(Buffer.concat(chunks).toString('utf8')))
     req.on('error', fail)

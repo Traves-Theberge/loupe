@@ -2,6 +2,14 @@
 
 From `git log --oneline`, newest first.
 
+## 0.28.0 — 2026-12-29
+
+- **Add things to a page.** **Add** puts in a heading, text, button, picture, box, circle or line. It goes after what is chosen, or into the box that is chosen, and looks like the app's own. Words can be typed at once.
+- **Your own pictures.** Upload one, drop it on the page or paste it. **Replace the picture** swaps one in the same frame, for yours or one the app has. Its description is under More settings.
+- **A small picture of every page** in the list. They are taken in the background and follow every change.
+- Whoever builds the page is told what was added and where each picture is. What was undone is left out.
+- **The web page** opens with the whole path, step by step: extract, mark, edit, redraw, approve, build.
+
 ## 0.27.0 — 2026-12-29
 
 - **Click anything to change it.** Pages open ready to edit. A small toolbar opens beside what you click: rewrite, text size, bold, colours, align, duplicate, delete, and **Mark it**. Delete, Ctrl+D and undo work as you expect. **Use** is now **Preview**, and **Pick** is part of **Edit**.

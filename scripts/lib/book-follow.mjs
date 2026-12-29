@@ -2,7 +2,8 @@
 // process, started by lib/book-live.mjs: it keeps one hidden browser warm, so a page is new about a
 // second after a save, and ends with the gallery. Messages in: { root, first, only }: the screen
 // being looked at, and the screens the change concerns (null: all), `saved` after a save; { root, check, first }: pages
-// were redrawn or built, check them, `first` before the rest. Out: { at: <page>, left } and
+// were redrawn or built, check them, `first` before the rest; { root, thumbs, first }: take the
+// pictures of the list that are missing or old, when nothing else is to do. Out: { at: <page>, left } and
 // { changed }, { done }, { problem }.
 import { rmSync } from 'node:fs'
 import { dirname } from 'node:path'
@@ -11,11 +12,12 @@ import { loadApp, probe, resolveScreens } from './app-list.mjs'
 import { SIZE, readBook, readPage } from './book.mjs'
 import { checkPage, dueNow } from './book-check.mjs'
 import { bringIn } from './book-compare.mjs'
+import { staleThumbs, takeThumb } from './book-thumbs.mjs'
 import { onItsWay, pathsOf } from './book-plan.mjs'
 import { copier, slug, takeIn } from './book-take.mjs'
 import { DEEP, cdp, freePort, tab, visit } from './quiet-tab.mjs'
 
-let port = null, t = null, job = null, toCheck = null, busy = false, ending = false, seen = new Map()
+let port = null, t = null, job = null, toCheck = null, toTake = null, busy = false, ending = false, seen = new Map()
 const say = (m) => { try { process.send?.(m) } catch {} }
 const wait = (ms) => new Promise((r) => setTimeout(r, ms))
 
@@ -37,7 +39,14 @@ async function end() {
 async function work() {
   if (busy) return
   busy = true
-  while (job || toCheck) {
+  while (job || toCheck || toTake) {
+    if (!job && !toCheck) {
+      const { root, first, tried = new Set(), bad = 0 } = toTake, id = staleThumbs(root, first).find((x) => !tried.has(x))
+      if (!id) { toTake = null; continue }
+      toTake.tried = tried.add(id)
+      try { await takeThumb(await browser(), root, id); toTake.bad = 0 } catch { t = null; toTake.bad = bad + 1; if (bad) toTake = null } // the list does without it
+      continue
+    }
     if (!job) {
       const { root, first } = toCheck
       try {
@@ -81,6 +90,6 @@ async function work() {
   }
   busy = false
 }
-process.on('message', (m) => { if (m.end) return end(); if (m.check) toCheck = m; else { seen = new Map(); job = m } work() })
+process.on('message', (m) => { if (m.end) return end(); if (m.check) toCheck = m; else if (m.thumbs) toTake = m; else { seen = new Map(); job = m } work() })
 process.on('disconnect', end)
 for (const s of ['SIGINT', 'SIGTERM']) process.on(s, end)

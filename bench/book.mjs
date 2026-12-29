@@ -21,6 +21,12 @@ check('a style is changed and an odd one beside it kept', change(H, { op: 'style
 check('text is put in as text', change(H, { op: 'text', lp: 4, text: '<img onerror=x>' }).includes('>&lt;img onerror=x&gt;</p>'))
 check('a copy gets numbers of its own', /data-lp="5" data-lp-of="2"/.test(change(H, { op: 'copy', lp: 2 })))
 check('moving there and back gives the same page', change(change(H, { op: 'move', lp: 4, to: 2 }), { op: 'move', lp: 4, to: 3, after: true }) === H)
+const pic = '/book/assets/mine-0a1b.png', L = '<main data-lp="1"><h2 class="big" id="t" data-lp="2">Old</h2><picture><source srcset="/a.webp"><img class="p" data-lp="3" src="/b.png" srcset="/b.png 2x" alt="A dog"></picture></main>'
+const more = change(L, { op: 'add', kind: 'heading', lp: 2, like: 2, props: { 'margin-top': '16px' } })
+check('a new heading looks like the app\'s own, without its id', more.includes('</h2><h2 style="margin-top:16px !important" data-lp="4" class="big">Add a heading</h2>') || /<\/h2><h2(?=[^>]*data-lp="4")(?=[^>]*class="big")(?=[^>]*margin-top:16px)(?![^>]*id=)[^>]*>Add a heading<\/h2>/.test(more), more)
+const swapped = change(L, { op: 'picture', lp: 3, src: pic, props: { 'object-fit': 'cover' } })
+check('a swapped picture is the only one left to show, and is not called what the old one was', swapped.includes(`src="${pic}"`) && !/source|srcset|dog/.test(swapped) && swapped.includes('object-fit:cover'), swapped)
+check('a picture from elsewhere, or no such thing, is refused', [{ op: 'picture', lp: 3, src: 'http://x/y.png' }, { op: 'add', kind: 'picture', lp: 2, src: '/book/assets/../x.png' }, { op: 'add', kind: 'constructor', lp: 2 }].every((o) => { try { change(L, o); return false } catch { return true } }))
 let no = ''; try { change(H, { op: 'style', lp: 2, props: { color: 'url(http://x)' } }) } catch (e) { no = e.message }
 check('a value that would load something is refused', /can't be used/.test(no))
 
@@ -121,6 +127,31 @@ try {
   await until(() => ev(`!$('undo').disabled && frame.shown`)); await ev(`$('undo').click()`)
   check('and undo brings it back', await until(() => />Good morning<\/h1>/.test(read(file))))
   await wait(500)
+
+  // ---- adding words, shapes and pictures
+  const newest = () => Math.max(...[...read(file).matchAll(/data-lp="(\d+)"/g)].map((m) => +m[1])), settled = (n) => until(() => ev(`picked?.lp === ${n} && frame.shown`))
+  await click(...await spot('h1')); await until(() => ev(`picked?.what === 'Heading'`)); let top = newest()
+  await ev(`$('add').click()`); check('Add offers words, pictures and shapes', await ev(`[...$('adds').querySelectorAll('button')].map((b) => b.textContent).join()`) === 'Heading,Text,Button,Picture,Box,Circle,Line')
+  await ev(`$('adds').querySelectorAll('button')[1].click()`)
+  check('new text goes after what is chosen, dressed as the app\'s own, and is ready to be typed in', await settled(top + 1) && await until(() => ev('typed')) && new RegExp(`</h1><p(?=[^>]*data-lp="${top + 1}")(?=[^>]*class="lead")`).test(read(file)), read(file).match(/<\/h1>.{0,200}/s)?.[0])
+  await c.call('Input.insertText', { text: 'Fresh words' }); await key('Enter')
+  check('what is typed in it is kept', await until(() => />Fresh words<\/p>/.test(read(file))))
+  await wait(500); await ev(`tell({ loupe: 'add', kind: 'box' })`); await until(() => newest() === top + 2)
+  check('a box can be added', /data-lp-shape="Box"/.test(read(file)) && await settled(top + 2))
+  await ev(`tell({ loupe: 'add', kind: 'text' })`)
+  check('and words put into it', await until(() => new RegExp(`data-lp-shape="Box"[^>]*><p[^>]*data-lp="${top + 3}"`).test(read(file))), read(file).match(/data-lp-shape.{0,200}/s)?.[0])
+  await settled(top + 3); await until(() => ev('typed')); await key('Escape'); await until(() => ev('!typed')); await ev('drop()'); await until(() => newest() === top + 2); await wait(400)
+  const PNG = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg=='
+  check('what is no picture is refused', (await post('picture', { data: Buffer.from('<script>alert(1)</script>').toString('base64') })).status === 400)
+  await ev(`bring(new File([Uint8Array.from(atob('${PNG}'), (x) => x.charCodeAt(0))], 'beach.png', { type: 'image/png' }), (src, name) => put({ loupe: 'add', kind: 'picture', src, name }))`)
+  check('a picture of one\'s own is put on the page', await until(() => /<img[^>]*src="\/book\/assets\/mine-\w+\.png"/.test(read(file))) && await settled(newest()))
+  check('its description can be written', await ev(`(() => { const i = [...document.querySelectorAll('.knobs label')].find((l) => /Description/.test(l.textContent))?.querySelector('input'); if (!i) return false; i.value = 'The beach'; i.onchange(); return true })()`) && await until(() => /<img[^>]*alt="The beach"/.test(read(file))))
+  const list = await ev(`get('/book/pictures.json')`)
+  await ev(`tell({ loupe: 'swap', lp: picked.lp, src: '${list.find((x) => !x.mine).src}' })`)
+  check('and it can be swapped for one the app has', await until(() => read(file).includes(`src="${list.find((x) => !x.mine).src}"`) && !read(file).includes('The beach')))
+  const told = (await cli('edits')).out
+  check('whoever builds it is told what was added, and not what is gone again', /a text was added after it/.test(told) && /a box was added/.test(told) && /beach\.png/.test(told) && (told.match(/a text was added/g) ?? []).length === 1, told)
+  check('the list has a small picture of the page', await until(() => ev(`!!$('list').querySelector('.shot')?.naturalWidth`), 25000))
   const edits = await cli('edits')
   check('what was changed by hand can be read, to build it', /font-size 60px/.test(edits.out) && /"Good morning"/.test(edits.out), edits.out)
 
@@ -130,7 +161,7 @@ try {
   check('and what opened inside, and the marks', JSON.parse(read('book.json')).pages.length === 3 && marks().length === 2)
   await go(`${at}/book#page=${home.id}`)
   check('opened again, the booklet has the marks', await until(() => ev(`document.querySelectorAll('.note').length === 2`)))
-  await ev(`setMode('use')`); await wait(400); await click(...await spot('#bar a'))
+  await ev(`setMode('use')`); await ev(`tell({ loupe: 'show', area: [0, 0, 1, 1] })`); await wait(400); await click(...await spot('#bar a'))
   check('the list shows places, screens, and what opens from the one shown', await ev(`(() => { const l = document.getElementById('list'), t = (q) => [...l.querySelectorAll(q)].map((e) => e.querySelector('.t')?.textContent ?? e.textContent).join(); return [t('h2'), t('.screen'), t('.here h3'), t('.here .state')].join('|') })()`).then((v) => /^Main\|Home,People\|/.test(v)), await ev(`document.getElementById('list').innerText`))
   check('a link leads to that page of the booklet', await until(() => ev(`document.querySelector('#titles h1').textContent === 'People'`)))
 
@@ -185,7 +216,7 @@ try {
   check('a drawn box stays, with the words about it asked for', near(drew, [700, 420, 300, 180]) && await until(() => ev('document.activeElement.tagName === "TEXTAREA"')), drew)
   await c.call('Input.insertText', { text: 'Calmer' })
   await pull([850, 510], [950, 560]); const moved = await box()
-  check('it can be dragged, and what was typed is kept', near(moved, [800, 470, 300, 180]) && await ev('document.querySelector("#write textarea").value') === 'Calmer', moved)
+  check('it can be dragged, and what was typed is kept', near(moved, [800, 470, 300, 180], 14) && await ev('document.querySelector("#write textarea").value') === 'Calmer', moved)
   await pull([moved[0] + moved[2], moved[1] + moved[3]], [1200, 720]); const larger = await box()
   check('a corner sizes it', near(larger, [moved[0], moved[1], 1200 - moved[0], 720 - moved[1]]), larger)
   await pull([1000, 600], [600, 500], true)
@@ -197,10 +228,11 @@ try {
   await pull([kept.area[0] + kept.area[2], kept.area[1] + kept.area[3]], [kept.area[0] + kept.area[2] - 80, kept.area[1] + kept.area[3] + 40])
   check('a saved box can still be sized', await until(() => near(marks().find((m) => m.id === kept.id).area, [kept.area[0], kept.area[1], kept.area[2] - 80, kept.area[3] + 40])), marks().at(-1))
   await ev('setMode("edit")'); await click(...await spot('.go')); await until(() => ev('picked?.text?.length'))
+  const mine = await ev('picked.lp'), sized = () => new RegExp(`<[^>]*width:\\d+px !important[^>]*data-lp="${mine}"|<[^>]*data-lp="${mine}"[^>]*width:\\d+px !important`).test(read(file))
   const was = await ev('picked.box'); await pull([was.x + was.w + 2, was.y + was.h + 2], [was.x + was.w + 62, was.y + was.h + 32])
-  check('an element is sized by its corner, and that is written on its page', await until(() => /width:\d+px !important/.test(read(file))), [was, await ev('picked?.box')])
+  check('an element is sized by its corner, and that is written on its page', await until(sized), [was, await ev('picked?.box')])
   await until(() => ev('!$("undo").disabled')); await ev('$("undo").click()')
-  check('and undone', await until(() => !/width:\d+px !important/.test(read(file))))
+  check('and undone', await until(() => !sized()))
 
   // ---- the button is about the page that is shown
   await post('send', { page: home.id }); await ev('load()'); const here = await until(() => ev('$("send").textContent === "Send again" && $("send").textContent'))

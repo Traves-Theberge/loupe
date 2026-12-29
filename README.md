@@ -3,7 +3,7 @@
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/version-0.27.0-345a3d?style=flat-square&labelColor=1c1e1c" alt="Version 0.27.0">
+  <img src="https://img.shields.io/badge/version-0.28.0-345a3d?style=flat-square&labelColor=1c1e1c" alt="Version 0.28.0">
   <img src="https://img.shields.io/badge/node-22%2B-345a3d?style=flat-square&labelColor=1c1e1c" alt="Node 22 or later">
   <img src="https://img.shields.io/badge/dependencies-0-345a3d?style=flat-square&labelColor=1c1e1c" alt="No dependencies">
   <img src="https://img.shields.io/badge/license-MIT-345a3d?style=flat-square&labelColor=1c1e1c" alt="MIT license">
@@ -48,6 +48,7 @@ Loupe copies your app screen by screen, with the menus and dialogs that open fro
 | Tool | Key | What it does |
 | --- | --- | --- |
 | **Edit** | `E` | Click anything to change it. A small toolbar opens beside it. Double-click words to rewrite them, drag to move or resize |
+| **Add** | `A` | Put in a heading, text, button, picture or shape, in your app's own look. Drop your own pictures on the page, or replace one that is there |
 | **Draw** | `D` | Draw around an area and say what should change |
 | **Preview** | `V` | Click through the pages as you would the app |
 

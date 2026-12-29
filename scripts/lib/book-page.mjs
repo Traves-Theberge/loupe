@@ -39,6 +39,7 @@ html,body{height:100%}body{overflow:hidden}[hidden]{display:none!important}
 .find{position:relative;padding:2px 14px 10px}.find input{width:100%;height:40px;padding:0 14px 0 38px;background:var(--sunk);border-radius:var(--r3)}.find input::placeholder{color:var(--mute)}.find input:focus{outline:2px solid var(--accent);outline-offset:-1px;background:var(--surface)}.find svg{position:absolute;left:28px;top:14px;width:16px;height:16px;fill:none;stroke:var(--mute);stroke-width:2;stroke-linecap:round;pointer-events:none}
 .rail-left .contents{flex:1;min-height:0;overflow:auto;padding:4px 8px 40px 14px;-webkit-mask:linear-gradient(#0000,#000 12px calc(100% - 36px),#0000);mask:linear-gradient(#0000,#000 12px calc(100% - 36px),#0000)}.rail-left .contents>p{color:var(--mute);font-size:13.5px;margin:8px 12px}.rail-left .contents .t{font:500 14px/1.35 var(--sans);letter-spacing:0}.rail-left .contents h2{font-size:12.5px;margin:22px 12px 6px}.rail-left .contents h2:first-child{margin-top:8px}
 .rail-left .contents button{margin:0 0 1px;padding:7px 12px;border-radius:var(--r2);color:var(--fg2);transition:background-color .12s,color .12s}.rail-left .contents button:hover{color:var(--fg)}
+.rail-left .contents .has{align-items:center;gap:12px;padding:6px 10px 6px 6px}.rail-left .contents .shot{width:72px;height:45px;flex:none;object-fit:cover;object-position:top;border-radius:var(--r1);background:var(--sunk);box-shadow:0 0 0 1px var(--line2)}.rail-left .here .has .shot{width:56px;height:35px}
 .rail-left .contents .many{font-size:12px}.rail-left .contents small{display:block;font-size:12.5px;font-weight:400;color:var(--mute)}.rail-left .contents .hit[aria-current=true]{background:var(--surface);box-shadow:0 0 0 1px var(--line)}
 /* the screen one looks at: a card with its states, and what opens from the one shown */
 .here{margin:3px 0 7px;padding:5px;border-radius:var(--r3);background:var(--surface);box-shadow:0 0 0 1px var(--line),0 2px 8px -3px #0000001f}
@@ -84,6 +85,11 @@ html,body{height:100%}body{overflow:hidden}[hidden]{display:none!important}
 .write textarea:focus,.write input:focus,.write select:focus{outline:2px solid var(--accent);outline-offset:-1px}
 .write .row{display:flex;gap:10px;align-items:center;margin-top:10px;flex-wrap:wrap}.quiet{color:var(--mute)!important;padding:8px 6px}.quiet:hover{color:var(--fg)!important}
 .knobs{display:grid;grid-template-columns:1fr 1fr;gap:10px 12px;margin-bottom:12px}.knobs label{font-size:12.5px;color:var(--mute);display:grid;gap:4px}.knobs .colour{display:flex;gap:6px}.knobs input[type=color]{width:38px;height:36px;padding:3px;border:1px solid var(--field);flex:none}
+/* what can be added, and the pictures there are */
+#adds{position:absolute;z-index:4;left:50%;bottom:84px;transform:translateX(-50%);width:min(420px,calc(100% - 16px));max-height:calc(100% - 100px);display:flex;flex-direction:column;background:var(--surface);border-radius:var(--r4);padding:14px;box-shadow:0 0 0 1px var(--line2),0 24px 60px -20px #0008}
+#adds .things{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}#adds .things button{display:grid;justify-items:center;gap:8px;padding:14px 4px 11px;border-radius:var(--r3)}#adds .things button:hover{background:var(--hover)}#adds svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.2;stroke-linecap:round;stroke-linejoin:round}
+#adds .top{display:flex;align-items:center;gap:10px;margin:0 0 12px}#adds h2{font-size:21px;flex:1;margin:0 4px}
+#adds .pics{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;overflow:auto;min-height:0;padding:2px}#adds .pics button{height:88px;padding:6px;background:var(--sunk);border-radius:var(--r3);overflow:hidden}#adds .pics button:hover{box-shadow:0 0 0 2px var(--accent)}#adds .pics img{width:100%;height:100%;object-fit:contain;display:block}
 /* the toolbar by what is chosen */
 #bar{position:absolute;z-index:3;display:flex;align-items:center;gap:2px;padding:4px;max-width:calc(100% - 16px);overflow-x:auto;scrollbar-width:none;background:var(--surface);border-radius:var(--r3);box-shadow:0 0 0 1px var(--line2),0 14px 34px -14px #0007,0 2px 6px #0000001a}
 #bar button{min-width:36px;height:36px;padding:0 8px;display:grid;place-items:center;flex:none;border-radius:calc(var(--r3) - 4px)}#bar button:hover{background:var(--hover)}#bar svg{width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round}
@@ -158,8 +164,11 @@ const dot = (pages) => (openMarks(pages) ? el('span', { className: 'd' }) : page
 const STEP = { redrawn: 'redrawn', approved: 'approved', asked: 'sent to build', building: 'being built' }
 const foundOn = (pages) => data.findings.filter((f) => pages.some((p) => p.id === f.page)).length
 const aloud = (name, pages) => { const n = openMarks(pages), s = pages.map((p) => STEP[p.step.state]).find(Boolean), f = foundOn(pages); return name + (n ? ', ' + many(n, 'open mark') : s ? ', ' + s : f ? ', ' + many(f, 'finding') : '') }
-const leaf = (p, name, className, pages = [p]) => el('button', { type: 'button', className, 'aria-current': String(p.id === shown()), 'aria-label': aloud(name, pages), onclick: () => { document.querySelector('.open').classList.remove('pages'); go(p.id) } }, el('span', { className: 't', textContent: name }), dot(pages))
+const leaf = (p, name, className, pages = [p]) => el('button', { type: 'button', className, 'data-page': p.id, 'aria-current': String(p.id === shown()), 'aria-label': aloud(name, pages), onclick: () => { document.querySelector('.open').classList.remove('pages'); go(p.id) } }, el('span', { className: 't', textContent: name }), dot(pages))
 const shown = () => page()?.main ?? at
+/** The small picture of a page. Kept, so that the list drawn again doesn't load it again. */
+const shots = new Map()
+const shotOf = (id) => { const v = data.thumbs?.[id]; if (!v) return null; let s = shots.get(id); if (!s) { shots.set(id, (s = { i: el('img', { className: 'shot', alt: '' }) })); s.i.onerror = () => { s.v = null; s.i.style.visibility = 'hidden' }; s.i.onload = () => (s.i.style.visibility = '') } if (s.v !== v) { s.v = v; s.i.src = '/book/thumb/' + id + '?v=' + v } return s.i }
 function contents(words = []) {
   const p = page()
   if (words.length) {
@@ -185,6 +194,7 @@ const drawList = () => {
   const r = $('list').querySelector('[aria-current=true]'), a = r?.getBoundingClientRect(), b = $('list').getBoundingClientRect()
   if (r && drawList.at !== at && (a.top < b.top + 20 || a.bottom > b.bottom - 40)) $('list').scrollTop += a.top - b.top - b.height / 3
   drawList.at = at
+  for (const b of $('list').querySelectorAll('[data-page]')) { const i = shotOf(b.dataset.page); if (i) { b.prepend(i); b.classList.add('has') } }
 }
 function draw() {
   const p = page()
@@ -228,7 +238,7 @@ function margin() {
   $('notes').replaceChildren(...[behind, step,
     found.length ? el('div', { className: 'part' }, el('h2', { textContent: 'Found here' }), found.length > 1 ? el('button', { type: 'button', textContent: 'Fix all ' + found.length, onclick: () => answer(found, true) }) : null) : null, ...found.map(foundNote),
     told2.length || !(found.length || step || picked || area) ? el('div', { className: 'part' }, el('h2', { textContent: told2.length ? 'Your marks' : 'Click anything to change it' })) : null,
-    told2.length || found.length || step || picked || area ? null : el('p', { textContent: 'Double-click words to rewrite them. Drag things to move them. For anything bigger, mark it and say what you want.' }), ...told2.map(noteOf),
+    told2.length || found.length || step || picked || area ? null : el('p', { textContent: 'Double-click words to rewrite them. Drag things to move them. Add puts in words, pictures and shapes. For anything bigger, mark it and say what you want.' }), ...told2.map(noteOf),
     inApp ? el('p', { textContent: many(inApp, 'mark') + (inApp === 1 ? ' is' : ' are') + ' in the app now.', style: 'margin-top:14px' }) : null, rest ? el('p', { textContent: many(rest, 'open mark') + ' on other pages.', style: 'margin-top:14px' }) : null].filter(Boolean))
   // One button: whatever comes next on the way of this page into the app.
   const s = page()?.step ?? {}, by = (x) => data.pages.filter((p) => p.step.state === x).length, ready = by('approved'), asked = by('asked'), waits = here.some((m) => m.status === 'sent')
@@ -325,8 +335,8 @@ const clear = () => { picked = area = null; bar(); tell({ loupe: 'set', chosen: 
 // ---- designing by hand
 const hex = (c) => { const m = /rgba?\(([\d.]+),? ([\d.]+),? ([\d.]+)(?:[,/ ]+([\d.]+))?/.exec(c); return !m || m[4] === '0' ? '' : '#' + [1, 2, 3].map((i) => Math.round(m[i]).toString(16).padStart(2, '0')).join('') }
 const px = (v) => (Number.isFinite(parseFloat(v)) ? String(Math.round(parseFloat(v) * 10) / 10) : '')
-let saving = Promise.resolve()
-const change = (op, element = picked, redraw = false) => (saving = saving.then(async () => { try { const d = await post('edit', { page: at, op, element, seen: original ? null : drawn.split('@')[1] }); Object.assign(page() ?? {}, d.history); if (redraw) { drawn = ''; await load() } else { drawn = stamp(); draw() } } catch (e) { toast(e.message); drawn = ''; show1() } }))
+let saving = Promise.resolve(), fresh1 = null // what was just added: chosen once the page shows it
+const change = (op, element = picked, redraw = false) => (saving = saving.then(async () => { try { const d = await post('edit', { page: at, op, element, seen: original ? null : drawn.split('@')[1] }); if (d.made) fresh1 = { lp: d.made, type: op.op === 'add' && /heading|text|button/.test(op.kind) }; Object.assign(page() ?? {}, d.history); if (redraw) { drawn = ''; await load() } else { drawn = stamp(); draw() } } catch (e) { toast(e.message); drawn = ''; show1() } }))
 const setLook = (lp) => (props, keep) => { tell({ loupe: 'style', lp, props, tell: keep }); if (keep) change({ op: 'style', lp, props }) }
 const whole = () => picked?.what === 'Page'
 const twice = () => { if (picked && !whole()) change({ op: 'copy', lp: picked.lp }, picked, true) }
@@ -334,11 +344,11 @@ const drop = () => { if (!picked || whole()) return; const was = picked; clear()
 /** The small toolbar by what is chosen: what one reaches for most, where one is looking. */
 let spot = null, barred = ''
 const pic = (d) => { const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); s.setAttribute('viewBox', '0 0 16 16'); s.setAttribute('aria-hidden', 'true'); const p = document.createElementNS(s.namespaceURI, 'path'); p.setAttribute('d', d); s.append(p); return s }
-const PICS = { less: 'M3.5 8h9', more: 'M3.5 8h9M8 3.5v9', left: 'M2.5 4h11M2.5 8h6.5M2.5 12h9', center: 'M2.5 4h11M4.8 8h6.4M3.5 12h9', right: 'M2.5 4h11M7 8h6.5M4.5 12h9', type: 'M3 13l.7-2.9L10.9 3l2.1 2.1-7.1 7.2zM9.4 4.5l2.1 2.1', copy: 'M5.5 5.5h8v8h-8zM10.5 5.5v-3h-8v8h3', bin: 'M2.5 4.5h11M6 4.5v-2h4v2M4 4.5l.6 9h6.8l.6-9' }
+const PICS = { less: 'M3.5 8h9', more: 'M3.5 8h9M8 3.5v9', left: 'M2.5 4h11M2.5 8h6.5M2.5 12h9', center: 'M2.5 4h11M4.8 8h6.4M3.5 12h9', right: 'M2.5 4h11M7 8h6.5M4.5 12h9', type: 'M3 13l.7-2.9L10.9 3l2.1 2.1-7.1 7.2zM9.4 4.5l2.1 2.1', copy: 'M5.5 5.5h8v8h-8zM10.5 5.5v-3h-8v8h3', swap: 'M2.5 3h11v10h-11zM2.8 11l3-3.2 2.4 2.4 2-1.9 3 2.8M10.4 6.1h.1', bin: 'M2.5 4.5h11M6 4.5v-2h4v2M4 4.5l.6 9h6.8l.6-9' }
 function bar() {
   const b = $('bar'), e = picked, show = e && spot && !original && mode === 'edit'
   if (!show) { b.hidden = true; barred = ''; return }
-  const want = JSON.stringify([at, e.lp, e.look, e.plain, e.text])
+  const want = JSON.stringify([at, e.lp, e.look, e.plain, e.text, e.pic])
   if (want !== barred) {
     const held = b.contains(document.activeElement) ? document.activeElement.title : '', L = e.look, set = setLook(e.lp), words = e.plain && !!e.text
     const icon = (name, title, onclick, more = {}) => el('button', { type: 'button', title, 'aria-label': title, onclick, ...more }, pic(PICS[name]))
@@ -347,7 +357,7 @@ function bar() {
     const n = el('input', { type: 'number', value: now, min: 6, title: 'Text size', 'aria-label': 'Text size' }); n.onchange = () => { if (Number(n.value) >= 1) set({ 'font-size': Number(n.value) + 'px' }, true) }
     const by = (d) => () => set({ 'font-size': Math.max(6, now + d) + 'px' }, true), line = () => el('hr')
     b.replaceChildren(...(words ? [icon('type', 'Rewrite the words', () => { frame.focus(); tell({ loupe: 'type' }) }), line(), icon('less', 'Smaller text', by(-2)), n, icon('more', 'Larger text', by(2)), el('button', { type: 'button', className: 'bold', textContent: 'B', title: 'Bold', 'aria-label': 'Bold', 'aria-pressed': String(bold), onclick: () => set({ 'font-weight': bold ? '400' : '700' }, true) }), colour('Text colour', 'color', el('span', { className: 'ink', textContent: 'A' })), ...(/^inline/.test(L.display) ? [] : [icon(side, 'Align: ' + { left: 'left', center: 'centre', right: 'right' }[side], () => set({ 'text-align': { left: 'center', center: 'right', right: 'left' }[side] }, true))])] : []),
-      colour('Background colour', 'background-color', el('span', { className: 'fill' })), ...(whole() ? [] : [line(), icon('copy', 'Duplicate (Ctrl+D)', twice), icon('bin', 'Delete (Del)', drop)]), line(),
+      ...(e.pic ? [icon('swap', 'Replace the picture', () => pictures(e.lp)), line()] : []), colour('Background colour', 'background-color', el('span', { className: 'fill' })), ...(whole() ? [] : [line(), icon('copy', 'Duplicate (Ctrl+D)', twice), icon('bin', 'Delete (Del)', drop)]), line(),
       el('button', { type: 'button', className: 'ask', textContent: 'Mark it', title: 'Say what should change, and your agent redraws it', onclick: () => { document.querySelector('.open').classList.add('marks'); $('write').querySelector('textarea')?.focus() } }))
     if (held) [...b.querySelectorAll('button,input')].find((x) => x.title === held)?.focus()
     barred = want
@@ -359,14 +369,42 @@ function bar() {
   b.hidden = end < $('view').offsetTop || top > last
   b.style.left = Math.min(Math.max(f.left - d.left + x + w / 2 - W / 2, 8), Math.max(8, d.width - W - 8)) + 'px'; b.style.top = Math.min(t, last - H) + 'px'
 }
+// ---- adding things
+const THINGS = [['heading', 'Heading', 'M4 3v10M12 3v10M4 8h8'], ['text', 'Text', 'M3 4h10M3 8h10M3 12h6'], ['button', 'Button', 'M3.5 5h9a2 2 0 0 1 2 2v2a2 2 0 0 1-2 2h-9a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2zM6 8h4'], ['picture', 'Picture', PICS.swap], ['box', 'Box', 'M4.5 3h7A1.5 1.5 0 0 1 13 4.5v7a1.5 1.5 0 0 1-1.5 1.5h-7A1.5 1.5 0 0 1 3 11.5v-7A1.5 1.5 0 0 1 4.5 3z'], ['circle', 'Circle', 'M8 2.8a5.2 5.2 0 1 1 0 10.4A5.2 5.2 0 0 1 8 2.8z'], ['line', 'Line', 'M2 8h12']]
+const shut = (back) => { const a = $('adds'); if (a.hidden) return; a.hidden = true; $('add').setAttribute('aria-expanded', 'false'); if (back) $('add').focus() }
+const open1 = (...kids) => { const a = $('adds'); a.replaceChildren(...kids.filter(Boolean)); a.hidden = false; $('add').setAttribute('aria-expanded', 'true'); a.querySelector('button')?.focus() }
+/** Things go on the page as it is drawn, in Edit. */
+const ready1 = async () => { if (mode !== 'edit' || original) setMode('edit'); await frame.up }
+const put = async (msg) => { shut(); await saving; await ready1(); tell(msg) }
+const adds = () => (!$('adds').hidden ? shut(true) : open1(el('div', { className: 'things' }, ...THINGS.map(([kind, label, d]) => el('button', { type: 'button', onclick: () => (kind === 'picture' ? pictures() : put({ loupe: 'add', kind })) }, pic(d), label)))))
+/** Choose a picture: one's own, or one the app has. For the picture numbered lp, or as a new one. */
+async function pictures(lp = null) {
+  const use = (src, name) => put(lp == null ? { loupe: 'add', kind: 'picture', src, name } : { loupe: 'swap', lp, src, name }), list = await get('/book/pictures.json').catch(() => [])
+  const file = el('input', { type: 'file', accept: 'image/*', hidden: true }); file.onchange = () => file.files[0] && bring(file.files[0], use)
+  open1(el('div', { className: 'top' }, el('h2', { textContent: lp == null ? 'Add a picture' : 'Replace the picture' }), el('button', { type: 'button', className: 'main', textContent: 'Upload', onclick: () => file.click() }), file), list.length ? el('div', { className: 'pics scrolls' }, ...list.map((x, i) => el('button', { type: 'button', 'aria-label': (x.mine ? 'Your picture ' : 'Picture ') + (i + 1), onclick: () => use(x.src) }, el('img', { src: x.src, alt: '', loading: 'lazy' })))) : null)
+}
+/** A picture from the computer. A large photo is made smaller first: no page needs all of it. */
+async function bring(file, use) {
+  try {
+    let blob = file
+    if (file.size > 1.2e6 && !/svg|gif/.test(file.type)) {
+      const b = await createImageBitmap(file), s = Math.min(1, 2400 / Math.max(b.width, b.height)), c = el('canvas', { width: Math.round(b.width * s), height: Math.round(b.height * s) })
+      c.getContext('2d').drawImage(b, 0, 0, c.width, c.height); const less = await new Promise((r) => c.toBlob(r, 'image/webp', 0.86)); if (less && less.size < file.size) blob = less
+    }
+    const data = await new Promise((r, no) => { const f = new FileReader(); f.onload = () => r(f.result.slice(f.result.indexOf(',') + 1)); f.onerror = () => no(new Error('It could not be read')); f.readAsDataURL(blob) })
+    use((await post('picture', { data })).src, file.name)
+  } catch (e) { toast('Not added: ' + (e.name === 'InvalidStateError' ? 'that picture could not be opened' : e.message)) }
+}
+const dropped = (file, lp) => bring(file, (src, name) => put(lp == null ? { loupe: 'add', kind: 'picture', src, name } : { loupe: 'swap', lp, src, name }))
 let wideOpen = false
 function knobs() {
   const L = picked.look, lp = picked.lp, set = setLook(lp)
   const number = (label, prop, props = [prop]) => { const i = el('input', { type: 'number', value: px(L[prop]), min: 0, step: 1 }), of = () => Object.fromEntries(props.map((x) => [x, i.value === '' ? '' : i.value + 'px'])); i.oninput = () => set(of()); i.onchange = () => set(of(), true); return el('label', {}, label, i) }
   const colour = (label, prop) => { const v = hex(L[prop]), t = el('input', { type: 'text', value: v, placeholder: 'None', spellcheck: false }), c = el('input', { type: 'color', value: v || '#ffffff', 'aria-label': label + ', choose' }); c.oninput = () => { t.value = c.value; set({ [prop]: c.value }) }; c.onchange = () => set({ [prop]: c.value }, true); t.onchange = () => { if (!t.value || CSS.supports('color', t.value)) set({ [prop]: t.value }, true); else toast('That is no colour') }; return el('label', {}, label, el('span', { className: 'colour' }, c, t)) }
   const weight = el('select', {}, ...[300, 400, 500, 600, 700, 800].map((n) => new Option({ 300: 'Light', 400: 'Regular', 500: 'Medium', 600: 'Semibold', 700: 'Bold', 800: 'Heavy' }[n], n, false, String(n) === L['font-weight']))); weight.onchange = () => set({ 'font-weight': weight.value }, true)
+  const said = (e) => { const t = el('input', { type: 'text', value: e.alt, placeholder: 'What it shows' }); t.onchange = () => { picked.alt = t.value; change({ op: 'alt', lp: e.lp, text: t.value }) }; return el('label', { style: 'grid-column:1/-1' }, 'Description, for people who can’t see it', t) }
   const move = (to, after) => change({ op: 'move', lp, to, after }, picked, true)
-  const from = fromLine(picked), box = el('details', { className: 'look', open: wideOpen }, el('summary', { textContent: 'More settings' }), el('div', { className: 'knobs' }, number('Text size', 'font-size'), el('label', {}, 'Weight', weight), colour('Text colour', 'color'), colour('Background', 'background-color'), number('Space above and below', 'padding-top', ['padding-top', 'padding-bottom']), number('Space at the sides', 'padding-left', ['padding-left', 'padding-right']), number('Round corners', 'border-radius'), /flex|grid/.test(L.display) ? number('Space between', 'gap') : null),
+  const from = fromLine(picked), box = el('details', { className: 'look', open: wideOpen }, el('summary', { textContent: 'More settings' }), el('div', { className: 'knobs' }, number('Text size', 'font-size'), el('label', {}, 'Weight', weight), colour('Text colour', 'color'), colour('Background', 'background-color'), number('Space above and below', 'padding-top', ['padding-top', 'padding-bottom']), number('Space at the sides', 'padding-left', ['padding-left', 'padding-right']), number('Round corners', 'border-radius'), /flex|grid/.test(L.display) ? number('Space between', 'gap') : null, picked.alt != null ? said(picked) : null),
     el('div', { className: 'tidy' }, el('button', { type: 'button', textContent: 'Move back', disabled: picked.before == null, onclick: () => move(picked.before, false) }), el('button', { type: 'button', textContent: 'Move forward', disabled: picked.after == null, onclick: () => move(picked.after, true) })), from.length ? el('p', { className: 'from' }, 'In the code: ', from) : null)
   box.ontoggle = () => { wideOpen = box.open }
   return box
@@ -410,8 +448,10 @@ const marksIn = () => (original ? [] : data.findings.filter((f) => f.page === at
 addEventListener('message', (e) => {
   if (!frame || e.source !== frame.contentWindow || !e.data?.loupe) return
   const d = e.data
-  if (d.loupe === 'ready') { tell({ loupe: 'set', mode: original ? 'use' : mode, marks: marksIn(), k, scroll: scrolls[at] ?? [0, 0], chosen: picked?.lp ?? null, area }); frame.done() }
-  else if (d.loupe === 'painted') frame.show()
+  if (d.loupe === 'ready') { tell({ loupe: 'set', mode: original ? 'use' : mode, marks: marksIn(), k, scroll: scrolls[at] ?? [0, 0], chosen: (original ? null : fresh1?.lp) ?? picked?.lp ?? null, area }); frame.done() }
+  else if (d.loupe === 'painted') { frame.show(); if (fresh1 && !original) { const n = fresh1; fresh1 = null; tell({ loupe: 'show', lp: n.lp, near: true }); frame.focus(); if (n.type) tell({ loupe: 'type' }) } }
+  else if (d.loupe === 'swap') { if (picked?.pic) pictures(picked.lp) }
+  else if (d.loupe === 'dropped') { if (d.file instanceof Blob) dropped(d.file, d.lp) }
   else if (d.loupe === 'scroll') scrolls[at] = d.at
   else if (d.loupe === 'held') { spot = d.box; bar() }
   else if (d.loupe === 'chosen') { picked = d.element; area = null; if (picked && on) { on = null; tell({ loupe: 'set', marks: marksIn() }) } margin(); bar() }
@@ -431,7 +471,7 @@ function follow({ href, label }) {
   const p = page(), to = data.pages.find((x) => (x.of === at || x.of === p.of) && label && x.path && same(label, x.path.at(-1))) ?? (href && data.pages.find((x) => !x.of && bare(x.url) === bare(href)))
   if (to && to.id !== at) go(to.id); else if (!to && href) toast('That page is not in the booklet')
 }
-async function go(id, push = true) { if (id === at && push) return; at = id; picked = area = on = open = spot = null; bar(); told = ''; original = false; keepPlace(push); known = {}; draw(); show1(); if (id) known = await get('/book/known/' + id + '.json').catch(() => ({})) }
+async function go(id, push = true) { if (id === at && push) return; at = id; picked = area = on = open = spot = fresh1 = null; shut(); bar(); told = ''; original = false; keepPlace(push); known = {}; draw(); show1(); if (id) known = await get('/book/known/' + id + '.json').catch(() => ({})) }
 function setMode(m) { original = false; mode = m; picked = area = null; bar(); draw(); show1(); tell({ loupe: 'set', mode, chosen: null, area: null }) }
 const stepBy = async (by) => { await saving; try { await post('step', { page: at, by }); drawn = ''; await load() } catch { toast(by < 0 ? 'Nothing to undo' : 'Nothing to redo') } }
 const given = () => { const g = $('given'); if (!g) return null; g.remove(); return JSON.parse(g.textContent) }
@@ -452,7 +492,7 @@ $('refresh').onclick = async () => {
   try { await saving; await post('refresh', { page: at }); drawn = ''; await load(); renewing = true } catch { renewed('Loupe is not answering. Open the booklet again from its panel or your chat.') }
 }
 async function look() {
-  try { const n = await get('/book/now.json?page=' + encodeURIComponent(at ?? '')), changed = JSON.stringify([n.book, n.marks, n.pages, n.reviews]) !== JSON.stringify([now?.book, now?.marks, now?.pages, now?.reviews]); if (data.waiting !== n.waiting) { data.waiting = n.waiting; if (at) margin() } if (changed) { await saving; await load() } sayLive(n.live); if (renewing && !n.live?.busy) renewed(n.live?.problem ? 'The app is not running. These are its last pages.' : 'Up to date'); newer(n.version) } catch { sayLive(null) }
+  try { const n = await get('/book/now.json?page=' + encodeURIComponent(at ?? '')), changed = JSON.stringify([n.book, n.marks, n.pages, n.reviews]) !== JSON.stringify([now?.book, now?.marks, now?.pages, now?.reviews]); if (data.waiting !== n.waiting) { data.waiting = n.waiting; if (at) margin() } if (changed) { await saving; await load() } sayLive(n.live); if (JSON.stringify(n.thumbs) !== JSON.stringify(data.thumbs)) { data.thumbs = n.thumbs; if (at) drawList() } if (renewing && !n.live?.busy) renewed(n.live?.problem ? 'The app is not running. These are its last pages.' : 'Up to date'); newer(n.version) } catch { sayLive(null) }
   setTimeout(look, document.hidden ? 2000 : 400)
 }
 /** Loupe was updated behind this page: load it anew, but not while something is being written. */
@@ -463,7 +503,7 @@ const turn = (by) => { const to = beside(by); if (to) go(to.id) }
 function keys(key) {
   const m = { v: 'use', p: 'edit', d: 'draw', e: 'edit' }[key]
   if (!at) return
-  if (key === '/') { document.querySelector('.open').classList.add('pages'); setTimeout(() => $('q').select()) } else if (m) setMode(m); else if (key === 'undo') stepBy(-1); else if (key === 'redo') stepBy(1); else if (key === 'Escape') { if (picked || area) { clear(); margin() } else if (on) { on = null; margin(); tell({ loupe: 'set', marks: marksIn() }) } else if (mode !== 'edit') setMode('edit') }
+  if (key === 'a') return adds(); if (key === '/') { document.querySelector('.open').classList.add('pages'); setTimeout(() => $('q').select()) } else if (m) setMode(m); else if (key === 'undo') stepBy(-1); else if (key === 'redo') stepBy(1); else if (key === 'Escape') { if (!$('adds').hidden) shut(true); else if (picked || area) { clear(); margin() } else if (on) { on = null; margin(); tell({ loupe: 'set', marks: marksIn() }) } else if (mode !== 'edit') setMode('edit') }
   else if (/^(Delete|Backspace)$/.test(key)) { if (mode === 'edit') drop() } else if (key === 'double') twice()
   else if (/^(j|k|ArrowLeft|ArrowRight)$/.test(key) && (key.length === 1 || mode === 'use' || (mode === 'edit' && !picked))) turn(/^(j|ArrowRight)$/.test(key) ? 1 : -1); else if (/^(Arrow|Enter)/.test(key) && mode !== 'use' && !(mode === 'draw' && key === 'Enter')) tell({ loupe: 'key', key })
 }
@@ -488,6 +528,13 @@ async function give(what) {
 }
 $('copy').onclick = async () => { if (!text) text = (await post(next.what ?? 'send', { page: at }).catch(() => ({}))).text ?? ''; toast(await copyText() ? 'Copied. Paste it into the chat.' : 'The browser did not allow copying') }
 $('how-copy').onclick = async () => { text = data.command; toast(await copyText() ? 'Copied' : 'Select it and copy'); text = '' }
+$('add').onclick = adds
+$('adds').addEventListener('keydown', (e) => { if (e.key === 'Escape') { e.stopPropagation(); return shut(true) } const all = [...$('adds').querySelectorAll('button')], i = all.indexOf(document.activeElement), to = { ArrowRight: i + 1, ArrowDown: i + 1, ArrowLeft: i - 1, ArrowUp: i - 1 }[e.key]; e.stopPropagation(); if (to != null) { e.preventDefault(); all[(to + all.length) % all.length].focus() } })
+addEventListener('pointerdown', (e) => { if (!$('adds').contains(e.target) && !$('add').contains(e.target)) shut() })
+addEventListener('blur', () => setTimeout(() => { if (document.activeElement === frame) shut() }))
+// A picture dropped beside the page must not take the booklet's place.
+for (const t of ['dragover', 'drop']) addEventListener(t, (e) => { if (e.dataTransfer?.types.includes('Files')) { e.preventDefault(); const f = [...e.dataTransfer.files].find((x) => x.type.startsWith('image/')); if (t === 'drop' && f && at) dropped(f, null) } })
+addEventListener('paste', (e) => { const f = [...(e.clipboardData?.files ?? [])].find((x) => x.type.startsWith('image/')); if (f && at) { e.preventDefault(); dropped(f, null) } })
 addEventListener('popstate', () => { const was = at; readPlace(); const id = at; at = was; id === was ? (fit(), draw()) : go(id, false) })
 // Let go of outside the page: the drag in it ends too.
 addEventListener('pointerup', () => tell({ loupe: 'drop' }))
@@ -502,7 +549,7 @@ export const bookPage = ({ nav = '', sidecar = false, data = null } = {}) => `<!
 ${brandBar({ crumb: B('cover', '<span id="name"></span>', ' title="To the cover"'), nav, end: '<span class="live" id="live" role="status" hidden><i></i><span id="live-t"></span></span>' + REFRESH })}
 <main class="cover"><div class="face"><i class="lens"></i><i class="lens edge"></i><h1 id="title"></h1><p class="sub" id="sub"></p><div class="go">${B('begin', 'Open the booklet', ' class="main"')}<div class="empty-book" id="how" hidden><code class="mono" id="how-code"></code><p>${B('how-copy', 'Copy', ' class="main"')}</p></div></div></div><div class="contents scrolls" id="cover-list"></div></main>
 <div class="open" hidden><div class="rail-left"><div class="find"><svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="7" cy="7" r="4.5"/><path d="M10.5 10.5 14 14"/></svg><input id="q" type="search" placeholder="Find a screen" aria-label="Find a screen" autocomplete="off"></div><nav class="contents scrolls" id="list" aria-label="Screens"></nav></div>
-<main class="desk"><div class="titles" id="titles"></div><div id="view"></div><div id="bar" role="toolbar" aria-label="Change what is chosen" hidden></div><div id="say" role="status" hidden></div>
-<div class="rail">${B('back', '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M10 3 5 8l5 5"/></svg>', ' class="turn"')}<div role="toolbar" aria-label="Tools">${B('to-pages', 'Screens', ' title="All screens (/)"')}${B('m-edit', 'Edit', ' title="Click anything to change it (E)"')}${B('m-draw', 'Draw', ' title="Draw around an area and say what should change (D)"')}${B('m-use', 'Preview', ' title="Try the page: links lead to other pages (V)"')}<hr>${B('undo', 'Undo', ' title="Take back the last change to this page (Ctrl+Z)"')}${B('redo', 'Redo', ' title="Bring it back (Ctrl+Y)"')}${B('original', 'Original', ' title="Show the page as it is in the app"')}<hr>${B('theme', 'Light', ' title="See it in the other theme" hidden')}<select id="size" aria-label="Size" title="The size to see it at"></select>${B('to-marks', 'Marks')}</div>${B('on', '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="m6 3 5 5-5 5"/></svg>', ' class="turn"')}</div></main>
+<main class="desk"><div class="titles" id="titles"></div><div id="view"></div><div id="bar" role="toolbar" aria-label="Change what is chosen" hidden></div><div id="adds" role="group" aria-label="Add" hidden></div><div id="say" role="status" hidden></div>
+<div class="rail">${B('back', '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M10 3 5 8l5 5"/></svg>', ' class="turn"')}<div role="toolbar" aria-label="Tools">${B('to-pages', 'Screens', ' title="All screens (/)"')}${B('m-edit', 'Edit', ' title="Click anything to change it (E)"')}${B('m-draw', 'Draw', ' title="Draw around an area and say what should change (D)"')}${B('add', 'Add', ' title="Add words, a picture or a shape (A)" aria-haspopup="true" aria-expanded="false"')}${B('m-use', 'Preview', ' title="Try the page: links lead to other pages (V)"')}<hr>${B('undo', 'Undo', ' title="Take back the last change to this page (Ctrl+Z)"')}${B('redo', 'Redo', ' title="Bring it back (Ctrl+Y)"')}${B('original', 'Original', ' title="Show the page as it is in the app"')}<hr>${B('theme', 'Light', ' title="See it in the other theme" hidden')}<select id="size" aria-label="Size" title="The size to see it at"></select>${B('to-marks', 'Marks')}</div>${B('on', '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="m6 3 5 5-5 5"/></svg>', ' class="turn"')}</div></main>
 <aside class="margin" aria-label="Marks"><div class="write" id="write" hidden></div><div class="notes scrolls" id="notes"></div><div class="send"><p id="told" role="status"></p>${B('send', 'Redraw', ' class="main"')}${B('also', '', ' class="quiet" hidden')}${B('copy', 'Copy it', ' class="quiet" hidden')}</div></aside></div>
 </div>${given(data)}<script>${SCRIPT}</script><i id="page-end" hidden></i></body></html>`

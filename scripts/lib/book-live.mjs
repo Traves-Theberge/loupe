@@ -10,6 +10,7 @@ import { readApp } from './app-list.mjs'
 import { createWatch } from './app-watch.mjs'
 import { readBook, stamps } from './book.mjs'
 import { due } from './book-checks.mjs'
+import { staleThumbs } from './book-thumbs.mjs'
 import { pathsOf } from './book-plan.mjs'
 
 const script = fileURLToPath(new URL('./book-follow.mjs', import.meta.url)), USUAL = ['src', 'app', 'pages', 'components', 'lib', 'public', 'styles']
@@ -51,7 +52,7 @@ export function createLive({ idle = 60000 } = {}) {
     }
     const s = stamps(r), key = JSON.stringify([s.marks, s.pages])
     if (key !== still.key) still = { key, at: Date.now(), asked: false }
-    else if (!still.asked && Date.now() - still.at > 1500) { still.asked = true; if (due(r, pathsOf(r)).length) worker().send({ root: r, check: true, first: page }) }
+    else if (!still.asked && Date.now() - still.at > 1500) { still.asked = true; if (due(r, pathsOf(r)).length) worker().send({ root: r, check: true, first: page }); if (staleThumbs(r, page, s.pages).length) worker().send({ root: r, thumbs: true, first: page }) }
     return { ...state, watching: true }
   }
   return { look, stop, again: (r, page) => { look(r, page); ask(readBook(r)?.pages.find((p) => p.id === page)?.screen ?? null, null, false) } }
