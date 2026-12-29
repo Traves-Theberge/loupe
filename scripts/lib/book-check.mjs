@@ -3,92 +3,200 @@
 // alternative texts, target sizes, rival main buttons. Only what is new, or clearly worse, counts:
 // what was wrong before is a review's to find. A copy without scripts is measured, so how things
 // behave is not. Runs in Loupe's quiet tab; nobody has to ask for it.
-import { runFit } from '../fit.mjs'
-import { auditPage } from './audit-page.mjs'
-import { readFileSync, rmSync } from 'node:fs'
-import { knownOf, original, readPage } from './book.mjs'
-import { bare, serve } from './book-compare.mjs'
-import { beforeFile, due, hash, looksLike, noteCheck, readChecks, themed } from './book-checks.mjs'
-import { pathsOf } from './book-plan.mjs'
-import { PAGE_HELPERS, settle } from './cdp-connect.mjs'
-import { findTells } from './find-tells.mjs'
-import { go } from './quiet-tab.mjs'
-import { KINDS } from './component-kinds.mjs'
-import { difference, noteDrawn, settleAims } from './system-aims.mjs'
-import { look } from './system-look.mjs'
-import { wcag } from './standards.mjs'
-
-const REQUIRED = { contrast: '1.4.3', edge: '1.4.11', name: '4.1.2', alt: '1.1.1', target: '2.5.8' }
-const SIZES = [[1440, 900], [390, 844]]
-const short = (t) => { t = String(t ?? '').replace(/\s+/g, ' ').trim(); return t.length > 48 ? `${t.slice(0, 46)}…` : t }
-const called = (t, what) => (short(t) ? `"${short(t)}"` : what)
-const FIT = { 'past-edge': 'runs past the edge', clipped: 'is cut off', 'dialog-too-big': 'is larger than the screen', 'dialog-footer-unreachable': "can't be reached", covered: 'lies under a fixed bar', truncated: 'is cut short' }
-
-/** Everything measurable on the page as it is: [{ kind, text, path, title, detail, fix, severity, n }]. */
+import { readFileSync, rmSync } from 'node:fs';
+import { runFit } from '../fit.mjs';
+import { auditPage } from './audit-page.mjs';
+import { knownOf, original, readPage } from './book.mjs';
+import { bare, serve } from './book-compare.mjs';
+import { beforeFile, due, hash, looksLike, noteCheck, readChecks, themed } from './book-checks.mjs';
+import { pathsOf } from './book-plan.mjs';
+import { PAGE_HELPERS, settle } from './cdp-connect.mjs';
+import { findTells } from './find-tells.mjs';
+import { go } from './quiet-tab.mjs';
+import { KINDS } from './component-kinds.mjs';
+import { difference, noteDrawn, settleAims } from './system-aims.mjs';
+import { look } from './system-look.mjs';
+import { wcag } from './standards.mjs';
+import { errorMessage } from './types.mjs';
+const REQUIRED = {
+    contrast: '1.4.3',
+    edge: '1.4.11',
+    name: '4.1.2',
+    alt: '1.1.1',
+    target: '2.5.8',
+};
+const SIZES = [
+    [1440, 900],
+    [390, 844],
+];
+const short = (t) => {
+    const s = String(t ?? '')
+        .replace(/\s+/g, ' ')
+        .trim();
+    return s.length > 48 ? `${s.slice(0, 46)}…` : s;
+};
+const called = (t, what) => (short(t) ? `"${short(t)}"` : what);
+const FIT = {
+    'past-edge': 'runs past the edge',
+    clipped: 'is cut off',
+    'dialog-too-big': 'is larger than the screen',
+    'dialog-footer-unreachable': "can't be reached",
+    covered: 'lies under a fixed bar',
+    truncated: 'is cut short',
+};
+/** Everything measurable on the page as it is: [{ kind, text, path, title, detail, fix, severity, n, lp }]. */
 async function measure(conn, [w, h]) {
-  const fit = await runFit(conn, `${w}x${h}`), here = (fn) => conn.evaluate(`(() => { ${PAGE_HELPERS} return (${fn.toString()})() })()`)
-  const a = await here(auditPage), tells = await here(findTells), out = []
-  const add = (kind, text, path, title, detail, fix, severity = 'medium', n = 0) => out.push({ kind, text: short(text), path, title, detail, fix, severity, n })
-  for (const f of fit.findings) if (['high', 'medium'].includes(f.severity)) add(f.kind, f.name, f.selector, f.kind === 'page-widened' ? 'The page is wider than the screen' : `${called(f.name, 'Something')} ${FIT[f.kind] ?? "doesn't fit"}`, String(f.detail ?? f.cause ?? ''), String(f.fix ?? 'Let it wrap, shrink or scroll at this size.'), f.severity)
-  for (const c of a.contrast) add('contrast', c.text, c.path, `${called(c.text, 'Text')} is hard to read`, `Its contrast is ${c.ratio} to 1; it needs ${c.need}.`, 'Darken or lighten the text or what is behind it.', c.ratio < 3 ? 'high' : 'medium', -c.ratio)
-  for (const e of a.edges) add('edge', '', e.path, 'A field is hard to make out', `Its edge has a contrast of ${e.ratio} to 1; it needs ${e.need}.`, 'Give it a clearer edge or fill.', 'medium', -e.ratio)
-  for (const x of a.names) add('name', x.symbolOnly, x.path, 'A control has no name', x.symbolOnly ? `It is read aloud as "${x.symbolOnly}".` : 'A screen reader has nothing to say for it.', 'Say what it does in its text or an aria-label.', 'high')
-  for (const x of a.alt) add('alt', x.src, x.path, 'A picture has no alternative text', '', 'Describe it in alt, or leave alt empty when it is decoration.')
-  for (const x of a.targets) add('target', x.name, x.path, `${called(x.name, 'A control')} is too small to press`, `It is ${x.size}; it needs 24 × 24.`, 'Give it more room.')
-  for (const t of tells) if (t.severity !== 'low') add(t.kind, t.kind === 'primaries' ? '' : t.name, t.selector, t.kind === 'primaries' ? 'More than one main button' : 'A dialog on top of a dialog', t.detail, '', t.severity)
-  // The number an element has stays the same while a page is redrawn.
-  const lps = await conn.evaluate(`(() => { ${PAGE_HELPERS} return ${JSON.stringify(out.map((x) => x.path))}.map((p) => { let e = null; try { e = document.querySelector(p) } catch { try { const f = findElement(p); e = f?.el ?? f } catch {} } return Number(e?.closest?.('[data-lp]')?.dataset.lp) || null }) })()`)
-  return out.map((x, i) => ({ ...x, lp: lps[i] }))
+    const fit = await runFit(conn, `${w}x${h}`);
+    const here = (fn) => conn.evaluate(`(() => { ${PAGE_HELPERS} return (${fn.toString()})() })()`);
+    const a = await here(auditPage);
+    const tells = await here(findTells);
+    const out = [];
+    const add = (kind, text, path, title, detail, fix, severity = 'medium', n = 0) => {
+        out.push({ kind, text: short(text), path, title, detail, fix, severity, n });
+    };
+    for (const f of fit.findings) {
+        if (f.severity === 'high' || f.severity === 'medium') {
+            add(f.kind, f.name, f.selector, f.kind === 'page-widened'
+                ? 'The page is wider than the screen'
+                : `${called(f.name, 'Something')} ${FIT[f.kind] ?? "doesn't fit"}`, String(f.detail ?? f.cause ?? ''), String(f.fix ?? 'Let it wrap, shrink or scroll at this size.'), f.severity);
+        }
+    }
+    for (const c of a.contrast) {
+        add('contrast', c.text, c.path, `${called(c.text, 'Text')} is hard to read`, `Its contrast is ${c.ratio} to 1; it needs ${c.need}.`, 'Darken or lighten the text or what is behind it.', c.ratio < 3 ? 'high' : 'medium', -c.ratio);
+    }
+    for (const e of a.edges) {
+        add('edge', '', e.path, 'A field is hard to make out', `Its edge has a contrast of ${e.ratio} to 1; it needs ${e.need}.`, 'Give it a clearer edge or fill.', 'medium', -e.ratio);
+    }
+    for (const x of a.names) {
+        add('name', x.symbolOnly, x.path, 'A control has no name', x.symbolOnly
+            ? `It is read aloud as "${x.symbolOnly}".`
+            : 'A screen reader has nothing to say for it.', 'Say what it does in its text or an aria-label.', 'high');
+    }
+    for (const x of a.alt) {
+        add('alt', x.src, x.path, 'A picture has no alternative text', '', 'Describe it in alt, or leave alt empty when it is decoration.');
+    }
+    for (const x of a.targets) {
+        add('target', x.name, x.path, `${called(x.name, 'A control')} is too small to press`, `It is ${x.size}; it needs 24 × 24.`, 'Give it more room.');
+    }
+    for (const t of tells) {
+        if (t.severity !== 'low') {
+            add(t.kind, t.kind === 'primaries' ? '' : t.name, t.selector, t.kind === 'primaries' ? 'More than one main button' : 'A dialog on top of a dialog', t.detail, '', t.severity === 'high' ? 'high' : 'medium');
+        }
+    }
+    // The number an element has stays the same while a page is redrawn.
+    const lps = await conn.evaluate(`(() => { ${PAGE_HELPERS} return ${JSON.stringify(out.map((x) => x.path))}.map((p) => { let e = null; try { e = document.querySelector(p) } catch { try { const f = findElement(p); e = f?.el ?? f } catch {} } return Number(e?.closest?.('[data-lp]')?.dataset.lp) || null }) })()`);
+    return out.map((x, i) => ({ ...x, lp: lps[i] }));
 }
-
 /** What is wrong on `now` and wasn't on `was`. Built, the numbers are new, so they say nothing. */
 export function worse(was, now, { numbers = true } = {}) {
-  const same = (a, b) => a.kind === b.kind && ((numbers && a.lp && a.lp === b.lp) || (a.text && a.text === b.text) || a.path === b.path)
-  return now.filter((x) => { const old = was.filter((y) => same(x, y)); return !old.length || (x.n && x.n > Math.max(...old.map((y) => y.n)) + 0.3) })
+    const same = (a, b) => a.kind === b.kind &&
+        (Boolean(numbers && a.lp && a.lp === b.lp) ||
+            Boolean(a.text && a.text === b.text) ||
+            a.path === b.path);
+    return now.filter((x) => {
+        const old = was.filter((y) => same(x, y));
+        return !old.length || (Boolean(x.n) && x.n > Math.max(...old.map((y) => y.n)) + 0.3);
+    });
 }
-
 /** Each element's look, for what the page brings to the design system. */
-const looks = (conn, known) => conn.evaluate(`(() => { const k = ${JSON.stringify(known)}, mine = [document.body, ...document.body.querySelectorAll('*')]; return (${look.toString()})(mine, mine.map((e) => k[e.dataset?.lp]), ${JSON.stringify(KINDS.map(({ kind, match }) => ({ kind, match })))}, true).each })()`)
-
+const looks = (conn, known) => conn.evaluate(`(() => { const k = ${JSON.stringify(known)}, mine = [document.body, ...document.body.querySelectorAll('*')]; return (${look.toString()})(mine, mine.map((e) => k[e.dataset?.lp]), ${JSON.stringify(KINDS.map(({ kind, match }) => ({ kind, match })))}, true).each })()`);
 /** Check one page and write down what got worse. Answers { found } or { failed }. */
 export async function checkPage(t, root, id) {
-  const path = pathsOf(root, [{ id }])[id], isBuilt = path.state === 'built', page = looksLike(root, id), stamp = { page, ...(isBuilt ? { built: path.at } : {}) }
-  let site, result
-  const seen = {}
-  try {
-    const first = isBuilt ? readFileSync(beforeFile(root, id), 'utf8') : original(root, id), html = readPage(root, id)
-    if (first === null || html === null) throw new Error('there is nothing to compare it with')
-    site = await serve(root, { was: bare(first), now: themed(root, html) })
-    const got = {}
-    for (const name of ['was', 'now']) {
-      got[name] = []
-      for (const [i, [width, height]] of SIZES.entries()) {
-        await t.conn.call('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: false })
-        if (i) await settle(t.conn, 120, 2000)
-        else { await go(t, site.url + name); await t.conn.evaluate(`for (const e of document.querySelectorAll('[data-lp-scroll]')) e.scrollTo(...e.dataset.lpScroll.split(',').map(Number))`) }
-        if (!i && !isBuilt) seen[name] = await looks(t.conn, knownOf(root, id)).catch(() => null)
-        got[name].push(await measure(t.conn, [width, height]))
-      }
+    const path = pathsOf(root, [{ id }])[id];
+    const isBuilt = path.state === 'built';
+    const page = looksLike(root, id);
+    const stamp = { page, ...(isBuilt ? { built: path.at } : {}) };
+    let site;
+    let result;
+    const seen = {};
+    try {
+        const first = isBuilt ? readFileSync(beforeFile(root, id), 'utf8') : original(root, id);
+        const html = readPage(root, id);
+        if (first === null || html === null) {
+            throw new Error('there is nothing to compare it with');
+        }
+        site = await serve(root, { was: bare(first), now: themed(root, html) });
+        const got = { was: [], now: [] };
+        for (const name of ['was', 'now']) {
+            got[name] = [];
+            for (const [i, [width, height]] of SIZES.entries()) {
+                await t.conn.call('Emulation.setDeviceMetricsOverride', {
+                    width,
+                    height,
+                    deviceScaleFactor: 1,
+                    mobile: false,
+                });
+                if (i) {
+                    await settle(t.conn, 120, 2000);
+                }
+                else {
+                    await go(t, site.url + name);
+                    await t.conn.evaluate(`for (const e of document.querySelectorAll('[data-lp-scroll]')) e.scrollTo(...e.dataset.lpScroll.split(',').map(Number))`);
+                }
+                if (!i && !isBuilt) {
+                    seen[name] = await looks(t.conn, knownOf(root, id)).catch(() => null);
+                }
+                got[name].push(await measure(t.conn, [width, height]));
+            }
+        }
+        const found = new Map();
+        for (const [i, now] of got.now.entries()) {
+            for (const x of worse(got.was[i], now, { numbers: !isBuilt })) {
+                const key = `C${hash(`${x.kind}|${x.text || x.path}`).slice(0, 8)}`;
+                if (!found.has(key)) {
+                    found.set(key, {
+                        id: key,
+                        title: x.title,
+                        detail: x.detail,
+                        fix: x.fix,
+                        severity: x.severity,
+                        selector: x.lp ? `[data-lp="${x.lp}"]` : x.path,
+                        size: SIZES[i].join('x'),
+                        standard: wcag(REQUIRED[x.kind]),
+                    });
+                }
+            }
+        }
+        const rank = { high: 0, medium: 1 };
+        result = {
+            found: [...found.values()]
+                .sort((a, b) => (rank[a.severity] ?? 2) - (rank[b.severity] ?? 2))
+                .slice(0, 20),
+        };
     }
-    const found = new Map()
-    for (const [i, now] of got.now.entries()) for (const x of worse(got.was[i], now, { numbers: !isBuilt })) {
-      const key = `C${hash(`${x.kind}|${x.text || x.path}`).slice(0, 8)}`
-      if (!found.has(key)) found.set(key, { id: key, title: x.title, detail: x.detail, fix: x.fix, severity: x.severity, selector: x.lp ? `[data-lp="${x.lp}"]` : x.path, size: SIZES[i].join('x'), standard: wcag(REQUIRED[x.kind]) })
+    catch (e) {
+        // A browser that is gone says nothing about the page: it is tried again.
+        const msg = errorMessage(e);
+        if (/closed|CONNECTION|socket/i.test(msg))
+            throw e;
+        result = { failed: msg.split('\n')[0] };
     }
-    const rank = { high: 0, medium: 1 }
-    result = { found: [...found.values()].sort((a, b) => rank[a.severity] - rank[b.severity]).slice(0, 20) }
-  } catch (e) {
-    // A browser that is gone says nothing about the page: it is tried again.
-    if (/closed|CONNECTION|socket/i.test(e.message)) throw e
-    result = { failed: String(e.message).split('\n')[0] }
-  } finally { site?.close() }
-  noteCheck(root, id, { ...stamp, ...result })
-  // It was changed again meanwhile: the next check says what it brings.
-  if (seen.was && seen.now && page === looksLike(root, id)) { noteDrawn(root, id, difference(seen.was, seen.now)); settleAims(root) }
-  if (isBuilt) rmSync(beforeFile(root, id), { force: true })
-  const left = readChecks(root)[id]?.left ?? []
-  return result.found ? { found: result.found.filter((f) => !left.includes(f.id)) } : result
+    finally {
+        site?.close();
+    }
+    noteCheck(root, id, { ...stamp, ...result });
+    // It was changed again meanwhile: the next check says what it brings.
+    if (seen.was && seen.now && page === looksLike(root, id)) {
+        noteDrawn(root, id, difference(seen.was, seen.now));
+        settleAims(root);
+    }
+    if (isBuilt)
+        rmSync(beforeFile(root, id), { force: true });
+    const left = readChecks(root)[id]?.left ?? [];
+    return 'found' in result
+        ? { found: result.found.filter((f) => !left.includes(f.id)) }
+        : result;
 }
-export const dueNow = (root) => due(root, pathsOf(root))
+export const dueNow = (root) => due(root, pathsOf(root));
 /** For the agent: one page's result in words. */
-export const tellCheck = (name, r) => (r.failed ? `${name} couldn't be checked: ${r.failed}` : !r.found.length ? `${name}: checked at desktop and phone size, nothing got worse` : `${name}: ${r.found.length} new problem${r.found.length === 1 ? '' : 's'}\n${r.found.map((f) => `  ${f.severity} at ${f.size}: ${f.title}. ${f.detail} ${f.fix} (${f.selector})`.replace(/\s+\(/, ' (')).join('\n')}`)
+export const tellCheck = (name, r) => {
+    if ('failed' in r)
+        return `${name} couldn't be checked: ${r.failed}`;
+    if (!r.found.length)
+        return `${name}: checked at desktop and phone size, nothing got worse`;
+    const plural = r.found.length === 1 ? '' : 's';
+    const lines = r.found
+        .map((f) => `  ${f.severity} at ${f.size}: ${f.title}. ${f.detail} ${f.fix} (${f.selector})`.replace(/\s+\(/, ' ('))
+        .join('\n');
+    return `${name}: ${r.found.length} new problem${plural}\n${lines}`;
+};

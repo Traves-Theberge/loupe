@@ -1,9 +1,8 @@
 // Loupe — the booklet itself: a cover, the contents, one page of the app at a time to mark and
 // design in, and the marks in its margin. Everything from the project is put in as text; the
 // pages are sandboxed frames that talk with it by message (lib/book-inside.mjs).
-import { CSS, REFRESH, WHOLE, brandBar, given } from '../report.mjs'
-import { ICON } from './look.mjs'
-
+import { CSS, REFRESH, WHOLE, brandBar, given } from '../report.mjs';
+import { ICON } from './look.mjs';
 const STYLE = `
 :root{--pen:#c93a22;--pen-fg:#fff;--pen-soft:#c93a2214;--ring1:#ffb45c;--ring2:#ff6a4d;--ring3:#f59ac0;--ring4:#a9b8f5;--ring5:#ffe2a8;--desk:#ecebe6}
 @media (prefers-color-scheme:dark){:root{--pen:#ff8d74;--pen-fg:#2a0d06;--pen-soft:#ff8d7422;--desk:#141514;--ring5:#8a5a24}}
@@ -114,9 +113,8 @@ html,body{height:100%}body{overflow:hidden}[hidden]{display:none!important}
   .open.marks .write:not([hidden]):not(:has(.knobs))~*{display:none}.write .row{flex-flow:row nowrap;justify-content:flex-start}.write .row button{width:auto;margin:0}
   .book>.brand{grid-template-columns:auto minmax(0,1fr);gap:8px;padding:8px 12px}.book>.brand nav{grid-column:1/-1;grid-row:2}.brand nav a{flex:1;text-align:center;padding:7px 8px!important}.titles{padding:10px 14px}.titles h1{font-size:26px}.titles button{font-size:20px}#view{margin:0 10px}.rail>div{justify-content:flex-start;padding:2px 5px}.rail button{padding-left:10px;padding-right:10px}.rail button,.rail select{min-height:44px}
 }
-`
-
-const SCRIPT = String.raw`
+`;
+const SCRIPT = String.raw `
 const $ = (id) => document.getElementById(id), ask = window.sidecar?.fetch ? window.sidecar.fetch.bind(window.sidecar) : fetch
 const el = (tag, props = {}, ...kids) => { const e = document.createElement(tag); for (const [k, v] of Object.entries(props)) if (v != null) k in e && k !== 'list' ? (e[k] = v) : e.setAttribute(k, v); e.append(...kids.flat().filter((x) => x != null && x !== false)); return e }
 const get = async (path) => { const r = await ask(path, { cache: 'no-store' }); if (!r.ok) throw new Error(await r.text()); return r.json() }
@@ -540,9 +538,8 @@ addEventListener('popstate', () => { const was = at; readPlace(); const id = at;
 addEventListener('pointerup', () => tell({ loupe: 'drop' }))
 addEventListener('resize', fit); new ResizeObserver(fit).observe($('view'))
 load().catch((e) => toast(e.message)).then(look)
-`
-
-const B = (id, label, more = '') => `<button type="button" id="${id}"${more}>${label}</button>`
+`;
+const B = (id, label, more = '') => `<button type="button" id="${id}"${more}>${label}</button>`;
 export const bookPage = ({ nav = '', sidecar = false, data = null } = {}) => `<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="color-scheme" content="light dark">${WHOLE}<meta name="viewport" content="width=device-width,initial-scale=1"><title>Loupe booklet</title>${ICON}<style>${CSS}${STYLE}</style></head>
 <body${sidecar ? ' data-sidecar' : ''}><div class="book">
@@ -552,4 +549,4 @@ ${brandBar({ crumb: B('cover', '<span id="name"></span>', ' title="To the cover"
 <main class="desk"><div class="titles" id="titles"></div><div id="view"></div><div id="bar" role="toolbar" aria-label="Change what is chosen" hidden></div><div id="adds" role="group" aria-label="Add" hidden></div><div id="say" role="status" hidden></div>
 <div class="rail">${B('back', '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M10 3 5 8l5 5"/></svg>', ' class="turn"')}<div role="toolbar" aria-label="Tools">${B('to-pages', 'Screens', ' title="All screens (/)"')}${B('m-edit', 'Edit', ' title="Click anything to change it (E)"')}${B('m-draw', 'Draw', ' title="Draw around an area and say what should change (D)"')}${B('add', 'Add', ' title="Add words, a picture or a shape (A)" aria-haspopup="true" aria-expanded="false"')}${B('m-use', 'Preview', ' title="Try the page: links lead to other pages (V)"')}<hr>${B('undo', 'Undo', ' title="Take back the last change to this page (Ctrl+Z)"')}${B('redo', 'Redo', ' title="Bring it back (Ctrl+Y)"')}${B('original', 'Original', ' title="Show the page as it is in the app"')}<hr>${B('theme', 'Light', ' title="See it in the other theme" hidden')}<select id="size" aria-label="Size" title="The size to see it at"></select>${B('to-marks', 'Marks')}</div>${B('on', '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="m6 3 5 5-5 5"/></svg>', ' class="turn"')}</div></main>
 <aside class="margin" aria-label="Marks"><div class="write" id="write" hidden></div><div class="notes scrolls" id="notes"></div><div class="send"><p id="told" role="status"></p>${B('send', 'Redraw', ' class="main"')}${B('also', '', ' class="quiet" hidden')}${B('copy', 'Copy it', ' class="quiet" hidden')}</div></aside></div>
-</div>${given(data)}<script>${SCRIPT}</script><i id="page-end" hidden></i></body></html>`
+</div>${given(data)}<script>${SCRIPT}</script><i id="page-end" hidden></i></body></html>`;

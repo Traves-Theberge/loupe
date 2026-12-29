@@ -1,8 +1,7 @@
 // Loupe — the app board's page. Everything that comes from the project is put in as text.
 // The app itself runs in frames from its own address, so it can't reach the gallery.
-import { CSS, REFRESH, WHOLE, brandBar, given } from '../report.mjs'
-import { ICON } from './look.mjs'
-
+import { CSS, REFRESH, WHOLE, brandBar, given } from '../report.mjs';
+import { ICON } from './look.mjs';
 const STYLE = `
 html,body{height:100%}body{overflow:hidden}
 .app{height:100vh;height:100dvh;display:grid;grid-template-columns:288px minmax(0,1fr);grid-template-rows:auto minmax(0,1fr)}
@@ -41,9 +40,8 @@ iframe:not(.up),#one .page:not(.up){opacity:0}#one .page{position:absolute;overf
   .tools{padding:8px 12px;gap:6px}.tools button,.tools select{padding:5px 9px}.about{padding:7px 12px}#list button{min-height:40px;align-items:center}
 }
 @media (max-width:820px){.about .files,.about .finding~.finding{display:none}}
-`
-
-const SCRIPT = String.raw`
+`;
+const SCRIPT = String.raw `
 const $ = (id) => document.getElementById(id), ask = window.sidecar?.fetch ? window.sidecar.fetch.bind(window.sidecar) : fetch
 const el = (tag, props = {}, ...kids) => { const e = document.createElement(tag); for (const [k, v] of Object.entries(props)) k in e && k !== 'list' ? (e[k] = v) : e.setAttribute(k, v); e.append(...kids.filter((x) => x != null)); return e }
 const get = async (path) => { const r = await ask(path, { cache: 'no-store' }); if (!r.ok) throw new Error(String(r.status)); return r.json() }
@@ -241,8 +239,7 @@ addEventListener('keydown', (e) => {
   else if (e.key === 'k' || e.key === 'ArrowLeft') go(at - 1)
 })
 load().catch(() => {}).then(look)
-`
-
+`;
 export const boardPage = ({ nav = '', sidecar = false, data = null } = {}) => `<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="color-scheme" content="light dark">${WHOLE}<meta name="viewport" content="width=device-width,initial-scale=1"><title>Loupe app board</title>${ICON}<style>${CSS}${STYLE}</style></head>
 <body><div class="app">
@@ -250,4 +247,4 @@ ${brandBar({ crumb: '<span class="name" id="name"></span>', nav, end: REFRESH })
 <div class="side"><div class="find"><input id="q" type="search" placeholder="Find a screen" aria-label="Find a screen" autocomplete="off"><button type="button" id="close-list">Close</button></div><p id="count" role="status"></p><div id="list" class="scrolls"></div></div>
 <main class="stage"><div class="tools"><button type="button" id="open-list">Screens</button><button type="button" id="prev">Previous</button><button type="button" id="next">Next</button><button type="button" id="whole">Show whole group</button><select id="size" aria-label="Size"></select><a id="tab" target="_blank" rel="noopener">Open in a tab</a><a href="/app/pictures">Pictures</a><a id="playbook" href="/app/playbook">Playbook</a><span class="end" id="live" role="status"></span></div>
 <div class="about" id="about"></div><div id="notice" hidden></div><div id="one"></div><div id="grid" hidden></div></main>
-</div>${given(data)}<script>${SCRIPT}</script><i id="page-end" hidden></i></body></html>`.replace('<body>', () => (sidecar ? '<body data-sidecar>' : '<body>'))
+</div>${given(data)}<script>${SCRIPT}</script><i id="page-end" hidden></i></body></html>`.replace('<body>', () => (sidecar ? '<body data-sidecar>' : '<body>'));

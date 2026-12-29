@@ -33,71 +33,76 @@
 // folder. --open shows it in the default browser — the way the user actually
 // sees Loupe's images, since a terminal can't draw them. For a live view that
 // updates as a run goes, use scripts/gallery.mjs.
-import { spawn } from 'node:child_process'
-import { CORNERS, MENUS, TIPS as TIP_CSS, TIPS_JS, DARK, FONTS, ICON, LIGHT, MARK, TYPE } from './lib/look.mjs'
-import { closeSync, existsSync, openSync, readdirSync, readFileSync, readSync, statSync, writeFileSync } from 'node:fs'
-import { basename, dirname, isAbsolute, join, relative, resolve } from 'node:path'
-import { fileURLToPath, pathToFileURL } from 'node:url'
-import { standardOf } from './lib/standards.mjs'
-
+import { spawn } from 'node:child_process';
+import { closeSync, existsSync, openSync, readdirSync, readFileSync, readSync, statSync, writeFileSync } from 'node:fs';
+import { basename, dirname, isAbsolute, join, relative, resolve } from 'node:path';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+import { CORNERS, DARK, FONTS, ICON, LIGHT, MARK, MENUS, TIPS as TIP_CSS, TIPS_JS, TYPE } from './lib/look.mjs';
+import { standardOf } from './lib/standards.mjs';
+import { errorMessage } from './lib/types.mjs';
 /** Open a file or URL in the user's default browser, on any platform. */
 export function openInBrowser(target) {
-  const [cmd, args] =
-    process.platform === 'win32'
-      ? ['rundll32', ['url.dll,FileProtocolHandler', target]]
-      : [process.platform === 'darwin' ? 'open' : 'xdg-open', [target]]
-  spawn(cmd, args, { detached: true, stdio: 'ignore' }).on('error', () => {}).unref()
+    const [cmd, args] = process.platform === 'win32'
+        ? ['rundll32', ['url.dll,FileProtocolHandler', target]]
+        : [process.platform === 'darwin' ? 'open' : 'xdg-open', [target]];
+    spawn(cmd, args, { detached: true, stdio: 'ignore' }).on('error', () => { }).unref();
 }
-
 /** Polls the gallery for a newer run state and reloads, keeping the scroll position — the page follows the run. Shared with gallery.mjs. */
-export const LIVE = `<script>(()=>{const f=window.sidecar?.fetch?window.sidecar.fetch.bind(window.sidecar):fetch;let v=null;setInterval(async()=>{if(window.loupeBusy||document.querySelector('dialog[open]'))return;try{const t=await (await f('/__version',{cache:'no-store'})).text();if(v!==null&&t!==v){sessionStorage.setItem('loupe-y',String(scrollY));location.reload()}v=t}catch{}},1500);const y=sessionStorage.getItem('loupe-y');if(y!==null){sessionStorage.removeItem('loupe-y');addEventListener('load',()=>scrollTo(0,Number(y)))}})()</script>`
-
+export const LIVE = `<script>(()=>{const f=window.sidecar?.fetch?window.sidecar.fetch.bind(window.sidecar):fetch;let v=null;setInterval(async()=>{if(window.loupeBusy||document.querySelector('dialog[open]'))return;try{const t=await (await f('/__version',{cache:'no-store'})).text();if(v!==null&&t!==v){sessionStorage.setItem('loupe-y',String(scrollY));location.reload()}v=t}catch{}},1500);const y=sessionStorage.getItem('loupe-y');if(y!==null){sessionStorage.removeItem('loupe-y');addEventListener('load',()=>scrollTo(0,Number(y)))}})()</script>`;
+const ESC_MAP = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
 /** HTML-escape anything inserted into a page. Shared with gallery.mjs. */
-export const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c])
-
+export const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ESC_MAP[c] ?? c);
 /** Read a findings file, with an error a person can act on. */
 export function loadFindings(file) {
-  let text
-  try {
-    text = readFileSync(file, 'utf8')
-  } catch (e) {
-    throw new Error(`can't read ${file}: ${e.code === 'ENOENT' ? 'no such file' : e.message}`)
-  }
-  try {
-    return JSON.parse(text)
-  } catch (e) {
-    throw new Error(`${file} is not valid JSON (${e.message}) — fix it (scripts/validate.mjs shows where) and build the report again`)
-  }
+    let text;
+    try {
+        text = readFileSync(file, 'utf8');
+    }
+    catch (e) {
+        const code = e?.code;
+        throw new Error(`can't read ${file}: ${code === 'ENOENT' ? 'no such file' : errorMessage(e)}`);
+    }
+    try {
+        return JSON.parse(text);
+    }
+    catch (e) {
+        throw new Error(`${file} is not valid JSON (${errorMessage(e)}) — fix it (scripts/validate.mjs shows where) and build the report again`);
+    }
 }
-
 const readJson = (p) => {
-  try { return JSON.parse(readFileSync(p, 'utf8')) } catch { return null }
-}
-
+    try {
+        return JSON.parse(readFileSync(p, 'utf8'));
+    }
+    catch {
+        return null;
+    }
+};
 /** Width and height of a PNG from its header; null for anything else. */
 export const pngSize = (abs) => {
-  let fd
-  try {
-    fd = openSync(abs, 'r')
-    const b = Buffer.alloc(24)
-    readSync(fd, b, 0, 24, 0)
-    return b.toString('ascii', 12, 16) === 'IHDR' ? { w: b.readUInt32BE(16), h: b.readUInt32BE(20) } : null
-  } catch {
-    return null
-  } finally {
-    if (fd !== undefined) closeSync(fd)
-  }
-}
-
+    if (!abs)
+        return null;
+    let fd;
+    try {
+        fd = openSync(abs, 'r');
+        const b = Buffer.alloc(24);
+        readSync(fd, b, 0, 24, 0);
+        return b.toString('ascii', 12, 16) === 'IHDR' ? { w: b.readUInt32BE(16), h: b.readUInt32BE(20) } : null;
+    }
+    catch {
+        return null;
+    }
+    finally {
+        if (fd !== undefined)
+            closeSync(fd);
+    }
+};
 // ---------------------------------------------------------------- the page shell
-
 /** Loupe's mark: a ring with a handle. Shared with gallery.mjs. */
-export const LOGO = `<svg class="logo" viewBox="38 37 433 433" aria-hidden="true"><path fill="currentColor" fill-rule="evenodd" d="${MARK}"/></svg>`
-
+export const LOGO = `<svg class="logo" viewBox="38 37 433 433" aria-hidden="true"><path fill="currentColor" fill-rule="evenodd" d="${MARK}"/></svg>`;
 /** A page is first drawn when all of it is there, not while it is still being read. */
-export const WHOLE = '<link rel="expect" href="#page-end" blocking="render">'
+export const WHOLE = '<link rel="expect" href="#page-end" blocking="render">';
 /** What a page starts with, sent along with it. */
-export const given = (data) => (data ? `<script type="application/json" id="given">${JSON.stringify(data).replaceAll('<', '\\u003c')}</script>` : '')
+export const given = (data) => data ? `<script type="application/json" id="given">${JSON.stringify(data).replaceAll('<', '\\u003c')}</script>` : '';
 /** One stylesheet for the report and every gallery page. */
 export const CSS = `
 ${FONTS}
@@ -494,8 +499,7 @@ dialog.lb::backdrop{background:transparent}
   td.sc,th.sc,td.ax,th.ax,td.st,th.st{display:none}th:nth-last-child(2),td:nth-last-child(2){padding-right:0}
 }
 @media print{.guide,dialog{display:none}.viewer{position:static}}
-`
-
+`;
 /**
  * The page's behaviour, all optional (without JS the images are plain links):
  *  - a lightbox at 100% for every screenshot (Esc closes, ←/→ step through the screen's images);
@@ -513,14 +517,13 @@ lb.addEventListener('keydown',e=>{if(e.key==='ArrowRight'||e.key==='ArrowLeft'){
 const fit=()=>{for(const v of document.querySelectorAll('.viewer'))v.classList.toggle('tall',v.offsetHeight>innerHeight-48)};addEventListener('load',fit);addEventListener('resize',fit);
 const hl=(f,on)=>{const s=f.closest('.screen');if(!s)return;const sh=f.dataset.shot,vw=f.dataset.vw;let figs=sh?[...s.querySelectorAll('figure[data-abs]')].filter(g=>g.dataset.abs===sh):[];if(!figs.length&&vw)figs=[...s.querySelectorAll('.viewer .row figure[data-vw="'+vw+'"]')];figs.forEach(g=>g.classList.toggle('hl',on));s.querySelectorAll('.mk[data-id="'+CSS.escape(f.id)+'"]').forEach(m=>m.classList.toggle('on',on))};
 for(const f of document.querySelectorAll('.f[id]')){f.addEventListener('mouseenter',()=>hl(f,true));f.addEventListener('mouseleave',()=>hl(f,false));f.addEventListener('focusin',()=>hl(f,true));f.addEventListener('focusout',()=>hl(f,false))}
-})()</script>`
-
+})()</script>`;
 /**
  * The user's own feedback: approve / deny each finding (with a note), bulk per screen, and
  * marks drawn on the screenshots (U1, U2… — issue / idea / keep). Editable when the page is
  * served by the gallery (it saves to <run>/feedback.json); read-only in report.html.
  */
-const FEEDBACK_JS = String.raw`<script>(()=>{
+const FEEDBACK_JS = String.raw `<script>(()=>{
 const cfg=JSON.parse(document.getElementById('loupe-fb').textContent);
 const xfetch=window.sidecar?.fetch?window.sidecar.fetch.bind(window.sidecar):fetch;
 const isSidecar=document.body.classList.contains('sidecar');
@@ -671,174 +674,247 @@ if(edit){
   pop(g,{id:'U'+n,screen:s?.dataset.screen||'',viewport:g.dataset.vw||'',image:g.dataset.rel,box:b,kind:'issue',note:''},true)});
  document.addEventListener('pointerdown',e=>{if(open&&!e.target.closest('.pop')&&!e.target.closest('.viewer .row a.shot'))closePop()},true)}
 summary();drawMarks();
-})()</script>`
-
-/** The header every page has: where one is, the places to go, and what there is to say. */
+})()</script>`;
 /** Look again now, on every page that is served. What it does is up to the page. */
-export const REFRESH = '<button type="button" class="again" id="refresh" title="Refresh" aria-label="Refresh"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M13.2 8a5.2 5.2 0 1 1-1.6-3.8M13.2 2v2.9h-2.9"/></svg></button>'
-const RELOAD = `<script>document.getElementById('refresh').onclick=(e)=>{const b=e.currentTarget;b.setAttribute('aria-busy','true');(function go(){if(window.loupeBusy)return setTimeout(go,150);sessionStorage.setItem('loupe-y',String(scrollY));location.reload()})()}</script>`
+export const REFRESH = '<button type="button" class="again" id="refresh" title="Refresh" aria-label="Refresh"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M13.2 8a5.2 5.2 0 1 1-1.6-3.8M13.2 2v2.9h-2.9"/></svg></button>';
+const RELOAD = `<script>document.getElementById('refresh').onclick=(e)=>{const b=e.currentTarget;b.setAttribute('aria-busy','true');(function go(){if(window.loupeBusy)return setTimeout(go,150);sessionStorage.setItem('loupe-y',String(scrollY));location.reload()})()}</script>`;
+/** The header every page has: where one is, the places to go, and what there is to say. */
 export const brandBar = ({ crumb = '', nav = '', end = '' } = {}) => `<div class="brand"><span class="lead">${LOGO}<b>Loupe</b>${crumb ? `<span class="sep">/</span>${crumb}` : ''}</span>${nav ? `<nav aria-label="Loupe">${nav}</nav>` : ''}<span class="end">${end}</span></div>
 <script>addEventListener('DOMContentLoaded',()=>{${TIPS_JS}})</script>
-`
-
+`;
 /** A whole page: brand line, body, optional live reload. Shared with gallery.mjs. */
 export function shell(title, body, { live = false, crumb = '', nav = '', tail = '', sidecar = false } = {}) {
-  const bar = brandBar({ crumb, nav, end: live ? REFRESH : '' })
-  return `<!doctype html>
+    const bar = brandBar({ crumb, nav, end: live ? REFRESH : '' });
+    return `<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="color-scheme" content="light dark">${WHOLE}<meta name="viewport" content="width=device-width,initial-scale=1">
 <title>${esc(title)}</title>${ICON}<style>${CSS}</style></head><body${sidecar ? ' class="sidecar"' : ''}>${sidecar ? '' : bar}<div class="wrap">${sidecar ? bar : ''}
 <main>${body}</main>
-</div>${PAGE_JS}${tail}${live ? LIVE + RELOAD : ''}<i id="page-end" hidden></i></body></html>`
+</div>${PAGE_JS}${tail}${live ? LIVE + RELOAD : ''}<i id="page-end" hidden></i></body></html>`;
 }
-
 // ---------------------------------------------------------------- where the run is
-
 /** The pipeline, in order: id, label, what it does, what it asks you (null = asks nothing). */
 export const STAGES = [
-  ['onboard', 'Onboard', 'learning the project — the task, the screens, the feel you want', 'about the task, the screens and the feel you want'],
-  ['discover', 'Discover', 'finding the screens and states in scope', 'to confirm the screens and states in scope'],
-  ['review', 'Review', 'capturing every screen at desktop and mobile, in each state', null],
-  ['critique', 'Critique', 'judging each capture on nine axes and marking the shots', null],
-  ['summary', 'Summary', 'building the report and this gallery', null],
-  ['elicit', 'Elicit', 'waiting on you: which findings to fix, which direction to take', 'which findings to fix and which direction to take'],
-  ['fix', 'Fix', 'applying what you approved, re-capturing until the screens are clean', null],
-  ['handoff', 'Handoff', 'writing it up for the people who own the code', 'how you want the hand-off delivered'],
-]
-
+    ['onboard', 'Onboard', 'learning the project — the task, the screens, the feel you want', 'about the task, the screens and the feel you want'],
+    ['discover', 'Discover', 'finding the screens and states in scope', 'to confirm the screens and states in scope'],
+    ['review', 'Review', 'capturing every screen at desktop and mobile, in each state', null],
+    ['critique', 'Critique', 'judging each capture on nine axes and marking the shots', null],
+    ['summary', 'Summary', 'building the report and this gallery', null],
+    ['elicit', 'Elicit', 'waiting on you: which findings to fix, which direction to take', 'which findings to fix and which direction to take'],
+    ['fix', 'Fix', 'applying what you approved, re-capturing until the screens are clean', null],
+    ['handoff', 'Handoff', 'writing it up for the people who own the code', 'how you want the hand-off delivered'],
+];
 /** Where a review stands, for someone who doesn't know the stages. */
-const STANDING = { onboard: 'getting to know the project', discover: 'finding the screens', review: 'taking pictures', critique: 'looking for problems', summary: 'being written up', elicit: 'waiting for your answers', fix: 'being fixed', handoff: 'being handed over' }
-
+const STANDING = {
+    onboard: 'getting to know the project',
+    discover: 'finding the screens',
+    review: 'taking pictures',
+    critique: 'looking for problems',
+    summary: 'being written up',
+    elicit: 'waiting for your answers',
+    fix: 'being fixed',
+    handoff: 'being handed over',
+};
 /** Tips by id (docs/summary-format.md §0): the one last shown is repeated quietly under the stepper. */
 export const TIPS = {
-  'onboard.auto': 'Say "just do it" any time and Loupe infers the brief and works without stopping.',
-  'onboard.refs': 'Add one later with /loupe:add-reference <url or image>.',
-  'discover.attach': "Paste a link or image with any request to use it as this run's reference.",
-  'discover.narrow': 'Name a part ("Settings › Keys") to keep a run short.',
-  'review.watch': "Shots appear in the gallery as they're taken.",
-  'review.stories': 'Stories for disabled, loading and error states let Loupe capture them too.',
-  'critique.system': '/loupe:learn-system makes findings cite your own tokens.',
-  'summary.explain': '/loupe:explain F3 shows the component behind a finding — file, props, call sites.',
-  'summary.rubric': 'Each id (L2, D7) is a check in Loupe\'s rubric, so runs judge the same way.',
-  'elicit.ids': 'Answer by id: "fix F1–F4, skip F7".',
-  'elicit.remember': 'Say "always" or "never" and Loupe will remember it for next time.',
-  'fix.verify': 'After your own changes, /loupe:verify compares with this run.',
-  'handoff.replies': 'Owners can reply "1a, 2b"; Loupe reads the answers into decisions next run.',
-}
-
+    'onboard.auto': 'Say "just do it" any time and Loupe infers the brief and works without stopping.',
+    'onboard.refs': 'Add one later with /loupe:add-reference <url or image>.',
+    'discover.attach': "Paste a link or image with any request to use it as this run's reference.",
+    'discover.narrow': 'Name a part ("Settings › Keys") to keep a run short.',
+    'review.watch': "Shots appear in the gallery as they're taken.",
+    'review.stories': 'Stories for disabled, loading and error states let Loupe capture them too.',
+    'critique.system': '/loupe:learn-system makes findings cite your own tokens.',
+    'summary.explain': '/loupe:explain F3 shows the component behind a finding — file, props, call sites.',
+    'summary.rubric': "Each id (L2, D7) is a check in Loupe's rubric, so runs judge the same way.",
+    'elicit.ids': 'Answer by id: "fix F1–F4, skip F7".',
+    'elicit.remember': 'Say "always" or "never" and Loupe will remember it for next time.',
+    'fix.verify': 'After your own changes, /loupe:verify compares with this run.',
+    'handoff.replies': 'Owners can reply "1a, 2b"; Loupe reads the answers into decisions next run.',
+};
 const stageId = (s) => {
-  const v = String(s ?? '').toLowerCase().replace(/^(loupe:)?stage-/, '').trim()
-  return { discovery: 'discover', onboarding: 'onboard', 'hand-off': 'handoff' }[v] ?? v
-}
-
+    const v = String(s ?? '')
+        .toLowerCase()
+        .replace(/^(loupe:)?stage-/, '')
+        .trim();
+    const aliases = { discovery: 'discover', onboarding: 'onboard', 'hand-off': 'handoff' };
+    return aliases[v] ?? v;
+};
 /**
  * Where a run is: the run's steps (its plan from run.json, else all eight), each with a
  * status, the current one, and the "now" / "next" lines. Inferred from what exists when
  * run.json says nothing.
  */
 export function progress(run = {}, data = null) {
-  run = run ?? {}
-  // A step is named by `name`; `id` is accepted too (workers have written it — validate warns).
-  const planned = (Array.isArray(run.steps) ? run.steps : []).map((s) => [stageId(s?.name ?? s?.id), s ?? {}]).filter(([id]) => STAGES.some(([x]) => x === id))
-  const steps = new Map(planned)
-  const order = STAGES.filter(([id]) => !steps.size || steps.has(id))
-  const ids = order.map(([id]) => id)
-  const stage = stageId(run.stage)
-  let current = ids.includes(stage) ? stage : [...steps].find(([, s]) => s.status === 'running')?.[0]
-  if (!ids.includes(current) && stage !== 'done') {
-    const fixed = (data?.findings ?? []).some((f) => f.status === 'fixed')
-    current = steps.size ? [...steps].find(([, s]) => s.status === 'pending')?.[0] : data ? (fixed ? 'fix' : 'summary') : 'review'
-  }
-  const at = ids.includes(current) ? ids.indexOf(current) : ids.length
-  const list = order.map(([id, label, does, asks], i) => {
-    const s = steps.get(id)
-    let status = s?.status ?? (i < at ? 'done' : i === at ? 'running' : 'pending')
-    if (!s && run.autonomous && id === 'elicit') status = 'skipped'
-    return { id, label, does, asks: run.autonomous ? null : asks, status, note: s?.note ?? '' }
-  })
-  const finished = at >= list.length || list.every((s) => s.status === 'done' || s.status === 'skipped')
-  const now = finished ? null : list[at]
-  const ahead = finished ? [] : list.slice(at + 1).filter((s) => s.status !== 'done' && s.status !== 'skipped')
-  const ask = ahead.findIndex((s) => s.asks)
-  let next
-  if (finished) next = 'nothing — this run is complete.'
-  else if (ask === 0) next = `${ahead[0].label} — you'll be asked ${ahead[0].asks}.`
-  else if (ask > 0) next = `${ahead.slice(0, ask).map((s) => s.label).join(', ')}, then you'll be asked ${ahead[ask].asks}.`
-  else if (ahead.length) next = `${ahead.map((s) => s.label).join(', ')} — nothing more to answer.`
-  else next = 'nothing more to answer — this is the last step.'
-  return { list, now, finished, standing: finished ? 'done' : STANDING[now.id], nowLine: finished ? 'done.' : `${now.label} — ${now.note || now.does}`, next }
+    const r = run ?? {};
+    // A step is named by `name`; `id` is accepted too (workers have written it — validate warns).
+    const planned = (Array.isArray(r.steps) ? r.steps : [])
+        .map((s) => [stageId(s?.name ?? s?.id), s ?? {}])
+        .filter(([id]) => STAGES.some(([x]) => x === id));
+    const steps = new Map(planned);
+    const order = STAGES.filter(([id]) => !steps.size || steps.has(id));
+    const ids = order.map(([id]) => id);
+    const stage = stageId(r.stage);
+    let current = ids.includes(stage)
+        ? stage
+        : [...steps].find(([, s]) => s.status === 'running')?.[0];
+    if ((!current || !ids.includes(current)) && stage !== 'done') {
+        const fixed = (data?.findings ?? []).some((f) => f.status === 'fixed');
+        current = steps.size
+            ? [...steps].find(([, s]) => s.status === 'pending')?.[0]
+            : data
+                ? fixed
+                    ? 'fix'
+                    : 'summary'
+                : 'review';
+    }
+    const at = current && ids.includes(current) ? ids.indexOf(current) : ids.length;
+    const list = order.map(([id, label, does, asks], i) => {
+        const s = steps.get(id);
+        let status = String(s?.status ?? (i < at ? 'done' : i === at ? 'running' : 'pending'));
+        if (!s && r.autonomous && id === 'elicit')
+            status = 'skipped';
+        return { id, label, does, asks: r.autonomous ? null : asks, status, note: String(s?.note ?? '') };
+    });
+    const finished = at >= list.length || list.every((s) => s.status === 'done' || s.status === 'skipped');
+    const now = finished ? null : list[at];
+    const ahead = finished ? [] : list.slice(at + 1).filter((s) => s.status !== 'done' && s.status !== 'skipped');
+    const ask = ahead.findIndex((s) => s.asks);
+    let next;
+    if (finished)
+        next = 'nothing — this run is complete.';
+    else if (ask === 0)
+        next = `${ahead[0].label} — you'll be asked ${ahead[0].asks}.`;
+    else if (ask > 0)
+        next = `${ahead.slice(0, ask).map((s) => s.label).join(', ')}, then you'll be asked ${ahead[ask].asks}.`;
+    else if (ahead.length)
+        next = `${ahead.map((s) => s.label).join(', ')} — nothing more to answer.`;
+    else
+        next = 'nothing more to answer — this is the last step.';
+    return {
+        list,
+        now,
+        finished,
+        standing: finished ? 'done' : STANDING[now.id] ?? '',
+        nowLine: finished ? 'done.' : `${now.label} — ${now.note || now.does}`,
+        next,
+    };
 }
-
 /** The step indicator with its "now" and "next" lines (and any extra lines). Shared with gallery.mjs. */
 export function stepper(run, data = null, extra = '') {
-  const p = progress(run, data)
-  const items = p.list
-    .map((s) => {
-      const cls = s === p.now ? 'now' : s.status === 'done' ? 'done' : s.status === 'skipped' ? 'skipped' : ''
-      const note = s.status === 'skipped' ? s.note || 'skipped' : s.note
-      return `<li class="${cls}"${cls === 'now' ? ' aria-current="step"' : ''} title="${esc(note || s.does)}">${esc(s.label)}${note ? `<small>${esc(note)}</small>` : ''}</li>`
+    const p = progress(run, data);
+    const items = p.list
+        .map((s) => {
+        const cls = s === p.now ? 'now' : s.status === 'done' ? 'done' : s.status === 'skipped' ? 'skipped' : '';
+        const note = s.status === 'skipped' ? s.note || 'skipped' : s.note;
+        return `<li class="${cls}"${cls === 'now' ? ' aria-current="step"' : ''} title="${esc(note || s.does)}">${esc(s.label)}${note ? `<small>${esc(note)}</small>` : ''}</li>`;
     })
-    .join('')
-  const tipId = (Array.isArray(run?.tips) ? run.tips : []).filter((t) => TIPS[t]).at(-1)
-  const tip = tipId && !run?.autonomous ? `<p class="tip"><span>Tip</span><span>${esc(TIPS[tipId])}</span></p>` : ''
-  // Whose turn it is matters then, not how it got there.
-  if (p.now?.id === 'elicit' || p.finished) return `<section class="guide turn" aria-label="Where this run is"><div class="lines"><p class="say"><b>${p.finished ? 'Done' : 'Your turn'}</b><span class="now-l">${p.finished ? 'This review is finished.' : 'Approve or deny what was found, then send.'}</span></p>${extra}${tip}</div></section>`
-  return `<section class="guide" aria-label="Where this run is"><ol class="steps" style="--n:${p.list.length}">${items}</ol>
-<div class="lines"><p><span>Now</span><span class="now-l">${esc(p.nowLine.replaceAll(' · ', ', '))}</span></p><p><span>Next</span><span>${esc(p.next)}</span></p>${extra}${tip}</div></section>`
+        .join('');
+    const rawTips = run?.tips;
+    const tipId = (Array.isArray(rawTips) ? rawTips : []).filter((t) => typeof t === 'string' && Boolean(TIPS[t])).at(-1);
+    const tip = tipId && !run?.autonomous
+        ? `<p class="tip"><span>Tip</span><span>${esc(TIPS[tipId])}</span></p>`
+        : '';
+    // Whose turn it is matters then, not how it got there.
+    if (p.now?.id === 'elicit' || p.finished) {
+        return `<section class="guide turn" aria-label="Where this run is"><div class="lines"><p class="say"><b>${p.finished ? 'Done' : 'Your turn'}</b><span class="now-l">${p.finished ? 'This review is finished.' : 'Approve or deny what was found, then send.'}</span></p>${extra}${tip}</div></section>`;
+    }
+    return `<section class="guide" aria-label="Where this run is"><ol class="steps" style="--n:${p.list.length}">${items}</ol>
+<div class="lines"><p><span>Now</span><span class="now-l">${esc(p.nowLine.replaceAll(' · ', ', '))}</span></p><p><span>Next</span><span>${esc(p.next)}</span></p>${extra}${tip}</div></section>`;
 }
-
-// ---------------------------------------------------------------- the report
-
 /** Failed requests, sockets, exceptions and console errors from <run>/health-*.json, one row each. */
 export function healthOf(dir) {
-  let files = []
-  try { files = readdirSync(dir).filter((f) => /^health(-.*)?\.json$/.test(f)).sort() } catch {}
-  const path = (u) => { try { const x = new URL(u); return x.pathname + (/^(127\.0\.0\.1|localhost)(:\d+)?$/.test(x.host) ? '' : ` on ${x.host}`) } catch { return String(u ?? '') } }
-  const rows = []
-  for (const f of files) {
-    const h = readJson(join(dir, f))
-    if (!h) continue
-    const where = f.replace(/^health-?/, '').replace(/\.json$/, '').replace(/-c(\d+)$/, ', after cycle $1')
-    for (const r of h.failed ?? []) rows.push({ k: r.status ? String(r.status) : 'failed', v: `${r.method ?? 'GET'} ${path(r.url)}`, w: [r.error, r.blocked].filter(Boolean).join(', '), title: r.url, where })
-    for (const e of h.exceptions ?? []) rows.push({ k: 'exception', v: e, where })
-    for (const e of h.consoleErrors ?? []) rows.push({ k: 'console', v: e, where })
-    for (const s of h.sockets ?? []) rows.push({ k: 'socket', v: s.event ?? 'closed', w: s.error, where })
-    for (const s of h.slow ?? []) rows.push({ k: 'slow', v: `${s.method ?? 'GET'} ${path(s.url)}`, w: `${s.seconds} s`, title: s.url, where, quiet: true })
-  }
-  return rows
+    let files = [];
+    try {
+        files = readdirSync(dir).filter((f) => /^health(-.*)?\.json$/.test(f)).sort();
+    }
+    catch { }
+    const pathOf = (u) => {
+        try {
+            const x = new URL(String(u));
+            return x.pathname + (/^(127\.0\.0\.1|localhost)(:\d+)?$/.test(x.host) ? '' : ` on ${x.host}`);
+        }
+        catch {
+            return String(u ?? '');
+        }
+    };
+    const rows = [];
+    for (const f of files) {
+        const h = readJson(join(dir, f));
+        if (!h)
+            continue;
+        const where = f.replace(/^health-?/, '').replace(/\.json$/, '').replace(/-c(\d+)$/, ', after cycle $1');
+        for (const r of h.failed ?? []) {
+            rows.push({
+                k: r.status ? String(r.status) : 'failed',
+                v: `${r.method ?? 'GET'} ${pathOf(r.url)}`,
+                w: [r.error, r.blocked].filter(Boolean).join(', '),
+                title: r.url,
+                where,
+            });
+        }
+        for (const e of h.exceptions ?? [])
+            rows.push({ k: 'exception', v: String(e), where });
+        for (const e of h.consoleErrors ?? [])
+            rows.push({ k: 'console', v: String(e), where });
+        for (const s of h.sockets ?? [])
+            rows.push({ k: 'socket', v: s.event ?? 'closed', w: s.error, where });
+        for (const s of h.slow ?? []) {
+            rows.push({
+                k: 'slow',
+                v: `${s.method ?? 'GET'} ${pathOf(s.url)}`,
+                w: `${s.seconds} s`,
+                title: s.url,
+                where,
+                quiet: true,
+            });
+        }
+    }
+    return rows;
 }
-
 /**
  * The per-size checks Review wrote: <run>/fit-, controls- and tooltips-<screen-id>-<w>.json.
  * Returns { sizes: [key…] widest-first per width, cells: { <screen-id>: { <key>: { fit, controls, tooltips, notes } } }, line }
  * where each count is the high and medium issues in that file (null when the file is missing).
  */
 export function fitsOf(dir, screenIds = []) {
-  let files = []
-  try { files = readdirSync(dir).filter((f) => /^(fit|controls|tooltips)-.+-\d+(x\d+)?\.json$/.test(f)) } catch {}
-  const cells = {}
-  const sizes = new Map()
-  // The longest screen id that prefixes the name wins, so "settings-keys" isn't read as "settings".
-  const ids = [...screenIds].sort((a, b) => String(b).length - String(a).length)
-  for (const f of files) {
-    const m = /^(fit|controls|tooltips)-(.+)-(\d+(?:x\d+)?)\.json$/.exec(f)
-    const known = ids.find((id) => f.startsWith(`${m[1]}-${id}-`) && /^\d+(x\d+)?\.json$/.test(f.slice(`${m[1]}-${id}-`.length)))
-    const screen = known ?? m[2]
-    const sizeKey = known ? f.slice(`${m[1]}-${known}-`.length, -5) : m[3]
-    const j = readJson(join(dir, f))
-    if (!j) continue
-    const list = m[1] === 'controls' ? j.failures ?? [] : j.findings ?? []
-    const serious = list.filter((x) => x.severity === 'high' || x.severity === 'medium')
-    const cell = ((cells[screen] ??= {})[sizeKey] ??= { fit: null, controls: null, tooltips: null, notes: [] })
-    cell[m[1]] = serious.length
-    for (const x of serious.slice(0, 6)) cell.notes.push(`${m[1]}: ${x.check ?? x.kind} ${x.name ? `on ${String(x.name).slice(0, 40)}` : ''}`.trim())
-    sizes.set(sizeKey, j.viewport ?? sizeKey)
-  }
-  const order = [...sizes.keys()].sort((a, b) => parseInt(a) - parseInt(b) || (b.includes('x') ? -1 : 1))
-  const total = (k) => Object.values(cells).reduce((n, c) => n + (c[k] ? (c[k].fit ?? 0) + (c[k].controls ?? 0) + (c[k].tooltips ?? 0) : 0), 0)
-  const line = order.map((k) => { const n = total(k); return `${k}: ${n ? `${n} issue${n === 1 ? '' : 's'}` : 'clean'}` }).join(', ')
-  return { sizes: order, viewports: Object.fromEntries(sizes), cells, line }
+    let files = [];
+    try {
+        files = readdirSync(dir).filter((f) => /^(fit|controls|tooltips)-.+-\d+(x\d+)?\.json$/.test(f));
+    }
+    catch { }
+    const cells = {};
+    const sizes = new Map();
+    // The longest screen id that prefixes the name wins, so "settings-keys" isn't read as "settings".
+    const ids = [...screenIds].sort((a, b) => String(b).length - String(a).length);
+    for (const f of files) {
+        const m = /^(fit|controls|tooltips)-(.+)-(\d+(?:x\d+)?)\.json$/.exec(f);
+        if (!m)
+            continue;
+        const kind = m[1];
+        const known = ids.find((id) => f.startsWith(`${kind}-${id}-`) && /^\d+(x\d+)?\.json$/.test(f.slice(`${kind}-${id}-`.length)));
+        const screen = known ?? m[2];
+        const sizeKey = known ? f.slice(`${kind}-${known}-`.length, -5) : m[3];
+        const j = readJson(join(dir, f));
+        if (!j)
+            continue;
+        const list = kind === 'controls' ? j.failures ?? [] : j.findings ?? [];
+        const serious = list.filter((x) => x.severity === 'high' || x.severity === 'medium');
+        const cell = ((cells[screen] ??= {})[sizeKey] ??= { fit: null, controls: null, tooltips: null, notes: [] });
+        cell[kind] = serious.length;
+        for (const x of serious.slice(0, 6)) {
+            cell.notes.push(`${kind}: ${x.check ?? x.kind} ${x.name ? `on ${String(x.name).slice(0, 40)}` : ''}`.trim());
+        }
+        sizes.set(sizeKey, j.viewport ?? sizeKey);
+    }
+    const order = [...sizes.keys()].sort((a, b) => parseInt(a, 10) - parseInt(b, 10) || (b.includes('x') ? -1 : 1));
+    const total = (k) => Object.values(cells).reduce((n, c) => n + (c[k] ? (c[k].fit ?? 0) + (c[k].controls ?? 0) + (c[k].tooltips ?? 0) : 0), 0);
+    const line = order
+        .map((k) => {
+        const n = total(k);
+        return `${k}: ${n ? `${n} issue${n === 1 ? '' : 's'}` : 'clean'}`;
+    })
+        .join(', ');
+    return { sizes: order, viewports: Object.fromEntries(sizes), cells, line };
 }
-
 /**
  * The report for a findings file, as HTML.
  *   out   where the page will live (image paths are made relative to it)
@@ -850,179 +926,239 @@ export function fitsOf(dir, screenIds = []) {
  *   feedback  URL to POST the user's feedback to (the gallery); without it, feedback.json is shown read-only
  */
 export function renderReport(file, { out, live = false, url, data, nav = '', feedback = null, sidecar = false, board = null } = {}) {
-  data = data ?? loadFindings(file)
-  const dir = dirname(resolve(file))
-  out = out ?? join(dir, 'report.html')
-  const href = url ?? ((abs) => relative(dirname(resolve(out)), abs).replaceAll('\\', '/'))
-  const findings = data.findings ?? []
-  const screens = data.screens ?? []
-  const SEV = ['high', 'medium', 'low']
-  const sevRank = (f) => (SEV.includes(f.severity) ? SEV.indexOf(f.severity) : 3)
-  const count = (pred) => findings.filter(pred).length
-  const ls = (d) => (existsSync(d) ? readdirSync(d) : [])
-  const shotsDir = join(dir, 'shots')
-  const markedDir = join(dir, 'marked')
-  const statesDir = join(dir, 'states')
-  const shotFiles = ls(shotsDir)
-  const markedFiles = ls(markedDir)
-  const stateFiles = ls(statesDir)
-
-  // Project root: the run folder is <root>/.loupe/runs/<run>/.
-  const projectRoot = resolve(dir, '..', '..', '..')
-  const run = readJson(join(dir, 'run.json')) ?? {}
-  const changes = readJson(join(dir, 'changes.json'))
-
-  const asset = (abs) => (abs && existsSync(abs) ? href(abs) : null)
-  const reEsc = (s) => String(s).replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
-  const key = (abs) => resolve(abs).toLowerCase()
-  const screenName = Object.fromEntries(screens.map((s) => [s.id, s.name ?? s.id]))
-  const str = (v) => (typeof v === 'string' ? v : JSON.stringify(v))
-  const shortFile = (p) => String(p).replaceAll('\\', '/').split('/').slice(-2).join('/')
-  const plural = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`
-
-  // Files named <screen-id>-… belong to that screen unless a longer screen id claims them.
-  const ownedBy = (s, f) => f.startsWith(`${s.id}-`) && !screens.some((o) => o.id !== s.id && String(o.id).startsWith(`${s.id}-`) && f.startsWith(`${o.id}-`))
-
-  // A badge box sidecar for a marked image (marked/<name>.json: [{id,x,y,w,h}] or {marks:[…]}), if one was written.
-  const marksFor = (abs) => {
-    const j = readJson(abs.replace(/\.png$/i, '.json'))
-    const list = Array.isArray(j) ? j : Array.isArray(j?.marks) ? j.marks : []
-    return list.filter((m) => m && m.id != null && [m.x, m.y, m.w, m.h].every(Number.isFinite))
-  }
-
-  /** Every image of a screen: { abs, src, vw, part, marked, size } — marked versions replace their plain shots. */
-  const imagesOf = (s) => {
-    const out = []
-    const seen = new Set()
-    const add = (abs, vw, part, marked) => {
-      if (!abs || seen.has(key(abs)) || !existsSync(abs)) return
-      seen.add(key(abs))
-      out.push({ abs, src: asset(abs), vw: Number(vw) || 0, part, marked, size: pngSize(abs) })
-    }
-    const plainOf = new Set()
-    for (const [k, rel] of Object.entries(s.shots ?? {})) {
-      const [w, ...rest] = String(k).split('-')
-      const part = rest.join(' ')
-      const tries = [`${s.id}-${k}.png`, rest.length && `${s.id}-${rest.join('-')}-${w}.png`, rel && basename(rel)].filter(Boolean)
-      const m = tries.map((f) => join(markedDir, f)).find((p) => markedFiles.includes(basename(p)))
-      if (m) { add(m, w, part, true); if (rel) plainOf.add(key(join(dir, rel))) } else if (rel) add(join(dir, rel), w, part, false)
-    }
-    // Marks the shot keys didn't reach: <id>-<w>.png, <id>-<w>-s<n>.png (after scrolling), <id>-<part>-<w>.png.
-    for (const f of markedFiles.filter((f) => f.endsWith('.png') && ownedBy(s, f))) {
-      const rest = f.slice(String(s.id).length + 1, -4)
-      let m
-      if ((m = /^(\d+)$/.exec(rest))) add(join(markedDir, f), m[1], '', true)
-      else if ((m = /^(\d+)-s(\d+)$/.exec(rest))) add(join(markedDir, f), m[1], `scroll ${m[2]}`, true)
-      else if ((m = /^(.+)-(\d+)$/.exec(rest)) && !/^c\d+$/.test(m[1])) add(join(markedDir, f), m[2], m[1].replaceAll('-', ' '), true)
-    }
-    // The first view at each width, when nothing above covered it: shots/<id>-<w>.png.
-    for (const f of shotFiles) {
-      const m = new RegExp(`^${reEsc(s.id)}-(\\d+)\\.png$`).exec(f)
-      if (m && !out.some((x) => x.vw === Number(m[1]) && !x.part)) add(join(shotsDir, f), m[1], '', false)
-    }
-    // Scroll positions: shots/<id>-scroll-<w>-<area>-<n>.png (the trailing n is the step, not a width).
-    const scroll = []
-    for (const f of shotFiles) {
-      const m = new RegExp(`^${reEsc(s.id)}-scroll-(\\d+)-(.+)-(\\d+)\\.png$`).exec(f)
-      if (m) scroll.push([Number(m[1]), m[2], Number(m[3]), f])
-    }
-    scroll.sort((a, b) => b[0] - a[0] || a[1].localeCompare(b[1]) || a[2] - b[2])
-    for (const [w, area, n, f] of scroll) add(join(shotsDir, f), w, `${area.replaceAll('-', ' ')} ${n}`, false)
-    return out.filter((x) => !(plainOf.has(key(x.abs)) && !x.marked))
-  }
-
-  // Fix cycles re-capture as shots/<screen-id>-c<N>-<width>.png; the newest cycle is the "after".
-  const after = (s, width) => {
-    const re = new RegExp(`^${reEsc(s.id)}-c(\\d+)-${reEsc(width)}\\.png$`)
-    const hits = shotFiles.map((f) => [f, re.exec(f)]).filter(([, m]) => m).sort((a, b) => Number(b[1][1]) - Number(a[1][1]))
-    return hits.length ? { abs: join(shotsDir, hits[0][0]), cycle: Number(hits[0][1][1]) } : null
-  }
-
-  // References from run.json whose image exists, matched to screens by `for` (none = every screen).
-  const references = (Array.isArray(run.references) ? run.references : [])
-    .map((r) => (typeof r === 'string' ? { slug: r } : r ?? {}))
-    .map((r) => {
-      const base = r.path ?? (r.slug ? `.loupe/references/${r.slug}` : null)
-      const candidates = [r.image, base && (/\.(png|jpe?g|webp)$/i.test(base) ? base : `${base}/desktop.png`)].filter(Boolean)
-      const abs = candidates.map((p) => (isAbsolute(p) ? p : join(projectRoot, p))).find((p) => existsSync(p) && statSync(p).isFile())
-      if (!abs) return null
-      const ref = readJson(join(dirname(abs), 'ref.json')) ?? {}
-      return { name: r.name ?? ref.name ?? r.slug ?? 'reference', source: r.source ?? ref.source, for: r.for ?? ref.for ?? [], borrow: r.borrow ?? ref.borrow ?? [], avoid: r.avoid ?? ref.avoid ?? [], abs, src: asset(abs) }
+    const doc = data ?? loadFindings(file);
+    const dir = dirname(resolve(file));
+    const outPath = out ?? join(dir, 'report.html');
+    const href = url ?? ((abs) => relative(dirname(resolve(outPath)), abs).replaceAll('\\', '/'));
+    const findings = doc.findings ?? [];
+    const screens = doc.screens ?? [];
+    const SEV = ['high', 'medium', 'low'];
+    const sevRank = (f) => {
+        const idx = SEV.indexOf(f.severity);
+        return idx >= 0 ? idx : 3;
+    };
+    const count = (pred) => findings.filter(pred).length;
+    const ls = (d) => (existsSync(d) ? readdirSync(d) : []);
+    const shotsDir = join(dir, 'shots');
+    const markedDir = join(dir, 'marked');
+    const statesDir = join(dir, 'states');
+    const shotFiles = ls(shotsDir);
+    const markedFiles = ls(markedDir);
+    const stateFiles = ls(statesDir);
+    // Project root: the run folder is <root>/.loupe/runs/<run>/.
+    const projectRoot = resolve(dir, '..', '..', '..');
+    const run = readJson(join(dir, 'run.json')) ?? {};
+    const changes = readJson(join(dir, 'changes.json'));
+    const asset = (abs) => (abs && existsSync(abs) ? href(abs) : null);
+    const reEsc = (s) => String(s).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    const key = (abs) => resolve(abs).toLowerCase();
+    const screenName = Object.fromEntries(screens.map((s) => [s.id, s.name ?? s.id]));
+    const str = (v) => (typeof v === 'string' ? v : JSON.stringify(v));
+    const shortFile = (p) => String(p).replaceAll('\\', '/').split('/').slice(-2).join('/');
+    const plural = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
+    // Files named <screen-id>-… belong to that screen unless a longer screen id claims them.
+    const ownedBy = (s, f) => f.startsWith(`${s.id}-`) &&
+        !screens.some((o) => o.id !== s.id && String(o.id).startsWith(`${s.id}-`) && f.startsWith(`${o.id}-`));
+    // A badge box sidecar for a marked image (marked/<name>.json: [{id,x,y,w,h}] or {marks:[…]}), if one was written.
+    const marksFor = (abs) => {
+        const j = readJson(abs.replace(/\.png$/i, '.json'));
+        const list = Array.isArray(j) ? j : Array.isArray(j?.marks) ? j.marks : [];
+        return list.filter((m) => m && m.id != null && [m.x, m.y, m.w, m.h].every(Number.isFinite));
+    };
+    /** Every image of a screen: { abs, src, vw, part, marked, size } — marked versions replace their plain shots. */
+    const imagesOf = (s) => {
+        const outImgs = [];
+        const seen = new Set();
+        const add = (abs, vw, part, marked) => {
+            if (!abs || seen.has(key(abs)) || !existsSync(abs))
+                return;
+            seen.add(key(abs));
+            outImgs.push({ abs, src: asset(abs), vw: Number(vw) || 0, part, marked, size: pngSize(abs) });
+        };
+        const plainOf = new Set();
+        for (const [k, rel] of Object.entries((s.shots ?? {}))) {
+            const [w, ...rest] = String(k).split('-');
+            const part = rest.join(' ');
+            const tries = [`${s.id}-${k}.png`, rest.length ? `${s.id}-${rest.join('-')}-${w}.png` : '', rel ? basename(rel) : ''].filter(Boolean);
+            const m = tries.map((f) => join(markedDir, f)).find((p) => markedFiles.includes(basename(p)));
+            if (m) {
+                add(m, w, part, true);
+                if (rel)
+                    plainOf.add(key(join(dir, rel)));
+            }
+            else if (rel) {
+                add(join(dir, rel), w, part, false);
+            }
+        }
+        // Marks the shot keys didn't reach: <id>-<w>.png, <id>-<w>-s<n>.png (after scrolling), <id>-<part>-<w>.png.
+        for (const f of markedFiles.filter((f) => f.endsWith('.png') && ownedBy(s, f))) {
+            const rest = f.slice(String(s.id).length + 1, -4);
+            let m;
+            if ((m = /^(\d+)$/.exec(rest)))
+                add(join(markedDir, f), m[1], '', true);
+            else if ((m = /^(\d+)-s(\d+)$/.exec(rest)))
+                add(join(markedDir, f), m[1], `scroll ${m[2]}`, true);
+            else if ((m = /^(.+)-(\d+)$/.exec(rest)) && !/^c\d+$/.test(m[1])) {
+                add(join(markedDir, f), m[2], m[1].replaceAll('-', ' '), true);
+            }
+        }
+        // The first view at each width, when nothing above covered it: shots/<id>-<w>.png.
+        for (const f of shotFiles) {
+            const m = new RegExp(`^${reEsc(s.id)}-(\\d+)\\.png$`).exec(f);
+            if (m && !outImgs.some((x) => x.vw === Number(m[1]) && !x.part))
+                add(join(shotsDir, f), m[1], '', false);
+        }
+        // Scroll positions: shots/<id>-scroll-<w>-<area>-<n>.png (the trailing n is the step, not a width).
+        const scroll = [];
+        for (const f of shotFiles) {
+            const m = new RegExp(`^${reEsc(s.id)}-scroll-(\\d+)-(.+)-(\\d+)\\.png$`).exec(f);
+            if (m)
+                scroll.push([Number(m[1]), m[2], Number(m[3]), f]);
+        }
+        scroll.sort((a, b) => b[0] - a[0] || a[1].localeCompare(b[1]) || a[2] - b[2]);
+        for (const [w, area, n, f] of scroll)
+            add(join(shotsDir, f), w, `${area.replaceAll('-', ' ')} ${n}`, false);
+        return outImgs.filter((x) => !(plainOf.has(key(x.abs)) && !x.marked));
+    };
+    // Fix cycles re-capture as shots/<screen-id>-c<N>-<width>.png; the newest cycle is the "after".
+    const after = (s, width) => {
+        const re = new RegExp(`^${reEsc(s.id)}-c(\\d+)-${reEsc(width)}\\.png$`);
+        const hits = shotFiles
+            .map((f) => [f, re.exec(f)])
+            .filter((pair) => Boolean(pair[1]))
+            .sort((a, b) => Number(b[1][1]) - Number(a[1][1]));
+        return hits.length ? { abs: join(shotsDir, hits[0][0]), cycle: Number(hits[0][1][1]) } : null;
+    };
+    // References from run.json whose image exists, matched to screens by `for` (none = every screen).
+    const references = (Array.isArray(run.references) ? run.references : [])
+        .map((r) => (typeof r === 'string' ? { slug: r } : r ?? {}))
+        .map((r) => {
+        const base = r.path ?? (r.slug ? `.loupe/references/${r.slug}` : null);
+        const candidates = [
+            r.image,
+            base && (/\.(png|jpe?g|webp)$/i.test(base) ? base : `${base}/desktop.png`),
+        ].filter((p) => Boolean(p));
+        const abs = candidates
+            .map((p) => (isAbsolute(p) ? p : join(projectRoot, p)))
+            .find((p) => existsSync(p) && statSync(p).isFile());
+        if (!abs)
+            return null;
+        const src = asset(abs);
+        if (!src)
+            return null;
+        const ref = readJson(join(dirname(abs), 'ref.json')) ?? {};
+        return {
+            name: r.name ?? ref.name ?? r.slug ?? 'reference',
+            source: r.source ?? ref.source,
+            for: r.for ?? ref.for ?? [],
+            borrow: r.borrow ?? ref.borrow ?? [],
+            avoid: r.avoid ?? ref.avoid ?? [],
+            abs,
+            src,
+        };
     })
-    .filter((r) => r && r.src)
-  const refsFor = (s) =>
-    references.filter((r) => !r.for.length || r.for.some((t) => [s.id, s.name ?? ''].some((v) => String(v).toLowerCase().includes(String(t).toLowerCase()))))
-
-  // Component states: states/<screen-id>-<component>.json → { selector, shots, changes, noVisibleChange }.
-  const statesOf = (s) =>
-    stateFiles
-      .filter((f) => f.endsWith('.json') && ownedBy(s, f))
-      .map((f) => {
-        const j = readJson(join(statesDir, f))
-        if (!j) return null
-        const name = f.slice(String(s.id).length + 1, -5)
-        const shots = (Array.isArray(j.shots) ? j.shots : Object.values(j.shots ?? {}).map((v) => v?.shot ?? v))
-          .filter((p) => typeof p === 'string')
-          .map((p) => [p, isAbsolute(p) ? p : existsSync(join(dir, p)) ? join(dir, p) : join(statesDir, basename(p))])
-          .filter(([, abs]) => existsSync(abs))
-          .map(([p, abs]) => ({ abs, src: asset(abs), state: basename(p, '.png').replace(`${s.id}-${name}-`, '') }))
+        .filter((r) => Boolean(r));
+    const refsFor = (s) => references.filter((r) => !r.for.length ||
+        r.for.some((t) => [s.id, s.name ?? ''].some((v) => String(v).toLowerCase().includes(String(t).toLowerCase()))));
+    // Component states: states/<screen-id>-<component>.json → { selector, shots, changes, noVisibleChange }.
+    const statesOf = (s) => stateFiles
+        .filter((f) => f.endsWith('.json') && ownedBy(s, f))
+        .map((f) => {
+        const j = readJson(join(statesDir, f));
+        if (!j)
+            return null;
+        const name = f.slice(String(s.id).length + 1, -5);
+        const rawShots = Array.isArray(j.shots)
+            ? j.shots
+            : Object.values(j.shots ?? {}).map((v) => v?.shot ?? v);
+        const shots = rawShots
+            .filter((p) => typeof p === 'string')
+            .map((p) => [
+            p,
+            isAbsolute(p) ? p : existsSync(join(dir, p)) ? join(dir, p) : join(statesDir, basename(p)),
+        ])
+            .filter(([, abs]) => existsSync(abs))
+            .map(([p, abs]) => ({ abs, src: asset(abs), state: basename(p, '.png').replace(`${s.id}-${name}-`, '') }));
         // Plain :focus with nothing drawn is right when :focus-visible has it covered.
-        const same = Array.isArray(j.noVisibleChange) ? j.noVisibleChange : []
-        return { name: j.viewport ? `${name.replace(/-\d{3,}(x\d+)?$/, '')} at ${j.viewport}` : name, selector: j.selector, shots, quiet: same.filter((x) => x !== 'focus' || same.includes('focus-visible')) }
-      })
-      .filter(Boolean)
-
-  // ---- pieces
-
-  const frame = (im, { cap, cls = '', marks = [] } = {}) => {
-    const a = im.size ? im.size.w / im.size.h : 1.6
-    const style = `--a:${a.toFixed(4)}${im.size ? `;max-width:${im.size.w}px` : ''}`
-    const label = cap ?? ''
-    const mk = marks.length && im.size
-      ? marks.map((m) => `<span class="mk" data-id="${esc(m.id)}" style="left:${((m.x / im.size.w) * 100).toFixed(3)}%;top:${((m.y / im.size.h) * 100).toFixed(3)}%;width:${((m.w / im.size.w) * 100).toFixed(3)}%;height:${((m.h / im.size.h) * 100).toFixed(3)}%"></span>`).join('')
-      : ''
-    return `<figure class="${cls}" style="${style}" data-vw="${esc(im.vw || '')}" data-abs="${esc(key(im.abs))}" data-rel="${esc(relative(dir, im.abs).replaceAll('\\', '/'))}"><a class="shot" href="${esc(im.src)}" target="_blank" rel="noopener" data-cap="${esc(im.alt ?? label)}"><img src="${esc(im.src)}" alt="${esc(im.alt ?? label)}"${im.size ? ` width="${im.size.w}" height="${im.size.h}"` : ''} loading="lazy">${mk}</a>${label ? `<figcaption>${esc(label)}</figcaption>` : ''}</figure>`
-  }
-  const vwLabel = (im) => [im.vw ? String(im.vw) : '', im.part].filter(Boolean).join(', ') + (im.marked ? '' : ', not marked')
-
-  const boardOf = new Map(board ? screens.map((s) => [s.id, board(s)]) : [])
-  const tags = (f) => {
-    const ev = f.evidence ?? {}, std = standardOf(f)
-    const c = f.component && typeof f.component === 'object' ? f.component : f.component ? { name: String(f.component) } : null
-    return [
-      `<span>${esc(f.severity ?? 'unrated')}</span>`,
-      ev.rubric ? `<span class="mono">${esc(ev.rubric)}</span>` : '',
-      f.axis ? `<span>${esc(f.axis)}</span>` : '',
-      std ? `<span title="${esc(std.says)}"><a href="${esc(std.url)}" target="_blank" rel="noopener">${esc(std.name)}</a></span>` : '',
-      f.confidence ? `<span>${esc(f.confidence)}</span>` : '',
-      f.viewport ? `<span class="mono">at ${esc([f.viewport, ...(Array.isArray(f.alsoAt) ? f.alsoAt : [])].join(', '))}</span>` : '',
-      c && (c.name || c.file) ? `<span class="comp" title="${esc(c.file ?? '')}">${c.name ? `<b>&lt;${esc(c.name)}&gt;</b>` : ''}${c.file ? ` ${esc(shortFile(c.file))}` : ''}</span>` : '',
-      f.needsDecision ? '<span class="flag">needs your decision</span>' : '',
-      f.regression ? '<span class="flag reg">regression</span>' : '',
-      f.status === 'fixed' || f.status === 'approved' ? `<span class="flag ok">${esc(f.status)}</span>` : f.status && f.status !== 'open' ? `<span>${esc(f.status)}</span>` : '',
-      boardOf.get(f.screen) ? `<a class="on-board" href="${esc(boardOf.get(f.screen))}">See the screen in the app</a>` : '',
-    ].join('')
-  }
-
-  const evidence = (f) => {
-    const ev = f.evidence ?? {}
-    const rows = []
-    if (ev.measured != null && ev.measured !== '') rows.push(['Measured', esc(str(ev.measured))])
-    if (ev.rule) rows.push(['Rule', esc(ev.rule)])
-    if (ev.reference) rows.push(['Reference', esc(str(ev.reference))])
-    if (ev.source) rows.push(['Source', /^https?:\/\//.test(ev.source) ? `<a href="${esc(ev.source)}" target="_blank" rel="noopener">${esc(ev.source.replace(/^https?:\/\/(www\.)?/, ''))}</a>` : esc(ev.source)])
-    return rows.length ? `<dl class="ev">${rows.map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join('')}</dl>` : ''
-  }
-
-  // The image a finding was first seen on (finding.shot), as the key figures carry.
-  const seenOn = (f) => {
-    if (!f.shot) return ''
-    const abs = isAbsolute(f.shot) ? f.shot : join(dir, f.shot)
-    const marked = join(markedDir, basename(abs))
-    return key(existsSync(marked) ? marked : abs)
-  }
-
-  const card = (f) => `
+        const same = Array.isArray(j.noVisibleChange) ? j.noVisibleChange : [];
+        return {
+            name: j.viewport ? `${name.replace(/-\d{3,}(x\d+)?$/, '')} at ${j.viewport}` : name,
+            selector: j.selector,
+            shots,
+            quiet: same.filter((x) => x !== 'focus' || same.includes('focus-visible')),
+        };
+    })
+        .filter((x) => Boolean(x));
+    // ---- pieces
+    const frame = (im, { cap, cls = '', marks = [] } = {}) => {
+        const a = im.size ? im.size.w / im.size.h : 1.6;
+        const style = `--a:${a.toFixed(4)}${im.size ? `;max-width:${im.size.w}px` : ''}`;
+        const label = cap ?? '';
+        const mk = marks.length && im.size
+            ? marks
+                .map((m) => `<span class="mk" data-id="${esc(m.id)}" style="left:${((m.x / im.size.w) * 100).toFixed(3)}%;top:${((m.y / im.size.h) * 100).toFixed(3)}%;width:${((m.w / im.size.w) * 100).toFixed(3)}%;height:${((m.h / im.size.h) * 100).toFixed(3)}%"></span>`)
+                .join('')
+            : '';
+        return `<figure class="${cls}" style="${style}" data-vw="${esc(im.vw || '')}" data-abs="${esc(key(im.abs))}" data-rel="${esc(relative(dir, im.abs).replaceAll('\\', '/'))}"><a class="shot" href="${esc(im.src)}" target="_blank" rel="noopener" data-cap="${esc(im.alt ?? label)}"><img src="${esc(im.src)}" alt="${esc(im.alt ?? label)}"${im.size ? ` width="${im.size.w}" height="${im.size.h}"` : ''} loading="lazy">${mk}</a>${label ? `<figcaption>${esc(label)}</figcaption>` : ''}</figure>`;
+    };
+    const vwLabel = (im) => [im.vw ? String(im.vw) : '', im.part].filter(Boolean).join(', ') + (im.marked ? '' : ', not marked');
+    const boardOf = new Map(board ? screens.map((s) => [s.id, board(s)]) : []);
+    const tags = (f) => {
+        const ev = f.evidence ?? {};
+        const std = standardOf(f);
+        const c = f.component && typeof f.component === 'object' ? f.component : f.component ? { name: String(f.component) } : null;
+        return [
+            `<span>${esc(f.severity ?? 'unrated')}</span>`,
+            ev.rubric ? `<span class="mono">${esc(ev.rubric)}</span>` : '',
+            f.axis ? `<span>${esc(f.axis)}</span>` : '',
+            std
+                ? `<span title="${esc(std.says)}"><a href="${esc(std.url)}" target="_blank" rel="noopener">${esc(std.name)}</a></span>`
+                : '',
+            f.confidence ? `<span>${esc(f.confidence)}</span>` : '',
+            f.viewport
+                ? `<span class="mono">at ${esc([f.viewport, ...(Array.isArray(f.alsoAt) ? f.alsoAt : [])].join(', '))}</span>`
+                : '',
+            c && (c.name || c.file)
+                ? `<span class="comp" title="${esc(c.file ?? '')}">${c.name ? `<b>&lt;${esc(c.name)}&gt;</b>` : ''}${c.file ? ` ${esc(shortFile(c.file))}` : ''}</span>`
+                : '',
+            f.needsDecision ? '<span class="flag">needs your decision</span>' : '',
+            f.regression ? '<span class="flag reg">regression</span>' : '',
+            f.status === 'fixed' || f.status === 'approved'
+                ? `<span class="flag ok">${esc(f.status)}</span>`
+                : f.status && f.status !== 'open'
+                    ? `<span>${esc(f.status)}</span>`
+                    : '',
+            boardOf.get(f.screen) ? `<a class="on-board" href="${esc(boardOf.get(f.screen))}">See the screen in the app</a>` : '',
+        ].join('');
+    };
+    const evidence = (f) => {
+        const ev = f.evidence ?? {};
+        const rows = [];
+        if (ev.measured != null && ev.measured !== '')
+            rows.push(['Measured', esc(str(ev.measured))]);
+        if (ev.rule)
+            rows.push(['Rule', esc(ev.rule)]);
+        if (ev.reference)
+            rows.push(['Reference', esc(str(ev.reference))]);
+        if (ev.source) {
+            rows.push([
+                'Source',
+                /^https?:\/\//.test(ev.source)
+                    ? `<a href="${esc(ev.source)}" target="_blank" rel="noopener">${esc(ev.source.replace(/^https?:\/\/(www\.)?/, ''))}</a>`
+                    : esc(ev.source),
+            ]);
+        }
+        return rows.length ? `<dl class="ev">${rows.map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join('')}</dl>` : '';
+    };
+    // The image a finding was first seen on (finding.shot), as the key figures carry.
+    const seenOn = (f) => {
+        if (!f.shot)
+            return '';
+        const abs = isAbsolute(f.shot) ? f.shot : join(dir, f.shot);
+        const marked = join(markedDir, basename(abs));
+        return key(existsSync(marked) ? marked : abs);
+    };
+    const card = (f) => `
       <li class="f${f.status === 'fixed' ? ' fixed' : ''}${f.status === 'declined' ? ' denied' : ''}${f.status === 'approved' ? ' approved' : ''}" id="${esc(f.id)}" data-sev="${esc(f.severity)}" data-vw="${esc(String(f.viewport ?? '').replace(/\D.*$/, ''))}" data-shot="${esc(seenOn(f))}">
         <div class="fh"><span class="id ${esc(f.severity)}">${esc(f.id)}</span><h4>${esc(f.title)}</h4></div>
         <div class="fb">
@@ -1033,40 +1169,52 @@ export function renderReport(file, { out, live = false, url, data, nav = '', fee
           ${f.accept ? `<p class="fix"><b>Done when</b>${esc(f.accept)}</p>` : ''}
           ${evidence(f)}
         </div>
-      </li>`
-
-  const list = (label, xs) => (xs.length ? `<p>${label}</p><ul>${xs.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>` : '')
-
-  const changeRows = (files) =>
-    `<ul class="rows">${files
-      .map((c) => `<li><span class="k quiet">${(c.findings ?? []).map((id) => `<a href="#${esc(id)}">${esc(id)}</a>`).join(' ') || 'file'}</span><span class="v">${esc(c.path ?? '')}${c.why ? `<small>${esc(c.why)}</small>` : ''}</span><span class="w"></span></li>`)
-      .join('')}</ul>`
-
-  const section = (s, first) => {
-    const name = s.name ?? s.id
-    const mine = findings.filter((f) => f.screen === s.id).sort((a, b) => sevRank(a) - sevRank(b))
-    const imgs = imagesOf(s).map((im) => ({ ...im, alt: `${name}, ${vwLabel(im)}` }))
-    // The hero row: the first view at each width (marked if it can be), widest first, side by side at equal height.
-    const widths = [...new Set(imgs.map((im) => im.vw))].sort((a, b) => b - a)
-    const tall = (im) => im.size && im.size.h / im.size.w > 2.4
-    let hero = widths.map((w) => imgs.filter((im) => im.vw === w).sort((a, b) => Number(!!a.part) - Number(!!b.part) || Number(b.marked) - Number(a.marked))[0]).filter(Boolean)
-    // Only the widest view is the hero, at the full column; narrower viewports join the filmstrip.
-    hero = hero.slice(0, 1)
-    const rest = imgs.filter((im) => !hero.includes(im))
-    const narrow = hero.length === 1 && hero[0].size && hero[0].size.w < 800
-    const viewer = hero.length
-      ? `<div class="row">${hero.map((im) => frame(im, { cap: vwLabel(im), marks: im.marked ? marksFor(im.abs) : [] })).join('')}</div>${
-          rest.length ? `<div class="strip" aria-label="More views">${rest.map((im) => frame(im, { cap: vwLabel(im) })).join('')}</div>` : ''}`
-      : '<p class="empty">No screenshot yet.</p>'
-
-    const pairs = widths
-      .map((w) => [imgs.find((im) => im.vw === w && !im.part), after(s, w)])
-      .filter(([b, a]) => b && a)
-      .map(([b, a]) => [b, { abs: a.abs, src: asset(a.abs), vw: b.vw, part: '', marked: false, size: pngSize(a.abs), cycle: a.cycle, alt: `${name}, ${b.vw} after cycle ${a.cycle}` }])
-    const myFiles = (changes?.files ?? []).filter((c) => (c.findings ?? []).some((id) => mine.some((f) => f.id === id)))
-    const states = statesOf(s)
-    const sev = SEV.map((v) => [v, mine.filter((f) => f.severity === v).length]).filter(([, n]) => n)
-    return `
+      </li>`;
+    const list = (label, xs) => xs.length ? `<p>${label}</p><ul>${xs.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>` : '';
+    const changeRows = (files) => `<ul class="rows">${files
+        .map((c) => `<li><span class="k quiet">${(c.findings ?? []).map((id) => `<a href="#${esc(id)}">${esc(id)}</a>`).join(' ') || 'file'}</span><span class="v">${esc(c.path ?? '')}${c.why ? `<small>${esc(c.why)}</small>` : ''}</span><span class="w"></span></li>`)
+        .join('')}</ul>`;
+    const section = (s, first) => {
+        const name = s.name ?? s.id;
+        const mine = findings.filter((f) => f.screen === s.id).sort((a, b) => sevRank(a) - sevRank(b));
+        const imgs = imagesOf(s).map((im) => ({ ...im, alt: `${name}, ${vwLabel(im)}` }));
+        // The hero row: the first view at each width (marked if it can be), widest first, side by side at equal height.
+        const widths = [...new Set(imgs.map((im) => im.vw))].sort((a, b) => b - a);
+        let hero = widths
+            .map((w) => imgs
+            .filter((im) => im.vw === w)
+            .sort((a, b) => Number(Boolean(a.part)) - Number(Boolean(b.part)) || Number(b.marked) - Number(a.marked))[0])
+            .filter((im) => Boolean(im));
+        // Only the widest view is the hero, at the full column; narrower viewports join the filmstrip.
+        hero = hero.slice(0, 1);
+        const rest = imgs.filter((im) => !hero.includes(im));
+        const narrow = hero.length === 1 && Boolean(hero[0].size && hero[0].size.w < 800);
+        const viewer = hero.length
+            ? `<div class="row">${hero.map((im) => frame(im, { cap: vwLabel(im), marks: im.marked ? marksFor(im.abs) : [] })).join('')}</div>${rest.length ? `<div class="strip" aria-label="More views">${rest.map((im) => frame(im, { cap: vwLabel(im) })).join('')}</div>` : ''}`
+            : '<p class="empty">No screenshot yet.</p>';
+        const pairs = widths
+            .map((w) => [
+            imgs.find((im) => im.vw === w && !im.part),
+            after(s, w),
+        ])
+            .filter((pair) => Boolean(pair[0] && pair[1]))
+            .map(([b, a]) => [
+            b,
+            {
+                abs: a.abs,
+                src: asset(a.abs),
+                vw: b.vw,
+                part: '',
+                marked: false,
+                size: pngSize(a.abs),
+                cycle: a.cycle,
+                alt: `${name}, ${b.vw} after cycle ${a.cycle}`,
+            },
+        ]);
+        const myFiles = (changes?.files ?? []).filter((c) => (c.findings ?? []).some((id) => mine.some((f) => f.id === id)));
+        const states = statesOf(s);
+        const sev = SEV.map((v) => [v, mine.filter((f) => f.severity === v).length]).filter(([, n]) => n);
+        return `
   <section class="screen${first ? ' first' : ''}" id="screen-${esc(s.id)}" data-screen="${esc(s.id)}" data-set>
     <header><h2>${esc(name)}</h2><span class="meta">${s.route ? `<span class="mono">${esc(s.route)}</span> ` : ''}${s.state ? `${esc(s.state)}, ` : ''}${mine.length ? sev.map(([v, n]) => `${n} ${v}`).join(', ') : 'nothing found'}</span></header>
     <div class="grid${narrow ? ' narrow' : ''}">
@@ -1081,89 +1229,99 @@ export function renderReport(file, { out, live = false, url, data, nav = '', fee
     ${states.length ? `<div class="sub"><h3>Component states</h3><ul class="states">${states.map((c) => `<li><span class="nm">${esc(c.name.replaceAll('-', ' '))}${c.selector ? `<small>${esc(c.selector)}</small>` : ''}</span><div class="strip">${c.shots.map((x) => frame({ ...x, vw: 0, part: x.state, marked: true, size: pngSize(x.abs), alt: `${c.name} ${x.state}` }, { cap: x.state })).join('')}</div>${c.quiet.length ? `<p class="note">No visible change on ${esc(c.quiet.join(', '))}.</p>` : ''}</li>`).join('')}</ul></div>` : ''}
     ${pairs.length || myFiles.length ? `<div class="sub" data-set><h3>Before → after</h3>${pairs.map(([b, a]) => `<div class="row">${frame(b, { cap: `before, ${b.vw}` })}${frame(a, { cap: `after cycle ${a.cycle}, ${a.vw}` })}</div>`).join('<div style="height:28px"></div>')}${myFiles.length ? `<div style="margin-top:24px">${changeRows(myFiles)}</div>` : ''}</div>` : ''}
     ${refsFor(s).map((r) => `<div class="sub" data-set><h3>Reference: ${esc(r.name)}</h3><div class="ref"><div class="row">${frame({ abs: r.abs, src: r.src, vw: 0, part: '', marked: true, size: pngSize(r.abs), alt: r.name }, { cap: r.source ?? '' })}</div><div>${list('Borrow', r.borrow)}${list('Avoid', r.avoid)}</div></div></div>`).join('')}
-  </section>`
-  }
-
-  const oneScreen = screens.length <= 1
-  const rows = [...findings]
-    .sort((a, b) => sevRank(a) - sevRank(b))
-    .map((f) => `<tr class="${f.status === 'fixed' ? 'fixed' : ''}" data-id="${esc(f.id)}"><td class="n"><a href="#${esc(f.id)}">${esc(f.id)}</a></td><td class="s"><span class="dot ${esc(f.severity)}"></span>${esc(f.severity)}</td><td class="r">${esc(f.evidence?.rubric ?? '')}</td><td class="ax">${esc(f.axis ?? '')}</td>${oneScreen ? '' : `<td class="sc">${esc(screenName[f.screen] ?? f.screen)}</td>`}<td>${esc(f.title)}${f.needsDecision ? '<span class="flag">needs your decision</span>' : ''}</td><td class="st">${esc(f.status ?? 'open')}</td></tr>`)
-    .join('')
-  const table = findings.length
-    ? `<section class="block" id="all"><h3>All findings</h3><div class="tw"><table><thead><tr><th>#</th><th>Severity</th><th>Rubric</th><th class="ax">Axis</th>${oneScreen ? '' : '<th class="sc">Screen</th>'}<th>Finding</th><th class="st">Status</th></tr></thead><tbody>${rows}</tbody></table></div></section>`
-    : ''
-
-  const broken = healthOf(dir)
-  const brokenHtml = broken.length
-    ? `<section class="block" id="broken"><h3>Broken underneath</h3><p class="lede" style="margin:-6px 0 14px;font-size:14px">What failed behind the screens while Loupe watched. Each one is a candidate for rubric D8.</p><ul class="rows">${broken
-        .map((r) => `<li><span class="k${r.quiet ? ' quiet' : ''}">${esc(r.k)}</span><span class="v"${r.title ? ` title="${esc(r.title)}"` : ''}>${esc(r.v)}</span><span class="w">${esc([r.w, r.where].filter(Boolean).join(', '))}</span></li>`)
-        .join('')}</ul></section>`
-    : ''
-
-  // Each of the user's tasks, walked step by step (walkthrough.json, written in Critique).
-  const walks = (readJson(join(dir, 'walkthrough.json'))?.tasks ?? []).filter((t) => t?.verdict)
-  const tasksHtml = walks.length
-    ? `<section class="block" id="tasks"><h3>Tasks, step by step</h3><ul class="rows prose">${walks.map((t) => {
-        const steps = t.steps ?? []
-        const stuck = steps.filter((st) => ['tries', 'notices', 'connects', 'progress'].some((q) => st?.[q] === false))
-        return `<li><span class="k${stuck.length ? '' : ' quiet'}">${stuck.length ? `${stuck.length} of ${steps.length} steps fail` : `${plural(steps.length, 'step')}, all clear`}</span><span class="v"><b>${esc(t.task ?? t.id)}</b><br>${esc(t.verdict)}<small>${stuck.map((st) => `${esc(st.action ?? '')}${st.finding ? ` <a href="#${esc(st.finding)}">${esc(st.finding)}</a>` : ''}`).join('<br>')}</small></span><span class="w">${esc(t.who ?? '')}</span></li>`
-      }).join('')}</ul></section>`
-    : ''
-
-  // Each kind of control against its published standard (components standards, judged in Critique).
-  const kinds = (readJson(join(dir, 'standards.json'))?.kinds ?? []).filter((k) => k.verdict)
-  const standardsHtml = kinds.length
-    ? `<section class="block" id="standards"><h3>Components against their standard</h3><ul class="rows prose">${kinds.map((k) => `<li><span class="k quiet">${esc(k.kind.replaceAll('-', ' '))}</span><span class="v">${esc(k.verdict)} ${(k.findings ?? []).map((id) => `<a href="#${esc(id)}">${esc(id)}</a>`).join(' ')}<small>${(k.read ?? []).filter((r) => /^https?:/.test(r?.url ?? '')).map((r) => `<a href="${esc(r.url)}" target="_blank" rel="noopener">${esc(r.url.replace(/^https?:\/\/(www\.)?/, ''))}</a>`).join(', ')}</small></span><span class="w"></span></li>`).join('')}</ul></section>`
-    : ''
-
-  const fits = fitsOf(dir, screens.map((s) => s.id))
-  const fitRows = Object.keys(fits.cells).sort((a, b) => screens.findIndex((s) => s.id === a) - screens.findIndex((s) => s.id === b))
-  const fitsHtml = fits.sizes.length
-    ? `<section class="block fits" id="fits"><h3>Fits</h3><p class="line">${esc(fits.line)}</p><div class="tw"><table><thead><tr><th>Screen</th>${fits.sizes.map((k) => `<th title="${esc(fits.viewports[k])}">${esc(k)}</th>`).join('')}</tr></thead><tbody>${fitRows
-        .map((id) => `<tr><td>${screenName[id] ? `<a href="#screen-${esc(id)}">${esc(screenName[id])}</a>` : esc(id)}</td>${fits.sizes
-          .map((k) => {
-            const c = fits.cells[id][k]
-            if (!c) return '<td class="none">–</td>'
-            const n = (c.fit ?? 0) + (c.controls ?? 0) + (c.tooltips ?? 0)
-            const what = ['fit', 'controls', 'tooltips'].filter((t) => c[t] != null).map((t) => `${t} ${c[t]}`).join(', ')
-            return n ? `<td class="bad" title="${esc([what, ...c.notes].join('\n'))}"><b>${n}</b></td>` : `<td class="ok" title="${esc(what)}">✓</td>`
-          })
-          .join('')}</tr>`)
-        .join('')}</tbody></table></div></section>`
-    : ''
-
-  const checks = changes?.checks && typeof changes.checks === 'object' ? Object.entries(changes.checks) : []
-  const cycles = Array.isArray(changes?.cycles) ? changes.cycles : []
-  const changesHtml = changes && (changes.files?.length || checks.length || cycles.length)
-    ? `<section class="block" id="changes"><h3>What the fix changed</h3>${changes.files?.length ? changeRows(changes.files) : ''}<div class="checks">${cycles.map((c) => `<span>Cycle ${esc(c.n)}: <b>${esc((c.fixed ?? []).join(', ') || 'nothing')}</b> fixed${c.new?.length ? `, ${esc(c.new.join(', '))} new` : ''}</span>`).join('')}${checks.map(([k, v]) => `<span>${esc(k)} <b>${esc(str(v))}</b></span>`).join('')}</div></section>`
-    : ''
-
-  const decide = findings.filter((f) => f.needsDecision && f.status !== 'fixed')
-  const decideLine = decide.length
-    ? `<p><span>Decide</span><span>${decide.map((f) => `<a href="#${esc(f.id)}">${esc(f.id)}</a>`).join(', ')} — ${decide.length === 1 ? 'a judgement call' : 'judgement calls'} only you can make.</span></p>`
-    : ''
-
-  const fixed = count((f) => f.status === 'fixed')
-  const failures = broken.filter((r) => !r.quiet).length
-  const counts = `<ul class="counts" aria-label="Counts">
+  </section>`;
+    };
+    const oneScreen = screens.length <= 1;
+    const rows = [...findings]
+        .sort((a, b) => sevRank(a) - sevRank(b))
+        .map((f) => `<tr class="${f.status === 'fixed' ? 'fixed' : ''}" data-id="${esc(f.id)}"><td class="n"><a href="#${esc(f.id)}">${esc(f.id)}</a></td><td class="s"><span class="dot ${esc(f.severity)}"></span>${esc(f.severity)}</td><td class="r">${esc(f.evidence?.rubric ?? '')}</td><td class="ax">${esc(f.axis ?? '')}</td>${oneScreen ? '' : `<td class="sc">${esc(screenName[f.screen] ?? f.screen)}</td>`}<td>${esc(f.title)}${f.needsDecision ? '<span class="flag">needs your decision</span>' : ''}</td><td class="st">${esc(f.status ?? 'open')}</td></tr>`)
+        .join('');
+    const table = findings.length
+        ? `<section class="block" id="all"><h3>All findings</h3><div class="tw"><table><thead><tr><th>#</th><th>Severity</th><th>Rubric</th><th class="ax">Axis</th>${oneScreen ? '' : '<th class="sc">Screen</th>'}<th>Finding</th><th class="st">Status</th></tr></thead><tbody>${rows}</tbody></table></div></section>`
+        : '';
+    const broken = healthOf(dir);
+    const brokenHtml = broken.length
+        ? `<section class="block" id="broken"><h3>Broken underneath</h3><p class="lede" style="margin:-6px 0 14px;font-size:14px">What failed behind the screens while Loupe watched. Each one is a candidate for rubric D8.</p><ul class="rows">${broken
+            .map((r) => `<li><span class="k${r.quiet ? ' quiet' : ''}">${esc(r.k)}</span><span class="v"${r.title ? ` title="${esc(r.title)}"` : ''}>${esc(r.v)}</span><span class="w">${esc([r.w, r.where].filter(Boolean).join(', '))}</span></li>`)
+            .join('')}</ul></section>`
+        : '';
+    // Each of the user's tasks, walked step by step (walkthrough.json, written in Critique).
+    const walks = (readJson(join(dir, 'walkthrough.json'))?.tasks ?? []).filter((t) => t?.verdict);
+    const tasksHtml = walks.length
+        ? `<section class="block" id="tasks"><h3>Tasks, step by step</h3><ul class="rows prose">${walks
+            .map((t) => {
+            const steps = t.steps ?? [];
+            const stuck = steps.filter((st) => ['tries', 'notices', 'connects', 'progress'].some((q) => st?.[q] === false));
+            return `<li><span class="k${stuck.length ? '' : ' quiet'}">${stuck.length ? `${stuck.length} of ${steps.length} steps fail` : `${plural(steps.length, 'step')}, all clear`}</span><span class="v"><b>${esc(t.task ?? t.id)}</b><br>${esc(t.verdict)}<small>${stuck.map((st) => `${esc(st.action ?? '')}${st.finding ? ` <a href="#${esc(st.finding)}">${esc(st.finding)}</a>` : ''}`).join('<br>')}</small></span><span class="w">${esc(t.who ?? '')}</span></li>`;
+        })
+            .join('')}</ul></section>`
+        : '';
+    // Each kind of control against its published standard (components standards, judged in Critique).
+    const kinds = (readJson(join(dir, 'standards.json'))?.kinds ?? []).filter((k) => k.verdict);
+    const standardsHtml = kinds.length
+        ? `<section class="block" id="standards"><h3>Components against their standard</h3><ul class="rows prose">${kinds
+            .map((k) => `<li><span class="k quiet">${esc(String(k.kind).replaceAll('-', ' '))}</span><span class="v">${esc(k.verdict)} ${(k.findings ?? []).map((id) => `<a href="#${esc(id)}">${esc(id)}</a>`).join(' ')}<small>${(k.read ?? []).filter((r) => /^https?:/.test(r?.url ?? '')).map((r) => `<a href="${esc(r.url)}" target="_blank" rel="noopener">${esc(r.url.replace(/^https?:\/\/(www\.)?/, ''))}</a>`).join(', ')}</small></span><span class="w"></span></li>`)
+            .join('')}</ul></section>`
+        : '';
+    const fits = fitsOf(dir, screens.map((s) => s.id));
+    const fitRows = Object.keys(fits.cells).sort((a, b) => screens.findIndex((s) => s.id === a) - screens.findIndex((s) => s.id === b));
+    const fitsHtml = fits.sizes.length
+        ? `<section class="block fits" id="fits"><h3>Fits</h3><p class="line">${esc(fits.line)}</p><div class="tw"><table><thead><tr><th>Screen</th>${fits.sizes.map((k) => `<th title="${esc(fits.viewports[k])}">${esc(k)}</th>`).join('')}</tr></thead><tbody>${fitRows
+            .map((id) => `<tr><td>${screenName[id] ? `<a href="#screen-${esc(id)}">${esc(screenName[id])}</a>` : esc(id)}</td>${fits.sizes
+            .map((k) => {
+            const c = fits.cells[id][k];
+            if (!c)
+                return '<td class="none">–</td>';
+            const n = (c.fit ?? 0) + (c.controls ?? 0) + (c.tooltips ?? 0);
+            const what = ['fit', 'controls', 'tooltips']
+                .filter((t) => c[t] != null)
+                .map((t) => `${t} ${c[t]}`)
+                .join(', ');
+            return n
+                ? `<td class="bad" title="${esc([what, ...c.notes].join('\n'))}"><b>${n}</b></td>`
+                : `<td class="ok" title="${esc(what)}">✓</td>`;
+        })
+            .join('')}</tr>`)
+            .join('')}</tbody></table></div></section>`
+        : '';
+    const checks = changes?.checks && typeof changes.checks === 'object' ? Object.entries(changes.checks) : [];
+    const cycles = Array.isArray(changes?.cycles) ? changes.cycles : [];
+    const changesHtml = changes && (changes.files?.length || checks.length || cycles.length)
+        ? `<section class="block" id="changes"><h3>What the fix changed</h3>${changes.files?.length ? changeRows(changes.files) : ''}<div class="checks">${cycles
+            .map((c) => `<span>Cycle ${esc(c.n)}: <b>${esc((c.fixed ?? []).join(', ') || 'nothing')}</b> fixed${c.new?.length ? `, ${esc(c.new.join(', '))} new` : ''}</span>`)
+            .join('')}${checks.map(([k, v]) => `<span>${esc(k)} <b>${esc(str(v))}</b></span>`).join('')}</div></section>`
+        : '';
+    const decide = findings.filter((f) => f.needsDecision && f.status !== 'fixed');
+    const decideLine = decide.length
+        ? `<p><span>Decide</span><span>${decide.map((f) => `<a href="#${esc(f.id)}">${esc(f.id)}</a>`).join(', ')} — ${decide.length === 1 ? 'a judgement call' : 'judgement calls'} only you can make.</span></p>`
+        : '';
+    const fixed = count((f) => f.status === 'fixed');
+    const failures = broken.filter((r) => !r.quiet).length;
+    const counts = `<ul class="counts" aria-label="Counts">
   <li><b>${findings.length}</b><span>findings</span></li>
   ${SEV.map((s) => `<li><b>${count((f) => f.severity === s)}</b><span><i class="dot ${s}"></i>${s}</span></li>`).join('')}
   ${fixed ? `<li><b>${fixed}</b><span>fixed</span></li>` : ''}
   ${failures ? `<li><b>${failures}</b><span><a href="#broken">broken underneath</a></span></li>` : ''}
   ${fits.sizes.length ? `<li><b>${fits.sizes.length}</b><span><a href="#fits">sizes checked</a></span></li>` : ''}
-</ul>`
-  // In a line, what the numbers say; in the narrow pane they stand by themselves.
-  const says = [`${plural(screens.length, 'screen')}, ${plural(findings.length, 'finding')}${findings.length ? `: ${SEV.map((s) => [count((f) => f.severity === s), s]).filter(([n]) => n).map(([n, s]) => `${n} ${s}`).join(', ')}` : ''}`, fixed && `${fixed} fixed`, failures && `<a href="#broken">${failures} broken underneath</a>`, fits.sizes.length && `<a href="#fits">${plural(fits.sizes.length, 'size')} checked</a>`].filter(Boolean).join(', ')
-  const index = screens.length > (sidecar ? 0 : 1)
-    ? `<nav class="index" aria-label="Screens">${screens.map((s) => `<a href="#screen-${esc(s.id)}">${esc(s.name ?? s.id)}<span>${findings.filter((f) => f.screen === s.id).length}</span></a>`).join('')}${findings.length ? '<a href="#all" class="mute">All findings</a>' : ''}</nav>`
-    : ''
-
-  const body = `
+</ul>`;
+    // In a line, what the numbers say; in the narrow pane they stand by themselves.
+    const says = [
+        `${plural(screens.length, 'screen')}, ${plural(findings.length, 'finding')}${findings.length ? `: ${SEV.map((s) => [count((f) => f.severity === s), s]).filter(([n]) => n).map(([n, s]) => `${n} ${s}`).join(', ')}` : ''}`,
+        fixed ? `${fixed} fixed` : '',
+        failures ? `<a href="#broken">${failures} broken underneath</a>` : '',
+        fits.sizes.length ? `<a href="#fits">${plural(fits.sizes.length, 'size')} checked</a>` : '',
+    ]
+        .filter(Boolean)
+        .join(', ');
+    const index = screens.length > (sidecar ? 0 : 1)
+        ? `<nav class="index" aria-label="Screens">${screens.map((s) => `<a href="#screen-${esc(s.id)}">${esc(s.name ?? s.id)}<span>${findings.filter((f) => f.screen === s.id).length}</span></a>`).join('')}${findings.length ? '<a href="#all" class="mute">All findings</a>' : ''}</nav>`
+        : '';
+    const body = `
 <header>
-  <h1>${esc(data.request ?? data.run ?? 'Report')}</h1>
+  <h1>${esc(doc.request ?? doc.run ?? 'Report')}</h1>
   <p class="lede">${sidecar ? plural(screens.length, 'screen') : says}</p>
 </header>
-${stepper(run, data, decideLine)}
+${stepper(run, doc, decideLine)}
 ${sidecar || index ? `<section class="block" aria-label="Summary">${sidecar ? counts : ''}${index}</section>` : ''}
 ${brokenHtml}
 ${fitsHtml}
@@ -1172,47 +1330,54 @@ ${standardsHtml}
 ${changesHtml}
 ${screens.map((s, i) => section(s, i === 0 && !brokenHtml && !changesHtml && !fitsHtml)).join('')}
 ${table}
-<footer>Generated by Loupe, ${new Date().toISOString().slice(0, 16).replace('T', ' ')} UTC</footer>`
-  const fbData = readJson(join(dir, 'feedback.json')) ?? {}
-  const fbCfg = {
-    run: data.run ?? '',
-    post: feedback,
-    data: {
-      marks: Array.isArray(fbData.marks) ? fbData.marks : [],
-      verdicts: fbData.verdicts && typeof fbData.verdicts === 'object' ? fbData.verdicts : {},
-      note: typeof fbData.note === 'string' ? fbData.note : '',
-      submittedAt: fbData.submittedAt ?? null,
-      appliedAt: fbData.appliedAt ?? null,
-    },
-    cmd: 'node scripts/gallery.mjs .loupe',
-  }
-  const tail = `<script type="application/json" id="loupe-fb">${JSON.stringify(fbCfg).replace(/</g, '\\u003c')}</script>${FEEDBACK_JS}`
-  return shell(`Loupe — ${data.run ?? 'report'}`, body, { live, crumb: `<span class="run">${esc(data.run ?? '')}</span>`, nav, tail, sidecar })
+<footer>Generated by Loupe, ${new Date().toISOString().slice(0, 16).replace('T', ' ')} UTC</footer>`;
+    const fbData = readJson(join(dir, 'feedback.json')) ?? {};
+    const fbCfg = {
+        run: doc.run ?? '',
+        post: feedback,
+        data: {
+            marks: Array.isArray(fbData.marks) ? fbData.marks : [],
+            verdicts: fbData.verdicts && typeof fbData.verdicts === 'object' ? fbData.verdicts : {},
+            note: typeof fbData.note === 'string' ? fbData.note : '',
+            submittedAt: fbData.submittedAt ?? null,
+            appliedAt: fbData.appliedAt ?? null,
+        },
+        cmd: 'node scripts/gallery.mjs .loupe',
+    };
+    const tail = `<script type="application/json" id="loupe-fb">${JSON.stringify(fbCfg).replace(/</g, '\\u003c')}</script>${FEEDBACK_JS}`;
+    return shell(`Loupe — ${doc.run ?? 'report'}`, body, {
+        live,
+        crumb: `<span class="run">${esc(doc.run ?? '')}</span>`,
+        nav,
+        tail,
+        sidecar,
+    });
 }
-
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
-  const args = process.argv.slice(2)
-  const open = args.includes('--open')
-  const [file, outArg] = args.filter((a) => a !== '--open')
-  const usage = 'usage: report.mjs <findings.json> [out.html] [--open]'
-  if (args.includes('--help')) {
-    console.log(usage)
-    process.exit(0)
-  }
-  if (!file) {
-    console.error(usage)
-    process.exit(2)
-  }
-  const out = outArg ?? join(dirname(file), 'report.html')
-  let data
-  try {
-    data = loadFindings(file)
-  } catch (e) {
-    console.error(e.message)
-    process.exit(1)
-  }
-  writeFileSync(out, renderReport(file, { out, data }))
-  console.log('wrote', out, `(${(data.screens ?? []).length} screens, ${(data.findings ?? []).length} findings)`)
-  console.log('open:', pathToFileURL(resolve(out)).href)
-  if (open) openInBrowser(resolve(out))
+    const args = process.argv.slice(2);
+    const open = args.includes('--open');
+    const [file, outArg] = args.filter((a) => a !== '--open');
+    const usage = 'usage: report.mjs <findings.json> [out.html] [--open]';
+    if (args.includes('--help')) {
+        console.log(usage);
+        process.exit(0);
+    }
+    if (!file) {
+        console.error(usage);
+        process.exit(2);
+    }
+    const out = outArg ?? join(dirname(file), 'report.html');
+    let data;
+    try {
+        data = loadFindings(file);
+    }
+    catch (e) {
+        console.error(errorMessage(e));
+        process.exit(1);
+    }
+    writeFileSync(out, renderReport(file, { out, data }));
+    console.log('wrote', out, `(${(data.screens ?? []).length} screens, ${(data.findings ?? []).length} findings)`);
+    console.log('open:', pathToFileURL(resolve(out)).href);
+    if (open)
+        openInBrowser(resolve(out));
 }

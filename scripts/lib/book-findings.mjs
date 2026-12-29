@@ -1,60 +1,125 @@
 // Loupe — what the reviews found, on the pages of the booklet it is about. Accepted, a finding is
 // a mark like the user's own; dismissed, it is denied in its run; built, it is fixed there. What
 // the booklet's own check found is among them, as run "check".
-import { existsSync, readFileSync } from 'node:fs'
-import { dirname, join } from 'node:path'
-import { readApp } from './app-list.mjs'
-import { reviewStamp, reviewsOf } from './app-findings.mjs'
-import { readBook, readMarks, write } from './book.mjs'
-import { checksNow, leave } from './book-checks.mjs'
-import { withLock } from './lock.mjs'
-import { standardOf } from './standards.mjs'
-
-const readJson = (p) => { try { return JSON.parse(readFileSync(p, 'utf8')) } catch { return null } }
-const RUN = /^[\w][\w.-]{0,120}$/
-let kept = { key: '', all: [] }
+import { existsSync, readFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import { reviewStamp, reviewsOf } from './app-findings.mjs';
+import { readApp } from './app-list.mjs';
+import { checksNow, leave } from './book-checks.mjs';
+import { readBook, readMarks, write } from './book.mjs';
+import { withLock } from './lock.mjs';
+import { standardOf } from './standards.mjs';
+const readJson = (p) => {
+    try {
+        return JSON.parse(readFileSync(p, 'utf8'));
+    }
+    catch {
+        return null;
+    }
+};
+const RUN = /^[\w][\w.-]{0,120}$/;
+let kept = { key: '', all: [] };
 /** Every open finding of a page, as [{ page, run, id, title, detail, fix, severity, selector, size }]. */
 function every(root) {
-  const key = `${root}|${reviewStamp(root)}|${readBook(root)?.at}`
-  if (kept.key === key) return kept.all
-  const app = readApp(dirname(root)), pages = readBook(root)?.pages ?? [], docs = new Map(), all = []
-  const seen = app?.screens?.length ? reviewsOf(root, app) : new Map()
-  for (const p of pages) {
-    if (p.of) continue
-    for (const o of seen.get(p.screen)?.open ?? []) {
-      if (!docs.has(o.run)) docs.set(o.run, readJson(join(root, 'runs', o.run, 'findings.json')))
-      const f = docs.get(o.run)?.findings?.find((x) => String(x.id) === o.id)
-      if (f) all.push({ page: p.id, run: o.run, id: o.id, title: o.title, detail: String(f.detail ?? ''), fix: String(f.fix ?? ''), severity: f.severity, selector: typeof f.selector === 'string' ? f.selector : '', size: /^\d+x\d+$/.test(f.viewport) ? f.viewport : '', standard: standardOf(f) })
+    const key = `${root}|${reviewStamp(root)}|${readBook(root)?.at}`;
+    if (kept.key === key)
+        return kept.all;
+    const app = readApp(dirname(root));
+    const pages = readBook(root)?.pages ?? [];
+    const docs = new Map();
+    const all = [];
+    const seen = app?.screens?.length ? reviewsOf(root, app) : new Map();
+    for (const p of pages) {
+        if (p.of)
+            continue;
+        for (const o of seen.get(p.screen)?.open ?? []) {
+            if (!docs.has(o.run)) {
+                docs.set(o.run, readJson(join(root, 'runs', o.run, 'findings.json')));
+            }
+            const f = docs.get(o.run)?.findings?.find((x) => String(x.id) === o.id);
+            if (f) {
+                all.push({
+                    page: p.id,
+                    run: o.run,
+                    id: o.id,
+                    title: o.title,
+                    detail: String(f.detail ?? ''),
+                    fix: String(f.fix ?? ''),
+                    severity: String(f.severity ?? ''),
+                    selector: typeof f.selector === 'string' ? f.selector : '',
+                    size: typeof f.viewport === 'string' && /^\d+x\d+$/.test(f.viewport) ? f.viewport : '',
+                    standard: standardOf(f),
+                });
+            }
+        }
     }
-  }
-  kept = { key, all }
-  return all
+    kept = { key, all };
+    return all;
 }
 export const findingsOn = (root) => {
-  // A check looks again once its mark is done: what it then still finds is open again.
-  const taken = new Set(readMarks(root).marks.filter((m) => m.from && (m.from.run !== 'check' || m.status !== 'done')).map((m) => `${m.from.run}/${m.from.run === 'check' ? `${m.page}/` : ''}${m.from.id}`)), pages = new Set((readBook(root)?.pages ?? []).map((p) => p.id))
-  const own = Object.entries(checksNow(root)).filter(([page]) => pages.has(page)).flatMap(([page, c]) => (c.found ?? []).filter((f) => !taken.has(`check/${page}/${f.id}`)).map((f) => ({ ...f, page, run: 'check' })))
-  return [...own, ...every(root).filter((f) => !taken.has(`${f.run}/${f.id}`))]
-}
+    // A check looks again once its mark is done: what it then still finds is open again.
+    const taken = new Set(readMarks(root)
+        .marks.filter((m) => m.from && (m.from.run !== 'check' || m.status !== 'done'))
+        .map((m) => `${m.from.run}/${m.from.run === 'check' ? `${m.page}/` : ''}${m.from.id}`));
+    const pages = new Set((readBook(root)?.pages ?? []).map((p) => p.id));
+    const own = Object.entries(checksNow(root))
+        .filter(([page]) => pages.has(page))
+        .flatMap(([page, c]) => (c.found ?? [])
+        .filter((f) => !taken.has(`check/${page}/${f.id}`))
+        .map((f) => ({ ...f, page, run: 'check' })));
+    return [...own, ...every(root).filter((f) => !taken.has(`${f.run}/${f.id}`))];
+};
 /** Pages whose screen was reviewed, newest look: id → date. */
-export function lookedAt(root) { const app = readApp(dirname(root)); if (!app?.screens?.length) return {}; const seen = reviewsOf(root, app); return Object.fromEntries((readBook(root)?.pages ?? []).filter((p) => !p.of && seen.has(p.screen)).map((p) => [p.id, seen.get(p.screen).at])) }
-
+export function lookedAt(root) {
+    const app = readApp(dirname(root));
+    if (!app?.screens?.length)
+        return {};
+    const seen = reviewsOf(root, app);
+    return Object.fromEntries((readBook(root)?.pages ?? [])
+        .filter((p) => !p.of && seen.has(p.screen))
+        .map((p) => [p.id, seen.get(p.screen).at]));
+}
 /** The user's answer, where the run keeps its answers; the rest of that file stays as it is. */
 export function answerFinding(root, run, id, decision, page) {
-  if (run === 'check') { if (decision === 'deny') leave(root, page, id); return }
-  if (!RUN.test(run)) throw new Error('No such review')
-  const dir = join(root, 'runs', run), file = join(dir, 'feedback.json')
-  if (!existsSync(join(dir, 'findings.json'))) throw new Error('No such review')
-  withLock(file, () => {
-    const had = existsSync(file) ? readJson(file) : {}
-    if (!had) throw new Error(`${file} can't be read; it was left as it is`)
-    const at = new Date().toISOString()
-    write(file, { marks: [], ...had, updated: at, verdicts: { ...had.verdicts, [id]: { note: '', ...had.verdicts?.[id], decision, at } } })
-  })
+    if (run === 'check') {
+        if (decision === 'deny' && page)
+            leave(root, page, id);
+        return;
+    }
+    if (!RUN.test(run))
+        throw new Error('No such review');
+    const dir = join(root, 'runs', run);
+    const file = join(dir, 'feedback.json');
+    if (!existsSync(join(dir, 'findings.json')))
+        throw new Error('No such review');
+    withLock(file, () => {
+        const had = existsSync(file) ? readJson(file) : {};
+        if (!had)
+            throw new Error(`${file} can't be read; it was left as it is`);
+        const at = new Date().toISOString();
+        write(file, {
+            marks: [],
+            ...had,
+            updated: at,
+            verdicts: {
+                ...had.verdicts,
+                [id]: { note: '', ...had.verdicts?.[id], decision, at },
+            },
+        });
+    });
 }
 export function settleFinding(root, run, id) {
-  if (run === 'check') return
-  const file = join(root, 'runs', run, 'findings.json')
-  if (!RUN.test(run) || !existsSync(file)) return
-  withLock(file, () => { const doc = readJson(file), f = doc?.findings?.find((x) => String(x.id) === id); if (f && f.status !== 'fixed') { f.status = 'fixed'; write(file, doc) } })
+    if (run === 'check')
+        return;
+    const file = join(root, 'runs', run, 'findings.json');
+    if (!RUN.test(run) || !existsSync(file))
+        return;
+    withLock(file, () => {
+        const doc = readJson(file);
+        const f = doc?.findings?.find((x) => String(x.id) === id);
+        if (f && f.status !== 'fixed') {
+            f.status = 'fixed';
+            write(file, doc);
+        }
+    });
 }
