@@ -4,6 +4,7 @@
 .loupe/book/
 .loupe/system/
 node_modules/
+*.tsbuildinfo
 .DS_Store
 Thumbs.db
 _site/

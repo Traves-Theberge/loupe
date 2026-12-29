@@ -1,0 +1,23 @@
+{
+  "name": "loupe",
+  "version": "0.29.0",
+  "private": true,
+  "description": "Visual design studio and UI QA plugin for Claude Code, Google Antigravity, and Orca.",
+  "engines": {
+    "node": ">=22.0.0"
+  },
+  "scripts": {
+    "typecheck:node": "tsc --noEmit -p tsconfig.json",
+    "typecheck:web": "tsc --noEmit -p tsconfig.web.json",
+    "typecheck": "npm run typecheck:node && npm run typecheck:web",
+    "build:node": "tsc -p tsconfig.json",
+    "build:web": "node tools/build-web.mjs",
+    "build": "npm run build:node && npm run build:web",
+    "verify": "npm run typecheck && npm run build"
+  },
+  "devDependencies": {
+    "@types/node": "^22.15.0",
+    "esbuild": "^0.25.0",
+    "typescript": "^5.8.0"
+  }
+}
