@@ -4,7 +4,8 @@
   "app": ".loupe/app.json",
   "start": { "command": "node bench/own-ui.mjs", "allowed": true },
   "cdp": { "port": 9700, "page": "Loupe" },
-  "verify": ["node bench/panel.mjs", "node bench/feedback.mjs"],
+  "build": "npm run build",
+  "verify": ["npm run verify", "node bench/panel.mjs", "node bench/feedback.mjs"],
   "components": "assets/mcp-app.html",
   "viewports": { "desktop": "420x900", "mobile": "218x900", "sizes": ["218x900", "340x900", "420x900", "760x900"], "touch": false }
 }

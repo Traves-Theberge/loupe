@@ -41,7 +41,7 @@
       "1280x640",
       "1440x900"
     ],
-    "$comment": "desktop and mobile are captured (screenshots, scroll sets, marks). Every size in sizes gets the fit sweep on every screen: fit, tooltips and controls (scripts/fit.mjs sweep). 1280x640 is the short desktop — dialogs and sticky footers that don't fit show up there."
+    "$sizesComment": "desktop and mobile are captured (screenshots, scroll sets, marks). Every size in sizes gets the fit sweep on every screen: fit, tooltips and controls (scripts/fit.mjs sweep). 1280x640 is the short desktop — dialogs and sticky footers that don't fit show up there."
   },
   "routes": [
     {
