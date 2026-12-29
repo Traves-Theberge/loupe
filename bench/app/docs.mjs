@@ -18,7 +18,7 @@ export default async function ({ check }) {
   check(`every count of hidden skills is ${hidden.length}`, counts.length >= 6 && counts.every(([, n]) => n === hidden.length), counts)
   const scripts = readdirSync(join(root, 'scripts')).filter((f) => f.endsWith('.mjs')).length
   const tools = ['AGENTS.md', 'README.md', 'GEMINI.md'].flatMap((f) => [...read(f).matchAll(/(?:All (\d+) scripts)|(?:(\d+) zero-dependency Node)|(?:(\d+)-script)/g)].map((m) => [f, Number(m[1] ?? m[2] ?? m[3])]))
-  check(`every count of scripts is ${scripts}`, tools.length >= 4 && tools.every(([, n]) => n === scripts), tools)
+  check(`every count of scripts is ${scripts}`, tools.length >= 3 && tools.every(([, n]) => n === scripts), tools)
 
   const names = { 'AGENTS.md': ['app.mjs', '--app', '/app', 'bench/app.mjs'], 'rules/AGENTS.md': ['app.mjs', '--app', 'loupe:app', '/app'], 'CLAUDE.md': ['app.mjs', '--app', 'bench/app.mjs'], 'GEMINI.md': ['app.mjs', '--app'], 'README.md': ['app.mjs', '--app', '.loupe/app.json', 'bench/app.mjs'],
     'docs/pipeline.md': ['app.mjs', '.loupe/app.json', 'screensFrom', '/app/playbook', '`app`', 'app scope <run>', 'in-scope', 'loupe:app'], 'templates/loupe.json': ['"app"'],

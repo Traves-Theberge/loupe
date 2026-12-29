@@ -4,6 +4,7 @@ From `git log --oneline`, newest first.
 
 ## Unreleased
 
+- **A new README**, led by the booklet, with pictures in light and dark. `node bench/readme.mjs` takes them again.
 - **The benchmark is blind.** Fixture comments that named the planted defects are stripped, and reviews load Loupe without its answer keys.
 - **New benchmark pages:** a task to walk, three screens that disagree, a cluttered page, and a second page with nothing wrong.
 - **Fairer scoring:** equivalent checks count, and real faults nobody planted are listed apart from unexplained findings.

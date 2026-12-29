@@ -1,219 +1,227 @@
-<div align="center">
-
 <p align="center">
   <img src="assets/banner.png" alt="Loupe. See every screen of your app. Mark it. Redraw it. Fix it." width="100%">
 </p>
 
-<p>
-  <img src="https://img.shields.io/badge/version-0.25.0-111215?style=flat-square&labelColor=0a0b0d" alt="Version 0.24.0">
-  <img src="https://img.shields.io/badge/node-22%2B-111215?style=flat-square&labelColor=0a0b0d" alt="Node 22+">
-  <img src="https://img.shields.io/badge/dependencies-0-059669?style=flat-square&labelColor=0a0b0d" alt="Zero Dependencies">
-  <img src="https://img.shields.io/badge/Antigravity_%2B_Claude_Code-native-111215?style=flat-square&labelColor=0a0b0d" alt="Google Antigravity and Claude Code">
-  <img src="https://img.shields.io/badge/license-MIT-111215?style=flat-square&labelColor=0a0b0d" alt="MIT License">
+<p align="center">
+  <img src="https://img.shields.io/badge/version-0.25.0-345a3d?style=flat-square&labelColor=1c1e1c" alt="Version 0.25.0">
+  <img src="https://img.shields.io/badge/node-22%2B-345a3d?style=flat-square&labelColor=1c1e1c" alt="Node 22 or later">
+  <img src="https://img.shields.io/badge/dependencies-0-345a3d?style=flat-square&labelColor=1c1e1c" alt="No dependencies">
+  <img src="https://img.shields.io/badge/license-MIT-345a3d?style=flat-square&labelColor=1c1e1c" alt="MIT license">
 </p>
 
-<p><strong>A visual design &amp; UI QA partner for Google Antigravity and Claude Code.</strong><br>
-Captures live screenshots across every screen size through Chrome DevTools, grounds critiques in your design system and real references, marks every defect visually, and fixes only what you approve — in a screenshot-checked loop.</p>
+# Loupe
 
-<p>
-  <a href="#quick-start">Quick Start</a> ·
-  <a href="#the-5-step-workflow">5-Step Workflow</a> ·
-  <a href="#what-it-produces">Examples</a> ·
-  <a href="#tool-matrix">Tool Matrix</a> ·
-  <a href="#safety">Safety</a> ·
-  <a href="docs/pipeline.md">Pipeline Contract</a>
-</p>
+**Loupe turns your running app into a booklet you can design in.** Every screen becomes a page. Mark what should change, and your agent redraws the page while you watch. When you like it, approve it, and Loupe builds it into your code and compares the two until they match.
 
-<sub>Works with any UI rendered in Chromium — React · Next · Remix · Angular · Vue · Nuxt · Svelte · Solid · Qwik · Astro · Lit · htmx · plain HTML · Electron · Tauri · Ionic · Flutter Web · Storybook</sub>
+It is a plugin for **Claude Code** and **Google Antigravity**, with a side panel in **Orca**. It works with anything that runs in Chrome: React, Vue, Svelte, Angular, plain HTML, Electron and the rest.
 
-</div>
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="assets/readme/page-dark.png">
+  <img src="assets/readme/page-light.png" alt="A page of the booklet. An area of the app is drawn around, and what should change is being written beside it. An earlier mark is answered: Print and More are quiet outlines now, so New booking leads." width="100%">
+</picture>
 
----
+[The booklet](#the-booklet) | [Install](#install) | [How it goes](#how-it-goes) | [Reviews](#reviews) | [The side panel](#the-side-panel) | [Safety](#safety) | [For contributors](#for-contributors)
 
-## Quick Start
+## The booklet
 
-**Requirements:** Node 22+ (zero npm dependencies), Chrome / Chromium / Edge, and your app running locally.
+Loupe copies your app screen by screen, with the menus and dialogs that open from each one. The copy is safe to change: your code stays as it is until you say **Build**.
 
-### Google Antigravity (Native Plugin + MCP App)
+<table>
+<tr>
+<td width="50%" valign="top">
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="assets/readme/cover-dark.png">
+  <img src="assets/readme/cover-light.png" alt="The booklet's cover, with the app's name and its contents: Today, New booking, Rooms and Guests">
+</picture>
+<b>The whole app, in order.</b> Places, screens, and what opens from each.
+</td>
+<td width="50%" valign="top">
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="assets/readme/phone-dark.png">
+  <img src="assets/readme/phone-light.png" alt="The same page of the booklet at phone size">
+</picture>
+<b>Every size.</b> Desktop, phone, and the sizes you choose.
+</td>
+</tr>
+</table>
 
-Link or clone into your Antigravity plugins directory:
+| Tool | Key | What it does |
+| --- | --- | --- |
+| **Use** | `V` | Click through the pages as you would the app |
+| **Pick** | `P` | Choose an element and say what should change |
+| **Draw** | `D` | Draw around an area. Drag its edges to adjust it |
+| **Edit** | `E` | Change words, sizes, colours and order yourself |
 
-```powershell
-# Windows (PowerShell)
-New-Item -ItemType Junction -Path "$env:USERPROFILE\.gemini\config\plugins\loupe" -Target (Get-Location)
-```
+- **Your marks go to your agent.** Press **Send marks** and it redraws the page and answers each one. Not quite right? Say so on the mark.
+- **It checks itself.** Each redrawn page is measured against the original at desktop and phone size. You only hear about what got worse.
+- **It stays true to your app.** Save a file and its page updates. **Refresh** takes them all again.
+- **Nothing is lost.** Undo, redo, and a look at the original are always there.
 
-```bash
-# macOS / Linux
-ln -s "$(pwd)" ~/.gemini/config/plugins/loupe
-```
+### The app, live
 
-- **Left sidebar + auto-open side pane:** Ships a native MCP App (`loupe_open` via `mcp_config.json`) that adds **Loupe** to Antigravity's left sidebar and auto-opens side-by-side with chat.
-- **Embedded chat reports:** Marked screenshots, reference captures, and before → after pairs render directly in chat wrapped in structured tables.
-- **Direct bidirectional feedback:** Approve/deny findings, draw `U1`..`Un` annotation boxes (`A`), and click **Send feedback** — saves `feedback.json` and messages the active conversation directly.
+The same screens also open live on one board: `gallery.mjs .loupe --app`. It shows one screen or a whole group at any size, reloads when you save, and says what is still open on each. The list of screens is `.loupe/app.json`, which Loupe makes from your routes.
 
-### Claude Code
+## Install
+
+You need Node 22 or later, Chrome or Edge, and your app running on your computer.
+
+**Claude Code**
 
 ```text
 /plugin marketplace add Traves-Theberge/loupe
 /plugin install loupe@loupe
 ```
 
-> **In Orca**, add the sidebar panel below. Elsewhere it uses the live local browser gallery (`http://127.0.0.1:4477/`) and self-contained `report.html` for visual review, annotations, and `feedback.json`.
-
-### Orca Sidebar (with Claude Code)
+**Orca**, for the side panel beside Claude Code. Orca lists the access it asks for and prints the command that approves it.
 
 ```bash
-orca plugin install Traves-Theberge/loupe    # to work on Loupe itself: orca plugin dev load . (restarts the panel on every file change, saved answers included)
+orca plugin install Traves-Theberge/loupe
 ```
 
-Orca lists the access it asks for and prints the command that approves it. **Loupe** then sits in the right sidebar:
+**Google Antigravity**, from a clone of this repository:
 
-- **Follows your project:** switch workspace in Orca and it switches too, also to one with no review yet. The back arrow lists every run and project.
-- **Follows your work:** shows the newest run and updates as Claude captures, critiques and fixes.
-- **Answers the right session:** **Send feedback** goes to the Claude chat or idle terminal that ran Loupe, and asks when it can't tell which. It never types into a terminal that is busy or waiting on a question.
-- **Quick to answer:** `J` / `K` move between findings, `Y` / `N` approve or deny, `A` draws a note on the screenshot, `C` compares with the fixed version. The back arrow opens past runs, projects and references.
-- **Same panel as Antigravity:** one page (`assets/mcp-app.html`), same `feedback.json`.
+```bash
+# macOS and Linux
+ln -s "$(pwd)" ~/.gemini/config/plugins/loupe
+```
 
----
+```powershell
+# Windows
+New-Item -ItemType Junction -Path "$env:USERPROFILE\.gemini\config\plugins\loupe" -Target (Get-Location)
+```
 
-## The 5-Step Workflow
+Then, with your app running, open your project and type:
 
-Loupe surfaces **5 numbered slash commands** in both Antigravity and Claude Code. The everyday path is **design, then build**: setup is once per project, research is for a redesign or a new app, and Loupe checks each page by itself when it is redrawn and again when it is built. All other 45 specialized, utility, pipeline, and maintainer skills are hidden from `/` (`user-invocable: false` + `disable-slash-command: true`) and invoked automatically from plain English.
+```text
+/loupe:1-start
+```
 
-| Step | Command | What it does | Edits code? |
+Loupe asks a few questions, copies your app and opens the booklet.
+
+## How it goes
+
+Most days you only need **design, then build**.
+
+| Command | When | What happens | Changes your code |
 | --- | --- | --- | --- |
-| **1** | `/loupe:1-start` | Builds `.loupe/brief.json`, `.claude/loupe.json` and `.loupe/system.json` (tokens, components, docs), and copies the app into a booklet of pages. Once per project | No |
-| **2** | `/loupe:2-research` | Detects your UI library (18 supported), pulls official docs, captures fresh award-winning references across all screen sizes (`390 · 768 · 1440` or `420` sidebar), writes borrow/avoid + plan. For a redesign or a new app | No |
-| **3** | `/loupe:3-design` | You mark, edit and approve pages of the booklet; Loupe redraws them as you say, and checks by itself that nothing got worse | No |
-| **4** | `/loupe:4-check` | A full review, when you want one. Captures live screenshots, scroll positions, every state of every control at desktop and mobile, health, WCAG 2.2 AA a11y, and per-size fit/control sweeps; what it finds (`F1`..`Fn`) shows on the pages | No |
-| **5** | `/loupe:5-build` | Builds approved pages, findings and marks into your code in its own patterns, compares the app with each page until they match, checks it again, and reports what is fixed, open or newly broken | Approved only |
+| `/loupe:1-start` | Once per project | Learns your app, its design system and its screens, and makes the booklet | No |
+| `/loupe:2-research` | For a redesign or a new app | Studies good products whole, on every size, and writes down what to borrow and what to avoid | No |
+| `/loupe:3-design` | Any time | You mark and edit pages, Loupe redraws them, you approve | No |
+| `/loupe:4-check` | When you want a full review | Looks at every screen, size and control, and puts what it finds on the pages | No |
+| `/loupe:5-build` | When you have approved something | Builds it in your code's own patterns, and compares until the app matches the page | Only what you approved |
 
-<p align="center">
-  <img src="assets/pipeline.png" alt="Loupe 5-step dual-provider workflow: 1-start, 2-research, 3-design, 4-check, 5-build" width="100%">
-</p>
+You can also just ask:
 
-**Natural-language utilities** (no slash command needed): ask to *"show me the whole app"* or *"where do I change this"* (`app`), *"check WCAG accessibility"* (`a11y`), *"fix this overflowing button"* (`fix`), *"explain F3 / this component"* (`explain`), *"open the Loupe gallery"* (`gallery`), *"add linear.app as a reference"* (`add-reference`), *"refresh our design system"* (`learn-system`), *"write a handoff note for the owners"* (`handoff`), or *"clean up Loupe"* (`clean`). Say **"just do it"** on any run to run autonomously within the cycle cap.
+- "This button overflows on mobile. Fix it."
+- "Check the accessibility of the sign-in page."
+- "Show me the whole app."
+- "Make the settings page feel more like Linear."
+- "I'm done with this project, clean up Loupe."
 
-### The whole app on one board
+## Reviews
 
-`.loupe/app.json` lists every screen and state of your app. `gallery.mjs .loupe --app` opens them at `/app`:
+A full review walks your users' main tasks, tries every control, and judges each screen on nine things: layout, typography, colour, responsiveness, controls, complexity, dead ends, your design system and accessibility (WCAG 2.2 AA). Each finding is lettered on the page, with why it matters and how to fix it.
 
-- **Every screen in one searchable list**, one at a time or a whole group as a grid, at any of your sizes.
-- **Live:** it reloads when a watched file changes and keeps its place. When the app isn't running it says how to start it.
-- **Its playbook beside it:** the design system, journeys, documents, API operations, and checks as text to copy.
-- **Findings where they belong:** each screen shows what is open on it and when it was last reviewed.
-- **Nothing missed:** a review takes its screens from the same list, and isn't done while a chosen one wasn't captured.
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="assets/readme/findings-dark.png">
+  <img src="assets/readme/findings-light.png" alt="A page of the booklet with three findings on it. The first, Three buttons shout at once, is open, with Fix it and Leave it" width="100%">
+</picture>
 
-`app.mjs init` starts the list from your routes; `app.mjs check` says what is wrong with it. The format is in [`docs/pipeline.md`](docs/pipeline.md#the-whole-app--loupeappjson).
+Press **Fix it** to turn a finding into a mark, or **Leave it**, and Loupe remembers that you chose to. Every finding rests on a numbered check in [the rubric](docs/rubric.md), your own design system or a product you like. [How Loupe reviews](docs/expert.md) has the rest.
 
----
-
-## What It Produces
-
-Every finding cites a numbered check from [`docs/rubric.md`](docs/rubric.md), your design system (`.loupe/system.json`), or a `borrow` trait from your references — never vague taste. It also says who it hurts, how sure Loupe is, and how to tell when it is fixed. Loupe walks your users' main tasks step by step and challenges its own findings before you see them ([`docs/expert.md`](docs/expert.md)).
-
-<p align="center">
-  <img src="assets/example.png" alt="Loupe inspection example: marked profile settings screenshot beside monochrome finding cards and feedback dock" width="100%">
-</p>
+## The side panel
 
 <table>
 <tr>
-<td width="50%"><b>1. Marked live capture</b> — numbered defect boxes drawn directly on the live page<br><br><img src="assets/examples/2-marked-1440.png" alt="Marked settings page with numbered findings"></td>
-<td width="50%"><b>2. Antigravity Inspector</b> — Architectural Monochrome side pane with <code>Fit/100%</code>, <code>Annotate (A)</code>, filter pills, <code>⌘K</code>, and sticky feedback dock<br><br><img src="assets/examples/6-sidecar-420.png" alt="Loupe Architectural Monochrome sidecar panel at 420x900" width="320"></td>
+<td width="42%" valign="top">
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="assets/readme/panel-dark.png">
+  <img src="assets/readme/panel-light.png" alt="The side panel: a finding on its screenshot, its fix, and Approve and Deny">
+</picture>
+</td>
+<td valign="top">
+
+Loupe sits beside your chat in **Orca** and **Antigravity**.
+
+- **Follows your work.** It shows the newest review and updates as it goes. In Orca it changes project when you do.
+- **Quick to answer.** Approve or deny each finding, or draw a note on the screenshot.
+- **Back to the right chat.** **Send** gives your answers to the agent that asked.
+- **Opens the booklet** in your browser, at the page you choose.
+
+| Key | |
+| --- | --- |
+| `J` `K` | Next and previous finding |
+| `Y` `N` | Approve, deny |
+| `A` | Draw a note |
+| `C` | Before and after |
+| `Z` | Undo |
+
+Without a side panel, the same review opens in your browser.
+
+</td>
 </tr>
 </table>
 
-### Nine-Axis Rubric ([`docs/rubric.md`](docs/rubric.md))
-
-| Axis | Prefix | Examples |
-| --- | --- | --- |
-| **Layout** | `L` | Shared grid (`L1`), spacing rhythm (`L2`), responsive adaptation (`L9`–`L13`), what matters first (`L14`) |
-| **Typography** | `T` | Visual hierarchy (`T1`), casing (`T5`), unrevealed truncation (`T7`), survives zoom (`T9`) |
-| **Colour & Polish** | `C` | Semantic restraint (`C2`), single loud CTA (`C3`), interactive states (`C7`), proportion (`C8`), light and dark (`C9`) |
-| **Responsiveness** | `R` | Overflow/clipping (`R6`), widened viewport (`R7`), dialogs (`R8`), tooltips (`R9`), covered bars (`R10`) |
-| **Intent & Controls** | `I` | Menus open & fit (`I6`), keyboard nav (`I7`), safe controls work (`I8`), inputs (`I9`), icon tooltips (`I10`), component standards (`I11`), motion, forms and words (`I12`–`I14`), tasks, navigation, honesty, data and real content (`I15`–`I27`) |
-| **Complexity** | `X` | Duplicate controls (`X1`), progressive disclosure (`X3`), needless words, decoration, badges and numbers (`X7`–`X12`) |
-| **Dead & Health** | `D` | Dead controls (`D1`), broken links (`D2`), console errors (`D6`), unguarded destructive actions (`D7`), failed requests/sockets (`D8`) |
-| **System & Refs** | `S` | Off-scale values (`S1`), shared components (`S2`), reference traits (`S4`), house pattern reuse (`S6`) |
-| **Accessibility** | `A` | WCAG 2.2 AA: contrast (`A1`), names (`A3`), target size (`A5`), focus order & visibility (`A6`–`A7`), status messages (`A14`), keyboard traps, sign-in and surprises (`A16`–`A22`) |
-
----
-
-## Tool Matrix
-
-All 24 scripts under `scripts/` are standalone ESM Node 22+ tools with zero npm dependencies (`--help` prints usage). For full agent instructions and stage contracts, see [`AGENTS.md`](AGENTS.md), [`rules/AGENTS.md`](rules/AGENTS.md), [`CLAUDE.md`](CLAUDE.md), [`GEMINI.md`](GEMINI.md), and [`docs/pipeline.md`](docs/pipeline.md).
-
-| Stage | Script | Purpose |
-| --- | --- | --- |
-| **Discover** | `app.mjs` · `book.mjs` · `screens.mjs` · `discover.mjs` · `patterns.mjs` · `owners.mjs` | Lists the whole app, takes a clean picture of every screen and what opens in it, and writes the review's scope from it, maps framework/routes/tokens/components, extracts house conventions, resolves `CODEOWNERS` + git owners |
-| **Research** | `research.mjs` | `--detect-stack` (18 UI libraries + official docs); `--where` says where to look; `<urls>` studies each reference whole: sections, open menus, footer, controls, phone menu and subpages at every target size; `--check` refuses a half-done study |
-| **Review** | `cdp.mjs` · `scroll.mjs` · `components.mjs` · `health.mjs` · `fit.mjs` · `controls.mjs` · `tells.mjs` · `stress.mjs` | Chrome DevTools driver, scroll captures, DOM→component mapping & state forcing, network/console health watch, per-size fit/tooltip/control sweeps, real-content stress (long text, 200% zoom) |
-| **Critique** | `components.mjs standards` · `coverage.mjs` · `validate.mjs` · `cdp.mjs mark` | Published standard per control; fails while a size, state or mobile mark is missing; schema & rubric validation; draws numbered finding overlays + `.json` sidecars |
-| **UI & Feedback** | `report.mjs` · `gallery.mjs` · `mcp-server.mjs` · `feedback.mjs` | Builds `report.html`, serves live gallery / Antigravity sidecar & MCP App (`ui://loupe/app.html`), reads/waits/acknowledges `feedback.json` |
-| **Assets & Clean** | `render-assets.mjs` · `clean.mjs` · `finish.mjs` | Renders monochrome `@2x` PNGs from `assets/*.svg`; closes Loupe browsers & prunes old runs; finishes a project |
-
-### When a project is finished
-
-Say **"I'm done with this project, clean up Loupe"**. Loupe shows what stays and what goes, and asks first. Then every review becomes one small one: the final picture of each screen at each size, what is still open, what you turned down and why, and the files that changed. The brief, design system, references and decisions stay. Months later, ask for a change as usual, and **verify** compares with those pictures.
-
----
-
 ## Safety
 
-Built to inspect real apps with real data:
+Loupe is made to look at real apps with real data in them.
 
-- **Click guard:** Never clicks **Save / Submit / Delete / Send / Pay / Connect / Restart / Wake** (or your `safety.never` labels), never toggles real settings, and never types into live message boxes.
-- **Form safety:** Only tests inputs inside unsaved create dialogs (then cancels); keyboard checks press `Tab` / `Escape` only.
-- **Process isolation:** Never starts or restarts your app unless `start.allowed: true` in `.claude/loupe.json`; reference captures run in a separate headless browser on public pages only.
-- **Repo hygiene:** Never commits, pushes, deploys, or edits `safety.protectedPaths`.
+- **Your code changes only when you approve.** Loupe never commits, pushes or deploys.
+- **It doesn't press what matters.** Save, Delete, Send, Pay and the like are never clicked, nor anything you add to the list.
+- **It is served only on your computer.** The booklet and reviews are in a `.loupe` folder in your project. Your agent sees them, as it sees your code.
+- **It leaves your app alone.** It doesn't start or restart it unless you allow it.
 
----
+When a project is finished, ask Loupe to clean up. It shows what stays and what goes before it removes anything, and keeps what a later change will need.
 
-## Repository
+## For contributors
 
-```text
-plugin.json               Antigravity native plugin manifest
-mcp_config.json           Antigravity native MCP App server config (loupe_open)
-orca-plugin.json          Orca sidebar plugin manifest (panel: assets/mcp-app.html)
-orca/worker.mjs           Orca plugin worker: run data, feedback, messaging the Claude session
-.claude-plugin/           Claude Code plugin + marketplace manifests
-rules/AGENTS.md           Antigravity always-on runtime rules & tool matrix
-AGENTS.md                 Universal agent guide (plus CLAUDE.md & GEMINI.md)
-sidecars/gallery/         Antigravity fallback sidecar extension
-skills/                   Public (5): 1-start · 2-research · 3-design · 4-check · 5-build
-                          Hidden (45): look · app · book · audit · polish · redesign · research · setup · verify ·
-                          fix · a11y · gallery · explain · add-reference · learn-system · handoff ·
-                          clean · bench · improve · stage-* · ground-*
-agents/worker.md          Autonomous worker prompt (Review, Critique, Fix)
-scripts/                  24 zero-dependency Node 22+ ESM tools + lib/ (cdp-connect · app-data · orca · app-*: the board)
-docs/                     expert.md · pipeline.md · rubric.md · references.md · frameworks.md · summary-format.md
-bench/                    Fixtures, tools.mjs, feedback.mjs (21 checks), coverage.mjs (nothing skipped), panel.mjs (Orca + MCP panel), panel-host.mjs (the panel in a browser), adherence.mjs
-templates/loupe.json      Project profile template
-assets/                   logo.{svg,png} · banner.png · social.jpg (GitHub's link preview) · mcp-app.html · pipeline.{svg,png} · example.{svg,png} · examples/
-```
+There are no packages to install. All 24 scripts under `scripts/` are plain Node, and each explains itself with `--help`. Five skills are commands. All other 45 specialized, utility, pipeline, and maintainer skills are hidden from `/` and start from plain English.
 
-### Verification & Asset Maintenance
+| Read | For |
+| --- | --- |
+| [AGENTS.md](AGENTS.md) | How the repository is laid out, and the rules for both hosts |
+| [docs/pipeline.md](docs/pipeline.md) | Every stage, script and file |
+| [docs/rubric.md](docs/rubric.md) | The numbered checks |
+| [docs/frameworks.md](docs/frameworks.md) | What Loupe knows about each framework |
+| [CHANGELOG.md](CHANGELOG.md) | What changed |
+
+<details>
+<summary><b>The scripts</b></summary>
+
+| For | Scripts |
+| --- | --- |
+| The app and its booklet | `app.mjs`, `book.mjs`, `screens.mjs`, `discover.mjs`, `patterns.mjs`, `owners.mjs` |
+| Research | `research.mjs` |
+| Looking and testing | `cdp.mjs`, `scroll.mjs`, `components.mjs`, `health.mjs`, `fit.mjs`, `controls.mjs`, `tells.mjs`, `stress.mjs` |
+| Findings | `coverage.mjs`, `validate.mjs`, `report.mjs`, `feedback.mjs` |
+| What you see | `gallery.mjs`, `mcp-server.mjs` |
+| Upkeep | `clean.mjs`, `finish.mjs`, `render-assets.mjs` |
+
+</details>
+
+<details>
+<summary><b>The tests</b></summary>
 
 ```bash
-node --check scripts/*.mjs            # verify all CLI scripts
-node bench/coverage.mjs                # a run that skipped a size, component, standard or phone mark fails
-node bench/feedback.mjs               # 21/21 end-to-end Chromium feedback checks
-node bench/own-ui.mjs                 # Loupe's own screens, every state at an address (.loupe/app.json)
-node bench/finish.mjs                 # finishing a project: what is kept, removed and refused
-node bench/screens.mjs                # clean pictures of every screen, on a small made-up app
-node bench/book.mjs                   # the booklet: copy, mark, send, answer, edit, undo
-node bench/path.mjs                   # one page from finding to built
-node bench/check.mjs                  # the check that runs by itself, after redrawing and after building
-node bench/look.mjs                   # Loupe's own colours: the same everywhere, and readable
-node bench/app.mjs                    # the app board end to end, on a made-up app with 300 screens
-node bench/panel.mjs                  # the side panel end to end, as Orca and as an MCP App host
-orca plugin test .                    # the Orca worker against Orca's stand-in host
-node scripts/render-assets.mjs        # regenerate @2x monochrome PNGs from assets/*.svg
+node bench/book.mjs        # the booklet: copy, mark, send, answer, edit, undo
+node bench/path.mjs        # one page, from a finding to the built app
+node bench/check.mjs       # the check that runs by itself
+node bench/app.mjs         # the whole app on one board
+node bench/panel.mjs       # the side panel, in Orca and in Antigravity
+node bench/feedback.mjs    # answers, from the page to the agent
+node bench/coverage.mjs    # a review that skipped something fails
+node bench/research.mjs    # studying a product whole
+node bench/screens.mjs     # a clean picture of every screen
+node bench/finish.mjs      # finishing a project
+node bench/update.mjs      # a new version takes over from the old
+node bench/look.mjs        # Loupe's own colours
+orca plugin test .         # the Orca side
 ```
 
----
+`node bench/readme.mjs` takes the pictures on this page again. The inn in them, Marlow House, and everyone in it are made up.
+
+</details>
 
 ## License
 
-MIT © Traves Theberge
+[MIT](LICENSE) © Traves Theberge
