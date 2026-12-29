@@ -121,7 +121,7 @@ You can also just ask:
 
 ## Reviews
 
-A full review walks your users' main tasks, tries the controls, and judges each screen on nine things: layout, typography, colour, responsiveness, controls, complexity, dead ends, your design system and accessibility (WCAG 2.2 AA). Each finding is lettered on the page, with why it matters and how to fix it.
+A full review walks your users' main tasks, tries the controls at every screen size you care about, and judges each screen on nine things: layout, typography, colour, responsiveness, controls, complexity, dead ends, your design system and accessibility (WCAG 2.2 AA). Each finding is lettered on the page, with why it matters and how to fix it.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="assets/readme/findings-dark.png">
@@ -219,7 +219,7 @@ node bench/look.mjs        # Loupe's own colours
 orca plugin test .         # the Orca side
 ```
 
-`node bench/readme.mjs` takes the pictures on this page again. The inn in them, Marlow House, and everyone in it are made up.
+`node bench/readme.mjs` takes the pictures on this page again.
 
 </details>
 

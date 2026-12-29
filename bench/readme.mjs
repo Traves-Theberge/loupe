@@ -37,7 +37,11 @@ try {
   await theme('light'); await size(1440, 900, 1); await go(inn.url)
   const boxes = JSON.parse(await ev(`JSON.stringify(Object.fromEntries([['F1','.print'],['F2','.side .rooms'],['F3','.guest .state.wait']].map(([k,q])=>{const r=document.querySelector(q).getBoundingClientRect();return [k,[r.x,r.y,r.width,r.height].map(Math.round)]})))`))
   const picture = await shot()
-  // For the web page's lens: the page as it is, and as it could be.
+  // For the web page: the same page at the sizes a review goes through.
+  await c.call('Emulation.setScrollbarsHidden', { hidden: true })
+  for (const [w, h] of [[390, 844], [768, 1024], [1280, 640], [1440, 900]]) { await size(w, h, w < 1000 ? 1 : .75); await wait(200); put(join(out, `size-${w}.png`), await shot()) }
+  await c.call('Emulation.setScrollbarsHidden', { hidden: false })
+  // And for its lens: the page as it is, and as it could be.
   await size(1440, 820, 1.5); put(join(out, 'before.png'), await shot())
   await ev(`(() => { const q = (s) => document.querySelector(s), all = (s) => [...document.querySelectorAll(s)]
     q('.print').classList.add('plain'); q('.more').classList.add('plain')
