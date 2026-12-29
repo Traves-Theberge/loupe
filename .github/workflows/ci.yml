@@ -1,0 +1,31 @@
+name: CI
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm run build
+      - name: Ensure compiled outputs match TypeScript sources
+        run: git diff --exit-code
+      - name: Syntax check all emitted .mjs files
+        run: |
+          find scripts sidecars orca bench site tools -name '*.mjs' -print0 | xargs -0 -n1 node --check
+      - name: Run unit and documentation bench suites
+        run: |
+          node bench/stack.mjs
+          node bench/standards.mjs
+          node bench/coverage.mjs
+          node bench/finish.mjs
+          node bench/look.mjs
+          node bench/app.mjs --part docs

@@ -53,28 +53,34 @@ Every script is standalone ESM Node 22+ with zero npm dependencies (`--help` pri
 ## 3. Repository Layout & Dual-Provider Rules
 
 ```text
+src/                          # Strict TypeScript source of truth (.mts for Node -> in-place .mjs; src/web/*.ts -> esbuild)
+package.json                  # Zero runtime dependencies; devDependencies only (typescript, @types/node, esbuild)
+tsconfig.json                 # Node 22+ strict ESM config (src/**/*.mts -> in-place .mjs)
+tsconfig.web.json             # Browser strict TS config for src/web/ (mcp-app.ts, site-page.ts)
 plugin.json                   # Antigravity native plugin manifest (keep synced with .claude-plugin/plugin.json)
 .claude-plugin/               # Claude Code plugin + marketplace manifests
 rules/AGENTS.md               # Antigravity always-on plugin runtime rules
 orca-plugin.json              # Orca sidebar plugin manifest (its panel is assets/mcp-app.html, shared with Antigravity)
-orca/worker.mjs               # Orca plugin worker (same handler names as the MCP tools) + worker.test.mjs
-sidecars/gallery/             # Antigravity native auxiliary side-pane extension (sidecar.json + server.mjs)
+orca/worker.mjs               # Orca plugin worker (compiled from src/orca/worker.mts) + worker.test.mjs
+sidecars/gallery/             # Antigravity native auxiliary side-pane extension (sidecar.json + compiled server.mjs)
 skills/                       # 5 public numbered commands (1-start..5-build) + 45 hidden internal/utility skills
 agents/worker.md              # Autonomous worker prompt (Review, Critique, Fix)
-scripts/                      # 25 zero-dependency Node 22+ CLI tools + lib/ (cdp-connect, app-data: shared by both panels, orca, app-list · app-board · app-page · app-watch · app-findings · app-docs · app-playbook: the app board, finished: every run folded into one, open-board: the board from a side panel, lock: for files several projects share)
+scripts/                      # 25 zero-dependency Node 22+ CLI tools + lib/ (compiled from src/scripts/)
 docs/                         # expert.md (who Loupe is when it reviews) · pipeline.md · rubric.md · references.md · frameworks.md · summary-format.md
-bench/                        # Deterministic fixtures, feedback.mjs (21 checks), panel.mjs (both panel hosts), panel-host.mjs (the panel in a plain browser, to review it), tools.mjs, adherence.mjs
+bench/                        # Deterministic fixtures, feedback.mjs (21 checks), panel.mjs (both panel hosts), panel-host.mjs, tools.mjs, adherence.mjs (compiled from src/bench/)
 ```
 
 ### When modifying Loupe itself
 
-- **Keep zero npm dependencies** and Node 22+ ESM compatibility across all `scripts/` and `sidecars/`.
+- **Edit TypeScript under `src/`, never hand-edit generated `.mjs` files**, then run `npm run verify` (`npm run typecheck && npm run build`) and commit the updated compiled outputs so Antigravity, Claude Code, and Orca work directly from a clone with zero install step.
+- **Keep zero runtime npm dependencies** (`dependencies` must stay empty; build tools belong in `devDependencies` only) and Node 22+ ESM compatibility across all `scripts/` and `sidecars/`.
 - **Preserve dual-provider compatibility:**
-  - Keep `plugin.json` (Antigravity), `.claude-plugin/plugin.json` (Claude Code) and `orca-plugin.json` (Orca) valid and at the same version.
-  - `assets/mcp-app.html` runs in both Orca (`window.orca`) and MCP App hosts; an Orca answer must stay under 1 MiB, so images go through `loupe_get_image`.
+  - Keep `package.json`, `plugin.json` (Antigravity), `.claude-plugin/plugin.json` (Claude Code) and `orca-plugin.json` (Orca) valid and at the same version.
+  - `assets/mcp-app.html` (built from `src/web/mcp-app.template.html` + `src/web/mcp-app.ts`) runs in both Orca (`window.orca`) and MCP App hosts; an Orca answer must stay under 1 MiB, so images go through `loupe_get_image`.
   - Hide any non-public skill with **both** `user-invocable: false` (Claude Code) and `disable-slash-command: true` (Antigravity).
-  - Scope Antigravity side-pane CSS strictly under `body.sidecar` in `scripts/report.mjs` so standalone `report.html` and Claude Code's browser gallery stay untouched.
+  - Scope Antigravity side-pane CSS strictly under `body.sidecar` in `src/scripts/report.mts` so standalone `report.html` and Claude Code's browser gallery stay untouched.
 - **Verify before finishing:**
+  - `npm run verify` (`npm run typecheck && npm run build`)
   - `node --check scripts/*.mjs` and `node --check sidecars/gallery/server.mjs`
   - `node bench/feedback.mjs` (must pass **21/21**)
   - `node bench/coverage.mjs` after changing `scripts/coverage.mjs`, the stage or `craft-*` skills, the worker or the rubric (all must pass)

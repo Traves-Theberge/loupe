@@ -191,7 +191,16 @@ When a project is finished, ask Loupe to clean up. It shows what stays and what 
 
 ## For contributors
 
-There are no packages to install. All 25 scripts under `scripts/` are plain Node, and each explains itself with `--help`. Five skills are commands. All other 45 specialized, utility, pipeline, and maintainer skills are hidden from `/` and start from plain English.
+Loupe has **zero runtime dependencies**: end users need no packages to install. All 25 scripts under `scripts/` are compiled ESM Node modules (`src/` holds the strict TypeScript sources for `scripts/`, `scripts/lib/`, `sidecars/`, `orca/`, `bench/`, `site/`, and browser client bundles under `src/web/`), and each script explains itself with `--help`. Five skills are commands. All other 45 specialized, utility, pipeline, and maintainer skills are hidden from `/` and start from plain English.
+
+When developing Loupe itself (devDependencies: `typescript`, `@types/node`, `esbuild`):
+
+```bash
+npm install
+npm run typecheck    # strict check on Node (tsconfig.json) and browser (tsconfig.web.json)
+npm run build        # emits .mjs from src/**/*.mts and bundles src/web/ into assets/mcp-app.html + site/page.js
+npm run verify       # typecheck + build
+```
 
 | Read | For |
 | --- | --- |

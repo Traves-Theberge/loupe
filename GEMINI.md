@@ -17,4 +17,4 @@ Loupe is a **native Google Antigravity plugin + sidecar UI extension** (also dua
    - Sidecar & bidirectional feedback: `gallery.mjs .loupe` (auto-routes to `[Loupe](sidecar://loupe/gallery/)`) + `feedback.mjs read|wait|ack <run>`.
 3. **Return screenshots directly in chat:** Always embed captured screenshots, marked PNGs, reference images, and before → after pairs inline (`![caption](file:///...)`) wrapped in structured Markdown tables, alongside `[Loupe](sidecar://loupe/gallery/)` when the sidecar is running.
 4. **Windows PowerShell:** Use PowerShell syntax in `run_command` (no `&&` in Windows PowerShell 5.1) and pass hash routes as `"hash:/route"`.
-5. **Verification before claiming done:** Run `node --check scripts/*.mjs`, `node bench/feedback.mjs` (21/21), and `node scripts/fit.mjs --viewport 420x900` on sidecar UI changes (`clean: true`).
+5. **Verification before claiming done:** Edit TypeScript under `src/`, then run `npm run verify` (`npm run typecheck && npm run build`), `node --check scripts/*.mjs`, `node bench/feedback.mjs` (21/21), and `node scripts/fit.mjs --viewport 420x900` on sidecar UI changes (`clean: true`).
