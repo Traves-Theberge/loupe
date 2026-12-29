@@ -941,7 +941,7 @@ function mapComponents() {
     // visible host node itself (not only through child components).
     const reactName = (f) => {
         const t = f.type;
-        if (!t)
+        if (!t || typeof t === 'string')
             return null;
         const inner = t.render ?? t.type ?? t;
         return t.displayName ?? inner.displayName ?? inner.name ?? null;
@@ -952,12 +952,15 @@ function mapComponents() {
         for (const k of Object.keys(el)) {
             const val = el[k];
             if (k.startsWith('__reactContainer$')) {
-                const cur = val?.stateNode?.current ?? val;
+                const container = val;
+                const sn = container && 'stateNode' in container ? container.stateNode : undefined;
+                const cur = (sn && 'current' in sn ? sn.current : undefined) ?? container;
                 if (cur)
                     roots.add(cur);
             }
             else if (k === '_reactRootContainer') {
-                const cur = (val._internalRoot ?? val)?.current;
+                const container = val;
+                const cur = (container?._internalRoot ?? container)?.current;
                 if (cur)
                     roots.add(cur);
             }
@@ -975,8 +978,9 @@ function mapComponents() {
                 const c = stack.pop();
                 if (c.sibling)
                     stack.push(c.sibling);
-                if (typeof c.type === 'string' && c.stateNode && c.stateNode.nodeType === 1)
+                if (typeof c.type === 'string' && c.stateNode && 'nodeType' in c.stateNode && c.stateNode.nodeType === 1) {
                     out.push(c.stateNode);
+                }
                 else if (c.tag !== 4 && !isComponent(c) && c.child)
                     stack.push(c.child);
             }
@@ -1016,13 +1020,13 @@ function mapComponents() {
         return k;
     };
     for (const el of els) {
-        const anyEl = el;
+        const elProps = el;
         const fk = !viaRoots && Object.keys(el).find((k) => k.startsWith('__reactFiber$') || k.startsWith('__reactInternalInstance$'));
         if (fk) {
             frameworks.add('React');
-            let f = anyEl[fk]?.return;
+            let f = elProps[fk]?.return ?? null;
             while (f && !isComponent(f))
-                f = f.return;
+                f = f.return ?? null;
             if (f) {
                 const src = f._debugSource
                     ? `${f._debugSource.fileName.replace(/^.*?\/(src|app|components)\//, '$1/')}:${f._debugSource.lineNumber}`
@@ -1031,15 +1035,16 @@ function mapComponents() {
             }
         }
         // Vue 3
-        const v = anyEl.__vueParentComponent;
+        const v = elProps.__vueParentComponent;
         if (v) {
             frameworks.add('Vue');
             add('Vue', v.type?.name ?? v.type?.__name, el, v.props, v.type?.__file, v);
         }
         // Svelte dev
-        if (anyEl.__svelte_meta) {
+        const svelteMeta = elProps.__svelte_meta;
+        if (svelteMeta) {
             frameworks.add('Svelte');
-            const loc = anyEl.__svelte_meta.loc;
+            const loc = svelteMeta.loc;
             add('Svelte', loc?.file?.split('/').pop()?.replace('.svelte', ''), el, {}, loc ? `${loc.file}:${loc.line}` : undefined);
         }
         // Custom elements (Lit, Stencil, web components)

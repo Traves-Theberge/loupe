@@ -21,9 +21,11 @@ import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { picturesPage } from './lib/app-pictures.mjs'
+import type { PictureScreen } from './lib/app-pictures.mjs'
 import { readLaunched } from './lib/cdp-connect.mjs'
 import { cdp, freePort } from './lib/quiet-tab.mjs'
 import { missing, study, studied, studyOf } from './lib/study.mjs'
+import type { StudyMeasured } from './lib/study.mjs'
 import { WHERE, whereText } from './lib/where.mjs'
 import { packagesOf, quickFiles } from './lib/stack.mjs'
 import { errorMessage } from './lib/types.mjs'
@@ -553,9 +555,13 @@ if (isMain) {
     let lacking = 0
     for (const slug of slugs) {
       const dir = join(refs, slug)
-      const ref = ((): Record<string, any> | null => {
+      const ref = ((): { learned?: Array<{ picture?: string; note?: string }>; borrow?: unknown[]; avoid?: unknown[] } | null => {
         try {
-          return JSON.parse(readFileSync(join(dir, 'ref.json'), 'utf8')) as Record<string, any>
+          return JSON.parse(readFileSync(join(dir, 'ref.json'), 'utf8')) as {
+            learned?: Array<{ picture?: string; note?: string }>
+            borrow?: unknown[]
+            avoid?: unknown[]
+          }
         } catch {
           return null
         }
@@ -689,7 +695,7 @@ if (isMain) {
   const at = port ? Number(port) : await freePort()
   const top = (list: Array<{ value: unknown }> | undefined, n: number): unknown[] =>
     (list ?? []).slice(0, n).map((x) => x.value)
-  const summary = (m: Record<string, any> | undefined) => ({
+  const summary = (m: StudyMeasured | undefined) => ({
     background: top(m?.background, 4),
     text: top(m?.color, 4),
     border: top(m?.border, 3),
@@ -720,9 +726,9 @@ if (isMain) {
             id: t.id,
             say: (line) => console.log(`  ${line}`),
           })
-          const existing = ((): Record<string, any> => {
+          const existing = ((): Record<string, unknown> => {
             try {
-              return JSON.parse(readFileSync(refPath, 'utf8')) as Record<string, any>
+              return JSON.parse(readFileSync(refPath, 'utf8')) as Record<string, unknown>
             } catch {
               return {}
             }
@@ -739,16 +745,20 @@ if (isMain) {
             borrow: list(existing.borrow),
             avoid: list(existing.avoid),
             // Notes on pictures that are no longer there say nothing.
-            learned: list(existing.learned).filter(
-              (l: any) => l?.picture && existsSync(join(dir, String(l.picture))),
-            ),
+            learned: list(existing.learned).filter((l: unknown) => {
+              const pic = l && typeof l === 'object' ? (l as { picture?: unknown }).picture : undefined
+              return Boolean(pic && existsSync(join(dir, String(pic))))
+            }),
             measured: summary(doc.measured[largest]),
             measuredByViewport: Object.fromEntries(
               Object.entries(doc.measured).map(([z, m]) => [z, summary(m)]),
             ),
           }
           writeFileSync(refPath, JSON.stringify(ref, null, 2) + '\n')
-          writeFileSync(join(dir, 'index.html'), picturesPage({ ...doc, name: String(ref.name) } as any))
+          writeFileSync(
+            join(dir, 'index.html'),
+            picturesPage({ ...doc, name: String(ref.name), screens: doc.screens as unknown as PictureScreen[] }),
+          )
           const parts = doc.screens.flatMap((s) => s.inside)
           const count = (k: string): number => parts.filter((i) => i.kind === k).length
           const pictures = doc.screens.reduce(

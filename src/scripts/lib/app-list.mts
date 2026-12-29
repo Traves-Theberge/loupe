@@ -87,7 +87,13 @@ export interface ProbeResult {
   message: string
 }
 
-const isObject = (v: unknown): v is Record<string, any> =>
+interface DiscoverResult {
+  frameworks?: Array<{ url?: string; start?: string }>
+  routes?: { files?: string[]; declared?: string[]; hash?: string[] }
+  scripts?: { dev?: Array<{ name: string }> }
+}
+
+const isObject = (v: unknown): v is Record<string, unknown> =>
   Boolean(v) && typeof v === 'object' && !Array.isArray(v)
 
 const words = (v: unknown): string => (typeof v === 'string' ? v.trim() : '')
@@ -95,9 +101,9 @@ const words = (v: unknown): string => (typeof v === 'string' ? v.trim() : '')
 const hash = (...parts: string[]): string =>
   createHash('sha1').update(parts.join('\n')).digest('hex').slice(0, 6)
 
-const readJson = (p: string): any => {
+const readJson = <T = unknown,>(p: string): T | null => {
   try {
-    return JSON.parse(readFileSync(p, 'utf8'))
+    return JSON.parse(readFileSync(p, 'utf8')) as T
   } catch {
     return null
   }
@@ -269,11 +275,12 @@ export function checkApp(
   if (words(doc.name)) app.name = words(doc.name)
 
   let base: URL | null = null
+  const urlStr = typeof doc.url === 'string' ? doc.url : ''
   if (!words(doc.url)) {
     add('missing', 'app.json needs a url: where the app runs, such as "http://127.0.0.1:5173/"')
   } else {
     try {
-      base = new URL(doc.url)
+      base = new URL(urlStr)
     } catch {}
     if (!base) {
       add('bad-url', `the url "${doc.url}" isn't a full address, such as "http://127.0.0.1:5173/"`)
@@ -290,13 +297,14 @@ export function checkApp(
   }
   app.url = base?.href ?? null
 
-  const list = (key: string, each: (v: any, index: number) => void): void => {
-    if (doc[key] === undefined) return
-    if (!Array.isArray(doc[key])) {
+  const list = (key: string, each: (v: unknown, index: number) => void): void => {
+    const items = doc[key]
+    if (items === undefined) return
+    if (!Array.isArray(items)) {
       add('wrong-type', `"${key}" should be a list`)
       return
     }
-    doc[key].forEach((v, i) => each(v, i + 1))
+    items.forEach((v, i) => each(v, i + 1))
   }
   const file = (f: unknown, what: string): string | null => {
     const abs = insideProject(project, f)
@@ -318,7 +326,7 @@ export function checkApp(
   } else if (doc.screens === undefined && from === undefined) {
     add('no-list', 'app.json needs its list of screens: screens or screensFrom')
   } else if (from !== undefined) {
-    if (!isObject(from) || !words(from.expression)) {
+    if (!isObject(from) || !words(from.expression) || typeof from.expression !== 'string') {
       add(
         'missing',
         'screensFrom needs an expression, such as "TOUR.map(([group, name, hash]) => ({ group, name, path: \'#\' + hash }))"',
@@ -336,55 +344,60 @@ export function checkApp(
 
   // The design system: a document of the project, or a page of the app.
   if (doc.system !== undefined) {
+    const sys = typeof doc.system === 'string' ? doc.system : ''
     if (!words(doc.system)) {
       add('wrong-type', '"system" should be a page of the app or a .md file')
-    } else if (/\.mdx?$/i.test(doc.system)) {
-      const f = file(doc.system, 'the design system')
+    } else if (/\.mdx?$/i.test(sys)) {
+      const f = file(sys, 'the design system')
       if (f) app.system = { file: f }
     } else if (base) {
       let u: URL | null = null
       try {
-        u = new URL(doc.system, base)
+        u = new URL(sys, base)
       } catch {}
       if (u?.origin === base.origin) app.system = { url: u.href }
       else add('not-local', `the design system "${doc.system}" isn't at ${base.origin}`)
     }
   }
-  list('playbook', (d, i) => {
+  list('playbook', (raw, i) => {
+    const d = isObject(raw) ? raw : null
     if (!words(d?.file)) {
       add('missing', `document ${i} of the playbook needs a file`)
       return
     }
-    const f = file(d.file, `document ${i} of the playbook`)
-    if (f) app.playbook.push({ title: words(d.title) || basename(f), file: f })
+    const f = file(d!.file, `document ${i} of the playbook`)
+    if (f) app.playbook.push({ title: words(d!.title) || basename(f), file: f })
   })
-  list('journeys', (j, i) => {
+  list('journeys', (raw, i) => {
+    const j = isObject(raw) ? raw : null
     if (!words(j?.name)) {
       add('missing', `journey ${i} needs a name`)
       return
     }
     let start: URL | null = null
-    if (j.start !== undefined && base) {
+    if (j!.start !== undefined && base) {
       try {
-        start = new URL(String(j.start), base)
+        start = new URL(String(j!.start), base)
       } catch {}
       if (start?.origin !== base.origin) {
-        add('not-local', `journey ${i} ("${j.name}") starts away from the app: ${j.start}`)
+        add('not-local', `journey ${i} ("${j!.name}") starts away from the app: ${j!.start}`)
         return
       }
     }
     app.journeys.push({
-      name: words(j.name),
-      steps: (Array.isArray(j.steps) ? j.steps : []).map(String),
+      name: words(j!.name),
+      steps: (Array.isArray(j!.steps) ? j!.steps : []).map(String),
       start: start?.href ?? null,
     })
   })
-  list('checks', (c, i) => {
+  list('checks', (raw, i) => {
+    const c = isObject(raw) ? raw : null
+    const cmd = typeof c?.command === 'string' ? c.command : ''
     if (!words(c?.command)) {
       add('missing', `check ${i} needs a command`)
       return
     }
-    app.checks.push({ name: words(c.name) || c.command, command: c.command })
+    app.checks.push({ name: words(c!.name) || cmd, command: cmd })
   })
   return { app, errors, warnings }
 }
@@ -478,14 +491,14 @@ export function readApp(project: string): LoadedApp {
 export async function loadApp(project: string): Promise<LoadedApp> {
   const app = readApp(project)
   if (app.from) return app
-  const found = await new Promise<Record<string, any>>((done) =>
+  const found = await new Promise<DiscoverResult>((done) =>
     execFile(
       process.execPath,
       [join(scripts, 'discover.mjs'), project],
       { maxBuffer: 1 << 26, windowsHide: true },
       (_, out) => {
         try {
-          done(JSON.parse(out) as Record<string, any>)
+          done(JSON.parse(out) as DiscoverResult)
         } catch {
           done({})
         }

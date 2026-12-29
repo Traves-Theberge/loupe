@@ -49,7 +49,7 @@ import { systemPage, systemStamp } from './lib/system-page.mjs'
 import { openPanel, rememberSession, rootKey } from './lib/orca.mjs'
 import { esc, openInBrowser, pngSize, progress, renderReport, shell, stepper } from './report.mjs'
 import { errorMessage } from './lib/types.mjs'
-import type { FeedbackDoc, MarkBox, MarkKind, UserMark, Verdict, VerdictDecision } from './lib/types.mjs'
+import type { FeedbackDoc, Finding, FindingsDoc, MarkBox, MarkKind, RunMeta, UserMark, Verdict, VerdictDecision } from './lib/types.mjs'
 
 const TYPES: Record<string, string> = {
   '.html': 'text/html; charset=utf-8',
@@ -78,9 +78,9 @@ export const later = (a: string | null | undefined, b: string | null | undefined
 export const loupeTmpDir = join(tmpdir(), 'loupe')
 export const sidecarInfoFile = join(loupeTmpDir, 'sidecar.json')
 
-const readJson = (p: string): any => {
+function readJson<T = Record<string, unknown>>(p: string): T | null {
   try {
-    return JSON.parse(readFileSync(p, 'utf8'))
+    return JSON.parse(readFileSync(p, 'utf8')) as T
   } catch {
     return null
   }
@@ -107,28 +107,32 @@ const iso = (v: unknown): string =>
   typeof v === 'string' && !Number.isNaN(Date.parse(v)) ? new Date(v).toISOString() : new Date().toISOString()
 
 /** Validate and normalise a posted feedback document; throws a sentence on anything malformed. */
-function cleanFeedback(body: any, runDir: string): FeedbackDoc {
+function cleanFeedback(body: unknown, runDir: string): FeedbackDoc {
   if (!body || typeof body !== 'object' || Array.isArray(body)) throw new Error('expected a JSON object')
-  const marks = body.marks ?? []
-  const verdicts = body.verdicts ?? {}
+  const rawBody = body as Record<string, unknown>
+  const marks = rawBody.marks ?? []
+  const verdicts = rawBody.verdicts ?? {}
   if (!Array.isArray(marks) || marks.length > 500) throw new Error('marks must be a list of at most 500')
   if (!verdicts || typeof verdicts !== 'object' || Array.isArray(verdicts) || Object.keys(verdicts).length > 2000) {
     throw new Error('verdicts must be an object')
   }
   const seen = new Set<string>()
-  const outMarks: UserMark[] = marks.map((m: any, i: number) => {
-    if (!m || typeof m !== 'object') throw new Error(`mark ${i + 1} is not an object`)
+  const outMarks: UserMark[] = marks.map((raw: unknown, i: number) => {
+    if (!raw || typeof raw !== 'object') throw new Error(`mark ${i + 1} is not an object`)
+    const m = raw as Record<string, unknown>
     const id = text(m.id, 12)
     if (!/^U\d{1,5}$/.test(id) || seen.has(id)) throw new Error(`mark ${i + 1} needs a unique id like U1`)
     seen.add(id)
     const note = text(m.note, 2000).trim()
     if (!note) throw new Error(`${id} needs a note`)
-    if (!KINDS.includes(m.kind)) throw new Error(`${id}: kind is one of ${KINDS.join(', ')}`)
+    if (typeof m.kind !== 'string' || !KINDS.includes(m.kind as MarkKind)) {
+      throw new Error(`${id}: kind is one of ${KINDS.join(', ')}`)
+    }
     const image = text(m.image, 300).replaceAll('\\', '/')
     if (!image || image.startsWith('/') || image.split('/').includes('..') || !safeJoin(runDir, image)) {
       throw new Error(`${id}: image must be a path inside the run`)
     }
-    const b = m.box ?? {}
+    const b = (m.box && typeof m.box === 'object' ? m.box : {}) as Record<string, unknown>
     const box: MarkBox = {
       x: Math.round(Number(b.x)),
       y: Math.round(Number(b.y)),
@@ -150,21 +154,24 @@ function cleanFeedback(body: any, runDir: string): FeedbackDoc {
     }
   })
   const outVerdicts: Record<string, Verdict> = {}
-  for (const [id, v] of Object.entries(verdicts as Record<string, any>)) {
+  for (const [id, rawV] of Object.entries(verdicts as Record<string, unknown>)) {
     if (!/^[\w.-]{1,40}$/.test(id)) throw new Error(`verdict key ${JSON.stringify(id.slice(0, 40))} is not a finding id`)
-    if (!v || !DECISIONS.includes(v.decision)) throw new Error(`${id}: decision is approve or deny`)
+    const v = rawV && typeof rawV === 'object' ? (rawV as Record<string, unknown>) : null
+    if (!v || typeof v.decision !== 'string' || !DECISIONS.includes(v.decision as VerdictDecision)) {
+      throw new Error(`${id}: decision is approve or deny`)
+    }
     outVerdicts[id] = { decision: v.decision as VerdictDecision, note: text(v.note, 2000), at: iso(v.at) }
   }
-  const note = text(body.note, 4000).trim()
-  const submitted = body.submitted === true
+  const note = text(rawBody.note, 4000).trim()
+  const submitted = rawBody.submitted === true
   const submittedAt = submitted
-    ? iso(body.submittedAt)
-    : typeof body.submittedAt === 'string' && !Number.isNaN(Date.parse(body.submittedAt))
-      ? new Date(body.submittedAt).toISOString()
+    ? iso(rawBody.submittedAt)
+    : typeof rawBody.submittedAt === 'string' && !Number.isNaN(Date.parse(rawBody.submittedAt))
+      ? new Date(rawBody.submittedAt).toISOString()
       : null
   const appliedAt =
-    typeof body.appliedAt === 'string' && !Number.isNaN(Date.parse(body.appliedAt))
-      ? new Date(body.appliedAt).toISOString()
+    typeof rawBody.appliedAt === 'string' && !Number.isNaN(Date.parse(rawBody.appliedAt))
+      ? new Date(rawBody.appliedAt).toISOString()
       : null
   const out: FeedbackDoc = { updated: new Date().toISOString(), marks: outMarks, verdicts: outVerdicts }
   if (note) out.note = note
@@ -374,7 +381,7 @@ export function createGalleryServer({
     const runDir = join(dir, id)
     const file = join(runDir, 'findings.json')
     if (!existsSync(file)) {
-      const run = readJson(join(runDir, 'run.json')) ?? {}
+      const run = readJson<RunMeta>(join(runDir, 'run.json')) ?? {}
       const shots = existsSync(join(runDir, 'shots'))
         ? readdirSync(join(runDir, 'shots')).filter((f) => /\.(png|jpe?g|webp)$/.test(f)).sort()
         : []
@@ -425,13 +432,13 @@ ${
     if (!dir || !list.length) return '<p class="empty">No reviews yet.</p>'
     return `<ul class="runs">${list
       .map((r) => {
-        const run = readJson(join(dir, r, 'run.json')) ?? {}
-        const data = readJson(join(dir, r, 'findings.json'))
+        const run = readJson<RunMeta>(join(dir, r, 'run.json')) ?? {}
+        const data = readJson<FindingsDoc>(join(dir, r, 'findings.json'))
         const p = progress(run, data)
-        const said = readJson(join(dir, r, 'feedback.json'))?.verdicts ?? {}
+        const said = readJson<FeedbackDoc>(join(dir, r, 'feedback.json'))?.verdicts ?? {}
         const turn = p.now?.id === 'elicit'
         const left = (data?.findings ?? []).filter(
-          (f: any) =>
+          (f: Finding) =>
             ['open', 'approved', undefined].includes(f.status) &&
             said[f.id]?.decision !== 'deny' &&
             !(turn && said[f.id]),
@@ -674,7 +681,7 @@ export interface LiveSidecarInfo {
 
 /** Check whether an Antigravity Loupe sidecar is running; return its info or null. */
 export async function readLiveSidecar(): Promise<LiveSidecarInfo | null> {
-  const info = readJson(sidecarInfoFile)
+  const info = readJson<LiveSidecarInfo>(sidecarInfoFile)
   if (!info?.port) return null
   try {
     const r = await fetch(`http://127.0.0.1:${info.port}/__status`, { signal: AbortSignal.timeout(1000) })

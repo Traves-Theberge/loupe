@@ -119,6 +119,58 @@ export interface ControlEntry {
   popup?: string
 }
 
+interface ControlTargetInfo {
+  pass: boolean
+  w: number
+  h: number
+  spaced?: boolean
+  crowdedBy?: string
+  inline?: boolean
+}
+
+interface ControlInputInfo {
+  placeholder: string
+  placeholderWidth: number
+  room: number
+  fontSize: number
+  right: number
+  left: number
+  container: number | null
+  type: string
+  filter: boolean
+}
+
+interface ControlDesc {
+  i: number
+  selector: string
+  cls: string
+  kind: string
+  name: string
+  nameVia: string
+  tag: string
+  role: string
+  iconOnly: boolean
+  tip: string
+  disabled: boolean
+  isSelected: boolean
+  box: number[]
+  target: ControlTargetInfo
+  signature: string
+  guard: string
+  expanded: string | null
+  controls: string
+  selected: string | null
+  opacity: number
+  cursor: string
+  color: string
+  background: string
+  border: string
+  filter: string
+  input?: ControlInputInfo
+  radio?: { first: boolean; stops: number }
+  options?: string[]
+}
+
 export interface ControlFailure {
   selector: string
   kind: string
@@ -385,7 +437,7 @@ function ctlList(scope: string, never: string, W: number, _H: number, max: numbe
       targetInfo.inline = true
     }
 
-    const d: Record<string, any> = {
+    const d: ControlDesc = {
       i,
       selector: selectorFor(el),
       cls: el.getAttribute('class') || '',
@@ -1004,7 +1056,7 @@ export async function runControls(
   }
 
   try {
-    const list = await conn.evaluate<{ error?: string; controls: Array<Record<string, any>>; total: number }>(
+    const list = await conn.evaluate<{ error?: string; controls: ControlDesc[]; total: number }>(
       `(() => { ${PAGE_HELPERS} return (${ctlList.toString()})(${JSON.stringify(scope)}, ${JSON.stringify(never)}, ${W}, ${H}, ${max}) })()`,
     )
     if (list.error) throw new Error(list.error)
@@ -1019,8 +1071,8 @@ export async function runControls(
       if (c.disabled) continue
       if (!bySig.has(c.signature)) bySig.set(c.signature, await looks(conn, c.i, c.kind === 'switch'))
     }
-    const twinKey = (c: Record<string, any>): string => [c.tag, c.kind, c.cls, c.role].join('|')
-    const enabledTwin = (c: Record<string, any>) => list.controls.find((o) => !o.disabled && twinKey(o) === twinKey(c))
+    const twinKey = (c: ControlDesc): string => [c.tag, c.kind, c.cls, c.role].join('|')
+    const enabledTwin = (c: ControlDesc) => list.controls.find((o) => !o.disabled && twinKey(o) === twinKey(c))
     const isTouch = isTouchWidth(W)
     const pop = (i: number) =>
       conn.evaluate<ReturnType<typeof popNow>>(
@@ -1173,7 +1225,7 @@ export async function runControls(
             ? {}
             : {
                 detail: inWindow
-                  ? `runs ${c.input.right - c.input.container}px past its container`
+                  ? `runs ${c.input.right - (c.input.container ?? 0)}px past its container`
                   : `runs past the window (right edge ${c.input.right} of ${W})`,
               }),
         }
@@ -1190,10 +1242,11 @@ export async function runControls(
       }
 
       if (c.kind === 'select') {
+        const opts = c.options ?? []
         checks.readable = {
-          pass: c.options.length > 0 && c.options.every(Boolean),
-          options: c.options.length,
-          ...(c.options.every(Boolean) && c.options.length ? {} : { detail: 'a native select with empty or no options' }),
+          pass: opts.length > 0 && opts.every(Boolean),
+          options: opts.length,
+          ...(opts.every(Boolean) && opts.length ? {} : { detail: 'a native select with empty or no options' }),
         }
       }
 
@@ -1333,7 +1386,7 @@ export async function runControls(
       } else if (c.input?.filter) {
         if (filters++ >= 4) entry.notExercised = 'over the limit of 4 filters per screen'
         else {
-          const inPage = <T,>(fn: (...args: any[]) => T, a: string | number = ''): Promise<T> =>
+          const inPage = <T,>(fn: (...args: never[]) => T, a: string | number = ''): Promise<T> =>
             conn.evaluate<T>(`(() => { ${PAGE_HELPERS} return (${fn.toString()})(${a}) })()`)
           const f = await inPage(filterPrep, c.i)
           if (!f.list || !f.words.length) entry.notExercised = 'no list near it to filter'

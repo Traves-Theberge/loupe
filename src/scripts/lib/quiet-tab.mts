@@ -22,6 +22,8 @@ import {
   wait,
 } from './cdp-connect.mjs'
 import type { CdpConnection } from './cdp-connect.mjs'
+import type { PageAbout } from './app-find.mjs'
+import type { CopyPageResult } from './book-copy.mjs'
 
 const scripts = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 const TALLEST = 10000
@@ -70,31 +72,31 @@ export interface PressResult {
   sign: string
 }
 
-export interface VisitRules {
+export interface VisitRules<TCopy = CopyPageResult, TAbout = PageAbout> {
   never: string
   own: string
   depth: number
   max: number
-  copy?: (t: QuietTab) => Promise<any>
-  about?: () => any
-  stop?: (out: VisitResult) => boolean
+  copy?: (t: QuietTab) => Promise<TCopy>
+  about?: () => TAbout
+  stop?: (out: VisitResult<TCopy, TAbout>) => boolean
 }
 
-export interface VisitInsideEntry {
+export interface VisitInsideEntry<TCopy = CopyPageResult> {
   path: string[]
   kind: OpenerItem['kind']
   picture: Buffer
-  copy: any
+  copy: TCopy
 }
 
-export interface VisitResult {
+export interface VisitResult<TCopy = CopyPageResult, TAbout = PageAbout> {
   picture: Buffer
-  copy: any
-  inside: VisitInsideEntry[]
+  copy: TCopy
+  inside: VisitInsideEntry<TCopy>[]
   refused: Map<string, string>
   elsewhere: Set<string>
   links: string[]
-  about: any
+  about: TAbout | null
   full: boolean
 }
 
@@ -153,14 +155,15 @@ export async function tab(
     if (!reads) {
       try {
         const q: unknown = JSON.parse(request.postData ?? '')
-        reads = [q]
-          .flat()
-          .every(
-            (x: any) =>
-              typeof x?.query === 'string' &&
-              !/^\s*(mutation|subscription)\b/.test(x.query) &&
-              !/\bmutation\b/.test(x.query),
+        reads = [q].flat().every((x: unknown) => {
+          const query =
+            typeof x === 'object' && x !== null ? (x as { query?: unknown }).query : undefined
+          return (
+            typeof query === 'string' &&
+            !/^\s*(mutation|subscription)\b/.test(query) &&
+            !/\bmutation\b/.test(query)
           )
+        })
       } catch {}
     }
     if (!state.guarding || reads) {
@@ -525,12 +528,12 @@ export async function press(t: QuietTab, item: OpenerItem): Promise<PressResult 
 }
 
 /** One screen at one size: { picture, inside: [{ path, kind, picture }], refused, links, full }. */
-export async function visit(
+export async function visit<TCopy = CopyPageResult, TAbout extends { links: unknown[] } = PageAbout>(
   t: QuietTab,
   screen: { url: string },
   size: string,
-  rules: VisitRules,
-): Promise<VisitResult> {
+  rules: VisitRules<TCopy, TAbout>,
+): Promise<VisitResult<TCopy, TAbout>> {
   const { conn } = t
   const wh = parseSize(size)!
   await conn.call('Emulation.setDeviceMetricsOverride', {
@@ -542,14 +545,14 @@ export async function visit(
   await go(t, screen.url)
   const first = await capture(conn)
   const base = await conn.evaluate<string>(`(${layers.toString()})()`)
-  const out: VisitResult = {
+  const out: VisitResult<TCopy, TAbout> = {
     picture: await shoot(conn, first, wh, Boolean(base)),
-    copy: rules.copy ? await rules.copy(t) : null,
+    copy: (rules.copy ? await rules.copy(t) : null) as TCopy,
     inside: [],
     refused: new Map(),
     elsewhere: new Set(),
     links: await conn.evaluate<string[]>(`(${linksHere.toString()})()`),
-    about: rules.about ? await conn.evaluate(`(${rules.about.toString()})()`) : null,
+    about: rules.about ? await conn.evaluate<TAbout>(`(${rules.about.toString()})()`) : null,
     full: false,
   }
   if (!rules.depth || rules.stop?.(out)) return out
@@ -619,9 +622,9 @@ export async function visit(
         path: steps.map((s) => s.label),
         kind: item.kind,
         picture: await shoot(conn, got.view, wh, got.layered),
-        copy: rules.copy ? await rules.copy(t) : null,
+        copy: (rules.copy ? await rules.copy(t) : null) as TCopy,
       })
-      if (rules.about) {
+      if (rules.about && out.about) {
         const moreAbout = await conn.evaluate<{ links: unknown[] }>(`(${rules.about.toString()})()`)
         out.about.links.push(...moreAbout.links)
       }

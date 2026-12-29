@@ -6,6 +6,7 @@ import { createHash } from 'node:crypto'
 import { capture } from './cdp-connect.mjs'
 import { KINDS } from './component-kinds.mjs'
 import { look } from './system-look.mjs'
+import type { PageLookResult } from './system-look.mjs'
 import type { QuietTab } from './quiet-tab.mjs'
 
 export interface TrackedMark {
@@ -27,8 +28,10 @@ export interface SnapshotSheet {
   href?: string
 }
 
+export type SnapshotMade = PageLookResult | { failed: string } | null
+
 export interface SnapshotResult {
-  made: any
+  made: SnapshotMade
   html: string
   title: string
   sheets: SnapshotSheet[]
@@ -42,7 +45,7 @@ export interface CopyPageOptions {
   put: (kind: 'styles' | 'assets', name: string, body: string | Buffer) => void
   seen?: Map<string, string | null>
   track?: TrackedMark[]
-  made?: ((lookData: any, take: (box: number[]) => Promise<Buffer>) => Promise<any>) | null
+  made?: ((lookData: PageLookResult, take: (box: number[]) => Promise<Buffer>) => Promise<PageLookResult>) | null
 }
 
 export interface CopyPageResult {
@@ -50,7 +53,7 @@ export interface CopyPageResult {
   known: Record<number, ElementOwner>
   found: Record<string, number>
   title: string
-  look: any
+  look: PageLookResult | null
 }
 
 /** In the page. Serialized via toString() and evaluated in the browser. */
@@ -60,7 +63,7 @@ async function snapshot(
     mine: Element[],
     known: Record<number, ElementOwner>,
     kinds: { kind: string; match: string }[],
-  ) => any,
+  ) => PageLookResult,
   kinds: { kind: string; match: string }[],
 ): Promise<SnapshotResult> {
   const from = document.documentElement
@@ -90,20 +93,41 @@ async function snapshot(
       .replace(/[?#].*$/, '')
       .replace(/^\.\//, '')
       .replace(/^\/?@fs\//, '')
-  const plain = (n: string): boolean =>
-    Boolean(n) &&
+  interface ReactTypeLike {
+    displayName?: string
+    name?: string
+    render?: { displayName?: string; name?: string }
+    type?: { displayName?: string; name?: string }
+  }
+  interface ReactFiberLike {
+    type?: string | ReactTypeLike | null
+    return?: ReactFiberLike | null
+    _debugSource?: { fileName?: unknown; lineNumber: number }
+    _debugStack?: { stack?: unknown }
+  }
+  interface FrameworkElement {
+    [key: string]: unknown
+    __vueParentComponent?: { type?: { name?: string; __name?: string; __file?: unknown } }
+    __svelte_meta?: { loc?: { file?: unknown; line: number } }
+  }
+  interface AngularDebug {
+    getOwningComponent?: (el: Element) => { constructor: { name: string } } | null
+    getComponent?: (el: Element) => { constructor: { name: string } } | null
+  }
+  const plain = (n: string | undefined): n is string =>
+    typeof n === 'string' &&
     n.length > 2 &&
     !/^(Fragment|Suspense|StrictMode|ForwardRef|Memo|Anonymous|.*(Provider|Consumer|Context|Boundary|Router|Outlet|Routes?))$/.test(
       n,
     )
-  const nameOf = (f: any): string => {
+  const nameOf = (f: ReactFiberLike): string => {
     const t = f.type
     if (!t || typeof t === 'string') return ''
     const i = t.render ?? t.type ?? t
     return t.displayName ?? i.displayName ?? i.name ?? ''
   }
   const ownerOf = (el: Element): ElementOwner | null => {
-    const anyEl = el as any
+    const anyEl = el as unknown as FrameworkElement
     const key = Object.keys(anyEl).find(
       (k) => k.startsWith('__reactFiber$') || k.startsWith('__reactInternalInstance$'),
     )
@@ -111,7 +135,7 @@ async function snapshot(
       const names: string[] = []
       let file = ''
       let line = 0
-      for (let f = anyEl[key], i = 0; f && i < 60; f = f.return, i++) {
+      for (let f = anyEl[key] as ReactFiberLike | null | undefined, i = 0; f && i < 60; f = f.return, i++) {
         const n = nameOf(f)
         if (plain(n) && !names.includes(n) && names.length < 3) names.push(n)
         if (!file && f._debugSource) {
@@ -147,7 +171,7 @@ async function snapshot(
         line: s.line,
       }
     }
-    const ngWin = (window as any).ng
+    const ngWin = (window as unknown as { ng?: AngularDebug }).ng
     const ng = ngWin?.getOwningComponent?.(el) ?? ngWin?.getComponent?.(el)
     if (ng) {
       return { component: [ng.constructor.name.replace(/^_/, '')], file: '', line: 0 }
@@ -356,7 +380,7 @@ async function snapshot(
     }
   }
 
-  let made: any = null
+  let made: SnapshotMade = null
   try {
     made = lookFn(mine, known, kinds)
   } catch (e: unknown) {
@@ -514,10 +538,10 @@ export async function copyPage(
     found: got.found,
     title: got.title,
     look:
-      made && got.made && !got.made.failed
+      made && got.made && !('failed' in got.made)
         ? await made(got.made, (b) =>
             capture(t.conn, {
-              captureBeyondViewport: !got.made.layered,
+              captureBeyondViewport: !('failed' in got.made!) && !got.made!.layered,
               clip: {
                 x: Math.max(0, b[0] - 8),
                 y: Math.max(0, b[1] - 8),

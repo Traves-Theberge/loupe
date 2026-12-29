@@ -688,12 +688,15 @@ if (isMain) {
                         borrow: list(existing.borrow),
                         avoid: list(existing.avoid),
                         // Notes on pictures that are no longer there say nothing.
-                        learned: list(existing.learned).filter((l) => l?.picture && existsSync(join(dir, String(l.picture)))),
+                        learned: list(existing.learned).filter((l) => {
+                            const pic = l && typeof l === 'object' ? l.picture : undefined;
+                            return Boolean(pic && existsSync(join(dir, String(pic))));
+                        }),
                         measured: summary(doc.measured[largest]),
                         measuredByViewport: Object.fromEntries(Object.entries(doc.measured).map(([z, m]) => [z, summary(m)])),
                     };
                     writeFileSync(refPath, JSON.stringify(ref, null, 2) + '\n');
-                    writeFileSync(join(dir, 'index.html'), picturesPage({ ...doc, name: String(ref.name) }));
+                    writeFileSync(join(dir, 'index.html'), picturesPage({ ...doc, name: String(ref.name), screens: doc.screens }));
                     const parts = doc.screens.flatMap((s) => s.inside);
                     const count = (k) => parts.filter((i) => i.kind === k).length;
                     const pictures = doc.screens.reduce((n, s) => n +

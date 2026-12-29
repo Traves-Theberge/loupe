@@ -16,6 +16,7 @@ import { existsSync, readFileSync } from 'node:fs'
 import type { IncomingMessage, ServerResponse } from 'node:http'
 import { dirname, join } from 'node:path'
 import { listedAs, reviewsOf, reviewStamp } from './app-findings.mjs'
+import type { ScreenReview } from './app-findings.mjs'
 import { isLocalHost, loadApp, probe, readApp, resolveScreens } from './app-list.mjs'
 import type { AppDiagnostic, LoadedApp } from './app-list.mjs'
 import { boardPage } from './app-page.mjs'
@@ -62,7 +63,7 @@ interface AskedEntry {
 
 interface ReviewCacheEntry {
   stamp: string
-  of: Map<string, unknown>
+  of: Map<string, ScreenReview>
 }
 
 interface ProjectState {
@@ -178,7 +179,7 @@ export function createBoard({
   const reviews = (p: ProjectState, app: LoadedApp): ReviewCacheEntry => {
     const stamp = `${reviewStamp(p.loupe)}#${app.screens.length}`
     if (p.reviews?.stamp !== stamp) {
-      p.reviews = { stamp, of: reviewsOf(p.loupe, app as never) as Map<string, unknown> }
+      p.reviews = { stamp, of: reviewsOf(p.loupe, app) }
     }
     return p.reviews
   }
@@ -335,8 +336,8 @@ export function createBoard({
       const app = await current(p)
       const look = { nav: nav(), sidecar }
       const page = m[1]
-        ? documentPage(app as never, p.project, m[1], look)
-        : { code: 200, html: playbookPage(app as never, p.project, look) }
+        ? documentPage(app, p.project, m[1], look)
+        : { code: 200, html: playbookPage(app, p.project, look) }
       if (page) {
         send(res, page.code, HTML, page.html)
         return true
@@ -350,7 +351,7 @@ export function createBoard({
   const handler = handle as BoardHandler
   handler.linkTo = (screen: { id?: string; route?: string } | null | undefined): string | null => {
     const p = here()
-    const [s] = p ? listedAs(screen as never, (p.guess ?? readApp(p.project)) as never) : []
+    const [s] = p ? listedAs(screen, p.guess ?? readApp(p.project)) : []
     return s ? `/app#screen=${encodeURIComponent(s.id)}` : null
   }
   return handler

@@ -40,7 +40,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url'
 import { CORNERS, DARK, FONTS, ICON, LIGHT, MARK, MENUS, TIPS as TIP_CSS, TIPS_JS, TYPE } from './lib/look.mjs'
 import { standardOf } from './lib/standards.mjs'
 import { errorMessage } from './lib/types.mjs'
-import type { FindingsDoc, RunMeta } from './lib/types.mjs'
+import type { Axis, FindingStandard, FindingStatus, FindingsDoc, RunMeta, ScreenEntry, Severity } from './lib/types.mjs'
 
 /** Open a file or URL in the user's default browser, on any platform. */
 export function openInBrowser(target: string): void {
@@ -77,12 +77,162 @@ export function loadFindings(file: string): FindingsDoc {
   }
 }
 
-const readJson = (p: string): any => {
+function readJson<T = Record<string, unknown>>(p: string): T | null {
   try {
-    return JSON.parse(readFileSync(p, 'utf8'))
+    return JSON.parse(readFileSync(p, 'utf8')) as T
   } catch {
     return null
   }
+}
+
+interface RunStepInput {
+  name?: string
+  id?: string
+  status?: string
+  note?: string
+  [key: string]: unknown
+}
+
+interface HealthDoc {
+  failed?: Array<{ status?: number; method?: string; url?: string; error?: string; blocked?: string }>
+  exceptions?: unknown[]
+  consoleErrors?: unknown[]
+  sockets?: Array<{ event?: string; error?: string }>
+  slow?: Array<{ method?: string; url?: string; seconds?: number }>
+}
+
+interface FitItem {
+  severity?: string
+  check?: string
+  kind?: string
+  name?: string
+}
+
+interface FitFileDoc {
+  viewport?: string
+  failures?: FitItem[]
+  findings?: FitItem[]
+}
+
+interface MarkSidecarItem {
+  id?: string | number | null
+  x?: unknown
+  y?: unknown
+  w?: unknown
+  h?: unknown
+}
+
+interface ReferenceInput {
+  slug?: string
+  path?: string
+  image?: string
+  name?: string
+  source?: string
+  for?: string[]
+  borrow?: string[]
+  avoid?: string[]
+}
+
+interface StateFileDoc {
+  viewport?: string
+  selector?: string
+  shots?: unknown[] | Record<string, string | { shot?: string }>
+  noVisibleChange?: string[]
+}
+
+interface ChangeEntry {
+  path?: string
+  why?: string
+  findings?: string[]
+}
+
+interface CycleEntry {
+  n?: number | string
+  fixed?: string[]
+  new?: string[]
+}
+
+interface ChangesDoc {
+  files?: ChangeEntry[]
+  checks?: Record<string, unknown>
+  cycles?: CycleEntry[]
+}
+
+interface WalkthroughStep {
+  action?: string
+  finding?: string
+  tries?: boolean
+  notices?: boolean
+  connects?: boolean
+  progress?: boolean
+}
+
+interface WalkthroughTask {
+  id?: string
+  task?: string
+  who?: string
+  verdict?: string
+  steps?: WalkthroughStep[]
+}
+
+interface WalkthroughDoc {
+  tasks?: WalkthroughTask[]
+}
+
+interface StandardRead {
+  url?: string
+  learned?: string
+}
+
+interface StandardKind {
+  kind: string
+  verdict?: string
+  findings?: string[]
+  read?: StandardRead[]
+}
+
+interface StandardsDoc {
+  kinds?: StandardKind[]
+}
+
+interface ReportFinding {
+  id: string
+  screen: string
+  viewport?: string
+  alsoAt?: string[]
+  severity: Severity
+  axis: Axis
+  rubric?: string
+  title: string
+  why?: string
+  who?: string
+  fix?: string
+  selector?: string
+  component?: string | { name?: string; file?: string }
+  status?: FindingStatus
+  confidence?: string
+  standard?: FindingStandard | null
+  evidence?: {
+    rubric?: string
+    measured?: unknown
+    rule?: string
+    reference?: unknown
+    source?: string
+  }
+  shot?: string
+  detail?: string
+  impact?: string
+  accept?: string
+  needsDecision?: boolean
+  regression?: boolean
+  [key: string]: unknown
+}
+
+type ReportScreen = ScreenEntry & {
+  route?: string
+  state?: string
+  works?: string[]
+  judged?: Record<string, unknown>
 }
 
 export interface PngDimensions {
@@ -808,12 +958,13 @@ export interface ProgressResult {
  * run.json says nothing.
  */
 export function progress(run: RunMeta | null | undefined = {}, data: FindingsDoc | null = null): ProgressResult {
-  const r: Record<string, any> = run ?? {}
+  const r: RunMeta = run ?? {}
   // A step is named by `name`; `id` is accepted too (workers have written it — validate warns).
-  const planned: Array<[string, Record<string, any>]> = (Array.isArray(r.steps) ? r.steps : [])
-    .map((s: any): [string, Record<string, any>] => [stageId(s?.name ?? s?.id), s ?? {}])
+  const rawSteps: RunStepInput[] = Array.isArray(r.steps) ? (r.steps as RunStepInput[]) : []
+  const planned: Array<[string, RunStepInput]> = rawSteps
+    .map((s): [string, RunStepInput] => [stageId(s?.name ?? s?.id), s ?? {}])
     .filter(([id]) => STAGES.some(([x]) => x === id))
-  const steps = new Map<string, Record<string, any>>(planned)
+  const steps = new Map<string, RunStepInput>(planned)
   const order = STAGES.filter(([id]) => !steps.size || steps.has(id))
   const ids = order.map(([id]) => id)
   const stage = stageId(r.stage)
@@ -867,10 +1018,10 @@ export function stepper(run: RunMeta | null | undefined, data: FindingsDoc | nul
       return `<li class="${cls}"${cls === 'now' ? ' aria-current="step"' : ''} title="${esc(note || s.does)}">${esc(s.label)}${note ? `<small>${esc(note)}</small>` : ''}</li>`
     })
     .join('')
-  const rawTips = (run as Record<string, any> | null | undefined)?.tips
+  const rawTips = run?.tips
   const tipId = (Array.isArray(rawTips) ? rawTips : []).filter((t): t is string => typeof t === 'string' && Boolean(TIPS[t])).at(-1)
   const tip =
-    tipId && !(run as Record<string, any> | null | undefined)?.autonomous
+    tipId && !run?.autonomous
       ? `<p class="tip"><span>Tip</span><span>${esc(TIPS[tipId])}</span></p>`
       : ''
   // Whose turn it is matters then, not how it got there.
@@ -908,7 +1059,7 @@ export function healthOf(dir: string): HealthRow[] {
   }
   const rows: HealthRow[] = []
   for (const f of files) {
-    const h = readJson(join(dir, f))
+    const h = readJson<HealthDoc>(join(dir, f))
     if (!h) continue
     const where = f.replace(/^health-?/, '').replace(/\.json$/, '').replace(/-c(\d+)$/, ', after cycle $1')
     for (const r of h.failed ?? []) {
@@ -974,9 +1125,9 @@ export function fitsOf(dir: string, screenIds: string[] = []): FitsResult {
     )
     const screen = known ?? m[2]
     const sizeKey = known ? f.slice(`${kind}-${known}-`.length, -5) : m[3]
-    const j = readJson(join(dir, f))
+    const j = readJson<FitFileDoc>(join(dir, f))
     if (!j) continue
-    const list: any[] = kind === 'controls' ? j.failures ?? [] : j.findings ?? []
+    const list: FitItem[] = kind === 'controls' ? j.failures ?? [] : j.findings ?? []
     const serious = list.filter((x) => x.severity === 'high' || x.severity === 'medium')
     const cell = ((cells[screen] ??= {})[sizeKey] ??= { fit: null, controls: null, tooltips: null, notes: [] })
     cell[kind] = serious.length
@@ -1008,7 +1159,7 @@ export interface RenderReportOptions {
   nav?: string
   feedback?: string | null
   sidecar?: boolean
-  board?: ((screen: any) => string | null) | null
+  board?: ((screen: ScreenEntry) => string | null) | null
 }
 
 interface ScreenImage {
@@ -1048,14 +1199,14 @@ export function renderReport(
   const dir = dirname(resolve(file))
   const outPath = out ?? join(dir, 'report.html')
   const href = url ?? ((abs: string) => relative(dirname(resolve(outPath)), abs).replaceAll('\\', '/'))
-  const findings: any[] = doc.findings ?? []
-  const screens: any[] = doc.screens ?? []
+  const findings: ReportFinding[] = (doc.findings ?? []) as ReportFinding[]
+  const screens: ReportScreen[] = (doc.screens ?? []) as ReportScreen[]
   const SEV = ['high', 'medium', 'low'] as const
-  const sevRank = (f: any): number => {
+  const sevRank = (f: ReportFinding): number => {
     const idx = SEV.indexOf(f.severity)
     return idx >= 0 ? idx : 3
   }
-  const count = (pred: (f: any) => boolean): number => findings.filter(pred).length
+  const count = (pred: (f: ReportFinding) => boolean): number => findings.filter(pred).length
   const ls = (d: string): string[] => (existsSync(d) ? readdirSync(d) : [])
   const shotsDir = join(dir, 'shots')
   const markedDir = join(dir, 'marked')
@@ -1066,8 +1217,8 @@ export function renderReport(
 
   // Project root: the run folder is <root>/.loupe/runs/<run>/.
   const projectRoot = resolve(dir, '..', '..', '..')
-  const run = readJson(join(dir, 'run.json')) ?? {}
-  const changes = readJson(join(dir, 'changes.json'))
+  const run = readJson<RunMeta>(join(dir, 'run.json')) ?? {}
+  const changes = readJson<ChangesDoc>(join(dir, 'changes.json'))
 
   const asset = (abs: string | null | undefined): string | null => (abs && existsSync(abs) ? href(abs) : null)
   const reEsc = (s: unknown): string => String(s).replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
@@ -1078,19 +1229,21 @@ export function renderReport(
   const plural = (n: number, w: string): string => `${n} ${w}${n === 1 ? '' : 's'}`
 
   // Files named <screen-id>-… belong to that screen unless a longer screen id claims them.
-  const ownedBy = (s: any, f: string): boolean =>
+  const ownedBy = (s: ReportScreen, f: string): boolean =>
     f.startsWith(`${s.id}-`) &&
     !screens.some((o) => o.id !== s.id && String(o.id).startsWith(`${s.id}-`) && f.startsWith(`${o.id}-`))
 
   // A badge box sidecar for a marked image (marked/<name>.json: [{id,x,y,w,h}] or {marks:[…]}), if one was written.
   const marksFor = (abs: string): MarkBoxEntry[] => {
-    const j = readJson(abs.replace(/\.png$/i, '.json'))
-    const list: any[] = Array.isArray(j) ? j : Array.isArray(j?.marks) ? j.marks : []
-    return list.filter((m) => m && m.id != null && [m.x, m.y, m.w, m.h].every(Number.isFinite))
+    const j = readJson<MarkSidecarItem[] | { marks?: MarkSidecarItem[] }>(abs.replace(/\.png$/i, '.json'))
+    const list: MarkSidecarItem[] = Array.isArray(j) ? j : Array.isArray(j?.marks) ? j.marks : []
+    return list.filter(
+      (m): m is MarkBoxEntry => Boolean(m && m.id != null && [m.x, m.y, m.w, m.h].every(Number.isFinite)),
+    )
   }
 
   /** Every image of a screen: { abs, src, vw, part, marked, size } — marked versions replace their plain shots. */
-  const imagesOf = (s: any): ScreenImage[] => {
+  const imagesOf = (s: ReportScreen): ScreenImage[] => {
     const outImgs: ScreenImage[] = []
     const seen = new Set<string>()
     const add = (abs: string | null | undefined, vw: string | number, part: string, marked: boolean): void => {
@@ -1140,7 +1293,7 @@ export function renderReport(
   }
 
   // Fix cycles re-capture as shots/<screen-id>-c<N>-<width>.png; the newest cycle is the "after".
-  const after = (s: any, width: number): { abs: string; cycle: number } | null => {
+  const after = (s: ReportScreen, width: number): { abs: string; cycle: number } | null => {
     const re = new RegExp(`^${reEsc(s.id)}-c(\\d+)-${reEsc(width)}\\.png$`)
     const hits = shotFiles
       .map((f): [string, RegExpExecArray | null] => [f, re.exec(f)])
@@ -1161,8 +1314,8 @@ export function renderReport(
 
   // References from run.json whose image exists, matched to screens by `for` (none = every screen).
   const references: ResolvedReference[] = (Array.isArray(run.references) ? run.references : [])
-    .map((r: any) => (typeof r === 'string' ? { slug: r } : r ?? {}))
-    .map((r: any): ResolvedReference | null => {
+    .map((r: unknown): ReferenceInput => (typeof r === 'string' ? { slug: r } : ((r ?? {}) as ReferenceInput)))
+    .map((r: ReferenceInput): ResolvedReference | null => {
       const base = r.path ?? (r.slug ? `.loupe/references/${r.slug}` : null)
       const candidates = [
         r.image,
@@ -1174,7 +1327,7 @@ export function renderReport(
       if (!abs) return null
       const src = asset(abs)
       if (!src) return null
-      const ref = readJson(join(dirname(abs), 'ref.json')) ?? {}
+      const ref = readJson<ReferenceInput>(join(dirname(abs), 'ref.json')) ?? {}
       return {
         name: r.name ?? ref.name ?? r.slug ?? 'reference',
         source: r.source ?? ref.source,
@@ -1187,7 +1340,7 @@ export function renderReport(
     })
     .filter((r: ResolvedReference | null): r is ResolvedReference => Boolean(r))
 
-  const refsFor = (s: any): ResolvedReference[] =>
+  const refsFor = (s: ReportScreen): ResolvedReference[] =>
     references.filter(
       (r) =>
         !r.for.length ||
@@ -1202,16 +1355,16 @@ export function renderReport(
   }
 
   // Component states: states/<screen-id>-<component>.json → { selector, shots, changes, noVisibleChange }.
-  const statesOf = (s: any): ComponentStateEntry[] =>
+  const statesOf = (s: ReportScreen): ComponentStateEntry[] =>
     stateFiles
       .filter((f) => f.endsWith('.json') && ownedBy(s, f))
       .map((f): ComponentStateEntry | null => {
-        const j = readJson(join(statesDir, f))
+        const j = readJson<StateFileDoc>(join(statesDir, f))
         if (!j) return null
         const name = f.slice(String(s.id).length + 1, -5)
         const rawShots: unknown[] = Array.isArray(j.shots)
           ? j.shots
-          : Object.values(j.shots ?? {}).map((v: any) => v?.shot ?? v)
+          : Object.values(j.shots ?? {}).map((v) => (v && typeof v === 'object' ? v.shot : v))
         const shots = rawShots
           .filter((p): p is string => typeof p === 'string')
           .map((p): [string, string] => [
@@ -1255,7 +1408,7 @@ export function renderReport(
     [im.vw ? String(im.vw) : '', im.part].filter(Boolean).join(', ') + (im.marked ? '' : ', not marked')
 
   const boardOf = new Map<string, string | null>(board ? screens.map((s) => [s.id, board(s)]) : [])
-  const tags = (f: any): string => {
+  const tags = (f: ReportFinding): string => {
     const ev = f.evidence ?? {}
     const std = standardOf(f)
     const c = f.component && typeof f.component === 'object' ? f.component : f.component ? { name: String(f.component) } : null
@@ -1284,7 +1437,7 @@ export function renderReport(
     ].join('')
   }
 
-  const evidence = (f: any): string => {
+  const evidence = (f: ReportFinding): string => {
     const ev = f.evidence ?? {}
     const rows: Array<[string, string]> = []
     if (ev.measured != null && ev.measured !== '') rows.push(['Measured', esc(str(ev.measured))])
@@ -1302,14 +1455,14 @@ export function renderReport(
   }
 
   // The image a finding was first seen on (finding.shot), as the key figures carry.
-  const seenOn = (f: any): string => {
+  const seenOn = (f: ReportFinding): string => {
     if (!f.shot) return ''
     const abs = isAbsolute(f.shot) ? f.shot : join(dir, f.shot)
     const marked = join(markedDir, basename(abs))
     return key(existsSync(marked) ? marked : abs)
   }
 
-  const card = (f: any): string => `
+  const card = (f: ReportFinding): string => `
       <li class="f${f.status === 'fixed' ? ' fixed' : ''}${f.status === 'declined' ? ' denied' : ''}${f.status === 'approved' ? ' approved' : ''}" id="${esc(f.id)}" data-sev="${esc(f.severity)}" data-vw="${esc(String(f.viewport ?? '').replace(/\D.*$/, ''))}" data-shot="${esc(seenOn(f))}">
         <div class="fh"><span class="id ${esc(f.severity)}">${esc(f.id)}</span><h4>${esc(f.title)}</h4></div>
         <div class="fb">
@@ -1325,7 +1478,7 @@ export function renderReport(
   const list = (label: string, xs: string[]): string =>
     xs.length ? `<p>${label}</p><ul>${xs.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>` : ''
 
-  const changeRows = (files: any[]): string =>
+  const changeRows = (files: ChangeEntry[]): string =>
     `<ul class="rows">${files
       .map(
         (c) =>
@@ -1333,7 +1486,7 @@ export function renderReport(
       )
       .join('')}</ul>`
 
-  const section = (s: any, first: boolean): string => {
+  const section = (s: ReportScreen, first: boolean): string => {
     const name = s.name ?? s.id
     const mine = findings.filter((f) => f.screen === s.id).sort((a, b) => sevRank(a) - sevRank(b))
     const imgs = imagesOf(s).map((im) => ({ ...im, alt: `${name}, ${vwLabel(im)}` }))
@@ -1376,7 +1529,7 @@ export function renderReport(
           alt: `${name}, ${b.vw} after cycle ${a.cycle}`,
         },
       ])
-    const myFiles = (changes?.files ?? []).filter((c: any) =>
+    const myFiles = (changes?.files ?? []).filter((c: ChangeEntry) =>
       (c.findings ?? []).some((id: string) => mine.some((f) => f.id === id)),
     )
     const states = statesOf(s)
@@ -1422,24 +1575,30 @@ export function renderReport(
     : ''
 
   // Each of the user's tasks, walked step by step (walkthrough.json, written in Critique).
-  const walks: any[] = (readJson(join(dir, 'walkthrough.json'))?.tasks ?? []).filter((t: any) => t?.verdict)
+  const walks: WalkthroughTask[] = (readJson<WalkthroughDoc>(join(dir, 'walkthrough.json'))?.tasks ?? []).filter(
+    (t): t is WalkthroughTask => Boolean(t?.verdict),
+  )
   const tasksHtml = walks.length
     ? `<section class="block" id="tasks"><h3>Tasks, step by step</h3><ul class="rows prose">${walks
         .map((t) => {
-          const steps: any[] = t.steps ?? []
-          const stuck = steps.filter((st) => ['tries', 'notices', 'connects', 'progress'].some((q) => st?.[q] === false))
+          const steps: WalkthroughStep[] = t.steps ?? []
+          const stuck = steps.filter((st) =>
+            (['tries', 'notices', 'connects', 'progress'] as const).some((q) => st?.[q] === false),
+          )
           return `<li><span class="k${stuck.length ? '' : ' quiet'}">${stuck.length ? `${stuck.length} of ${steps.length} steps fail` : `${plural(steps.length, 'step')}, all clear`}</span><span class="v"><b>${esc(t.task ?? t.id)}</b><br>${esc(t.verdict)}<small>${stuck.map((st) => `${esc(st.action ?? '')}${st.finding ? ` <a href="#${esc(st.finding)}">${esc(st.finding)}</a>` : ''}`).join('<br>')}</small></span><span class="w">${esc(t.who ?? '')}</span></li>`
         })
         .join('')}</ul></section>`
     : ''
 
   // Each kind of control against its published standard (components standards, judged in Critique).
-  const kinds: any[] = (readJson(join(dir, 'standards.json'))?.kinds ?? []).filter((k: any) => k.verdict)
+  const kinds: StandardKind[] = (readJson<StandardsDoc>(join(dir, 'standards.json'))?.kinds ?? []).filter(
+    (k): k is StandardKind => Boolean(k.verdict),
+  )
   const standardsHtml = kinds.length
     ? `<section class="block" id="standards"><h3>Components against their standard</h3><ul class="rows prose">${kinds
         .map(
           (k) =>
-            `<li><span class="k quiet">${esc(String(k.kind).replaceAll('-', ' '))}</span><span class="v">${esc(k.verdict)} ${(k.findings ?? []).map((id: string) => `<a href="#${esc(id)}">${esc(id)}</a>`).join(' ')}<small>${(k.read ?? []).filter((r: any) => /^https?:/.test(r?.url ?? '')).map((r: any) => `<a href="${esc(r.url)}" target="_blank" rel="noopener">${esc(r.url.replace(/^https?:\/\/(www\.)?/, ''))}</a>`).join(', ')}</small></span><span class="w"></span></li>`,
+            `<li><span class="k quiet">${esc(String(k.kind).replaceAll('-', ' '))}</span><span class="v">${esc(k.verdict)} ${(k.findings ?? []).map((id: string) => `<a href="#${esc(id)}">${esc(id)}</a>`).join(' ')}<small>${(k.read ?? []).filter((r): r is StandardRead & { url: string } => /^https?:/.test(r?.url ?? '')).map((r) => `<a href="${esc(r.url)}" target="_blank" rel="noopener">${esc(r.url.replace(/^https?:\/\/(www\.)?/, ''))}</a>`).join(', ')}</small></span><span class="w"></span></li>`,
         )
         .join('')}</ul></section>`
     : ''
@@ -1471,7 +1630,7 @@ export function renderReport(
     : ''
 
   const checks = changes?.checks && typeof changes.checks === 'object' ? Object.entries(changes.checks) : []
-  const cycles: any[] = Array.isArray(changes?.cycles) ? changes.cycles : []
+  const cycles: CycleEntry[] = Array.isArray(changes?.cycles) ? changes.cycles : []
   const changesHtml =
     changes && (changes.files?.length || checks.length || cycles.length)
       ? `<section class="block" id="changes"><h3>What the fix changed</h3>${changes.files?.length ? changeRows(changes.files) : ''}<div class="checks">${cycles

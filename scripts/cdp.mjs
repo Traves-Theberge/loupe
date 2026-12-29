@@ -833,10 +833,11 @@ async function pointerPath(conn, mode, specs, { touch, steps, within, never, gua
         return { [done]: false, refused: true, label: p.label, reason: p.reason, start: p.start };
     }
     // Every point, with moves in between: --steps per segment, else one per ~10px (4–40).
-    const path = [p.points[0]];
-    for (let i = 1; i < p.points.length; i++) {
-        const [ax, ay] = p.points[i - 1];
-        const [bx, by] = p.points[i];
+    const rawPts = p.points ?? [];
+    const path = [rawPts[0]];
+    for (let i = 1; i < rawPts.length; i++) {
+        const [ax, ay] = rawPts[i - 1];
+        const [bx, by] = rawPts[i];
         const n = steps || Math.min(40, Math.max(4, Math.ceil(Math.hypot(bx - ax, by - ay) / 10)));
         for (let k = 1; k <= n; k++)
             path.push([ax + ((bx - ax) * k) / n, ay + ((by - ay) * k) / n]);
@@ -892,7 +893,7 @@ async function pointerPath(conn, mode, specs, { touch, steps, within, never, gua
         ...(why ? { why } : {}),
         label: p.label,
         start: p.start,
-        points: p.points.map(([x, y]) => [r(x), r(y)]),
+        points: rawPts.map(([x, y]) => [r(x), r(y)]),
         moves: path.length - 1,
         received: Object.fromEntries(Object.entries(seen ?? {}).filter(([, v]) => v)),
         ...(p.exempt ? { exempt: p.exempt } : {}),
@@ -1172,11 +1173,12 @@ async function a11y(conn, tabs, outFile) {
             unusable = `the capture is ${img.width}×${img.height}, not the ${vw}×${vh} viewport (a stale or hidden window's frame)`;
         }
         const still = [];
-        const measured = img && !unusable ? report.unknownBackground.map((u) => [u, pixelContrast(img, img.width / vw, u)]) : [];
+        const unknownItems = report.unknownBackground;
+        const measured = img && !unusable ? unknownItems.map((u) => [u, pixelContrast(img, img.width / vw, u)]) : [];
         // Every run at ~1:1 means the frame still shows the text itself (a stale
         // frame from a window that didn't repaint) — that is no measurement at all.
         const stale = measured.filter(([, m]) => m).length > 1 && measured.every(([, m]) => !m || m.ratio < 1.05);
-        for (const [u, m] of measured.length ? measured : report.unknownBackground.map((u) => [u, null])) {
+        for (const [u, m] of measured.length ? measured : unknownItems.map((u) => [u, null])) {
             // The text's own pixels must show in the capture with text and be gone
             // from the one without; if the two are the same there, the text never
             // reached the capture (blank, stale) or hiding it changed nothing

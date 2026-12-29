@@ -70,14 +70,14 @@ export const later = (a, b) => {
 };
 export const loupeTmpDir = join(tmpdir(), 'loupe');
 export const sidecarInfoFile = join(loupeTmpDir, 'sidecar.json');
-const readJson = (p) => {
+function readJson(p) {
     try {
         return JSON.parse(readFileSync(p, 'utf8'));
     }
     catch {
         return null;
     }
-};
+}
 const safeJoin = (base, rel) => {
     let p;
     try {
@@ -101,17 +101,19 @@ const iso = (v) => typeof v === 'string' && !Number.isNaN(Date.parse(v)) ? new D
 function cleanFeedback(body, runDir) {
     if (!body || typeof body !== 'object' || Array.isArray(body))
         throw new Error('expected a JSON object');
-    const marks = body.marks ?? [];
-    const verdicts = body.verdicts ?? {};
+    const rawBody = body;
+    const marks = rawBody.marks ?? [];
+    const verdicts = rawBody.verdicts ?? {};
     if (!Array.isArray(marks) || marks.length > 500)
         throw new Error('marks must be a list of at most 500');
     if (!verdicts || typeof verdicts !== 'object' || Array.isArray(verdicts) || Object.keys(verdicts).length > 2000) {
         throw new Error('verdicts must be an object');
     }
     const seen = new Set();
-    const outMarks = marks.map((m, i) => {
-        if (!m || typeof m !== 'object')
+    const outMarks = marks.map((raw, i) => {
+        if (!raw || typeof raw !== 'object')
             throw new Error(`mark ${i + 1} is not an object`);
+        const m = raw;
         const id = text(m.id, 12);
         if (!/^U\d{1,5}$/.test(id) || seen.has(id))
             throw new Error(`mark ${i + 1} needs a unique id like U1`);
@@ -119,13 +121,14 @@ function cleanFeedback(body, runDir) {
         const note = text(m.note, 2000).trim();
         if (!note)
             throw new Error(`${id} needs a note`);
-        if (!KINDS.includes(m.kind))
+        if (typeof m.kind !== 'string' || !KINDS.includes(m.kind)) {
             throw new Error(`${id}: kind is one of ${KINDS.join(', ')}`);
+        }
         const image = text(m.image, 300).replaceAll('\\', '/');
         if (!image || image.startsWith('/') || image.split('/').includes('..') || !safeJoin(runDir, image)) {
             throw new Error(`${id}: image must be a path inside the run`);
         }
-        const b = m.box ?? {};
+        const b = (m.box && typeof m.box === 'object' ? m.box : {});
         const box = {
             x: Math.round(Number(b.x)),
             y: Math.round(Number(b.y)),
@@ -147,22 +150,24 @@ function cleanFeedback(body, runDir) {
         };
     });
     const outVerdicts = {};
-    for (const [id, v] of Object.entries(verdicts)) {
+    for (const [id, rawV] of Object.entries(verdicts)) {
         if (!/^[\w.-]{1,40}$/.test(id))
             throw new Error(`verdict key ${JSON.stringify(id.slice(0, 40))} is not a finding id`);
-        if (!v || !DECISIONS.includes(v.decision))
+        const v = rawV && typeof rawV === 'object' ? rawV : null;
+        if (!v || typeof v.decision !== 'string' || !DECISIONS.includes(v.decision)) {
             throw new Error(`${id}: decision is approve or deny`);
+        }
         outVerdicts[id] = { decision: v.decision, note: text(v.note, 2000), at: iso(v.at) };
     }
-    const note = text(body.note, 4000).trim();
-    const submitted = body.submitted === true;
+    const note = text(rawBody.note, 4000).trim();
+    const submitted = rawBody.submitted === true;
     const submittedAt = submitted
-        ? iso(body.submittedAt)
-        : typeof body.submittedAt === 'string' && !Number.isNaN(Date.parse(body.submittedAt))
-            ? new Date(body.submittedAt).toISOString()
+        ? iso(rawBody.submittedAt)
+        : typeof rawBody.submittedAt === 'string' && !Number.isNaN(Date.parse(rawBody.submittedAt))
+            ? new Date(rawBody.submittedAt).toISOString()
             : null;
-    const appliedAt = typeof body.appliedAt === 'string' && !Number.isNaN(Date.parse(body.appliedAt))
-        ? new Date(body.appliedAt).toISOString()
+    const appliedAt = typeof rawBody.appliedAt === 'string' && !Number.isNaN(Date.parse(rawBody.appliedAt))
+        ? new Date(rawBody.appliedAt).toISOString()
         : null;
     const out = { updated: new Date().toISOString(), marks: outMarks, verdicts: outVerdicts };
     if (note)

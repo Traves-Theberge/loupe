@@ -62,11 +62,12 @@ export async function tab(port, n, { own, apart = own }) {
         if (!reads) {
             try {
                 const q = JSON.parse(request.postData ?? '');
-                reads = [q]
-                    .flat()
-                    .every((x) => typeof x?.query === 'string' &&
-                    !/^\s*(mutation|subscription)\b/.test(x.query) &&
-                    !/\bmutation\b/.test(x.query));
+                reads = [q].flat().every((x) => {
+                    const query = typeof x === 'object' && x !== null ? x.query : undefined;
+                    return (typeof query === 'string' &&
+                        !/^\s*(mutation|subscription)\b/.test(query) &&
+                        !/\bmutation\b/.test(query));
+                });
             }
             catch { }
         }
@@ -413,7 +414,7 @@ export async function visit(t, screen, size, rules) {
     const base = await conn.evaluate(`(${layers.toString()})()`);
     const out = {
         picture: await shoot(conn, first, wh, Boolean(base)),
-        copy: rules.copy ? await rules.copy(t) : null,
+        copy: (rules.copy ? await rules.copy(t) : null),
         inside: [],
         refused: new Map(),
         elsewhere: new Set(),
@@ -490,9 +491,9 @@ export async function visit(t, screen, size, rules) {
                 path: steps.map((s) => s.label),
                 kind: item.kind,
                 picture: await shoot(conn, got.view, wh, got.layered),
-                copy: rules.copy ? await rules.copy(t) : null,
+                copy: (rules.copy ? await rules.copy(t) : null),
             });
-            if (rules.about) {
+            if (rules.about && out.about) {
                 const moreAbout = await conn.evaluate(`(${rules.about.toString()})()`);
                 out.about.links.push(...moreAbout.links);
             }

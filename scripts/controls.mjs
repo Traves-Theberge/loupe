@@ -1012,7 +1012,7 @@ export async function runControls(conn, size, { never = neverPattern(loadProfile
                         ? {}
                         : {
                             detail: inWindow
-                                ? `runs ${c.input.right - c.input.container}px past its container`
+                                ? `runs ${c.input.right - (c.input.container ?? 0)}px past its container`
                                 : `runs past the window (right edge ${c.input.right} of ${W})`,
                         }),
                 };
@@ -1028,10 +1028,11 @@ export async function runControls(conn, size, { never = neverPattern(loadProfile
                 }
             }
             if (c.kind === 'select') {
+                const opts = c.options ?? [];
                 checks.readable = {
-                    pass: c.options.length > 0 && c.options.every(Boolean),
-                    options: c.options.length,
-                    ...(c.options.every(Boolean) && c.options.length ? {} : { detail: 'a native select with empty or no options' }),
+                    pass: opts.length > 0 && opts.every(Boolean),
+                    options: opts.length,
+                    ...(opts.every(Boolean) && opts.length ? {} : { detail: 'a native select with empty or no options' }),
                 };
             }
             // exercise — safe kinds only, never a guarded one

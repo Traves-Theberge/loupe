@@ -274,7 +274,11 @@ interface PictureRef {
 }
 
 type ChildNodeLike = Node | string | null | undefined | false
-type AttrValue = string | number | boolean | ((e: any) => unknown) | null | undefined
+type AttrEventHandler =
+  | ((e: Event) => unknown)
+  | ((e: MouseEvent) => unknown)
+  | ((e: KeyboardEvent) => unknown)
+type AttrValue = string | number | boolean | AttrEventHandler | null | undefined
 
 ;(async () => {
   const { App, applyDocumentTheme, applyHostStyleVariables } = window.McpApps

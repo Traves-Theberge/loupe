@@ -245,20 +245,22 @@ export function createBooklet({ root, sidecar = false, nav = () => '', send, sam
             return ok({ src: `/book/assets/${name}` });
         }
         if (path === '/book/marks') {
-            if (b.add) {
+            if (b.add && typeof b.add === 'object') {
                 const a = b.add;
                 const on = pages.find((p) => p.id === a.page)?.id;
                 const note = str(a.note, 4000).trim();
                 if (!on || !note)
                     return no(400, 'a mark needs a page and a note');
                 const area = Array.isArray(a.area) && a.area.length === 4 ? a.area.map(num) : null;
+                const sizeStr = String(a.size ?? '');
+                const el = elementOf(r, on, a.element);
                 return ok({
                     mark: addMark(r, {
                         page: on,
-                        size: /^\d+x\d+$/.test(String(a.size ?? '')) ? a.size : '1440x900',
+                        size: /^\d+x\d+$/.test(sizeStr) ? sizeStr : '1440x900',
                         note,
-                        element: elementOf(r, on, a.element),
-                        area,
+                        element: el ?? undefined,
+                        area: area ?? undefined,
                     }),
                 });
             }
@@ -307,9 +309,10 @@ export function createBooklet({ root, sidecar = false, nav = () => '', send, sam
             return hand(tellAsked(r, { build: ids, check: [] }, `node "${SAY}"`, tellPage), `Build ${many} I approved in the Loupe booklet (${ids.join(', ')}).`);
         }
         if (path === '/book/aim') {
-            if (b.add) {
-                const what = str(b.add.what, 120).trim();
-                const to = str(b.add.to, 600).trim();
+            if (b.add && typeof b.add === 'object') {
+                const add = b.add;
+                const what = str(add.what, 120).trim();
+                const to = str(add.to, 600).trim();
                 return what && to ? ok({ aim: addAim(r, { what, to }) }) : no(400, 'say what, and how it should be');
             }
             if (b.ask) {
@@ -326,8 +329,9 @@ export function createBooklet({ root, sidecar = false, nav = () => '', send, sam
         if (path === '/book/finding') {
             const open = findingsOn(r);
             const made = [];
-            for (const i of (Array.isArray(b.items) ? b.items : []).slice(0, 100)) {
-                const f = open.find((x) => x.page === page && x.run === i?.run && x.id === i?.id);
+            for (const rawItem of (Array.isArray(b.items) ? b.items : []).slice(0, 100)) {
+                const i = (rawItem && typeof rawItem === 'object' ? rawItem : {});
+                const f = open.find((x) => x.page === page && x.run === i.run && x.id === i.id);
                 if (!f)
                     continue;
                 answerFinding(r, f.run, f.id, b.accept ? 'approve' : 'deny', page);
@@ -336,8 +340,7 @@ export function createBooklet({ root, sidecar = false, nav = () => '', send, sam
                         page,
                         size: f.size || '1440x900',
                         note: `${f.title.replace(/[.\s]*$/, '')}. ${f.fix}`.trim(),
-                        element: elementOf(r, page, i.element),
-                        area: null,
+                        element: elementOf(r, page, i.element) ?? undefined,
                         from: { run: f.run, id: f.id },
                     }));
                 }
@@ -375,7 +378,7 @@ export function createBooklet({ root, sidecar = false, nav = () => '', send, sam
             if (b.seen && b.seen !== stamps(r).pages[page]) {
                 return no(409, 'The page changed just now. Try that again.');
             }
-            const op = b.op ?? {};
+            const op = (b.op && typeof b.op === 'object' ? b.op : {});
             if (op.name)
                 op.name = str(op.name, 80);
             let made;

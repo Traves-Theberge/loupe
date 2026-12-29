@@ -173,6 +173,96 @@ import type { CdpConnection, DecodedPng, EmulateHandle, GuardOptions, GuardResul
 import { auditPage } from './lib/audit-page.mjs'
 import { foundAt } from './lib/findings.mjs'
 import { errorMessage } from './lib/types.mjs'
+import type { Finding } from './lib/types.mjs'
+
+type PathEventKey =
+  | 'pointerdown'
+  | 'pointermove'
+  | 'pointerup'
+  | 'mousedown'
+  | 'mousemove'
+  | 'mouseup'
+  | 'touchstart'
+  | 'touchmove'
+  | 'touchend'
+
+interface PathSeen {
+  pointerdown: number
+  pointermove: number
+  pointerup: number
+  mousedown: number
+  mousemove: number
+  mouseup: number
+  touchstart: number
+  touchmove: number
+  touchend: number
+  pointerType: string
+}
+
+interface PathPointsResult {
+  error?: string
+  points?: Array<[number, number]>
+  start?: string
+  label?: string
+  refused?: boolean
+  reason?: string
+  exempt?: string
+  allowed?: string
+  wouldRefuse?: string
+}
+
+interface AllowedResult {
+  allowed?: unknown
+  label?: unknown
+  wouldRefuse?: unknown
+  after?: { url?: unknown }
+  url?: unknown
+}
+
+interface UnknownBgItem {
+  path: string
+  text: string
+  need: number
+  size: number
+  why: string
+  rects: Array<{ x: number; y: number; w: number; h: number }>
+  fg: [number, number, number, number]
+  [key: string]: unknown
+}
+
+interface A11yFocusReport {
+  stops: number
+  reachable: number
+  incomplete?: string
+  order: string[]
+  invisible: string[]
+  offscreen: string[]
+}
+
+interface A11yAuditReport {
+  viewport: { w: number; h: number }
+  targetsSkipped?: string
+  targets: unknown[]
+  unknownBackground: Array<UnknownBgItem | Record<string, unknown>>
+  contrast: Array<Record<string, unknown>>
+  contrastFromPixels?: Array<Record<string, unknown>>
+  names: unknown[]
+  alt: unknown[]
+  edges: unknown[]
+  media: unknown[]
+  fields: unknown[]
+  structure: unknown[]
+  focus?: A11yFocusReport
+  summary?: Record<string, number>
+  [key: string]: unknown
+}
+
+interface FocusStop {
+  path: string
+  first?: boolean
+  wrapped?: boolean
+  [key: string]: unknown
+}
 
 // Ambient browser globals available when page functions are serialized with `.toString()` and run via CDP.
 declare function findElement(sel: string): Element | null
@@ -184,7 +274,7 @@ declare function ringSeen(el: Element): boolean
 declare global {
   interface Window {
     __loupePath?: {
-      seen: Record<string, any>
+      seen: PathSeen
       count: (e: Event) => void
       start: Element
     }
@@ -349,7 +439,7 @@ async function run(): Promise<void> {
     }
   }
   // An --allow override, said out loud and kept: stderr, and a line in $TMP/loupe/allowed.jsonl.
-  const logAllowed = (r: Record<string, any> | null | undefined, what: string): void => {
+  const logAllowed = (r: AllowedResult | null | undefined, what: string): void => {
     if (!r?.allowed) return
     console.error(
       `allowed by --allow: ${what} "${r.label}" — would have been refused (${r.wouldRefuse}); reason: ${r.allowed}`,
@@ -454,7 +544,7 @@ async function run(): Promise<void> {
       }
     } else if (mode === 'inventory') {
       // A map of the page: what a reviewer would otherwise piece together with eval.
-      const r = await conn.evaluate<Record<string, any>>(`(() => { ${PAGE_HELPERS} return (${inventoryPage.toString()})() })()`)
+      const r = await conn.evaluate<Record<string, unknown>>(`(() => { ${PAGE_HELPERS} return (${inventoryPage.toString()})() })()`)
       print(r, {
         url: r.url,
         headings: r.headings,
@@ -478,7 +568,7 @@ async function run(): Promise<void> {
       if (r.refused) process.exitCode = 3
       else if (!r.clicked) process.exitCode = 1
     } else if (mode === 'key') {
-      const out: Array<Record<string, any>> = []
+      const out: Array<Record<string, unknown>> = []
       for (const k of rest) {
         const r = await pressKey(conn, k, neverPattern(profile), guardOpts)
         logAllowed(r, 'key')
@@ -512,7 +602,7 @@ async function run(): Promise<void> {
       print(result, summariseStyles(result))
     } else if (mode === 'mark') {
       const [file, screen, out] = rest
-      const data = JSON.parse(readFileSync(file, 'utf8')) as { findings?: any[] }
+      const data = JSON.parse(readFileSync(file, 'utf8')) as { findings?: Finding[] }
       const size = own || heldSize(conn)
       const items = (data.findings ?? [])
         .filter((f) => f.screen === screen && foundAt(f, size))
@@ -719,7 +809,7 @@ async function run(): Promise<void> {
 // ------------------------------------------------------------------ drag / draw
 // Runs in the page: turn the point specs into viewport pixels — "x,y", "x%,y%" (of --within's
 // box), or a selector's centre — and ask the click guard about the control under the first one.
-function pathPoints(specs: string[], within: string, never: string, opts: GuardOptions): Record<string, any> {
+function pathPoints(specs: string[], within: string, never: string, opts: GuardOptions): PathPointsResult {
   let box: DOMRect | null = null
   if (within) {
     const w = findElement(within)
@@ -755,7 +845,7 @@ function pathPoints(specs: string[], within: string, never: string, opts: GuardO
   )
   const g: GuardResult = ctl ? guardOf(ctl, never, opts) : { refused: false, label: '' }
   // What the page receives, counted on window in the capture phase.
-  const seen: Record<string, any> = {
+  const seen: PathSeen = {
     pointerdown: 0,
     pointermove: 0,
     pointerup: 0,
@@ -768,7 +858,7 @@ function pathPoints(specs: string[], within: string, never: string, opts: GuardO
     pointerType: '',
   }
   const count = (e: Event): void => {
-    seen[e.type]++
+    seen[e.type as PathEventKey]++
     if ('pointerType' in e && (e as PointerEvent).pointerType) seen.pointerType = (e as PointerEvent).pointerType
   }
   for (const t of Object.keys(seen).filter((k) => k !== 'pointerType')) window.addEventListener(t, count, true)
@@ -785,7 +875,7 @@ function pathPoints(specs: string[], within: string, never: string, opts: GuardO
 }
 
 // Runs in the page: what arrived, and stop counting.
-function pathSeen(stop: boolean): Record<string, any> | null {
+function pathSeen(stop: boolean): PathSeen | null {
   const p = window.__loupePath
   if (!p) return null
   const out = { ...p.seen }
@@ -870,8 +960,8 @@ async function pointerPath(
   mode: 'drag' | 'draw',
   specs: string[],
   { touch, steps, within, never, guard }: { touch: boolean; steps: number; within: string; never: string; guard: GuardOptions },
-): Promise<Record<string, any>> {
-  const p = await conn.evaluate<Record<string, any>>(
+): Promise<Record<string, unknown>> {
+  const p = await conn.evaluate<PathPointsResult>(
     `(() => { ${PAGE_HELPERS} return (${pathPoints.toString()})(${JSON.stringify(specs)}, ${JSON.stringify(within)}, ${JSON.stringify(never)}, ${JSON.stringify(guard)}) })()`,
   )
   if (p.error) throw new LoupeError(`${mode}: ${p.error}`, 1)
@@ -881,10 +971,11 @@ async function pointerPath(
     return { [done]: false, refused: true, label: p.label, reason: p.reason, start: p.start }
   }
   // Every point, with moves in between: --steps per segment, else one per ~10px (4–40).
-  const path: Array<[number, number]> = [p.points[0]]
-  for (let i = 1; i < p.points.length; i++) {
-    const [ax, ay] = p.points[i - 1] as [number, number]
-    const [bx, by] = p.points[i] as [number, number]
+  const rawPts = p.points ?? []
+  const path: Array<[number, number]> = [rawPts[0]]
+  for (let i = 1; i < rawPts.length; i++) {
+    const [ax, ay] = rawPts[i - 1]
+    const [bx, by] = rawPts[i]
     const n = steps || Math.min(40, Math.max(4, Math.ceil(Math.hypot(bx - ax, by - ay) / 10)))
     for (let k = 1; k <= n; k++) path.push([ax + ((bx - ax) * k) / n, ay + ((by - ay) * k) / n])
   }
@@ -916,8 +1007,8 @@ async function pointerPath(
     await send('Input.dispatchMouseEvent', { type: 'mouseReleased', x: xn, y: yn, button: 'left', buttons: 0, clickCount: 1 })
   }
   await wait(60)
-  let seen = await conn.evaluate<Record<string, any> | null>(`(${pathSeen.toString()})(false)`)
-  const arrived = (s: Record<string, any> | null): boolean => Boolean(s && (s.pointerdown || s.mousedown || s.touchstart))
+  let seen = await conn.evaluate<PathSeen | null>(`(${pathSeen.toString()})(false)`)
+  const arrived = (s: PathSeen | null): boolean => Boolean(s && (s.pointerdown || s.mousedown || s.touchstart))
   let why = ''
   if (failed || !arrived(seen)) {
     why = failed
@@ -925,7 +1016,7 @@ async function pointerPath(
       : 'the page received none of the input — real input may not reach a hidden window'
     via = 'dom-events'
     await conn.evaluate(`(${pathEvents.toString()})(${JSON.stringify(path)}, ${touch})`)
-    seen = await conn.evaluate<Record<string, any> | null>(`(${pathSeen.toString()})(false)`)
+    seen = await conn.evaluate<PathSeen | null>(`(${pathSeen.toString()})(false)`)
   }
   await conn.evaluate(`(${pathSeen.toString()})(true)`).catch(() => {})
   await settle(conn, 200, 1500)
@@ -936,7 +1027,7 @@ async function pointerPath(
     ...(why ? { why } : {}),
     label: p.label,
     start: p.start,
-    points: (p.points as Array<[number, number]>).map(([x, y]) => [r(x), r(y)]),
+    points: rawPts.map(([x, y]) => [r(x), r(y)]),
     moves: path.length - 1,
     received: Object.fromEntries(Object.entries(seen ?? {}).filter(([, v]) => v)),
     ...(p.exempt ? { exempt: p.exempt } : {}),
@@ -1134,7 +1225,7 @@ async function pressKey(
   name: string,
   never: string,
   opts: GuardOptions,
-): Promise<Record<string, any>> {
+): Promise<Record<string, unknown>> {
   const parts = name === '+' ? ['+'] : name.split('+')
   const key0 = parts.pop() ?? ''
   const MOD_MAP: Record<string, number> = { alt: 1, ctrl: 2, control: 2, meta: 4, cmd: 4, shift: 8 }
@@ -1207,7 +1298,7 @@ async function a11y(conn: CdpConnection, tabs: number, outFile: string): Promise
   // Measured accessibility: contrast, names, alt text, target size,
   // headings and landmarks, language, duplicate ids — then keyboard focus
   // order and visibility by pressing Tab (moves focus only; activates nothing).
-  const report = await conn.evaluate<Record<string, any>>(`(() => { ${PAGE_HELPERS} return (${auditPage.toString()})() })()`)
+  const report = await conn.evaluate<A11yAuditReport>(`(() => { ${PAGE_HELPERS} return (${auditPage.toString()})() })()`)
   // A layout viewport this small is a hidden or collapsed window (a 40×60 tray
   // window), not a screen anyone uses: every control shrinks to fit it, so
   // target sizes measured here mean nothing. Say so, and don't report them.
@@ -1246,14 +1337,15 @@ async function a11y(conn: CdpConnection, tabs: number, outFile: string): Promise
     else if (img && Math.abs(img.width / img.height - vw / vh) > 0.03) {
       unusable = `the capture is ${img.width}×${img.height}, not the ${vw}×${vh} viewport (a stale or hidden window's frame)`
     }
-    const still: Array<Record<string, any>> = []
-    const measured: Array<[any, { ratio: number; background: string } | null]> =
-      img && !unusable ? report.unknownBackground.map((u: any) => [u, pixelContrast(img, img.width / vw, u)]) : []
+    const still: Array<UnknownBgItem> = []
+    const unknownItems = report.unknownBackground as UnknownBgItem[]
+    const measured: Array<[UnknownBgItem, { ratio: number; background: string } | null]> =
+      img && !unusable ? unknownItems.map((u) => [u, pixelContrast(img, img.width / vw, u)]) : []
     // Every run at ~1:1 means the frame still shows the text itself (a stale
     // frame from a window that didn't repaint) — that is no measurement at all.
     const stale =
       measured.filter(([, m]) => m).length > 1 && measured.every(([, m]) => !m || m.ratio < 1.05)
-    for (const [u, m] of measured.length ? measured : report.unknownBackground.map((u: any) => [u, null] as const)) {
+    for (const [u, m] of measured.length ? measured : unknownItems.map((u) => [u, null] as const)) {
       // The text's own pixels must show in the capture with text and be gone
       // from the one without; if the two are the same there, the text never
       // reached the capture (blank, stale) or hiding it changed nothing
@@ -1300,13 +1392,13 @@ async function a11y(conn: CdpConnection, tabs: number, outFile: string): Promise
       return true
     }).length
   })()`)
-  const focus: Array<Record<string, any>> = []
+  const focus: FocusStop[] = []
   for (let i = 0; i < tabs; i++) {
     await conn.call('Input.dispatchKeyEvent', { type: 'keyDown', key: 'Tab', code: 'Tab', windowsVirtualKeyCode: 9 })
     await conn.call('Input.dispatchKeyEvent', { type: 'keyUp', key: 'Tab', code: 'Tab', windowsVirtualKeyCode: 9 })
     await wait(60)
     // Back at the first control itself: repeated cards and rows share a path.
-    const f = await conn.evaluate<Record<string, any> | null>(
+    const f = await conn.evaluate<FocusStop | null>(
       `(() => { ${PAGE_HELPERS} const f = (${focusInfo.toString()})(); if (f) { if (${i === 0}) window.__loupeFirstStop = document.activeElement; f.first = window.__loupeFirstStop === document.activeElement } return f })()`,
     )
     if (!f) break

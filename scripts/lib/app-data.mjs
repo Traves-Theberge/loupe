@@ -255,7 +255,9 @@ export function getRunPayload({ root = null, run: runId = null, recent = [], inl
             const pic = picture(clean ? bare : absPath);
             if (!pic)
                 return;
-            const sidecar = marked ? readJson(absPath.replace(/\.png$/i, '.json')) : null;
+            const sidecar = marked
+                ? readJson(absPath.replace(/\.png$/i, '.json'))
+                : null;
             const boxes = Array.isArray(sidecar)
                 ? sidecar
                 : Array.isArray(sidecar?.marks)

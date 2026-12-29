@@ -69,14 +69,14 @@ export function loadFindings(file) {
         throw new Error(`${file} is not valid JSON (${errorMessage(e)}) — fix it (scripts/validate.mjs shows where) and build the report again`);
     }
 }
-const readJson = (p) => {
+function readJson(p) {
     try {
         return JSON.parse(readFileSync(p, 'utf8'));
     }
     catch {
         return null;
     }
-};
+}
 /** Width and height of a PNG from its header; null for anything else. */
 export const pngSize = (abs) => {
     if (!abs)
@@ -746,7 +746,8 @@ const stageId = (s) => {
 export function progress(run = {}, data = null) {
     const r = run ?? {};
     // A step is named by `name`; `id` is accepted too (workers have written it — validate warns).
-    const planned = (Array.isArray(r.steps) ? r.steps : [])
+    const rawSteps = Array.isArray(r.steps) ? r.steps : [];
+    const planned = rawSteps
         .map((s) => [stageId(s?.name ?? s?.id), s ?? {}])
         .filter(([id]) => STAGES.some(([x]) => x === id));
     const steps = new Map(planned);
@@ -930,8 +931,8 @@ export function renderReport(file, { out, live = false, url, data, nav = '', fee
     const dir = dirname(resolve(file));
     const outPath = out ?? join(dir, 'report.html');
     const href = url ?? ((abs) => relative(dirname(resolve(outPath)), abs).replaceAll('\\', '/'));
-    const findings = doc.findings ?? [];
-    const screens = doc.screens ?? [];
+    const findings = (doc.findings ?? []);
+    const screens = (doc.screens ?? []);
     const SEV = ['high', 'medium', 'low'];
     const sevRank = (f) => {
         const idx = SEV.indexOf(f.severity);
@@ -963,7 +964,7 @@ export function renderReport(file, { out, live = false, url, data, nav = '', fee
     const marksFor = (abs) => {
         const j = readJson(abs.replace(/\.png$/i, '.json'));
         const list = Array.isArray(j) ? j : Array.isArray(j?.marks) ? j.marks : [];
-        return list.filter((m) => m && m.id != null && [m.x, m.y, m.w, m.h].every(Number.isFinite));
+        return list.filter((m) => Boolean(m && m.id != null && [m.x, m.y, m.w, m.h].every(Number.isFinite)));
     };
     /** Every image of a screen: { abs, src, vw, part, marked, size } — marked versions replace their plain shots. */
     const imagesOf = (s) => {
@@ -1031,7 +1032,7 @@ export function renderReport(file, { out, live = false, url, data, nav = '', fee
     };
     // References from run.json whose image exists, matched to screens by `for` (none = every screen).
     const references = (Array.isArray(run.references) ? run.references : [])
-        .map((r) => (typeof r === 'string' ? { slug: r } : r ?? {}))
+        .map((r) => (typeof r === 'string' ? { slug: r } : (r ?? {})))
         .map((r) => {
         const base = r.path ?? (r.slug ? `.loupe/references/${r.slug}` : null);
         const candidates = [
@@ -1070,7 +1071,7 @@ export function renderReport(file, { out, live = false, url, data, nav = '', fee
         const name = f.slice(String(s.id).length + 1, -5);
         const rawShots = Array.isArray(j.shots)
             ? j.shots
-            : Object.values(j.shots ?? {}).map((v) => v?.shot ?? v);
+            : Object.values(j.shots ?? {}).map((v) => (v && typeof v === 'object' ? v.shot : v));
         const shots = rawShots
             .filter((p) => typeof p === 'string')
             .map((p) => [
@@ -1246,7 +1247,7 @@ export function renderReport(file, { out, live = false, url, data, nav = '', fee
             .join('')}</ul></section>`
         : '';
     // Each of the user's tasks, walked step by step (walkthrough.json, written in Critique).
-    const walks = (readJson(join(dir, 'walkthrough.json'))?.tasks ?? []).filter((t) => t?.verdict);
+    const walks = (readJson(join(dir, 'walkthrough.json'))?.tasks ?? []).filter((t) => Boolean(t?.verdict));
     const tasksHtml = walks.length
         ? `<section class="block" id="tasks"><h3>Tasks, step by step</h3><ul class="rows prose">${walks
             .map((t) => {
@@ -1257,7 +1258,7 @@ export function renderReport(file, { out, live = false, url, data, nav = '', fee
             .join('')}</ul></section>`
         : '';
     // Each kind of control against its published standard (components standards, judged in Critique).
-    const kinds = (readJson(join(dir, 'standards.json'))?.kinds ?? []).filter((k) => k.verdict);
+    const kinds = (readJson(join(dir, 'standards.json'))?.kinds ?? []).filter((k) => Boolean(k.verdict));
     const standardsHtml = kinds.length
         ? `<section class="block" id="standards"><h3>Components against their standard</h3><ul class="rows prose">${kinds
             .map((k) => `<li><span class="k quiet">${esc(String(k.kind).replaceAll('-', ' '))}</span><span class="v">${esc(k.verdict)} ${(k.findings ?? []).map((id) => `<a href="#${esc(id)}">${esc(id)}</a>`).join(' ')}<small>${(k.read ?? []).filter((r) => /^https?:/.test(r?.url ?? '')).map((r) => `<a href="${esc(r.url)}" target="_blank" rel="noopener">${esc(r.url.replace(/^https?:\/\/(www\.)?/, ''))}</a>`).join(', ')}</small></span><span class="w"></span></li>`)

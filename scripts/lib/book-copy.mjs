@@ -34,7 +34,7 @@ async function snapshot(track, lookFn, kinds) {
         .replace(/[?#].*$/, '')
         .replace(/^\.\//, '')
         .replace(/^\/?@fs\//, '');
-    const plain = (n) => Boolean(n) &&
+    const plain = (n) => typeof n === 'string' &&
         n.length > 2 &&
         !/^(Fragment|Suspense|StrictMode|ForwardRef|Memo|Anonymous|.*(Provider|Consumer|Context|Boundary|Router|Outlet|Routes?))$/.test(n);
     const nameOf = (f) => {
@@ -427,9 +427,9 @@ export async function copyPage(t, { put, seen = new Map(), track = [], made = nu
         known: got.known,
         found: got.found,
         title: got.title,
-        look: made && got.made && !got.made.failed
+        look: made && got.made && !('failed' in got.made)
             ? await made(got.made, (b) => capture(t.conn, {
-                captureBeyondViewport: !got.made.layered,
+                captureBeyondViewport: !('failed' in got.made) && !got.made.layered,
                 clip: {
                     x: Math.max(0, b[0] - 8),
                     y: Math.max(0, b[1] - 8),

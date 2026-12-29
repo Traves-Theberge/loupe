@@ -23,14 +23,14 @@ import { foldRuns } from './lib/finished.mjs';
 const usage = 'usage: finish.mjs [.loupe] [--yes] [--anyway] [--keep-gallery]';
 const here = dirname(fileURLToPath(import.meta.url));
 const plural = (n, one) => `${n} ${one}${n === 1 ? '' : 's'}`;
-const readJson = (p) => {
+function readJson(p) {
     try {
         return JSON.parse(readFileSync(p, 'utf8'));
     }
     catch {
         return null;
     }
-};
+}
 const sizeOf = (p) => {
     try {
         const st = statSync(p);
@@ -119,7 +119,6 @@ function write(out, id, fold, project) {
         copy(join(run.dir, shot), join(out, to));
         return { ...f, shot: to };
     });
-    // What is still a question comes first.
     const later = (f) => (f.status === 'open' ? 0 : f.status === 'approved' ? 1 : 2);
     all.sort((a, b) => later(a) - later(b));
     const newest = runs[0];

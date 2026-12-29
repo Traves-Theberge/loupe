@@ -9,6 +9,7 @@ import { checksNow, leave } from './book-checks.mjs'
 import { readBook, readMarks, write } from './book.mjs'
 import { withLock } from './lock.mjs'
 import { standardOf } from './standards.mjs'
+import type { FindingStandardInput } from './standards.mjs'
 
 export interface BookFinding {
   page: string
@@ -33,6 +34,8 @@ interface RawFindingDoc {
     selector?: unknown
     viewport?: unknown
     status?: string
+    sc?: string | null
+    evidence?: FindingStandardInput['evidence']
     [key: string]: unknown
   }>
   [key: string]: unknown
@@ -84,7 +87,7 @@ function every(root: string): BookFinding[] {
           severity: String(f.severity ?? ''),
           selector: typeof f.selector === 'string' ? f.selector : '',
           size: typeof f.viewport === 'string' && /^\d+x\d+$/.test(f.viewport) ? f.viewport : '',
-          standard: standardOf(f as never),
+          standard: standardOf(f),
         })
       }
     }

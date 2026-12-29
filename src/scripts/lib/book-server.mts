@@ -52,6 +52,7 @@ import {
   withMarks,
   write,
 } from './book.mjs'
+import type { BookEditOp } from './book.mjs'
 import { answerFinding, findingsOn, lookedAt } from './book-findings.mjs'
 import { checksNow, due } from './book-checks.mjs'
 import { reviewStamp } from './app-findings.mjs'
@@ -278,7 +279,7 @@ export function createBooklet({
       return no(415, 'send application/json')
     }
 
-    let b: Record<string, any>
+    let b: Record<string, unknown>
     try {
       const parsed: unknown = JSON.parse(
         await readBody(req, path === '/book/picture' ? MOST * 1.4 : undefined),
@@ -286,7 +287,7 @@ export function createBooklet({
       if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
         return no(400, 'invalid JSON body')
       }
-      b = parsed as Record<string, any>
+      b = parsed as Record<string, unknown>
     } catch (e: unknown) {
       const status =
         typeof e === 'object' &&
@@ -336,24 +337,26 @@ export function createBooklet({
       return ok({ src: `/book/assets/${name}` })
     }
     if (path === '/book/marks') {
-      if (b.add) {
-        const a = b.add
+      if (b.add && typeof b.add === 'object') {
+        const a = b.add as Record<string, unknown>
         const on = pages.find((p) => p.id === a.page)?.id
         const note = str(a.note, 4000).trim()
         if (!on || !note) return no(400, 'a mark needs a page and a note')
         const area = Array.isArray(a.area) && a.area.length === 4 ? a.area.map(num) : null
+        const sizeStr = String(a.size ?? '')
+        const el = elementOf(r, on, a.element)
         return ok({
           mark: addMark(r, {
             page: on,
-            size: /^\d+x\d+$/.test(String(a.size ?? '')) ? a.size : '1440x900',
+            size: /^\d+x\d+$/.test(sizeStr) ? sizeStr : '1440x900',
             note,
-            element: elementOf(r, on, a.element),
-            area,
+            element: el ?? undefined,
+            area: area ?? undefined,
           }),
         })
       }
       const id = b.change ?? b.remove ?? b.reopen
-      const found = withMarks(r, (doc: { marks: any[] }) => {
+      const found = withMarks(r, (doc) => {
         const m = doc.marks.find((x) => x.id === id)
         if (!m) return false
         if (b.remove) {
@@ -368,7 +371,7 @@ export function createBooklet({
             if (box) m.area = box
           }
           // Changed after it was sent, or not done as meant: it goes again.
-          for (const k of ['sentAt', 'readAt', 'doneAt']) delete m[k]
+          for (const k of ['sentAt', 'readAt', 'doneAt'] as const) delete m[k]
           m.status = 'saved'
         }
         return true
@@ -378,12 +381,12 @@ export function createBooklet({
     if (path === '/book/send') {
       const marks = sendMarks(r)
       if (!marks.length) return no(400, 'nothing to send')
-      const bodyText = marks.map((m: any) => tell(r, m)).join('\n')
+      const bodyText = marks.map((m) => tell(r, m)).join('\n')
       const many = `${marks.length} mark${marks.length === 1 ? '' : 's'}`
       const text = `Loupe booklet: ${many} to do.\n${bodyText}\nChange the pages of the booklet (their HTML, or theme.css for all pages), then answer each: node "${SAY}" done <mark> "what changed" "${r.replaceAll('\\', '/')}"`
       return hand(
         text,
-        `Continue the Loupe booklet: ${many} from me (${marks.map((m: { id: string }) => m.id).join(', ')}).`,
+        `Continue the Loupe booklet: ${many} from me (${marks.map((m) => m.id).join(', ')}).`,
       )
     }
     if (path === '/book/build') {
@@ -396,9 +399,10 @@ export function createBooklet({
       )
     }
     if (path === '/book/aim') {
-      if (b.add) {
-        const what = str(b.add.what, 120).trim()
-        const to = str(b.add.to, 600).trim()
+      if (b.add && typeof b.add === 'object') {
+        const add = b.add as Record<string, unknown>
+        const what = str(add.what, 120).trim()
+        const to = str(add.to, 600).trim()
         return what && to ? ok({ aim: addAim(r, { what, to }) }) : no(400, 'say what, and how it should be')
       }
       if (b.ask) {
@@ -420,8 +424,9 @@ export function createBooklet({
     if (path === '/book/finding') {
       const open = findingsOn(r)
       const made: unknown[] = []
-      for (const i of (Array.isArray(b.items) ? b.items : []).slice(0, 100)) {
-        const f = open.find((x: any) => x.page === page && x.run === i?.run && x.id === i?.id)
+      for (const rawItem of (Array.isArray(b.items) ? b.items : []).slice(0, 100)) {
+        const i = (rawItem && typeof rawItem === 'object' ? rawItem : {}) as Record<string, unknown>
+        const f = open.find((x) => x.page === page && x.run === i.run && x.id === i.id)
         if (!f) continue
         answerFinding(r, f.run, f.id, b.accept ? 'approve' : 'deny', page)
         if (b.accept) {
@@ -430,8 +435,7 @@ export function createBooklet({
               page,
               size: f.size || '1440x900',
               note: `${f.title.replace(/[.\s]*$/, '')}. ${f.fix}`.trim(),
-              element: elementOf(r, page, i.element),
-              area: null,
+              element: elementOf(r, page, i.element) ?? undefined,
               from: { run: f.run, id: f.id },
             }),
           )
@@ -468,7 +472,7 @@ export function createBooklet({
       if (b.seen && b.seen !== stamps(r).pages[page]) {
         return no(409, 'The page changed just now. Try that again.')
       }
-      const op = b.op ?? {}
+      const op = (b.op && typeof b.op === 'object' ? b.op : {}) as BookEditOp
       if (op.name) op.name = str(op.name, 80)
       let made: number | null
       try {

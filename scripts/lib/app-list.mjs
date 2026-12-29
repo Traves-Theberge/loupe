@@ -174,12 +174,13 @@ export function checkApp(doc, { project = process.cwd(), remote = false } = {}) 
     if (words(doc.name))
         app.name = words(doc.name);
     let base = null;
+    const urlStr = typeof doc.url === 'string' ? doc.url : '';
     if (!words(doc.url)) {
         add('missing', 'app.json needs a url: where the app runs, such as "http://127.0.0.1:5173/"');
     }
     else {
         try {
-            base = new URL(doc.url);
+            base = new URL(urlStr);
         }
         catch { }
         if (!base) {
@@ -196,13 +197,14 @@ export function checkApp(doc, { project = process.cwd(), remote = false } = {}) 
     }
     app.url = base?.href ?? null;
     const list = (key, each) => {
-        if (doc[key] === undefined)
+        const items = doc[key];
+        if (items === undefined)
             return;
-        if (!Array.isArray(doc[key])) {
+        if (!Array.isArray(items)) {
             add('wrong-type', `"${key}" should be a list`);
             return;
         }
-        doc[key].forEach((v, i) => each(v, i + 1));
+        items.forEach((v, i) => each(v, i + 1));
     };
     const file = (f, what) => {
         const abs = insideProject(project, f);
@@ -227,7 +229,7 @@ export function checkApp(doc, { project = process.cwd(), remote = false } = {}) 
         add('no-list', 'app.json needs its list of screens: screens or screensFrom');
     }
     else if (from !== undefined) {
-        if (!isObject(from) || !words(from.expression)) {
+        if (!isObject(from) || !words(from.expression) || typeof from.expression !== 'string') {
             add('missing', 'screensFrom needs an expression, such as "TOUR.map(([group, name, hash]) => ({ group, name, path: \'#\' + hash }))"');
         }
         else {
@@ -245,18 +247,19 @@ export function checkApp(doc, { project = process.cwd(), remote = false } = {}) 
     }
     // The design system: a document of the project, or a page of the app.
     if (doc.system !== undefined) {
+        const sys = typeof doc.system === 'string' ? doc.system : '';
         if (!words(doc.system)) {
             add('wrong-type', '"system" should be a page of the app or a .md file');
         }
-        else if (/\.mdx?$/i.test(doc.system)) {
-            const f = file(doc.system, 'the design system');
+        else if (/\.mdx?$/i.test(sys)) {
+            const f = file(sys, 'the design system');
             if (f)
                 app.system = { file: f };
         }
         else if (base) {
             let u = null;
             try {
-                u = new URL(doc.system, base);
+                u = new URL(sys, base);
             }
             catch { }
             if (u?.origin === base.origin)
@@ -265,7 +268,8 @@ export function checkApp(doc, { project = process.cwd(), remote = false } = {}) 
                 add('not-local', `the design system "${doc.system}" isn't at ${base.origin}`);
         }
     }
-    list('playbook', (d, i) => {
+    list('playbook', (raw, i) => {
+        const d = isObject(raw) ? raw : null;
         if (!words(d?.file)) {
             add('missing', `document ${i} of the playbook needs a file`);
             return;
@@ -274,7 +278,8 @@ export function checkApp(doc, { project = process.cwd(), remote = false } = {}) 
         if (f)
             app.playbook.push({ title: words(d.title) || basename(f), file: f });
     });
-    list('journeys', (j, i) => {
+    list('journeys', (raw, i) => {
+        const j = isObject(raw) ? raw : null;
         if (!words(j?.name)) {
             add('missing', `journey ${i} needs a name`);
             return;
@@ -296,12 +301,14 @@ export function checkApp(doc, { project = process.cwd(), remote = false } = {}) 
             start: start?.href ?? null,
         });
     });
-    list('checks', (c, i) => {
+    list('checks', (raw, i) => {
+        const c = isObject(raw) ? raw : null;
+        const cmd = typeof c?.command === 'string' ? c.command : '';
         if (!words(c?.command)) {
             add('missing', `check ${i} needs a command`);
             return;
         }
-        app.checks.push({ name: words(c.name) || c.command, command: c.command });
+        app.checks.push({ name: words(c.name) || cmd, command: cmd });
     });
     return { app, errors, warnings };
 }

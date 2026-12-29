@@ -36,9 +36,9 @@ export interface AppSummary {
   screens: AppSummaryScreen[]
 }
 
-const readJson = (p: string): any => {
+const readJson = <T = unknown,>(p: string): T | null => {
   try {
-    return JSON.parse(readFileSync(p, 'utf8'))
+    return JSON.parse(readFileSync(p, 'utf8')) as T
   } catch {
     return null
   }

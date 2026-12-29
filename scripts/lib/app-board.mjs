@@ -267,7 +267,7 @@ export function createBoard({ root, port, sidecar = false, nav = () => '', send,
     const handler = handle;
     handler.linkTo = (screen) => {
         const p = here();
-        const [s] = p ? listedAs(screen, (p.guess ?? readApp(p.project))) : [];
+        const [s] = p ? listedAs(screen, p.guess ?? readApp(p.project)) : [];
         return s ? `/app#screen=${encodeURIComponent(s.id)}` : null;
     };
     return handler;

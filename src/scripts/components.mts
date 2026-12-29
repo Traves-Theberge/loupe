@@ -332,7 +332,7 @@ if (cmd === 'standards') {
     }
   }
   const index = read<Record<string, ComponentIndexEntry>>('components.json', {})
-  const old = read<{ kinds?: Array<Record<string, any>> }>('standards.json', {})
+  const old = read<{ kinds?: Array<Record<string, unknown>> }>('standards.json', {})
   const met = [...new Set(Object.values(index).map((e) => e.kind).filter((k): k is string => Boolean(kindOf(k))))]
   if (!met.length) {
     console.error(`no component kinds in ${join(runDir, 'components.json')} — run "components.mjs sweep ${runDir} <screen-id>" first`)
@@ -1074,26 +1074,57 @@ function mapComponents(): MapComponentsResult {
   const frameworks = new Set<string>()
   const els = [...document.querySelectorAll('body *')].filter(vis)
 
+  interface ReactFiberType {
+    displayName?: string
+    name?: string
+    render?: { displayName?: string; name?: string }
+    type?: { displayName?: string; name?: string }
+  }
+  interface ReactFiber {
+    tag: number
+    type?: ReactFiberType | string | null
+    stateNode?: { current?: ReactFiber; nodeType?: number } | Element | null
+    child?: ReactFiber | null
+    sibling?: ReactFiber | null
+    return?: ReactFiber | null
+    alternate?: ReactFiber | null
+    memoizedProps?: Record<string, unknown>
+    _debugSource?: { fileName: string; lineNumber: number }
+  }
+  interface VueComponent {
+    type?: { name?: string; __name?: string; __file?: string }
+    props?: Record<string, unknown>
+  }
+  interface SvelteMeta {
+    loc?: { file?: string; line?: number }
+  }
+  interface AngularDev {
+    getComponent?: (el: Element) => (Record<string, unknown> & { constructor: { name: string } }) | null
+  }
+
   // React: walk each root's committed tree (root.current), so every component
   // is met once — never its alternate (work-in-progress) copy, never a stale
   // fiber a DOM node still points at. A component counts when it renders a
   // visible host node itself (not only through child components).
-  const reactName = (f: any): string | null => {
+  const reactName = (f: ReactFiber): string | null => {
     const t = f.type
-    if (!t) return null
+    if (!t || typeof t === 'string') return null
     const inner = t.render ?? t.type ?? t
     return t.displayName ?? inner.displayName ?? inner.name ?? null
   }
-  const isComponent = (f: any): boolean => [0, 1, 2, 11, 14, 15].includes(f.tag) && Boolean(f.type)
-  const roots = new Set<any>()
+  const isComponent = (f: ReactFiber): boolean => [0, 1, 2, 11, 14, 15].includes(f.tag) && Boolean(f.type)
+  const roots = new Set<ReactFiber>()
   for (const el of [document.documentElement, ...document.querySelectorAll('body, body *')]) {
     for (const k of Object.keys(el)) {
-      const val = (el as unknown as Record<string, any>)[k]
+      const val = (el as unknown as Record<string, unknown>)[k]
       if (k.startsWith('__reactContainer$')) {
-        const cur = val?.stateNode?.current ?? val
+        const container = val as { stateNode?: { current?: ReactFiber } | Element | null } | ReactFiber | undefined
+        const sn = container && 'stateNode' in container ? container.stateNode : undefined
+        const cur = (sn && 'current' in sn ? sn.current : undefined) ?? (container as ReactFiber | undefined)
         if (cur) roots.add(cur)
       } else if (k === '_reactRootContainer') {
-        const cur = (val._internalRoot ?? val)?.current
+        const container = val as { _internalRoot?: { current?: ReactFiber }; current?: ReactFiber } | undefined
+        const cur = (container?._internalRoot ?? container)?.current
         if (cur) roots.add(cur)
       }
     }
@@ -1103,22 +1134,23 @@ function mapComponents(): MapComponentsResult {
     frameworks.add('React')
     // Host nodes this component renders directly: descend through fragments,
     // providers and the like, stop at host nodes and at nested components.
-    const direct = (f: any): Element[] => {
+    const direct = (f: ReactFiber): Element[] => {
       const out: Element[] = []
-      const stack: any[] = f.child ? [f.child] : []
+      const stack: ReactFiber[] = f.child ? [f.child] : []
       while (stack.length && out.length < 40) {
-        const c = stack.pop()
+        const c = stack.pop()!
         if (c.sibling) stack.push(c.sibling)
-        if (typeof c.type === 'string' && c.stateNode && c.stateNode.nodeType === 1) out.push(c.stateNode as Element)
-        else if (c.tag !== 4 && !isComponent(c) && c.child) stack.push(c.child)
+        if (typeof c.type === 'string' && c.stateNode && 'nodeType' in c.stateNode && c.stateNode.nodeType === 1) {
+          out.push(c.stateNode as Element)
+        } else if (c.tag !== 4 && !isComponent(c) && c.child) stack.push(c.child)
       }
       return out
     }
     for (const root of roots) {
-      const stack: any[] = [root]
+      const stack: ReactFiber[] = [root]
       let guard = 0
       while (stack.length && guard++ < 200000) {
-        const f = stack.pop()
+        const f = stack.pop()!
         if (f.sibling && f !== root) stack.push(f.sibling)
         if (f.child) stack.push(f.child)
         if (!isComponent(f)) continue
@@ -1136,7 +1168,7 @@ function mapComponents(): MapComponentsResult {
   // to its owning component, treating a fiber and its alternate as one.
   const canon = new WeakMap<object, { id: number }>()
   let nextId = 0
-  const identity = (f: any): { id: number } => {
+  const identity = (f: ReactFiber): { id: number } => {
     const known = canon.get(f) ?? (f.alternate && canon.get(f.alternate))
     const k = known ?? { id: nextId++ }
     canon.set(f, k)
@@ -1144,12 +1176,12 @@ function mapComponents(): MapComponentsResult {
     return k
   }
   for (const el of els) {
-    const anyEl = el as unknown as Record<string, any>
+    const elProps = el as unknown as Record<string, unknown>
     const fk = !viaRoots && Object.keys(el).find((k) => k.startsWith('__reactFiber$') || k.startsWith('__reactInternalInstance$'))
     if (fk) {
       frameworks.add('React')
-      let f = anyEl[fk]?.return
-      while (f && !isComponent(f)) f = f.return
+      let f = (elProps[fk] as ReactFiber | undefined)?.return ?? null
+      while (f && !isComponent(f)) f = f.return ?? null
       if (f) {
         const src = f._debugSource
           ? `${f._debugSource.fileName.replace(/^.*?\/(src|app|components)\//, '$1/')}:${f._debugSource.lineNumber}`
@@ -1158,15 +1190,16 @@ function mapComponents(): MapComponentsResult {
       }
     }
     // Vue 3
-    const v = anyEl.__vueParentComponent
+    const v = elProps.__vueParentComponent as VueComponent | undefined
     if (v) {
       frameworks.add('Vue')
       add('Vue', v.type?.name ?? v.type?.__name, el, v.props, v.type?.__file, v)
     }
     // Svelte dev
-    if (anyEl.__svelte_meta) {
+    const svelteMeta = elProps.__svelte_meta as SvelteMeta | undefined
+    if (svelteMeta) {
       frameworks.add('Svelte')
-      const loc = anyEl.__svelte_meta.loc
+      const loc = svelteMeta.loc
       add('Svelte', loc?.file?.split('/').pop()?.replace('.svelte', ''), el, {}, loc ? `${loc.file}:${loc.line}` : undefined)
     }
     // Custom elements (Lit, Stencil, web components)
@@ -1183,7 +1216,7 @@ function mapComponents(): MapComponentsResult {
   }
 
   // Angular (dev mode exposes window.ng)
-  const ng = (window as unknown as Record<string, any>).ng
+  const ng = (window as unknown as { ng?: AngularDev }).ng
   if (ng?.getComponent) {
     frameworks.add('Angular')
     for (const el of els) {

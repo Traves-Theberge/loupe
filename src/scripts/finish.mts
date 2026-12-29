@@ -37,9 +37,9 @@ const usage = 'usage: finish.mjs [.loupe] [--yes] [--anyway] [--keep-gallery]'
 const here = dirname(fileURLToPath(import.meta.url))
 const plural = (n: number, one: string): string => `${n} ${one}${n === 1 ? '' : 's'}`
 
-const readJson = (p: string): any => {
+function readJson<T = unknown>(p: string): T | null {
   try {
-    return JSON.parse(readFileSync(p, 'utf8'))
+    return JSON.parse(readFileSync(p, 'utf8')) as T
   } catch {
     return null
   }
@@ -82,8 +82,8 @@ const shape = (file: string): [number, number] => {
 }
 
 const boxesOf = (file: string): MarkBoxEntry[] => {
-  const j = readJson(file)
-  return Array.isArray(j) ? (j as MarkBoxEntry[]) : Array.isArray(j?.marks) ? (j.marks as MarkBoxEntry[]) : []
+  const j = readJson<MarkBoxEntry[] | { marks?: MarkBoxEntry[] }>(file)
+  return Array.isArray(j) ? j : Array.isArray(j?.marks) ? j.marks : []
 }
 
 function write(out: string, id: string, fold: FoldResult, project: string): void {
@@ -144,7 +144,8 @@ function write(out: string, id: string, fold: FoldResult, project: string): void
   })
 
   // What is still a question comes first.
-  const later = (f: Record<string, any>): number => (f.status === 'open' ? 0 : f.status === 'approved' ? 1 : 2)
+  type KeptFinding = (typeof all)[number]
+  const later = (f: KeptFinding): number => (f.status === 'open' ? 0 : f.status === 'approved' ? 1 : 2)
   all.sort((a, b) => later(a) - later(b))
 
   const newest = runs[0]
@@ -203,7 +204,7 @@ function write(out: string, id: string, fold: FoldResult, project: string): void
     declined: all.filter((f) => f.status === 'declined').map((f) => f.id),
     direction: runs.find((r) => r.decisions?.direction)?.decisions?.direction ?? null,
     answers: runs.flatMap((r) =>
-      (Array.isArray(r.decisions?.answers) ? r.decisions.answers : []).map((a: Record<string, any>) => ({
+      (Array.isArray(r.decisions?.answers) ? r.decisions.answers : []).map((a: Record<string, unknown>) => ({
         ...a,
         question: String(a?.question ?? '').replace(/^F\d+/, renamed(r)),
         run: a?.run ?? r.id,
@@ -247,9 +248,9 @@ function write(out: string, id: string, fold: FoldResult, project: string): void
   if (handoff) copy(handoff, join(out, 'handoff.md'))
 
   const by = (st: string) => all.filter((f) => f.status === st)
-  const line = (f: Record<string, any>): string =>
+  const line = (f: KeptFinding): string =>
     `- ${f.id} (${f.severity}, ${f.screen}): ${f.title}${f.declinedWhy ? ` Why: ${f.declinedWhy}` : ''}`
-  const part = (title: string, xs: Record<string, any>[]): string =>
+  const part = (title: string, xs: KeptFinding[]): string =>
     xs.length ? `\n## ${title}\n\n${xs.map(line).join('\n')}\n` : ''
 
   writeFile(

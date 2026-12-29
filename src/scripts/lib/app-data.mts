@@ -18,6 +18,7 @@ import {
 import { basename, dirname, extname, isAbsolute, join, normalize, relative, resolve, sep } from 'node:path'
 import { stamps } from './book.mjs'
 import { standardOf } from './standards.mjs'
+import type { FindingStandardInput } from './standards.mjs'
 import type {
   FeedbackDoc,
   Finding,
@@ -51,9 +52,9 @@ const MIME_IMG: Record<string, string> = {
   '.svg': 'image/svg+xml',
 }
 
-export const readJson = (p: string): any => {
+export const readJson = <T = unknown,>(p: string): T | null => {
   try {
-    return JSON.parse(readFileSync(p, 'utf8'))
+    return JSON.parse(readFileSync(p, 'utf8')) as T
   } catch {
     return null
   }
@@ -349,7 +350,9 @@ export function getRunPayload({
       const clean = marked && isImage(bare)
       const pic = picture(clean ? bare : absPath)
       if (!pic) return
-      const sidecar = marked ? readJson(absPath.replace(/\.png$/i, '.json')) : null
+      const sidecar = marked
+        ? readJson<ImageBox[] | { marks?: ImageBox[] }>(absPath.replace(/\.png$/i, '.json'))
+        : null
       const boxes: ImageBox[] = Array.isArray(sidecar)
         ? sidecar
         : Array.isArray(sidecar?.marks)
@@ -445,7 +448,7 @@ export function getRunPayload({
       meta: runMeta,
       screens,
       findings: (findingsDoc.findings ?? []).map((f): Finding => {
-        const standard = standardOf(f as never)
+        const standard = standardOf(f as FindingStandardInput)
         return standard ? { ...f, standard } : f
       }),
       feedback: fb,
@@ -478,7 +481,7 @@ export function saveFeedback({
 
   const seen = new Set<string>()
   const outMarks: UserMark[] = (Array.isArray(marks) ? marks : []).slice(0, 500).map((raw, i) => {
-    const m = (raw ?? {}) as Record<string, any>
+    const m = (raw ?? {}) as Record<string, unknown>
     const mid = text(m.id, 12)
     if (!/^U\d{1,5}$/.test(mid) || seen.has(mid)) throw new Error(`Mark ${i + 1} needs a unique id like U1`)
     seen.add(mid)
@@ -626,7 +629,7 @@ export function versionOf(root: string | null | undefined, run: string | null = 
     refs.length,
     pictures.length,
     files.filter(Boolean).length,
-    (runs.length && readJson(join(dir, 'feedback.json'))?.appliedAt) || '',
+    (runs.length && readJson<FeedbackDoc>(join(dir, 'feedback.json'))?.appliedAt) || '',
     bookHash,
   ].join(':')
 }
