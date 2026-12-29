@@ -2,6 +2,10 @@
 
 From `git log --oneline`, newest first.
 
+## Unreleased
+
+- Added a tag-driven GitHub release workflow that validates `main`, repeats CI, checks every version and the matching changelog section, then creates or updates the release. Existing releases can be safely rerun with `workflow_dispatch`.
+
 ## 0.31.1 — 2026-12-29
 
 - **Loupe opens in Copilot's side panel by default.** Onboarding, booklet, gallery, app-board, and review flows now open the Browser canvas instead of requiring the user to copy a localhost URL.

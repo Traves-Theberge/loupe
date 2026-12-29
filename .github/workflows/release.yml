@@ -1,0 +1,98 @@
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Existing version tag to validate and publish
+        required: true
+        type: string
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-${{ inputs.tag || github.ref_name }}
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    env:
+      RELEASE_TAG: ${{ inputs.tag || github.ref_name }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          ref: ${{ inputs.tag || github.ref_name }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Require a version tag from main
+        run: |
+          test "${RELEASE_TAG#v}" != "$RELEASE_TAG"
+          git cat-file -e "${RELEASE_TAG}^{commit}"
+          git fetch origin main
+          git merge-base --is-ancestor "$RELEASE_TAG" origin/main
+
+      - run: npm ci
+      - run: npm audit --audit-level=high
+      - run: npm run typecheck
+      - run: npm run build
+
+      - name: Ensure compiled outputs match TypeScript sources
+        run: git diff --exit-code
+
+      - name: Validate release versions and changelog notes
+        run: |
+          node --input-type=module <<'NODE'
+          import { readFileSync, writeFileSync } from 'node:fs'
+
+          const tag = process.env.RELEASE_TAG
+          const version = tag.slice(1)
+          const files = [
+            'package.json',
+            'plugin.json',
+            '.claude-plugin/plugin.json',
+            'orca-plugin.json',
+            'package-lock.json',
+          ]
+          for (const file of files) {
+            const actual = JSON.parse(readFileSync(file, 'utf8')).version
+            if (actual !== version) throw new Error(`${file} is ${actual}, expected ${version}`)
+          }
+
+          const changelog = readFileSync('CHANGELOG.md', 'utf8')
+          const escaped = version.replaceAll('.', '\\.')
+          const match = changelog.match(new RegExp(`^## ${escaped} — .+$\\n([\\s\\S]*?)(?=\\n## \\d|$)`, 'm'))
+          if (!match?.[1]?.trim()) throw new Error(`CHANGELOG.md has no release notes for ${version}`)
+          writeFileSync('release-notes.md', `${match[1].trim()}\n`, 'utf8')
+          NODE
+
+      - name: Syntax check all emitted JavaScript
+        run: |
+          find scripts sidecars orca bench site tools -name '*.mjs' -print0 | xargs -0 -n1 node --check
+
+      - name: Run release bench suites
+        run: |
+          node bench/stack.mjs
+          node bench/standards.mjs
+          node bench/coverage.mjs
+          node bench/finish.mjs
+          node bench/look.mjs
+          node bench/feedback.mjs
+          node bench/app.mjs
+
+      - name: Create or update GitHub release
+        run: |
+          if gh release view "$RELEASE_TAG" >/dev/null 2>&1; then
+            gh release edit "$RELEASE_TAG" --verify-tag --title "Loupe ${RELEASE_TAG#v}" --notes-file release-notes.md
+          else
+            gh release create "$RELEASE_TAG" --verify-tag --target main --title "Loupe ${RELEASE_TAG#v}" --notes-file release-notes.md
+          fi
+          gh release view "$RELEASE_TAG" --json tagName,isDraft,isPrerelease,url

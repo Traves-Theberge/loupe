@@ -263,6 +263,21 @@ orca plugin test .         # the Orca side
 
 </details>
 
+## Releases
+
+Release tags are published by [the Release workflow](.github/workflows/release.yml).
+The workflow accepts only `v*` tags whose commits are already on `main`. It
+repeats the dependency audit, type checks, build, generated-output check,
+JavaScript syntax checks, and release benches; verifies every package/plugin
+version; extracts the matching `CHANGELOG.md` section; and then creates or
+updates the GitHub release.
+
+To rerun an existing release safely:
+
+```bash
+gh workflow run release.yml -f tag=v0.31.1
+```
+
 ## License
 
 [MIT](LICENSE) © Traves Theberge
