@@ -1,10 +1,14 @@
 ---
 name: 1-start
-description: "Step 1: Start — brief, screens and design system of this project, and its whole app as a booklet of pages."
+description: "Set up, once per project: brief, screens and design system, and the whole app as a booklet of pages."
 argument-hint: "[optional: update the brief, or start fresh]"
 ---
 
-1. Use the `loupe:stage-onboard` skill to set Loupe up for this project. If `.loupe/brief.json` exists, show the brief and offer to update it.
+This is setup: once per project.
+
+**Already set up** (`.loupe/brief.json` and `.loupe/book/book.json` exist): ask nothing. Open the booklet, say in one line that it is ready and what waits in it. Change the brief only when the request says what to change, or says to start over. When only the booklet is missing, make it (2).
+
+1. Use the `loupe:stage-onboard` skill to set Loupe up for this project.
 2. Then make the booklet with the `loupe:book` skill (its list of screens first, as `loupe:app` says), open it, and say what the user can do on a page.
 
 The request: $ARGUMENTS

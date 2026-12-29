@@ -12,10 +12,10 @@ import { go, shoot } from './quiet-tab.mjs'
 
 const SIZES = [[1440, 900], [390, 844]], CELL = 24
 const TYPES = { '.css': 'text/css', '.svg': 'image/svg+xml', '.png': 'image/png', '.jpg': 'image/jpeg', '.webp': 'image/webp', '.gif': 'image/gif', '.avif': 'image/avif', '.woff2': 'font/woff2', '.woff': 'font/woff', '.ttf': 'font/ttf', '.otf': 'font/otf' }
-const bare = (html) => html.replace('<link rel="stylesheet" href="/book/theme.css">', '')
+export const bare = (html) => html.replace('<link rel="stylesheet" href="/book/theme.css">', '')
 
-/** The pages and what they share, for this one comparison. */
-async function serve(root, pages) {
+/** The pages and what they share, for one comparison or check. */
+export async function serve(root, pages) {
   const s = createServer((q, r) => {
     const path = q.url.split('?')[0], own = /^\/book\/(styles|assets)\/([\w-]+\.\w+)$/.exec(path), page = pages[path.slice(1)]
     r.setHeader('content-security-policy', "script-src 'none'; form-action 'none'")

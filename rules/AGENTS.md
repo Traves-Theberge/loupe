@@ -16,6 +16,8 @@ Loupe surfaces **5 numbered slash commands** in exact lifecycle order (all other
 | **`/loupe:4-check`** | Audit, critique, review, check WCAG 2.2 AA accessibility, or see what changed since the last run | `loupe:look` (`audit` / `a11y` / `verify`) | Embedded marked screenshots + per-screen findings table + `[Loupe](sidecar://loupe/gallery/)` |
 | **`/loupe:5-build`** | Build approved pages, polish, fix defects, redesign in code | `loupe:book` (*Build it*), `loupe:look` (`polish` / `redesign` / `fix`, then `verify`) | Reads what was approved first → screenshot-checked loop → before → after + fixed / open / regression summary |
 
+**Setup, research and checking are not steps to walk through.** Setup is once per project. Research is for a redesign or a new app, never for a fix. A booklet page is checked by itself when its last mark is done and again when it is built (`book.mjs done` and `compare` say what got worse): fix that, and never ask the user to run a check. `/loupe:4-check` is a full review, when they want one.
+
 **Hidden natural-language utilities** (invoke automatically when asked in plain English):
 - `loupe:app` ("show me the whole app", "where do I change this": the live board of every screen at `/app`) · `loupe:a11y` (WCAG 2.2 AA audit) · `loupe:fix` (single defect) · `loupe:gallery` (open side pane) · `loupe:explain` (explain component or `F3`) · `loupe:add-reference` (capture one URL/image) · `loupe:learn-system` (refresh `.loupe/system.json`) · `loupe:handoff` (draft owner note) · `loupe:clean` (close browsers, prune runs).
 

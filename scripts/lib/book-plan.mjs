@@ -6,15 +6,12 @@
 // build was asked for and taken up, how near the app is, and when it matched. approved/<id>.html
 // is the page as it was approved, theme.css written into it: what the code has to look like. A
 // page changed after that is only "redrawn" again, so nothing is built that wasn't approved.
-import { createHash } from 'node:crypto'
 import { existsSync, readFileSync, rmSync } from 'node:fs'
-import { at, fileOf, historyOf, keep, locked, placeOf, readBook, readMarks, readPage, takeFresh, tellEdits, withMarks, write } from './book.mjs'
+import { at, fileOf, historyOf, keep, locked, original, placeOf, readBook, readMarks, readPage, takeFresh, tellEdits, withMarks, write } from './book.mjs'
+import { beforeFile, hash, themeOf, themed as withTheme } from './book-checks.mjs'
 import { findingsOn, settleFinding } from './book-findings.mjs'
 
-const hash = (t) => createHash('sha1').update(t ?? '').digest('hex').slice(0, 12)
 const now = () => new Date().toISOString()
-const LINK = '<link rel="stylesheet" href="/book/theme.css">'
-const themeOf = (root) => (readPage(root, 'theme') ?? '').replace(/\/\*[\s\S]*?\*\//g, '').trim()
 export const approvedFile = (root, id) => at(root, 'approved', `${id}.html`)
 export const freshFile = (root, id) => at(root, 'fresh', `${id}.html`)
 export const readPlan = (root) => { try { return JSON.parse(readFileSync(at(root, 'plan.json'), 'utf8')).pages ?? {} } catch { return {} } }
@@ -40,7 +37,7 @@ export function approve(root, id) {
   if (page === null) throw new Error('No such page')
   if (!historyOf(root, id).changed && !theme) throw new Error('This page is as it is in the app')
   if (readMarks(root).marks.some((m) => m.page === id && m.status !== 'done')) throw new Error('It still has open marks')
-  write(approvedFile(root, id), page.replace(LINK, () => (theme ? `<style>${theme.replaceAll('</', '<\\/')}</style>` : '')))
+  write(approvedFile(root, id), withTheme(root, page))
   withPlan(root, (p) => { p[id] = { approved: now(), page: hash(page), theme: theme ? hash(theme) : '' } })
 }
 export const takeBack = (root, id) => { withPlan(root, (p) => { delete p[id] }); rmSync(approvedFile(root, id), { force: true }) }
@@ -65,7 +62,9 @@ export const noteMatch = (root, id, match) => withPlan(root, (p) => { if (p[id]?
 /** It is in the app: the page is the app again, its marks and findings are settled. */
 export function built(root, id) {
   if (!existsSync(freshFile(root, id))) return false
+  const was = original(root, id)
   if (!takeFresh(root, id, { built: true })) return false
+  if (was !== null) write(beforeFile(root, id), was) // for the check that follows
   const settled = withMarks(root, (doc) => doc.marks.filter((m) => m.page === id && m.status === 'done' && !m.built).map((m) => Object.assign(m, { built: now() })))
   for (const m of settled) if (m.from) settleFinding(root, m.from.run, m.from.id)
   withPlan(root, (p) => { p[id] = { built: now() } })

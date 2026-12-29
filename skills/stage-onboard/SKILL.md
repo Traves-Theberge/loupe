@@ -9,9 +9,9 @@ disable-slash-command: true
 
 Contract: `${CLAUDE_PLUGIN_ROOT}/docs/pipeline.md` §0. Inside a run, set `run.json` → `stage: "onboard"`, this step `running`, and show the progress line (`Loupe · 1/6 Onboard — learning the project · next: four quick questions`) with the `onboard.auto` tip (`summary-format.md` §0). Called through `/loupe:setup` there is no run: the line has no `n/m`.
 
-Loupe is only as good as what it's aiming at. The first run spends two or three minutes finding out — then never asks again unless the brief goes stale.
+Loupe is only as good as what it's aiming at. The first run spends two or three minutes finding out — then never asks again. It is setup, not a step of the work.
 
-Run this when `.loupe/brief.json` doesn't exist (or the user says "set up loupe", "start over", "new brief"). If the user's first message already says "just do it", ask nothing: infer a brief from the request and the code, write it marked `"inferred": true`, and continue — offer the full intake in the Summary.
+Run this when `.loupe/brief.json` doesn't exist (or the user says "set up loupe", "start over", "new brief"). If the user's first message already says "just do it", or asks for one **fix**, an **a11y** or **verify** look, or a list of screens, ask nothing: infer a brief from the request and the code, write it marked `"inferred": true`, and continue — offer the full intake in the Summary.
 
 ## Before asking anything — look
 
@@ -27,7 +27,7 @@ Use AskUserQuestion (Claude Code) or `ask_question` (Antigravity) when available
 3. **The feel** — the direction they're after, multi-select: *calm & minimal* · *dense & powerful* · *friendly & warm* · *bold & expressive* · *native-app polish* — and anything that bugs them today (free text via "Other").
 4. **Sizes** — "Which screen sizes should this work best at?", multi-select: *Phone (390 × 844)* · *Tablet (768 × 1024)* · *Laptop (1280 × 800)* · *Large desktop (1440 × 900)*; "Other" takes their own (a 420px side panel, 360 × 800). Say what the code suggests — breakpoints, a viewport meta, an Electron window's minimum size — and put "(Recommended)" on the one it points to. **Never skip this one.**
 
-**Then, in a second short round: references** — products whose UI they'd like this to learn from. Offer 3–4 well-known, public exemplars *suited to the screens they picked* (see the list below) plus "I'll paste a link or image" and "No references". Recommend the one closest to their stated feel. Ask it together with the constraints check below when that is needed.
+**Then, only when the task is a redesign or a new app, a second short round: references** (anything else skips this, and research with it) — products whose UI they'd like this to learn from. Offer 3–4 well-known, public exemplars *suited to the screens they picked* (see the list below) plus "I'll paste a link or image" and "No references". Recommend the one closest to their stated feel. Ask it together with the constraints check below when that is needed.
 
 Then, for each reference chosen: capture and measure it with **`loupe:ground-references`** (separate headless browser, public pages only), and **show it to the user** — start/connect the gallery (Summary §3; references appear in `[Loupe](sidecar://loupe/gallery/)` or `http://127.0.0.1:4477/refs`) — then confirm **what to borrow / avoid** in one short follow-up, offering the traits you observed as options.
 

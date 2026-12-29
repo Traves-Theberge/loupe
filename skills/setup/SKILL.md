@@ -6,6 +6,6 @@ description: Set up Loupe for this project — guided brief, target screens, des
 argument-hint: "[optional — update brief or start fresh]"
 ---
 
-Use the `loupe:stage-onboard` skill to set Loupe up here, even if a brief already exists (then show the current brief and offer to update it rather than starting over).
+Use the `loupe:stage-onboard` skill to set Loupe up here, once per project. A brief that exists stays: change only what the request names, or start over when it says so, and ask nothing else.
 
-It looks at the project first, then asks one short round of questions — what the user wants from Loupe, which screens matter, the feel they're after, and which references to learn from (suggesting exemplars that fit those screens) — captures the chosen references, builds `.loupe/system.json`, and writes `.loupe/brief.json` and `.claude/loupe.json`. Add `.loupe/runs/` to `.gitignore`. Finish with the onboarding recap (`docs/summary-format.md` §5) and offer to start the run they asked for. There is no run folder here, so progress lines carry no `n/m` (`Loupe · Onboard — learning the project`).
+It looks at the project first, then asks one short round of questions — what the user wants from Loupe, which screens matter, the feel they're after, and, only for a redesign or a new app, which references to learn from — captures those, builds `.loupe/system.json`, and writes `.loupe/brief.json` and `.claude/loupe.json`. Add `.loupe/runs/` to `.gitignore`. Finish with the onboarding recap (`docs/summary-format.md` §5) and offer to start the run they asked for. There is no run folder here, so progress lines carry no `n/m` (`Loupe · Onboard — learning the project`).

@@ -1,7 +1,7 @@
 {
   "name": "loupe",
   "displayName": "Loupe",
-  "version": "0.23.2",
+  "version": "0.24.0",
   "description": "Visual design and UI QA partner: captures live screenshots through Chrome DevTools, marks findings on them, shows them in the Loupe side pane, and fixes what you approve in a screenshot-checked loop.",
   "logo": "assets/logo.png",
   "suggestedPrompts": [

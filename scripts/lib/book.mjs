@@ -206,5 +206,5 @@ export function stamps(root) {
   const theme = t(at(root, 'theme.css')), pages = {}
   for (const p of readBook(root)?.pages ?? []) pages[p.id] = createHash('sha1').update(t(fileOf(root, p.id)) + theme).digest('hex').slice(0, 10)
   let fresh = ''; try { fresh = readdirSync(at(root, 'fresh')).join() } catch {}
-  return { book: t(at(root, 'book.json')) + fresh, marks: t(at(root, 'marks.json')) + t(at(root, 'plan.json')), pages }
+  return { book: t(at(root, 'book.json')) + fresh, marks: t(at(root, 'marks.json')) + t(at(root, 'plan.json')) + t(at(root, 'checks.json')), pages }
 }

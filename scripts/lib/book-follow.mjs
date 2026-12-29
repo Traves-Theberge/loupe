@@ -1,19 +1,21 @@
 // Loupe — copies screens again while the booklet is open and the app's files change. Its own
 // process, started by lib/book-live.mjs: it keeps one hidden browser warm, so a page is new about a
 // second after a save, and ends with the gallery. Messages in: { root, first, only }: the screen
-// being looked at, and the screens the change concerns (null: all). Out: { at: <page>, left } and
+// being looked at, and the screens the change concerns (null: all); { root, check, first }: pages
+// were redrawn or built, check them, `first` before the rest. Out: { at: <page>, left } and
 // { changed }, { done }, { problem }.
 import { rmSync } from 'node:fs'
 import { dirname } from 'node:path'
 import { loadProfile, neverPattern, profileNever, readLaunched } from './cdp-connect.mjs'
 import { loadApp, probe, resolveScreens } from './app-list.mjs'
 import { SIZE, readBook, readPage } from './book.mjs'
+import { checkPage, dueNow } from './book-check.mjs'
 import { bringIn } from './book-compare.mjs'
 import { onItsWay, pathsOf } from './book-plan.mjs'
 import { copier, slug, takeIn } from './book-take.mjs'
 import { cdp, freePort, tab, visit } from './quiet-tab.mjs'
 
-let port = null, t = null, job = null, busy = false, ending = false, seen = new Map()
+let port = null, t = null, job = null, toCheck = null, busy = false, ending = false, seen = new Map()
 const say = (m) => { try { process.send?.(m) } catch {} }
 const wait = (ms) => new Promise((r) => setTimeout(r, ms))
 
@@ -35,7 +37,16 @@ async function end() {
 async function work() {
   if (busy) return
   busy = true
-  while (job) {
+  while (job || toCheck) {
+    if (!job) {
+      const { root, first } = toCheck
+      try {
+        const ids = dueNow(root), id = ids.includes(first) ? first : ids[0]
+        if (id) await checkPage(await browser(), root, id)
+        else toCheck = null
+      } catch { t = null; toCheck = null } // tried again when something changes, or the booklet opens
+      continue
+    }
     const me = job, { root, first, only } = me, project = dirname(root)
     try {
       let app = await loadApp(project)
@@ -62,7 +73,7 @@ async function work() {
           if (!i && !depth && readPage(root, slug(s.id)) === was && !r.stayed.length && job === me) { await wait(1200); r = await once() }
           say({ changed: r.changed })
           const mine = r.pages.filter((p) => p.screen === s.id && !!p.of === !!depth).map((p) => p.id).filter((id) => onItsWay(root, id))
-          if (mine.length && job === me) await bringIn(await browser(), root, mine)
+          if (mine.length && job === me) { await bringIn(await browser(), root, mine); toCheck = { root, first: mine[0] } }
         } catch (e) { if (!t || /closed|CONNECTION|socket/i.test(e.message)) t = null; say({ failed: s.id, why: String(e.message).split('\n')[0] }) }
       }
       if (job === me) { job = null; say({ done: true }) }
@@ -70,6 +81,6 @@ async function work() {
   }
   busy = false
 }
-process.on('message', (m) => { if (m.end) return end(); seen = new Map(); job = m; work() })
+process.on('message', (m) => { if (m.end) return end(); if (m.check) toCheck = m; else { seen = new Map(); job = m } work() })
 process.on('disconnect', end)
 for (const s of ['SIGINT', 'SIGTERM']) process.on(s, end)

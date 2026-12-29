@@ -35,13 +35,15 @@ Pick one **mode** from the request and recent conversation. If two fit, take the
 | **build** | "build it", "build what I approved", "put it in the app" | `loupe:book` (*Build it*), then **verify** |
 | **ground** | "use our design system", "learn from Linear" | `loupe:ground-system` / `loupe:ground-references` — no run |
 
+**Setup and research stay out of the way.** Setup is once per project: with a `.loupe/brief.json`, never ask its questions again. Without one, only audit, polish and redesign ask them; the other modes infer a brief silently and go on. Research runs for **redesign** and a new app, before directions are proposed, when no reference in `.loupe/references/` fits the screen; never for a fix, a polish or a check, unless the user asks. Checking is not a step to offer either: Fix re-captures by itself, and the booklet checks each page when it is redrawn and when it is built.
+
 **Autonomy.** "Just do it", "autonomously", "don't ask", or a non-interactive run: `autonomous: true`; Elicit is `skipped`, every high and medium is fixed within the cycle cap, and you report at the end. Otherwise Elicit is a real stop — wait for the answer.
 
 ## 2. Open the run
 
 **Continuing a run.** When the user names a run, or says to continue / carry on / pick up where you left off ("I've marked it up in the gallery, carry on"), don't open a new one: use the named run (else the newest in `.loupe/runs/`), keep its `run.json` (mode, steps) — set `autonomous` if they said so now — skip onboarding, and resume at the step they named or the first step not `done`. Read `<run>/feedback.json` first: it is the user's answer (contract §User feedback), whatever stage comes next.
 
-Otherwise, as soon as the mode is known — before onboarding — create `.loupe/runs/<YYYYMMDD-HHMM>-<slug>/run.json` with `run`, `created`, `mode`, `request` (verbatim), `autonomous`, `stage`, `tips: []`, and `steps` from the table above, all `pending` (`onboard` first if `.loupe/brief.json` doesn't exist; `elicit` and `handoff` notes say what the user will be asked). The gallery shows this plan as a stepper from the first second.
+Otherwise, as soon as the mode is known — before onboarding — create `.loupe/runs/<YYYYMMDD-HHMM>-<slug>/run.json` with `run`, `created`, `mode`, `request` (verbatim), `autonomous`, `stage`, `tips: []`, and `steps` from the table above, all `pending` (`onboard` first if `.loupe/brief.json` doesn't exist and the mode is audit, polish or redesign; `elicit` and `handoff` notes say what the user will be asked). The gallery shows this plan as a stepper from the first second.
 
 ## 3. Keep the user oriented — quietly
 

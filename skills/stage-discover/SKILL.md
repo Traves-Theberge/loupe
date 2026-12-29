@@ -9,7 +9,7 @@ disable-slash-command: true
 
 Contract: `${CLAUDE_PLUGIN_ROOT}/docs/pipeline.md` §1. Inputs: `run.json` (mode, request — written by `loupe:look`), `.claude/loupe.json`, `.loupe/brief.json`, `.loupe/system.json`, `.loupe/references/*/ref.json`, `.loupe/decisions.json`. `cdp` = `node "${CLAUDE_PLUGIN_ROOT}/scripts/cdp.mjs"`.
 
-**Start.** Set `run.json` → `stage: "discover"`, this step `running`. Show the progress line (`Loupe · 1/5 Discover — staging the run`) and at most one tip. No brief yet → `loupe:stage-onboard` runs first.
+**Start.** Set `run.json` → `stage: "discover"`, this step `running`. Show the progress line (`Loupe · 1/5 Discover — staging the run`) and at most one tip. No brief yet → `loupe:stage-onboard` runs first in audit, polish and redesign; in the other modes write an inferred brief and ask nothing.
 
 ## Steps
 

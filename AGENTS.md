@@ -8,13 +8,13 @@ For the complete Antigravity runtime rules, tool mappings, sidecar bridge, and r
 
 ## 1. The 5-Step Public Workflow
 
-Both Claude Code and Antigravity expose the same **5 numbered slash commands** in exact workflow order (all other 45 skills carry `user-invocable: false` + `disable-slash-command: true` and are invoked automatically by the agent):
+Both Claude Code and Antigravity expose the same **5 numbered slash commands** (the everyday path is design, then build; all other 45 skills carry `user-invocable: false` + `disable-slash-command: true` and are invoked automatically by the agent):
 
-1. `/loupe:1-start` — Project brief, target screens, design-system model, profile, and the app as a booklet (`skills/1-start/SKILL.md`)
-2. `/loupe:2-research` — Detect project UI library/design system docs, search fresh award-winning apps online, capture all target screen sizes, write borrow/avoid + plan (`skills/2-research/SKILL.md`)
-3. `/loupe:3-design` — Marks, redraws and other layouts on the booklet's pages; no app code changes (`skills/3-design/SKILL.md`)
-4. `/loupe:4-check` — Live screenshots, 9-axis critique, WCAG 2.2 AA a11y, per-size fit/controls/health sweeps; findings land on the booklet's pages — read-only (`skills/4-check/SKILL.md`)
-5. `/loupe:5-build` — Build approved pages, findings and `U1`..`Un` marks into the code, compare the app with each page, verify against the last run (`skills/5-build/SKILL.md`)
+1. `/loupe:1-start` — Project brief, target screens, design-system model, profile, and the app as a booklet; once per project (`skills/1-start/SKILL.md`)
+2. `/loupe:2-research` — Detect project UI library/design system docs, search fresh award-winning apps online, capture all target screen sizes, write borrow/avoid + plan; for a redesign or a new app only (`skills/2-research/SKILL.md`)
+3. `/loupe:3-design` — Marks, redraws and other layouts on the booklet's pages; no app code changes; each page is checked by itself once its marks are done (`skills/3-design/SKILL.md`)
+4. `/loupe:4-check` — A full review on request: live screenshots, 9-axis critique, WCAG 2.2 AA a11y, per-size fit/controls/health sweeps; findings land on the booklet's pages — read-only (`skills/4-check/SKILL.md`)
+5. `/loupe:5-build` — Build approved pages, findings and `U1`..`Un` marks into the code, compare the app with each page, which is then checked again by itself, verify against the last run (`skills/5-build/SKILL.md`)
 
 ---
 
@@ -78,7 +78,7 @@ bench/                        # Deterministic fixtures, feedback.mjs (21 checks)
   - `node bench/feedback.mjs` (must pass **21/21**)
   - `node bench/coverage.mjs` after changing `scripts/coverage.mjs`, the stage or `craft-*` skills, the worker or the rubric (all must pass)
   - `node bench/finish.mjs` after changing `finish.mjs`, `clean.mjs` or `scripts/lib/finished.mjs`
-  - `node bench/book.mjs` and `node bench/path.mjs` after changing `book.mjs`, `lib/book*.mjs`, `lib/find-text.mjs` or `lib/quiet-tab.mjs`
+  - `node bench/book.mjs`, `node bench/path.mjs` and `node bench/check.mjs` after changing `book.mjs`, `lib/book*.mjs`, `lib/find-text.mjs` or `lib/quiet-tab.mjs`
   - `node bench/look.mjs` after changing Loupe's own colours or fonts (`scripts/lib/look.mjs`, the `:root` in `assets/mcp-app.html`), and `node bench/screens.mjs` after changing `screens.mjs`
   - `node bench/app.mjs` after changing the app board (`scripts/app.mjs`, `scripts/lib/app-*.mjs`, `/app` in the gallery) or a version, a skill or a count in these documents (`--part <name>` runs one part)
   - `node bench/own-ui.mjs` serves every screen of Loupe itself, as `.loupe/app.json` lists them: look there (`gallery.mjs .loupe --app`) after a change to the panel, gallery or board, and add a new state to both

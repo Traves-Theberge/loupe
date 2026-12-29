@@ -26,6 +26,7 @@ import { basename, dirname, extname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { ID, addMark, at, bookDir, edit, historyOf, isWaiting, knownOf, original, readBook, readEdits, readMarks, readPage, sendMarks, stamps, step, takeFresh, tell, withMarks } from './book.mjs'
 import { answerFinding, findingsOn, lookedAt } from './book-findings.mjs'
+import { checksNow, due } from './book-checks.mjs'
 import { reviewStamp } from './app-findings.mjs'
 import { approve, askBuild, askCheck, built, checked, pathsOf, readPlan, takeBack, tellAsked } from './book-plan.mjs'
 import { inside } from './book-inside.mjs'
@@ -49,9 +50,9 @@ export function createBooklet({ root, sidecar = false, nav = () => '', send, sam
     const seen = lookedAt(r), plan = readPlan(r), answered = Object.keys(plan).filter((id) => plan[id].check && !plan[id].check.done && Date.parse(seen[id]) > Date.parse(plan[id].check.at))
     if (answered.length) checked(r, answered)
     // Taken before the rest is read: a change made meanwhile is then seen at the next look.
-    const now = all(r), paths = pathsOf(r)
+    const now = all(r), paths = pathsOf(r), checks = checksNow(r), waits = new Set(due(r, paths))
     const book = readBook(r), { marks } = readMarks(r), open = readEdits(r).filter((e) => !e.built)
-    return { name: book?.name ?? basename(dirname(r)), at: book?.at ?? null, sizes: [...new Set(['1440x900', '390x844', ...captureSizes(loadProfile(dirname(r)))])], marks, waiting: isWaiting(r), edits: open.length, pages: (book?.pages ?? []).map(({ files, ...p }) => ({ ...p, files: files ?? [], ...historyOf(r, p.id), step: paths[p.id], seen: seen[p.id] ?? null })), findings: findingsOn(r), command: `node "${SAY}" copy`, now }
+    return { name: book?.name ?? basename(dirname(r)), at: book?.at ?? null, sizes: [...new Set(['1440x900', '390x844', ...captureSizes(loadProfile(dirname(r)))])], marks, waiting: isWaiting(r), edits: open.length, pages: (book?.pages ?? []).map(({ files, ...p }) => ({ ...p, files: files ?? [], ...historyOf(r, p.id), step: paths[p.id], check: waits.has(p.id) ? 'due' : checks[p.id] ? (checks[p.id].failed ? 'failed' : checks[p.id].found.length ? 'worse' : 'good') : '', seen: seen[p.id] ?? null })), findings: findingsOn(r), command: `node "${SAY}" copy`, now }
   }
   /** What the page says of an element, checked, with where it comes from. */
   const elementOf = (r, page, e) => {
@@ -116,7 +117,7 @@ export function createBooklet({ root, sidecar = false, nav = () => '', send, sam
       for (const i of (Array.isArray(b.items) ? b.items : []).slice(0, 100)) {
         const f = open.find((x) => x.page === page && x.run === i?.run && x.id === i?.id)
         if (!f) continue
-        answerFinding(r, f.run, f.id, b.accept ? 'approve' : 'deny')
+        answerFinding(r, f.run, f.id, b.accept ? 'approve' : 'deny', page)
         if (b.accept) made.push(addMark(r, { page, size: f.size || '1440x900', note: `${f.title.replace(/[.\s]*$/, '')}. ${f.fix}`.trim(), element: elementOf(r, page, i.element), area: null, from: { run: f.run, id: f.id } }))
         else made.push(f.id)
       }

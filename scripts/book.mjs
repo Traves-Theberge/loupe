@@ -9,6 +9,8 @@
 //   node scripts/book.mjs build [.loupe] [--page <id>]…    the approved pages, each with what to build
 //   node scripts/book.mjs compare [.loupe] [--page <id>]… [--accept] [--port N]
 //                                                          is the app like them yet, and what still differs
+//   node scripts/book.mjs check [.loupe] [--page <id>]… [--port N]
+//                                                          again, after fixing what a check found
 //   node scripts/book.mjs hook                             for Claude Code: what was sent goes with the next message
 //
 // `copy` opens each screen of .loupe/app.json, and what opens in it, in a browser of its own, and
@@ -22,19 +24,24 @@
 // code changes here: that is `build`, for pages the user approved. `compare` copies those screens
 // again and compares; a page that matches is the app's own again, its marks and findings settled
 // (--accept: also with what still differs, when the user is content with it).
-// Exit 1 when a screen failed or a page still differs, 124 when wait ran out, 2 on usage.
+//
+// Nobody has to ask for a check: `done` does it when a page has no open mark left, `compare` when
+// a page is built, and the open booklet after every change. It says what got worse than it was.
+// Exit 1 when a screen failed, a page still differs or `check` found something, 124 when wait ran out, 2 on usage.
 import { existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { basename, dirname, join, resolve } from 'node:path'
 import { args, helpOrUsage, loadProfile, main, neverPattern, profileNever, readLaunched, requireNode22, usageError } from './lib/cdp-connect.mjs'
 import { groupsOf, loadApp, probe, resolveScreens } from './lib/app-list.mjs'
 import { SIZE, WAITING, at, bookDir, finishMark, readBook, readMarks, takeMarks, tell, tellEdits } from './lib/book.mjs'
+import { checkPage, dueNow, tellCheck } from './lib/book-check.mjs'
+import { checksNow } from './lib/book-checks.mjs'
 import { bringIn } from './lib/book-compare.mjs'
 import { built, pathsOf, takeAsked, takeBuild, tellAsked, waitingFor } from './lib/book-plan.mjs'
 import { copier, takeIn } from './lib/book-take.mjs'
 import { rememberSession } from './lib/orca.mjs'
 import { cdp, freePort, tab, visit } from './lib/quiet-tab.mjs'
 
-const usage = 'usage: book.mjs copy [project] [--group <name>]… [--screen <id>]… [--flat] [--again] [--port N] | read [.loupe] [--all] | wait [.loupe] [--timeout s] | done <U1> "what changed" [.loupe] | edits [.loupe] | build [.loupe] [--page <id>]… | compare [.loupe] [--page <id>]… [--accept] [--port N] | hook'
+const usage = 'usage: book.mjs copy [project] [--group <name>]… [--screen <id>]… [--flat] [--again] [--port N] | read [.loupe] [--all] | wait [.loupe] [--timeout s] | done <U1> "what changed" [.loupe] | edits [.loupe] | build [.loupe] [--page <id>]… | compare [.loupe] [--page <id>]… [--accept] [--port N] | check [.loupe] [--page <id>]… [--port N] | hook'
 const plural = (n, one) => `${n} ${one}${n === 1 ? '' : 's'}`
 /** The .loupe folder of where we are, or of what was given. */
 const loupeAt = (given) => { if (given) { const p = resolve(given); return basename(p) === '.loupe' ? p : join(p, '.loupe') } for (let d = process.cwd(); ; d = dirname(d)) { if (existsSync(join(d, '.loupe'))) return join(d, '.loupe'); if (d === dirname(d)) return resolve('.loupe') } }
@@ -53,6 +60,16 @@ function take(root, all = false) {
 
 const each = (a, name) => { const out = []; for (let v; (v = a.flag(name, undefined)) !== undefined;) out.push(v); return out }
 
+/** Measure pages beside what they were, in a browser of Loupe's own or the tab that is open. */
+async function check(root, ids, { t = null, asked = 0 } = {}) {
+  const name = (id) => readBook(root).pages.find((p) => p.id === id).name, own = !t, port = own ? asked || await freePort() : 0
+  let bad = 0
+  try {
+    if (own) { if (!asked) { const b = await cdp(port, 'launch', 'about:blank', '--headless'); if (b.code) throw new Error(`Loupe couldn't start its browser: ${b.err.trim().split('\n')[0]}`) } t = await tab(port, 0, { own: !asked }) }
+    for (const id of ids) { const r = await checkPage(t, root, id); if (r.failed || r.found.length) bad++; console.log(tellCheck(name(id), r)) }
+  } finally { if (own) { await t?.end(); if (!asked) await closeOwn(port) } }
+  return bad
+}
 /** Copy the approved pages' screens again and say how near each is. */
 async function compare(root, only, { accept, asked }) {
   const project = dirname(root), pages = readBook(root).pages, paths = pathsOf(root), ids = pages.map((p) => p.id).filter((id) => ['approved', 'asked', 'building'].includes(paths[id].state) && (!only.length || only.includes(id)))
@@ -73,6 +90,8 @@ async function compare(root, only, { accept, asked }) {
       else if (accept && built(root, p.id)) console.log(`built    ${p.name}, with ${plural(c?.areas.length ?? 0, 'difference')} accepted`)
       else { process.exitCode = 1; console.log(`${c ? `${String(Math.round(c.progress * 100)).padStart(3)}%    ` : 'not yet  '}${p.name}${c ? '' : ': the app looks as it did before'}`); for (const x of c?.areas ?? []) console.log(`         ${x.at} at ${x.box.slice(0, 2).join(', ')}: ${x.say}`) }
     }
+    const fresh = dueNow(root).filter((id) => ids.includes(id) && pathsOf(root)[id].state === 'built')
+    if (fresh.length) { console.log(''); if (await check(root, fresh, { t })) { process.exitCode = 1; console.log('Fix that in the code too.') } }
   } finally { await t?.end(); if (!asked) await closeOwn(port) }
 }
 const closeOwn = async (port) => { const mine = readLaunched().find((b) => Number(b.port) === port); await cdp(port, 'close'); if (mine?.profile) try { rmSync(mine.profile, { recursive: true, force: true, maxRetries: 8, retryDelay: 250 }) } catch {} }
@@ -130,7 +149,7 @@ await main(async () => {
   const all = a.has('all'), timeout = Number(a.flag('timeout', 1800))
   const only = each(a, 'page'), accept = a.has('accept'), asked = Number(a.flag('port', '')) || 0
   const [one, answer] = cmd === 'done' ? [a.argv.shift(), a.argv.shift()] : [], root = loupeAt(a.argv.shift())
-  if (!['read', 'wait', 'done', 'edits', 'build', 'compare'].includes(cmd) || a.argv.length || !(timeout > 0)) usageError(usage, `not understood: ${[cmd, ...a.argv].join(' ')}`)
+  if (!['read', 'wait', 'done', 'edits', 'build', 'compare', 'check'].includes(cmd) || a.argv.length || !(timeout > 0)) usageError(usage, `not understood: ${[cmd, ...a.argv].join(' ')}`)
   if (!readBook(root)) { console.log(`No booklet in ${root} yet: book.mjs copy makes one`); process.exitCode = 1; return }
   rememberSession(root)
   if (cmd === 'read') return console.log(take(root, all) || `Nothing new was sent.${settled(root)}`)
@@ -138,13 +157,26 @@ await main(async () => {
   if (odd) usageError(usage, `no page ${odd}`)
   if (cmd === 'build') { const ids = takeBuild(root, only); return console.log(ids.length ? tellAsked(root, { build: ids, check: [] }) : `No page is waiting to be built: the user approves one in the booklet first.${settled(root)}`) }
   if (cmd === 'compare') return compare(root, only, { accept, asked })
+  if (cmd === 'check') {
+    const waits = only.length ? only.filter((id) => pathsOf(root)[id].state !== 'built' || dueNow(root).includes(id)) : [...new Set([...dueNow(root), ...Object.entries(checksNow(root)).filter(([id, c]) => (c.failed || c.found.length) && pathsOf(root)[id]?.state !== 'built').map(([id]) => id)])]
+    if (!waits.length) return console.log('Every changed page was checked, and nothing got worse.')
+    if (await check(root, waits, { asked })) process.exitCode = 1
+    return
+  }
   if (cmd === 'edits') { const e = tellEdits(root); return console.log(e.length ? e.join('\n') : 'Nothing was changed by hand.') }
   if (cmd === 'done') {
     if (!/^U\d+$/.test(one ?? '') || !answer?.trim()) usageError(usage, 'done needs a mark and what changed: done U1 "The button is wider"')
     const m = finishMark(root, one, answer.trim().slice(0, 1000))
     if (!m) { console.log(`No mark ${one}`); process.exitCode = 1; return }
     const left = readMarks(root).marks.filter((x) => x.status === 'sent' || x.status === 'read').length
-    return console.log(`${one} is done${left ? `; ${plural(left, 'mark')} left` : '; none left'}`)
+    console.log(`${one} is done${left ? `; ${plural(left, 'mark')} left` : '; none left'}`)
+    // The page is as asked now, so it is looked at once, by itself. The mark stays done whatever comes of it.
+    const all = dueNow(root), here = all.filter((id) => id === m.page)
+    if (here.length) try { if (await check(root, here)) console.log(`Fix that on the page, then: book.mjs check --page ${m.page}`) } catch (e) { console.log(`The page couldn't be checked now (${String(e.message).split('\n')[0]}). Later: book.mjs check --page ${m.page}`) }
+    // Nothing was changed for it: what was found last time still stands.
+    else if (checksNow(root)[m.page]?.found?.length) console.log(`${tellCheck(readBook(root).pages.find((p) => p.id === m.page).name, checksNow(root)[m.page])}\nFix that on the page, then: book.mjs check --page ${m.page}`)
+    if (all.length > here.length) console.log(`${plural(all.length - here.length, 'other page')} changed as well: book.mjs check`)
+    return
   }
   const beat = at(root, WAITING), end = Date.now() + timeout * 1000
   process.on('exit', () => rmSync(beat, { force: true }))

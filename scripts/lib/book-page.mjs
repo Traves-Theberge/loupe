@@ -215,12 +215,12 @@ function margin() {
   // One button: whatever comes next on the way of this page into the app.
   const s = page()?.step ?? {}, by = (x) => data.pages.filter((p) => p.step.state === x).length, ready = by('approved'), asked = by('asked'), waits = here.some((m) => m.status === 'sent')
   next = fresh ? { say: 'Send ' + many(fresh, 'mark'), do: () => give('send'), pen: true }
-    : /redrawn|themed/.test(s.state) ? { say: 'Approve this page', do: () => approve(false), note: told || 'Approved, it can be built into the app.' }
+    : /redrawn|themed/.test(s.state) ? { say: 'Approve this page', do: () => approve(false), note: told || (page().check === 'worse' ? 'Something got worse. Fix it first, or approve it as it is.' : 'Approved, it can be built into the app.') }
       : ready ? { say: 'Build ' + many(ready, 'page'), do: () => give('build'), note: told || 'Into the app’s own code.' }
         : waits ? { say: 'Send again', what: 'send', do: () => give('send'), note: told || many(sent, 'mark') + ' sent, not read yet.', copy: true }
           : s.state === 'asked' ? { say: 'Send again', what: 'build', do: () => give('build'), note: told || many(asked, 'page') + ' sent, not taken up yet.', copy: true }
-            : s.check ? { say: s.check === 'asked' ? 'Send again' : 'Being checked', what: 'check', do: () => give('check'), off: s.check !== 'asked', note: told || (s.check === 'asked' ? 'Asked for a check, not taken up yet.' : 'What is found shows here.'), copy: s.check === 'asked' }
-              : { say: page()?.seen ? 'Check it again' : 'Check this page', do: () => give('check'), note: told || (data.waiting ? 'The agent is waiting for you.' : '') }
+            : s.check ? { say: s.check === 'asked' ? 'Send again' : 'Being reviewed', what: 'check', do: () => give('check'), off: s.check !== 'asked', note: told || (s.check === 'asked' ? 'Asked for a review, not taken up yet.' : 'What is found shows here.'), copy: s.check === 'asked' }
+              : { say: page()?.seen ? 'Review it again' : 'Review this page', do: () => give('check'), note: told || (data.waiting ? 'The agent is waiting for you.' : '') }
   $('send').textContent = next.say; $('send').disabled = !!next.off; $('send').classList.toggle('pen', !!next.pen)
   $('told').textContent = fresh ? '' : next.note ?? ''
   $('copy').hidden = !next.copy
@@ -232,11 +232,14 @@ const quiet = (label, onclick) => el('button', { type: 'button', textContent: la
 const approve = async (back) => { try { told = ''; await post('approve', { page: at, back }); await load() } catch (e) { toast(e.message) } }
 /** Where this page is, once it is on its way. */
 function stepOf() {
-  const s = page()?.step
+  const s = page()?.step, c = page()?.check
   if (!s || original) return null
+  // Nobody asks for the check, so it says that it was done, and what came of it.
+  const check = { due: 'Checking what changed…', good: 'Checked. Nothing got worse.', worse: 'Checked. Something got worse.', failed: 'This page couldn’t be checked.' }[c]
+  if (/redrawn|themed/.test(s.state)) return check ? el('div', { className: 'step' + (c === 'good' ? ' good' : ''), role: 'status' }, el('b', { textContent: check })) : null
   if (s.state === 'approved') return el('div', { className: 'step good' }, el('b', { textContent: 'Approved' }), quiet('Not yet', () => approve(true)))
   if (s.state === 'asked') return el('div', { className: 'step good' }, el('b', { textContent: 'Sent to be built' }), quiet('Take it back', () => approve(true)))
-  if (s.state === 'built') return el('div', { className: 'step good' }, el('b', { textContent: 'Built. This page is the app again.' }))
+  if (s.state === 'built') return el('div', { className: 'step good' }, el('b', { textContent: 'Built. This page is the app again.' }), check ? el('span', { textContent: check, style: 'flex:1 0 100%' }) : null)
   if (s.state !== 'building') return null
   const m = s.match, done = Math.round((m?.progress ?? 0) * 100), here = (m?.areas ?? []).filter((a) => a.at === size), there = (m?.areas ?? []).length - here.length
   return el('div', { className: 'step good' }, el('b', { textContent: !m ? 'Being built' : done > 97 ? 'As drawn, but something else differs' : 'Being built, ' + done + '% there' }), m ? quiet('Good enough', async () => { try { await post('accept', { page: at }); drawn = ''; await load() } catch (e) { toast(e.message) } }) : quiet('Stop', () => approve(true)),
@@ -257,7 +260,7 @@ async function answer(list, accept) {
 function foundNote(f) {
   const key = keyOf(f), mine = open === key
   return el('div', { className: 'note found' + (mine ? ' on' : ''), 'data-id': key }, el('span', { className: 'n', 'aria-hidden': 'true', textContent: letterOf(f) }),
-    el('button', { type: 'button', className: 'link', 'aria-expanded': String(mine), onclick: () => { open = mine ? null : key; on = null; margin(); tell({ loupe: 'set', marks: marksIn() }); if (!mine) tell({ loupe: 'show', selector: f.selector }) } }, el('p', { textContent: f.title }), el('p', { className: 'where', textContent: { high: 'Serious', medium: 'Worth fixing', low: 'Small' }[f.severity] ?? '' })),
+    el('button', { type: 'button', className: 'link', 'aria-expanded': String(mine), onclick: () => { open = mine ? null : key; on = null; margin(); tell({ loupe: 'set', marks: marksIn() }); if (!mine) tell({ loupe: 'show', selector: f.selector }) } }, el('p', { textContent: f.title }), el('p', { className: 'where', textContent: ({ high: 'Serious', medium: 'Worth fixing', low: 'Small' }[f.severity] ?? '') + (f.run === 'check' && f.size !== size ? ', at ' + f.size.replace('x', ' × ') : '') })),
     mine ? el('div', { className: 'more' }, f.detail ? el('p', { textContent: f.detail }) : null, f.fix ? el('p', { textContent: f.fix, style: 'margin-top:6px' }) : null) : null,
     el('div', { className: 'acts' }, quiet('Fix it', () => answer([f], true)), quiet('Leave it', () => answer([f], false))))
 }

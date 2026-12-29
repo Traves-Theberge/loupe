@@ -1,10 +1,12 @@
 // Loupe — what the reviews found, on the pages of the booklet it is about. Accepted, a finding is
-// a mark like the user's own; dismissed, it is denied in its run; built, it is fixed there.
+// a mark like the user's own; dismissed, it is denied in its run; built, it is fixed there. What
+// the booklet's own check found is among them, as run "check".
 import { existsSync, readFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { readApp } from './app-list.mjs'
 import { reviewStamp, reviewsOf } from './app-findings.mjs'
 import { readBook, readMarks, write } from './book.mjs'
+import { checksNow, leave } from './book-checks.mjs'
 import { withLock } from './lock.mjs'
 
 const readJson = (p) => { try { return JSON.parse(readFileSync(p, 'utf8')) } catch { return null } }
@@ -27,12 +29,18 @@ function every(root) {
   kept = { key, all }
   return all
 }
-export const findingsOn = (root) => { const taken = new Set(readMarks(root).marks.filter((m) => m.from).map((m) => `${m.from.run}/${m.from.id}`)); return every(root).filter((f) => !taken.has(`${f.run}/${f.id}`)) }
+export const findingsOn = (root) => {
+  // A check looks again once its mark is done: what it then still finds is open again.
+  const taken = new Set(readMarks(root).marks.filter((m) => m.from && (m.from.run !== 'check' || m.status !== 'done')).map((m) => `${m.from.run}/${m.from.run === 'check' ? `${m.page}/` : ''}${m.from.id}`)), pages = new Set((readBook(root)?.pages ?? []).map((p) => p.id))
+  const own = Object.entries(checksNow(root)).filter(([page]) => pages.has(page)).flatMap(([page, c]) => (c.found ?? []).filter((f) => !taken.has(`check/${page}/${f.id}`)).map((f) => ({ ...f, page, run: 'check' })))
+  return [...own, ...every(root).filter((f) => !taken.has(`${f.run}/${f.id}`))]
+}
 /** Pages whose screen was reviewed, newest look: id → date. */
 export function lookedAt(root) { const app = readApp(dirname(root)); if (!app?.screens?.length) return {}; const seen = reviewsOf(root, app); return Object.fromEntries((readBook(root)?.pages ?? []).filter((p) => !p.of && seen.has(p.screen)).map((p) => [p.id, seen.get(p.screen).at])) }
 
 /** The user's answer, where the run keeps its answers; the rest of that file stays as it is. */
-export function answerFinding(root, run, id, decision) {
+export function answerFinding(root, run, id, decision, page) {
+  if (run === 'check') { if (decision === 'deny') leave(root, page, id); return }
   if (!RUN.test(run)) throw new Error('No such review')
   const dir = join(root, 'runs', run), file = join(dir, 'feedback.json')
   if (!existsSync(join(dir, 'findings.json'))) throw new Error('No such review')
@@ -44,6 +52,7 @@ export function answerFinding(root, run, id, decision) {
   })
 }
 export function settleFinding(root, run, id) {
+  if (run === 'check') return
   const file = join(root, 'runs', run, 'findings.json')
   if (!RUN.test(run) || !existsSync(file)) return
   withLock(file, () => { const doc = readJson(file), f = doc?.findings?.find((x) => String(x.id) === id); if (f && f.status !== 'fixed') { f.status = 'fixed'; write(file, doc) } })

@@ -151,7 +151,7 @@ Step names are exactly the stage names: `onboard`, `discover`, `review`, `critiq
 
 ## Modes and their steps
 
-The front door writes this list as `steps`, all `pending`. `onboard` is prepended when `.loupe/brief.json` doesn't exist. The progress line's `n/m` is the step's position in this list.
+The front door writes this list as `steps`, all `pending`. `onboard` is prepended when `.loupe/brief.json` doesn't exist and the mode is audit, polish or redesign: it happens once per project. The other modes write an inferred brief and ask nothing. References are researched for a redesign or a new app only, unless the user asks. The progress line's `n/m` is the step's position in this list.
 
 | Mode | `steps` |
 | --- | --- |
@@ -193,7 +193,7 @@ The front door writes this list as `steps`, all `pending`. `onboard` is prepende
   - `run.json` → `onboard` step `done` (only inside a run).
 - **Tools.** Read, Glob, Grep, AskUserQuestion; `node "${CLAUDE_PLUGIN_ROOT}/scripts/discover.mjs" .`; `cdp launch <url>`; `cdp shot <file> 1440x900`; `gallery .loupe` (references at `/refs`).
 - **Done when.** `brief.json` exists and parses; the profile has `url` and `cdp`; the system model exists; each chosen reference has a `ref.json` with `borrow` and `avoid`.
-- **Shown to the user.** The progress line; one round of at most four questions (task, screens, feel, **sizes**), a short second one for references; the onboarding recap (`summary-format.md` §5).
+- **Shown to the user.** The progress line; one round of at most four questions (task, screens, feel, **sizes**), a short second one for references (a redesign or a new app only); the onboarding recap (`summary-format.md` §5).
 
 
 ## The booklet
@@ -211,6 +211,8 @@ The front door writes this list as `steps`, all `pending`. `onboard` is prepende
 | `plan.json` | per page: when it was `approved` and as what (hashes), `asked`, `read`, how near the app is (`match`), when it was `built`; `check` when a review was asked for |
 | `approved/<id>.html` | the page as approved, theme written in: what the code has to look like. Gone once built |
 | `marks.json` | the user's marks, `saved` → `sent` → `read` → `done`, each with its `answer`; `from` names the finding it was made of; `built` once in the app. Changed only through `book.mjs` and `/book` |
+| `checks.json` | per page: what was checked (`page`, a hash; `built`, which build), `found`, or why it `failed`, and what the user `left` as it is |
+| `before/<id>.html` | what a built page was in the app before, until the build is checked |
 | `edits.json` | what the user changed by hand, for whoever builds it |
 
 Copying again leaves a page alone once it was redrawn (`--again` replaces it; undo brings the drawing back). While `/book` is open the gallery watches `app.json`'s `watch` folders (else the usual ones) and copies again what a saved file concerns: the screens that name it in `files`, else all. Open marks find their element again. A minute after the page closes it stops, with its browser. Pages are served sandboxed, without scripts, and can't read the gallery.
@@ -218,6 +220,8 @@ Copying again leaves a page alone once it was redrawn (`--again` replaces it; un
 **The way of a page:** marked → redrawn → approved → asked → building → built. The state is worked out from the files, so a page changed after approval is only redrawn again. Open findings of the runs show on the page whose `screen` they name. Taken, one becomes a mark and is approved in that run's `feedback.json`; left, it is denied there; built, its `status` is `fixed`.
 
 **Compare:** a fresh copy of the app against `approved/<id>.html`, both opened without scripts at 1440x900 and 390x844. A pixel differs when nothing within a pixel of it is like it. The same = at most 2% of what had to change, never more than 400 pixels. `book.mjs compare` does it on request; the gallery does it after each save while `/book` is open, and waits up to 10 seconds for a development server that restarts.
+
+**Check:** nobody asks for it. A page is measured beside what it was, without scripts, at 1440x900 and 390x844: when it was redrawn and has no open mark, and once more when it is built. What doesn't fit, contrast of text and field edges, names, alternative texts, target sizes and rival main buttons count, and only what is new or clearly worse. It shows on the page as findings of run `check`. `book.mjs done` and `compare` do it, and the gallery does while `/book` is open; `book.mjs check` does it again after a fix. Text on pictures and gradients, and how things behave, it can't judge.
 
 ## 1 · Discover — `loupe:stage-discover`
 

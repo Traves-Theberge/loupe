@@ -5,7 +5,7 @@
 </p>
 
 <p>
-  <img src="https://img.shields.io/badge/version-0.23.2-111215?style=flat-square&labelColor=0a0b0d" alt="Version 0.23.2">
+  <img src="https://img.shields.io/badge/version-0.24.0-111215?style=flat-square&labelColor=0a0b0d" alt="Version 0.24.0">
   <img src="https://img.shields.io/badge/node-22%2B-111215?style=flat-square&labelColor=0a0b0d" alt="Node 22+">
   <img src="https://img.shields.io/badge/dependencies-0-059669?style=flat-square&labelColor=0a0b0d" alt="Zero Dependencies">
   <img src="https://img.shields.io/badge/Antigravity_%2B_Claude_Code-native-111215?style=flat-square&labelColor=0a0b0d" alt="Google Antigravity and Claude Code">
@@ -79,15 +79,15 @@ Orca lists the access it asks for and prints the command that approves it. **Lou
 
 ## The 5-Step Workflow
 
-Loupe surfaces **5 numbered slash commands** in exact lifecycle order in both Antigravity and Claude Code. All other 45 specialized, utility, pipeline, and maintainer skills are hidden from `/` (`user-invocable: false` + `disable-slash-command: true`) and invoked automatically from plain English.
+Loupe surfaces **5 numbered slash commands** in both Antigravity and Claude Code. The everyday path is **design, then build**: setup is once per project, research is for a redesign or a new app, and Loupe checks each page by itself when it is redrawn and again when it is built. All other 45 specialized, utility, pipeline, and maintainer skills are hidden from `/` (`user-invocable: false` + `disable-slash-command: true`) and invoked automatically from plain English.
 
 | Step | Command | What it does | Edits code? |
 | --- | --- | --- | --- |
-| **1** | `/loupe:1-start` | Builds `.loupe/brief.json`, `.claude/loupe.json` and `.loupe/system.json` (tokens, components, docs), and copies the app into a booklet of pages | No |
-| **2** | `/loupe:2-research` | Detects your UI library (18 supported), pulls official docs, captures fresh award-winning references across all screen sizes (`390 · 768 · 1440` or `420` sidebar), writes borrow/avoid + plan | No |
-| **3** | `/loupe:3-design` | You mark, edit and approve pages of the booklet; Loupe redraws them as you say | No |
-| **4** | `/loupe:4-check` | Captures live screenshots, scroll positions, every state of every control at desktop and mobile, health, WCAG 2.2 AA a11y, and per-size fit/control sweeps; what it finds (`F1`..`Fn`) shows on the pages | No |
-| **5** | `/loupe:5-build` | Builds approved pages, findings and marks into your code in its own patterns, compares the app with each page until they match, and reports what is fixed, open or newly broken | Approved only |
+| **1** | `/loupe:1-start` | Builds `.loupe/brief.json`, `.claude/loupe.json` and `.loupe/system.json` (tokens, components, docs), and copies the app into a booklet of pages. Once per project | No |
+| **2** | `/loupe:2-research` | Detects your UI library (18 supported), pulls official docs, captures fresh award-winning references across all screen sizes (`390 · 768 · 1440` or `420` sidebar), writes borrow/avoid + plan. For a redesign or a new app | No |
+| **3** | `/loupe:3-design` | You mark, edit and approve pages of the booklet; Loupe redraws them as you say, and checks by itself that nothing got worse | No |
+| **4** | `/loupe:4-check` | A full review, when you want one. Captures live screenshots, scroll positions, every state of every control at desktop and mobile, health, WCAG 2.2 AA a11y, and per-size fit/control sweeps; what it finds (`F1`..`Fn`) shows on the pages | No |
+| **5** | `/loupe:5-build` | Builds approved pages, findings and marks into your code in its own patterns, compares the app with each page until they match, checks it again, and reports what is fixed, open or newly broken | Approved only |
 
 <p align="center">
   <img src="assets/pipeline.png" alt="Loupe 5-step dual-provider workflow: 1-start, 2-research, 3-design, 4-check, 5-build" width="100%">
@@ -204,6 +204,7 @@ node bench/finish.mjs                 # finishing a project: what is kept, remov
 node bench/screens.mjs                # clean pictures of every screen, on a small made-up app
 node bench/book.mjs                   # the booklet: copy, mark, send, answer, edit, undo
 node bench/path.mjs                   # one page from finding to built
+node bench/check.mjs                  # the check that runs by itself, after redrawing and after building
 node bench/look.mjs                   # Loupe's own colours: the same everywhere, and readable
 node bench/app.mjs                    # the app board end to end, on a made-up app with 300 screens
 node bench/panel.mjs                  # the side panel end to end, as Orca and as an MCP App host

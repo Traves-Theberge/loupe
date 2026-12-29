@@ -181,7 +181,7 @@ try {
   // ---- the button is about the page that is shown
   await post('send', { page: home.id }); await ev('load()'); const here = await until(() => ev('$("send").textContent === "Send again" && $("send").textContent'))
   await ev(`go('${pages[2].id}')`)
-  check('marks sent on one page do not hold up the check of another', here && await until(() => ev('/^Check/.test($("send").textContent)')), await ev('$("send").textContent'))
+  check('marks sent on one page do not hold up the review of another', here && await until(() => ev('/^Review/.test($("send").textContent)')), await ev('$("send").textContent'))
   await fetch(`http://127.0.0.1:${port}/json/close/${probe.id}`).catch(() => {})
 } catch (e) { check('ran to the end', false, e.stack) } finally {
   gallery?.kill(); await cdp(port, 'close').catch(() => {})

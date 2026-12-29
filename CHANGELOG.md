@@ -11,6 +11,13 @@ From `git log --oneline`, newest first.
 - Fixed: `a11y` took the second of two buttons with the same path (cards, rows) for the end of the page. It skipped the focus checks on the rest and hinted at a keyboard trap.
 - **A fixing benchmark** (`bench/fix.mjs`): two versions of Loupe improve the same page, and judges who don't know which is which use and compare the results.
 
+## 0.24.0 — 2026-12-28
+
+- **Checking happens by itself.** A page of the booklet is measured beside what it was, at desktop and phone size, once its last mark is done or it was changed by hand, and again when it is built. Only what got worse shows, as findings on the page: Fix it or Leave it. `book.mjs check` does it again after a fix.
+- `/loupe:4-check` is the full review, for when you want one. The button in the booklet says Review this page.
+- **Research only for a redesign or a new app.** A fix, a polish or a review no longer asks for references.
+- **Setup once per project.** Its questions never come again, and a single fix, an accessibility look or a comparison doesn't ask them at all.
+
 ## 0.23.2 — 2026-12-28
 
 - Fixed: "The app board did not start: Unknown command" in Orca, for the app board and the booklet. Orca now runs plugins on a program of its own that can't run scripts, so Loupe starts its boards with Node.

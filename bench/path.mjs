@@ -88,12 +88,12 @@ try {
 
   // ---- asked for a look
   await ev(`go('people')`)
-  check('a page nobody looked at can be checked', await until(async () => await button() === 'Check this page'), await button()); await ev(`$('send').click()`)
+  check('a page nobody looked at can be reviewed', await until(async () => await button() === 'Review this page'), await button()); await ev(`$('send').click()`)
   await says('not taken up yet'); const ask = await cli('read'); check('the agent is asked to', /"People" \(screen people/.test(ask.out), ask.out)
-  check('and it shows that it is on it', await until(async () => await button() === 'Being checked'), await button())
+  check('and it shows that it is on it', await until(async () => await button() === 'Being reviewed'), await button())
   const next = join(root, 'runs', '20270101-1000-people'); mkdirSync(next); put(join(next, 'run.json'), { created: new Date(Date.now() + 1000).toISOString(), mode: 'audit' })
   put(join(next, 'findings.json'), { screens: [{ id: 'people', route: '/other' }], findings: [{ ...finding('F1', 'No list here', 'h1', 'medium'), screen: 'people' }] })
-  check('what it finds shows by itself', await says('No list here') && await until(async () => await button() === 'Check it again'), await margin())
+  check('what it finds shows by itself', await says('No list here') && await until(async () => await button() === 'Review it again'), await margin())
 
   // ---- drawn by hand, content with less
   await c.call('Page.bringToFront'); await fetch(`${at}/book/edit`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ page: 'people', op: { op: 'text', lp: Number(/<h1[^>]*data-lp="(\d+)"/.exec(readFileSync(join(book, 'pages', 'people.html'), 'utf8'))[1]), text: 'Everyone' }, element: null }) })

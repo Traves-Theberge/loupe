@@ -1,19 +1,22 @@
 // Loupe — keeps the booklet true to the app while someone looks at it. It watches the project's
 // files (app.json's `watch`, else the usual folders) and has the pages a change concerns copied
-// again, the one on the desk first. A minute after the last look it stops, browser and all.
+// again, the one on the desk first. A page that was redrawn or built is checked once it has been
+// still for a moment (lib/book-check.mjs). A minute after the last look it stops, browser and all.
 import { fork } from 'node:child_process'
 import { existsSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { readApp } from './app-list.mjs'
 import { createWatch } from './app-watch.mjs'
-import { readBook } from './book.mjs'
+import { readBook, stamps } from './book.mjs'
+import { due } from './book-checks.mjs'
+import { pathsOf } from './book-plan.mjs'
 
 const script = fileURLToPath(new URL('./book-follow.mjs', import.meta.url)), USUAL = ['src', 'app', 'pages', 'components', 'lib', 'public', 'styles']
 
 export function createLive({ idle = 60000 } = {}) {
-  let root = null, watch = null, changes = 0, child = null, timer = null, state = { busy: false }
-  const stop = () => { clearTimeout(timer); watch?.close(); watch = null; root = null; if (child) { const c = child; child = null; try { c.send({ end: true }) } catch { c.kill() } } state = { busy: false } }
+  let root = null, watch = null, changes = 0, child = null, timer = null, state = { busy: false }, still = { key: '', at: 0, asked: false }
+  const stop = () => { clearTimeout(timer); watch?.close(); watch = null; root = null; still = { key: '', at: 0, asked: false }; if (child) { const c = child; child = null; try { c.send({ end: true }) } catch { c.kill() } } state = { busy: false } }
   const start = (r) => {
     const app = readApp(dirname(r)), names = app.watch?.length ? app.watch : USUAL.filter((d) => existsSync(join(dirname(r), d)))
     root = r; watch = createWatch(dirname(r), names); changes = watch.now().changes
@@ -46,6 +49,9 @@ export function createLive({ idle = 60000 } = {}) {
       // A file some screens name is theirs; any other may be in all of them.
       if (pages.length) ask(first, own.length ? own : null)
     }
+    const s = stamps(r), key = JSON.stringify([s.marks, s.pages])
+    if (key !== still.key) still = { key, at: Date.now(), asked: false }
+    else if (!still.asked && Date.now() - still.at > 1500) { still.asked = true; if (due(r, pathsOf(r)).length) worker().send({ root: r, check: true, first: page }) }
     return { ...state, watching: true }
   }
   return { look, stop, again: (r, page) => { look(r, page); ask(readBook(r)?.pages.find((p) => p.id === page)?.screen ?? null, null) } }
