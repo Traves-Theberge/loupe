@@ -13,7 +13,7 @@ import { checkPage, dueNow } from './book-check.mjs'
 import { bringIn } from './book-compare.mjs'
 import { onItsWay, pathsOf } from './book-plan.mjs'
 import { copier, slug, takeIn } from './book-take.mjs'
-import { cdp, freePort, tab, visit } from './quiet-tab.mjs'
+import { DEEP, cdp, freePort, tab, visit } from './quiet-tab.mjs'
 
 let port = null, t = null, job = null, toCheck = null, busy = false, ending = false, seen = new Map()
 const say = (m) => { try { process.send?.(m) } catch {} }
@@ -56,12 +56,12 @@ async function work() {
       for (const end = Date.now() + (me.saved ? 10000 : 0); !up.ok && !app.errors.length && job === me && Date.now() < end;) { await wait(500); up = await probe(app.url, 3000) }
       if (job !== me) continue
       if (app.errors.length || !up.ok) { say({ problem: app.errors[0]?.message ?? up.message }); if (job === me) job = null; continue }
-      const profile = loadProfile(project), rules = { never: neverPattern(profile), own: profileNever(profile), max: 16 }
+      const profile = loadProfile(project), rules = { never: neverPattern(profile), own: profileNever(profile), max: DEEP.max }
       // Only what the booklet holds: a screen left out of it stays out.
       const pages = readBook(root).pages, paths = pathsOf(root, pages), way = new Set(pages.filter((p) => /approved|asked|building/.test(paths[p.id].state)).map((p) => p.screen)), held = new Set(pages.map((p) => p.screen)), list = app.screens.filter((s) => held.has(s.id) && (!only || only.includes(s.id) || s.id === first)).sort((a, b) => (b.id === first) - (a.id === first) || way.has(b.id) - way.has(a.id))
       const inner = new Set(pages.filter((p) => p.of).map((p) => p.screen))
       // Every screen itself first (the ones being built before the rest), then what opens inside them.
-      const steps = [...list.slice(0, 1).flatMap((s) => (inner.has(s.id) ? [[s, 0], [s, 1]] : [[s, 0]])), ...list.slice(1).map((s) => [s, 0]), ...list.slice(1).filter((s) => inner.has(s.id)).map((s) => [s, 1])]
+      const steps = [...list.slice(0, 1).flatMap((s) => (inner.has(s.id) ? [[s, 0], [s, DEEP.depth]] : [[s, 0]])), ...list.slice(1).map((s) => [s, 0]), ...list.slice(1).filter((s) => inner.has(s.id)).map((s) => [s, DEEP.depth])]
       for (const [i, [s, depth]] of steps.entries()) {
         if (job !== me) break // the files changed again: what is looked at comes first again
         say({ at: s.id, left: steps.length - i })

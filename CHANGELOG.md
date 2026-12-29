@@ -2,8 +2,13 @@
 
 From `git log --oneline`, newest first.
 
-## Unreleased
+## 0.26.0 — 2026-12-29
 
+- **Every page, not only those on the list.** Copying the app follows its links, menus included, and adds the pages it finds to `.loupe/app.json`. Pages alike (`/orders/1`, `/orders/2`) are one. It never follows a link that signs out or changes something. `--listed` keeps to the list.
+- **Menus inside menus.** What opens inside a menu, submenu, dropdown or dialog is opened too, up to six levels, by pressing or by pointing.
+- **A design system that keeps itself.** Colours, type, spacing, corners, shadows and components are measured on every page and in everything that opens, each look of a component with its picture. It is measured again when a page is saved, copied or built, and says what changed. See it under System in the gallery, or with `book.mjs system`.
+- **It follows what you want, too.** What a page changes is listed with the mark it was drawn for. Approve the page and it is decided; build it and it is in the app. Research proposes, and you agree or not. You can decide something yourself on the System page, take it back, and have your agent apply it.
+- `.loupe/system.json` gets what is measured where nobody wrote anything. What you wrote is never replaced.
 - **A web page**, https://traves-theberge.github.io/loupe/, from `site/`. It is published again when it or its pictures change on `main`.
 - **A new README**, led by the booklet, with pictures in light and dark. `node bench/readme.mjs` takes them again.
 - **The benchmark is blind.** Fixture comments that named the planted defects are stripped, and reviews load Loupe without its answer keys.

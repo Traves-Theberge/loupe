@@ -1,7 +1,11 @@
 #!/usr/bin/env node
 // Loupe — the booklet: the whole app as pages to mark, redraw and hand over (.loupe/book/).
 //
-//   node scripts/book.mjs copy [project] [--group <name>]… [--screen <id>]… [--flat] [--again] [--port N]
+//   node scripts/book.mjs copy [project] [--group <name>]… [--screen <id>]… [--flat] [--listed] [--again] [--port N]
+//   node scripts/book.mjs system [.loupe]                  the app's design system: as measured, and as decided
+//   node scripts/book.mjs system set "<what>" --to "<value or rule>" [--was v] [--why "…"] [--from user|research] [--source url] [--as kind] [.loupe]
+//                                                          what the user wants of it, or research proposes
+//   node scripts/book.mjs system <agree|drop|done> <S1> [.loupe]
 //   node scripts/book.mjs read [.loupe] [--all]            the marks sent to you; they show as being done
 //   node scripts/book.mjs wait [.loupe] [--timeout 1800]   until the user sends marks, then the same
 //   node scripts/book.mjs done <U1> "what changed" [.loupe]
@@ -14,7 +18,8 @@
 //   node scripts/book.mjs hook                             for Claude Code: what was sent goes with the next message
 //
 // `copy` opens each screen of .loupe/app.json, and what opens in it, in a browser of its own, and
-// keeps its elements and styles as plain HTML: no scripts, and nothing in the app is changed. A
+// (menus inside menus too), and goes on to every page its links lead to; those join the list
+// (--listed: only what is on it). It keeps its elements and styles as plain HTML: no scripts, and nothing in the app is changed. A
 // page already redrawn stays as it is; --again copies those too (undo brings the drawing back).
 // Look at it with gallery.mjs .loupe, at /book. While it is open there, a change to the project's
 // files copies the pages again by itself (app.json's `watch` says which folders).
@@ -39,27 +44,43 @@ import { bringIn } from './lib/book-compare.mjs'
 import { built, pathsOf, takeAsked, takeBuild, tellAsked, waitingFor } from './lib/book-plan.mjs'
 import { copier, takeIn } from './lib/book-take.mjs'
 import { rememberSession } from './lib/orca.mjs'
-import { cdp, freePort, tab, visit } from './lib/quiet-tab.mjs'
+import { about, addFound, finder } from './lib/app-find.mjs'
+import { tellSystem } from './lib/system.mjs'
+import { KINDS, addAim, aimsAsked, answerAim, sayAim, settleAims, takeAims, tellAims, tellAsk, tellPage } from './lib/system-aims.mjs'
+import { DEEP, cdp, freePort, tab, visit } from './lib/quiet-tab.mjs'
 
-const usage = 'usage: book.mjs copy [project] [--group <name>]… [--screen <id>]… [--flat] [--again] [--port N] | read [.loupe] [--all] | wait [.loupe] [--timeout s] | done <U1> "what changed" [.loupe] | edits [.loupe] | build [.loupe] [--page <id>]… | compare [.loupe] [--page <id>]… [--accept] [--port N] | check [.loupe] [--page <id>]… [--port N] | hook'
+const usage = 'usage: book.mjs copy [project] [--group <name>]… [--screen <id>]… [--flat] [--listed] [--again] [--port N] | system [.loupe] | system set "<what>" --to "<value or rule>" [--was v] [--why "…"] [--from user|research] [--source url] [--as kind] [.loupe] | system <agree|drop|done> <S1> [.loupe] | read [.loupe] [--all] | wait [.loupe] [--timeout s] | done <U1> "what changed" [.loupe] | edits [.loupe] | build [.loupe] [--page <id>]… | compare [.loupe] [--page <id>]… [--accept] [--port N] | check [.loupe] [--page <id>]… [--port N] | hook'
 const plural = (n, one) => `${n} ${one}${n === 1 ? '' : 's'}`
 /** The .loupe folder of where we are, or of what was given. */
 const loupeAt = (given) => { if (given) { const p = resolve(given); return basename(p) === '.loupe' ? p : join(p, '.loupe') } for (let d = process.cwd(); ; d = dirname(d)) { if (existsSync(join(d, '.loupe'))) return join(d, '.loupe'); if (d === dirname(d)) return resolve('.loupe') } }
 const HOW = (root) => `To do one: change its page under ${at(root, 'pages').replaceAll('\\', '/')}/ (or ../theme.css for every page), look at it, then: book.mjs done <mark> "what changed". The app's own code stays as it is until the user presses Build.`
 /** Everything the user sent: marks, pages to build, pages to check. */
-const sentTo = (root) => readMarks(root).marks.some((m) => m.status === 'sent') || Object.values(waitingFor(root)).some((l) => l.length)
+const sentTo = (root) => readMarks(root).marks.some((m) => m.status === 'sent') || Object.values(waitingFor(root)).some((l) => l.length) || aimsAsked(root).length > 0
 /** A message can come after its work was done: say so, instead of only that nothing is there. */
 function settled(root) {
   const pages = readBook(root).pages, paths = pathsOf(root, pages), done = pages.filter((p) => paths[p.id].state === 'built'), marks = readMarks(root).marks.filter((m) => m.status === 'done')
   return `${marks.length ? `\nAlready done: ${marks.map((m) => m.id).join(', ')}.` : ''}${done.length ? `\nAlready built: ${done.map((p) => `${p.name} (${p.id})`).join('; ')}.` : ''}`
 }
 function take(root, all = false) {
-  const marks = takeMarks(root, { all }), asked = takeAsked(root, { all })
-  return [marks.length && `${marks.map((m) => tell(root, m)).join('\n')}\n${HOW(root)}`, tellAsked(root, asked)].filter(Boolean).join('\n\n')
+  const marks = takeMarks(root, { all }), asked = takeAsked(root, { all }), aims = takeAims(root)
+  return [marks.length && `${marks.map((m) => tell(root, m)).join('\n')}\n${HOW(root)}`, tellAsked(root, asked, undefined, tellPage), tellAsk(aims)].filter(Boolean).join('\n\n')
 }
 
 const each = (a, name) => { const out = []; for (let v; (v = a.flag(name, undefined)) !== undefined;) out.push(v); return out }
 
+/** What the design system should be: also before there is a booklet, as research comes first in a new app. */
+function decide(a) {
+  const does = a.argv.shift(), f = (n) => a.flag(n, ''), to = f('to'), was = f('was'), why = f('why'), from = f('from') || 'user', source = f('source'), kind = f('as'), what = a.argv.shift(), root = loupeAt(a.argv.shift())
+  if (!what?.trim() || a.argv.length) usageError(usage, `system ${does} needs ${does === 'set' ? 'what it is about: system set "Buttons" --to "fully round"' : 'its number: system ' + does + ' S1'}`)
+  if (does === 'set') {
+    if (!to?.trim() || !['user', 'research'].includes(from) || (kind && !KINDS.includes(kind))) usageError(usage, `system set needs --to, --from user or research, and --as one of ${KINDS.join(', ')}`)
+    const x = addAim(root, { what, to, was, why, from, source, kind })
+    return console.log(`${x.id} ${sayAim(x)}: ${x.state === 'proposed' ? 'proposed; the user agrees at /system, or tells you' : 'decided, and in system.json'}`)
+  }
+  const x = answerAim(root, what, { agree: 'decided', drop: 'dropped', done: 'in the app' }[does])
+  if (!x) { console.log(`No ${what}`); process.exitCode = 1; return }
+  console.log(`${x.id} ${sayAim(x)}: ${x.state}`)
+}
 /** Measure pages beside what they were, in a browser of Loupe's own or the tab that is open. */
 async function check(root, ids, { t = null, asked = 0 } = {}) {
   const name = (id) => readBook(root).pages.find((p) => p.id === id).name, own = !t, port = own ? asked || await freePort() : 0
@@ -77,17 +98,17 @@ async function compare(root, only, { accept, asked }) {
   takeBuild(root, ids)
   const app = await loadApp(project), mine = pages.filter((p) => ids.includes(p.id)), up = await probe(app.url, 8000)
   if (!up.ok && up.code === 'not-running') { console.log(up.message); process.exitCode = 1; return }
-  const port = asked || await freePort(), profile = loadProfile(project), rules = { never: neverPattern(profile), own: profileNever(profile), max: 16 }
+  const port = asked || await freePort(), profile = loadProfile(project), rules = { never: neverPattern(profile), own: profileNever(profile), max: DEEP.max }
   let t
   try {
     if (!asked) { const b = await cdp(port, 'launch', 'about:blank', '--headless'); if (b.code) throw new Error(`Loupe couldn't start its browser: ${b.err.trim().split('\n')[0]}`) }
     t = await tab(port, 0, { own: !asked })
-    for (const s of app.screens.filter((s) => mine.some((p) => p.screen === s.id))) { const flat = !mine.some((p) => p.screen === s.id && p.of); takeIn(root, app, [s], new Map([[s.id, await visit(t, s, SIZE, { ...rules, depth: flat ? 0 : 1, copy: copier(root) })]]), { flat }) }
+    for (const s of app.screens.filter((s) => mine.some((p) => p.screen === s.id))) { const flat = !mine.some((p) => p.screen === s.id && p.of); takeIn(root, app, [s], new Map([[s.id, await visit(t, s, SIZE, { ...rules, depth: flat ? 0 : DEEP.depth, copy: copier(root) })]]), { flat }) }
     const got = await bringIn(t, root, ids)
     for (const p of mine) {
       const c = got[p.id], still = ['approved', 'asked', 'building'].includes(pathsOf(root, [p])[p.id].state)
       if (!still) console.log(`built    ${p.name}`)
-      else if (accept && built(root, p.id)) console.log(`built    ${p.name}, with ${plural(c?.areas.length ?? 0, 'difference')} accepted`)
+      else if (accept && built(root, p.id)) { settleAims(root); console.log(`built    ${p.name}, with ${plural(c?.areas.length ?? 0, 'difference')} accepted`) }
       else { process.exitCode = 1; console.log(`${c ? `${String(Math.round(c.progress * 100)).padStart(3)}%    ` : 'not yet  '}${p.name}${c ? '' : ': the app looks as it did before'}`); for (const x of c?.areas ?? []) console.log(`         ${x.at} at ${x.box.slice(0, 2).join(', ')}: ${x.say}`) }
     }
     const fresh = dueNow(root).filter((id) => ids.includes(id) && pathsOf(root)[id].state === 'built')
@@ -98,36 +119,62 @@ const closeOwn = async (port) => { const mine = readLaunched().find((b) => Numbe
 
 async function copy(a) {
   const every = (name) => each(a, name)
-  const groups = every('group').map((g) => g.toLowerCase()), ids = every('screen'), flat = a.has('flat'), again = a.has('again'), asked = Number(a.flag('port', '')) || 0
+  const groups = every('group').map((g) => g.toLowerCase()), ids = every('screen'), flat = a.has('flat'), listed = a.has('listed'), again = a.has('again'), asked = Number(a.flag('port', '')) || 0
   if (a.argv.some((x) => x.startsWith('--')) || a.argv.length > 1) usageError(usage, `not understood: ${a.argv.join(' ')}`)
   const project = resolve(a.argv[0] ?? '.'), root = join(project, '.loupe'), profile = loadProfile(project)
   let app = await loadApp(project)
   if (app.screensFrom && app.pending && !app.errors.length) app = await resolveScreens(project)
   if (app.errors.length) { for (const e of app.errors) console.log(`error    ${e.code}: ${e.message}`); process.exitCode = 1; return }
-  const part = groups.length || ids.length, chosen = app.screens.filter((s) => !part || groups.includes(s.group.toLowerCase()) || ids.includes(s.id))
+  const part = groups.length || ids.length || listed, chosen = app.screens.filter((s) => !(groups.length || ids.length) || groups.includes(s.group.toLowerCase()) || ids.includes(s.id))
   if (!chosen.length) usageError(usage, `no such screen. Groups: ${groupsOf(app.screens).map((g) => g.name).join(', ')}`)
   const up = await probe(app.url, 8000)
   if (!up.ok && up.code === 'not-running') { console.log(`${up.message}${app.start ? ` Start it with: ${app.start}` : ''}`); process.exitCode = 1; return }
 
-  const began = Date.now(), port = asked || await freePort(), tabs = [], got = new Map(), failed = [], jobs = [...chosen]
-  const rules = { never: neverPattern(profile), own: profileNever(profile), depth: flat ? 0 : 1, max: 16, copy: copier(root) }
+  const began = Date.now(), port = asked || await freePort(), tabs = [], got = new Map(), failed = [], jobs = [...chosen], full = []
+  const rules = { never: neverPattern(profile), own: profileNever(profile), depth: flat ? 0 : DEEP.depth, max: DEEP.max, copy: copier(root) }
+  // A copy of the whole app goes to every page its links lead to, not only those on its list.
+  const find = part ? null : finder(app, rules.never)
+  if (find) rules.about = about
   try {
     if (!asked) { const b = await cdp(port, 'launch', 'about:blank', '--headless'); if (b.code) throw new Error(`Loupe couldn't start its browser: ${b.err.trim().split('\n')[0]}`) }
-    await Promise.all(Array.from({ length: Math.min(3, jobs.length) }, async (_, n) => {
+    let working = 0
+    await Promise.all(Array.from({ length: find ? 3 : Math.min(3, jobs.length) }, async (_, n) => {
       const t = await tab(port, n, { own: !asked })
       tabs.push(t)
-      for (let s; (s = jobs.shift());) try {
-        const v = await visit(t, s, SIZE, rules).catch(() => visit(t, s, SIZE, rules))
-        got.set(s.id, v); console.log(`${s.group} › ${s.name}${v.inside.length ? `  and ${v.inside.length} inside` : ''}`)
-      } catch (e) { failed.push(s.id); console.log(`failed   ${s.group} › ${s.name}: ${String(e.message).split('\n')[0]}`) }
+      for (;;) {
+        const s = jobs.shift()
+        if (!s) { if (!working) break; await new Promise((r) => setTimeout(r, 80)); continue } // another tab may find more
+        working++
+        try {
+        // One more of a kind that is known needs no going through.
+        const mine = { ...rules, stop: (o) => find && !find.know(s, o.about) }
+        const v = await visit(t, s, SIZE, mine).catch(() => visit(t, s, SIZE, mine))
+        if (s.dropped) continue
+        if (find) jobs.push(...find.next([...v.about.links, ...[...v.elsewhere].map((href) => ({ href, label: '', nav: false }))]))
+        if (v.full) full.push(s.name)
+        got.set(s.id, v); console.log(`${s.group ? `${s.group} › ` : ''}${s.name}${v.inside.length ? `  and ${v.inside.length} inside` : ''}`)
+        } catch (e) { if (s.found) { s.dropped = true; continue } failed.push(s.id); console.log(`failed   ${s.group ? `${s.group} › ` : ''}${s.name}: ${String(e.message).split('\n')[0]}`) } finally { working-- }
+      }
     }))
   } finally {
     await Promise.all(tabs.map((t) => t.end()))
     if (!asked) await closeOwn(port)
   }
+  // What was found goes on the list, under the name it has there.
+  let fresh = []
+  if (find?.found.length) {
+    fresh = addFound(project, app, find.found.filter((s) => got.has(s.id)))
+    for (const { from, screen } of fresh) { got.set(screen.id, got.get(from)); chosen.push(screen); app.screens.push(screen) }
+    for (const s of find.found) got.delete(s.id)
+  }
   // Pages of screens not copied now stay as they are.
-  const { pages, stayed } = takeIn(root, app, chosen, got, { again, flat })
+  const { pages, stayed, system } = takeIn(root, app, chosen, got, { again, flat })
   console.log(`\n${plural(pages.length, 'page')} in the booklet, ${plural(got.size, 'screen')} copied in ${Math.round((Date.now() - began) / 1000)} s${stayed.length ? `; ${plural(stayed.length, 'redrawn page')} left as drawn (--again copies them)` : ''}\n${bookDir(root)}\nlook at it: gallery.mjs .loupe, at /book`)
+  if (fresh.length) console.log(`found by following links, and added to ${app.file}: ${fresh.map((f) => f.screen.name).join(', ')}`)
+  else if (find?.found.some((s) => !s.dropped) && app.screensFrom) console.log(`not on the app's own list (screensFrom): ${find.found.filter((s) => !s.dropped).map((s) => s.path).join(', ')}`)
+  if (find?.left) console.log(`${plural(find.left, 'more link')} not followed: ${find.found.length} pages is the most`)
+  if (full.length) console.log(`stopped at ${DEEP.max} things opened on ${full.join(', ')}`)
+  console.log(`design system: .loupe/system/found.json, at /system${system ? `; since last time ${system.added.length} new, ${system.changed.length} changed, ${system.gone.length} gone` : ''}`)
   if (failed.length) process.exitCode = 1
 }
 
@@ -146,16 +193,17 @@ await main(async () => {
   }
   if (!cmd || cmd === '--help' || a.has('help')) { console.log(usage); return }
   if (cmd === 'copy') return copy(a)
+  if (cmd === 'system' && ['set', 'agree', 'drop', 'done'].includes(a.argv[0])) return decide(a)
   const all = a.has('all'), timeout = Number(a.flag('timeout', 1800))
   const only = each(a, 'page'), accept = a.has('accept'), asked = Number(a.flag('port', '')) || 0
   const [one, answer] = cmd === 'done' ? [a.argv.shift(), a.argv.shift()] : [], root = loupeAt(a.argv.shift())
-  if (!['read', 'wait', 'done', 'edits', 'build', 'compare', 'check'].includes(cmd) || a.argv.length || !(timeout > 0)) usageError(usage, `not understood: ${[cmd, ...a.argv].join(' ')}`)
+  if (!['read', 'wait', 'done', 'edits', 'build', 'compare', 'check', 'system'].includes(cmd) || a.argv.length || !(timeout > 0)) usageError(usage, `not understood: ${[cmd, ...a.argv].join(' ')}`)
   if (!readBook(root)) { console.log(`No booklet in ${root} yet: book.mjs copy makes one`); process.exitCode = 1; return }
   rememberSession(root)
   if (cmd === 'read') return console.log(take(root, all) || `Nothing new was sent.${settled(root)}`)
   const odd = only.find((id) => !readBook(root).pages.some((p) => p.id === id))
   if (odd) usageError(usage, `no page ${odd}`)
-  if (cmd === 'build') { const ids = takeBuild(root, only); return console.log(ids.length ? tellAsked(root, { build: ids, check: [] }) : `No page is waiting to be built: the user approves one in the booklet first.${settled(root)}`) }
+  if (cmd === 'build') { const ids = takeBuild(root, only); return console.log(ids.length ? tellAsked(root, { build: ids, check: [] }, undefined, tellPage) : `No page is waiting to be built: the user approves one in the booklet first.${settled(root)}`) }
   if (cmd === 'compare') return compare(root, only, { accept, asked })
   if (cmd === 'check') {
     const waits = only.length ? only.filter((id) => pathsOf(root)[id].state !== 'built' || dueNow(root).includes(id)) : [...new Set([...dueNow(root), ...Object.entries(checksNow(root)).filter(([id, c]) => (c.failed || c.found.length) && pathsOf(root)[id]?.state !== 'built').map(([id]) => id)])]
@@ -163,6 +211,7 @@ await main(async () => {
     if (await check(root, waits, { asked })) process.exitCode = 1
     return
   }
+  if (cmd === 'system') return console.log([tellSystem(root), tellAims(root)].filter(Boolean).join('\n') || 'No design system yet: book.mjs copy measures one')
   if (cmd === 'edits') { const e = tellEdits(root); return console.log(e.length ? e.join('\n') : 'Nothing was changed by hand.') }
   if (cmd === 'done') {
     if (!/^U\d+$/.test(one ?? '') || !answer?.trim()) usageError(usage, 'done needs a mark and what changed: done U1 "The button is wider"')

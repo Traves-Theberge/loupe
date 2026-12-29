@@ -428,7 +428,7 @@ container holding the app. Specify either width or maxWidth, and either height o
   // Two hosts, one page: Orca's plugin panel (its worker, orca/worker.mjs, answers under
   // the MCP tools' names), or an MCP App host such as Antigravity.
   const orca = window.orca?.plugin ? window.orca : null;
-  const app = orca ? null : new App({ name: 'Loupe', version: '0.25.0' }, {});
+  const app = orca ? null : new App({ name: 'Loupe', version: '0.26.0' }, {});
   const call = async (name, args = {}) => {
     // A request lost while the plugin restarts would otherwise be waited for forever.
     if (orca) return Promise.race([orca.plugin.request(name, args), new Promise((_, no) => setTimeout(() => no(new Error('Loupe did not answer')), 20000))]);

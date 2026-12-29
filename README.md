@@ -3,7 +3,7 @@
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/version-0.25.0-345a3d?style=flat-square&labelColor=1c1e1c" alt="Version 0.25.0">
+  <img src="https://img.shields.io/badge/version-0.26.0-345a3d?style=flat-square&labelColor=1c1e1c" alt="Version 0.26.0">
   <img src="https://img.shields.io/badge/node-22%2B-345a3d?style=flat-square&labelColor=1c1e1c" alt="Node 22 or later">
   <img src="https://img.shields.io/badge/dependencies-0-345a3d?style=flat-square&labelColor=1c1e1c" alt="No dependencies">
   <img src="https://img.shields.io/badge/license-MIT-345a3d?style=flat-square&labelColor=1c1e1c" alt="MIT license">
@@ -20,7 +20,7 @@ It is a plugin for **Claude Code** and **Google Antigravity**, with a side panel
   <img src="assets/readme/page-light.png" alt="A page of the booklet. An area of the app is drawn around, and what should change is being written beside it. An earlier mark is answered: Print and More are quiet outlines now, so New booking leads." width="100%">
 </picture>
 
-[Website](https://traves-theberge.github.io/loupe/) | [The booklet](#the-booklet) | [Install](#install) | [How it goes](#how-it-goes) | [Reviews](#reviews) | [The side panel](#the-side-panel) | [Safety](#safety) | [For contributors](#for-contributors)
+[Website](https://traves-theberge.github.io/loupe/) | [The booklet](#the-booklet) | [The design system](#the-design-system) | [Install](#install) | [How it goes](#how-it-goes) | [Reviews](#reviews) | [The side panel](#the-side-panel) | [Safety](#safety) | [For contributors](#for-contributors)
 
 ## The booklet
 
@@ -61,6 +61,16 @@ Loupe copies your app screen by screen, with the menus and dialogs that open fro
 ### The app, live
 
 The same screens also open live on one board: `gallery.mjs .loupe --app`. It shows one screen or a whole group at any size, reloads when you save, and says what is still open on each. The list of screens is `.loupe/app.json`, which Loupe makes from your routes.
+
+## The design system
+
+Loupe goes to every page your app links to, opens every menu, submenu and dialog, and measures what all of it is made of: colours, type, spacing, corners, shadows and components, each with a picture and where it is used. It is under **System**, beside the booklet.
+
+It keeps up with you:
+
+- **What you change** on a page is listed with the mark it was drawn for. Approve the page and it is decided. Build it and it is in the app.
+- **What research finds** is a proposal, with its reason and source. You agree or you don't.
+- **What you decide** in your own words holds for the whole app. **Apply** has your agent draw it for you to approve.
 
 ## Install
 
@@ -212,6 +222,7 @@ node bench/panel.mjs       # the side panel, in Orca and in Antigravity
 node bench/feedback.mjs    # answers, from the page to the agent
 node bench/coverage.mjs    # a review that skipped something fails
 node bench/research.mjs    # studying a product whole
+node bench/system.mjs      # every page and nested menu, and the design system
 node bench/screens.mjs     # a clean picture of every screen
 node bench/finish.mjs      # finishing a project
 node bench/update.mjs      # a new version takes over from the old

@@ -6,13 +6,16 @@
 import { runFit } from '../fit.mjs'
 import { auditPage } from './audit-page.mjs'
 import { readFileSync, rmSync } from 'node:fs'
-import { original, readPage } from './book.mjs'
+import { knownOf, original, readPage } from './book.mjs'
 import { bare, serve } from './book-compare.mjs'
 import { beforeFile, due, hash, looksLike, noteCheck, readChecks, themed } from './book-checks.mjs'
 import { pathsOf } from './book-plan.mjs'
 import { PAGE_HELPERS, settle } from './cdp-connect.mjs'
 import { findTells } from './find-tells.mjs'
 import { go } from './quiet-tab.mjs'
+import { KINDS } from './component-kinds.mjs'
+import { difference, noteDrawn, settleAims } from './system-aims.mjs'
+import { look } from './system-look.mjs'
 
 const SIZES = [[1440, 900], [390, 844]]
 const short = (t) => { t = String(t ?? '').replace(/\s+/g, ' ').trim(); return t.length > 48 ? `${t.slice(0, 46)}…` : t }
@@ -42,10 +45,14 @@ export function worse(was, now, { numbers = true } = {}) {
   return now.filter((x) => { const old = was.filter((y) => same(x, y)); return !old.length || (x.n && x.n > Math.max(...old.map((y) => y.n)) + 0.3) })
 }
 
+/** Each element's look, for what the page brings to the design system. */
+const looks = (conn, known) => conn.evaluate(`(() => { const k = ${JSON.stringify(known)}, mine = [document.body, ...document.body.querySelectorAll('*')]; return (${look.toString()})(mine, mine.map((e) => k[e.dataset?.lp]), ${JSON.stringify(KINDS.map(({ kind, match }) => ({ kind, match })))}, true).each })()`)
+
 /** Check one page and write down what got worse. Answers { found } or { failed }. */
 export async function checkPage(t, root, id) {
   const path = pathsOf(root, [{ id }])[id], isBuilt = path.state === 'built', page = looksLike(root, id), stamp = { page, ...(isBuilt ? { built: path.at } : {}) }
   let site, result
+  const seen = {}
   try {
     const first = isBuilt ? readFileSync(beforeFile(root, id), 'utf8') : original(root, id), html = readPage(root, id)
     if (first === null || html === null) throw new Error('there is nothing to compare it with')
@@ -57,6 +64,7 @@ export async function checkPage(t, root, id) {
         await t.conn.call('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: false })
         if (i) await settle(t.conn, 120, 2000)
         else { await go(t, site.url + name); await t.conn.evaluate(`for (const e of document.querySelectorAll('[data-lp-scroll]')) e.scrollTo(...e.dataset.lpScroll.split(',').map(Number))`) }
+        if (!i && !isBuilt) seen[name] = await looks(t.conn, knownOf(root, id)).catch(() => null)
         got[name].push(await measure(t.conn, [width, height]))
       }
     }
@@ -73,6 +81,8 @@ export async function checkPage(t, root, id) {
     result = { failed: String(e.message).split('\n')[0] }
   } finally { site?.close() }
   noteCheck(root, id, { ...stamp, ...result })
+  // It was changed again meanwhile: the next check says what it brings.
+  if (seen.was && seen.now && page === looksLike(root, id)) { noteDrawn(root, id, difference(seen.was, seen.now)); settleAims(root) }
   if (isBuilt) rmSync(beforeFile(root, id), { force: true })
   const left = readChecks(root)[id]?.left ?? []
   return result.found ? { found: result.found.filter((f) => !left.includes(f.id)) } : result

@@ -124,6 +124,8 @@ a{color:inherit;text-decoration-color:var(--line2);text-underline-offset:3px}a:h
 .brand nav{display:flex;gap:2px;padding:4px;border-radius:var(--r3);background:var(--sunk);min-width:0;overflow-x:auto;scrollbar-width:none}
 .brand nav a{flex:none;padding:6px 14px;border-radius:calc(var(--r3) - 4px);font-weight:500;line-height:20px;text-decoration:none;color:var(--mute);transition:background-color .15s,color .15s}
 .brand nav a:hover{color:var(--fg);background:var(--hover)}
+/* on a phone all six fit, on every page that has them */
+@media(max-width:480px){body:not(.sidecar) .brand nav a{padding:7px 4px!important;font-size:13px}}
 .brand nav a.active,.brand nav a[aria-current]{color:var(--fg);background:var(--surface);box-shadow:0 0 0 1px var(--frame),0 1px 3px #0000001f}
 @media (prefers-color-scheme:dark){.brand nav a.active,.brand nav a[aria-current]{background:var(--line2)}}
 body>.brand{position:sticky;top:0;z-index:20;background:var(--bg)}

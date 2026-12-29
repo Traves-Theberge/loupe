@@ -10,6 +10,8 @@ import { PAGE_HELPERS, capture, connect, decodePng, fontsReady, isTouchWidth, lo
 
 const scripts = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 const TALLEST = 10000
+/** How far a whole copy goes into a page: menus in menus, and what those open, until nothing new comes. */
+export const DEEP = { depth: 6, max: 60 }
 export const STILL = `(() => { if (document.getElementById('loupe-still')) return; const s = document.createElement('style'); s.id = 'loupe-still'; s.textContent = '*,*::before,*::after{transition:none!important;animation-duration:0s!important;animation-delay:0s!important;caret-color:transparent!important;scroll-behavior:auto!important}'; document.head?.append(s) })()`
 const QUIET = 'window.open = () => null; window.print = () => {}'
 
@@ -105,7 +107,8 @@ export function openers(never, own, declaredOnly) {
     const label = short(spaced(el, guard.label) || el.querySelector('img[alt]')?.alt || el.querySelector('svg title')?.textContent || '')
     if (kind === 'button' && (declaredOnly || !OPENS.test(label))) continue
     // Rows repeat a control: the first stands for all. One without a name is known by its place.
-    const key = `${kind}:${label || selectorFor(el).replace(/:nth-[a-z-]+\(\d+\)/g, '')}`
+    const layer = el.closest('dialog,[role=dialog],[role=alertdialog],[role=menu],[role=listbox],[popover]')
+    const key = `${kind}:${label || selectorFor(el).replace(/:nth-[a-z-]+\(\d+\)/g, '')}${layer ? ` in ${layer.getAttribute('aria-label') || layer.id || layer.getAttribute('role') || 'dialog'}` : ''}`
     if (out.has(key)) continue
     // Of rows that unfold, or "Edit <this>" and "Edit <that>", one shows what they all do.
     let shape = ''
@@ -114,6 +117,15 @@ export function openers(never, own, declaredOnly) {
     if (kinds.has(alike) && !guard.refused) continue
     kinds.add(alike)
     out.set(key, { key, label: label || 'Button without a name', kind, ...(guard.refused ? { refused: guard.reason } : {}) })
+    ;(window.__loupeOpeners ??= new Map()).set(key, el)
+  }
+  // A menu that comes by pointing at it says nothing of itself: a list, hidden, inside what is pointed at.
+  for (const li of (top ?? document).querySelectorAll('li,[role=none],[role=menuitem],nav>div,nav>*>div')) {
+    const list = [...li.children].find((c) => c.matches('ul,ol,[role=menu],div') && !seen(c) && c.querySelector('a[href],button,[role=menuitem]')), el = list && [...li.children].find((c) => c !== list && c.matches('a,button,span,div') && seen(c))
+    if (!el || [...out.values()].some((o) => window.__loupeOpeners?.get(o.key) === el)) continue
+    const label = short(textOf(el) || el.getAttribute('aria-label') || ''), key = `point:${label}`
+    if (!label || out.has(key)) continue
+    out.set(key, { key, label, kind: 'point' })
     ;(window.__loupeOpeners ??= new Map()).set(key, el)
   }
   return [...out.values()]
@@ -153,10 +165,14 @@ export const find = (t, rules) => t.conn.evaluate(`(() => { ${PAGE_HELPERS} wind
 export async function press(t, item) {
   const { conn } = t, at = await conn.evaluate(`(${aim.toString()})(${JSON.stringify(item.key)})`)
   if (!at) return null
+  const pointed = item.kind === 'point', rest = pointed ? await capture(conn) : null, under = await conn.evaluate(`(${layers.toString()})()`)
   await conn.call('Input.dispatchMouseEvent', { type: 'mouseMoved', x: at.x, y: at.y })
-  await wait(120) // its hover look and tooltip belong to "before"
-  const was = await conn.evaluate(`(${layers.toString()})()`), before = await capture(conn)
-  if (at.free) for (const type of ['mousePressed', 'mouseReleased']) await conn.call('Input.dispatchMouseEvent', { type, x: at.x, y: at.y, button: 'left', buttons: type === 'mousePressed' ? 1 : 0, clickCount: 1 })
+  await wait(pointed ? 350 : 120) // its hover look and tooltip belong to "before"
+  // A submenu can come by pointing alone; pressing would close it again.
+  const came = await conn.evaluate(`(${layers.toString()})()`), byPointing = pointed || (item.kind === 'menu' && came !== under)
+  const was = byPointing ? under : came, before = rest ?? await capture(conn)
+  if (byPointing) await wait(200)
+  else if (at.free) for (const type of ['mousePressed', 'mouseReleased']) await conn.call('Input.dispatchMouseEvent', { type, x: at.x, y: at.y, button: 'left', buttons: type === 'mousePressed' ? 1 : 0, clickCount: 1 })
   else await conn.evaluate('window.__loupeClick.click()').catch(() => {})
   await wait(60)
   await loaded(conn, 8000)
@@ -164,7 +180,7 @@ export async function press(t, item) {
   await conn.evaluate(STILL).catch(() => {})
   await settle(conn, 150, 2500)
   const url = await conn.evaluate('location.href'), over = await conn.evaluate(`(${layers.toString()})()`), view = await capture(conn)
-  if ((over === was || !over) && changed(before, view, at.box) < ENOUGH) return null
+  if ((over === was || !over) && (byPointing && !pointed ? 0 : changed(before, view, at.box)) < ENOUGH) return null
   return { view, over: over !== was ? over : '', layered: Boolean(over), url, sign: over && over !== was ? over : createHash('sha1').update(decodePng(view).px).digest('hex') }
 }
 
@@ -174,12 +190,12 @@ export async function visit(t, screen, size, rules) {
   await conn.call('Emulation.setDeviceMetricsOverride', { width: wh[0], height: wh[1], deviceScaleFactor: 1, mobile: isTouchWidth(wh[0]) })
   await go(t, screen.url)
   const first = await capture(conn), base = await conn.evaluate(`(${layers.toString()})()`)
-  const out = { picture: await shoot(conn, first, wh, Boolean(base)), copy: rules.copy ? await rules.copy(t) : null, inside: [], refused: new Map(), elsewhere: new Set(), links: await conn.evaluate(`(${linksHere.toString()})()`), full: false }
-  if (!rules.depth) return out
-  const signs = new Set([base]), known = new Set()
+  const out = { picture: await shoot(conn, first, wh, Boolean(base)), copy: rules.copy ? await rules.copy(t) : null, inside: [], refused: new Map(), elsewhere: new Set(), links: await conn.evaluate(`(${linksHere.toString()})()`), about: rules.about ? await conn.evaluate(`(${rules.about.toString()})()`) : null, full: false }
+  if (!rules.depth || rules.stop?.(out)) return out
+  const signs = new Set([base])
   const items = await find(t, rules)
-  const queue = [{ path: [], items }]
-  for (const i of items) known.add(i.key)
+  // What was offered on the way is not offered again further in; elsewhere the same name is another thing.
+  const queue = [{ path: [], items, known: new Set(items.map((i) => i.key)) }]
   let fresh = true
   // To where a path leads: the page anew, and the same presses.
   const reach = async (path) => {
@@ -198,7 +214,7 @@ export async function visit(t, screen, size, rules) {
     return changed(first, await capture(conn), [0, 0, 0, 0]) === 0
   }
   while (queue.length) {
-    const { path, items: here } = queue.shift()
+    const { path, items: here, known } = queue.shift()
     for (const item of here) {
       if (item.refused) { out.refused.set(item.label, item.refused); continue }
       if (out.inside.length >= rules.max) { out.full = true; return out }
@@ -212,10 +228,10 @@ export async function visit(t, screen, size, rules) {
       signs.add(got.sign)
       const steps = [...path, item]
       out.inside.push({ path: steps.map((s) => s.label), kind: item.kind, picture: await shoot(conn, got.view, wh, got.layered), copy: rules.copy ? await rules.copy(t) : null })
+      if (rules.about) out.about.links.push(...(await conn.evaluate(`(${rules.about.toString()})()`)).links)
       if (steps.length < rules.depth) {
         const more = (await find(t, rules)).filter((i) => !known.has(i.key))
-        for (const i of more) known.add(i.key)
-        if (more.length) queue.push({ path: steps, items: more })
+        if (more.length) queue.push({ path: steps, items: more, known: new Set([...known, ...more.map((i) => i.key)]) })
       }
       fresh = !path.length && await back()
     }

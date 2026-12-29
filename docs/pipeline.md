@@ -367,8 +367,10 @@ Box coordinates are image pixels of `image`. A verdict or mark is the user's own
 ## Ground · System — `loupe:ground-system`
 
 - **Purpose.** Write the design-system yardstick from evidence.
-- **Inputs.** `discover.mjs` output; the design doc; token files; the shared component folder; two or three live screens.
+- **Inputs.** `discover.mjs` output; the design doc; token files; the shared component folder; the measured system (`book.mjs system`), or two or three live screens.
 - **Outputs.** `.loupe/system.json` (`updated`, `sources`, `colors`, `roles`, `spacing`, `radii`, `fontSizes`, `weights`, `shadows`, `components`, `container`, `terms`, `rules[{ rule, source }]`) — the fields `cdp styles --tokens` reads are `spacing`, `radii`, `fontSizes`, `colors`; `.loupe/system.md`; `.loupe/system-sample-<screen>.json`.
+- **Decided, from people and research.** `.loupe/system/aims.json`: `{ next, aims[{ id: "S1", kind, what, was, to, why, from: "user" | "research" | "page", source, pages, state, at, done }] }`; `state` goes `proposed` → `decided` → `in the app`, or `dropped`. `drawn.json`: what each drawn page changes, from the booklet's check, with the marks it was drawn for. Drawn → approved is decided → built is in the app. Decisions are written into `system.json` (its lists, `rules` with `aim`, and `decided.changes`) by `lib/system-aims.mjs`.
+- **Measured, by itself.** `.loupe/system/`, git-ignored like the booklet: `pages/<page>.json` (what one booklet page is made of), `found.json` (all of them together: `tokens`, `colors`, `type`, `spacing`, `radii`, `shadows`, `breakpoints`, `times`, `components[{ name, file, uses, on, within, holds, variants[{ picture, css, uses, on }] }]`), `changes.json` (`{ at, added, gone, changed }`), `pictures/`. Written whenever booklet pages are copied, by `lib/system.mjs`. It fills fields of `system.json` that nobody wrote and names them in `auto`.
 - **Tools.** `node "${CLAUDE_PLUGIN_ROOT}/scripts/discover.mjs" .`; Read, Grep; `cdp styles .loupe/system-sample-<screen>.json`.
 - **Done when.** `system.json` parses and has the four scale fields; `system.md` lists the drift.
 - **Shown to the user.** The progress line; a digest (scales, components, rules, drift) when called directly.

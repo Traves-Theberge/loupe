@@ -11,14 +11,24 @@ description: Loupe's booklet — copy a project's whole app into pages the user 
 
 ## Make it, open it
 
-1. It needs the list of screens, `.loupe/app.json`. None yet → write it first, as `loupe:app` says.
+1. It needs the list of screens, `.loupe/app.json`. None yet → write it first, as `loupe:app` says. It needn't be complete: the copy follows the app's links and adds the pages it finds, with `files` left empty.
 2. With the app running: `book copy .` (`--group` or `--screen` for some). Behind a sign-in: `--port N` of a browser that is signed in.
+   It opens every menu, submenu, dropdown and dialog, whatever is inside them too. Read what it says at the end: fill in `files` for pages it added, give a clumsy name a better one, and name to the user anything it says it didn't follow or open. What only shows in a state it can't reach (another role, no data, an error) isn't in it: say so.
+   It also measures the design system: `book system .loupe` in words, **System** in the gallery with pictures. It follows every later copy, save and build.
 3. `node "${CLAUDE_PLUGIN_ROOT}/scripts/gallery.mjs" .loupe --standalone` in the background, and give the user its address with `/book`. In Antigravity it is **Booklet** in the Loupe pane.
 4. Say how many pages, that **Pick** and **Draw** leave marks, **Edit** changes a page by hand, and that nothing touches their code.
    While it is open it follows the app: a saved file shows about a second later, except on pages they redrew. That needs true `watch` and `files` in `app.json`, and the app running.
 5. Then `book wait .loupe`, in the background if you can be woken by it. It prints the marks once they press **Send**.
 
 ## Do the marks
+
+Draw with what the app has: `book system .loupe` lists its colours, type, spacing and components. A new value or a new look of a component needs a reason. What stands under *Decided* there is what the user wants and the app doesn't do yet: draw with it. What is only *Proposed* waits for their answer.
+
+**What the user wants of the whole app is a decision, not only a mark.** "Buttons should always be round", "calmer colours everywhere", "never two dialogs": keep it at once, in their words, then draw it (theme.css when it is for all pages):
+
+`book system set "Buttons" --to "Fully round" --why "<their words>" .loupe` (`--was` and a value such as `999px` or `#114488` when there is one; a token by its name, `--accent`).
+
+A change on one page needs nothing of this: Loupe compares the drawn page with what it was and lists each difference with its mark. Approved, it is decided; built, it is in the app. **Apply** on the System page sends you what is decided and not in the app: draw it, let the user approve, build. A rule that can't be measured: `book system done S2` once the code follows it.
 
 Marks come from `book wait`, from `book read`, or with the user's next message. Each says the page, the element with its component and file, and what should change.
 
@@ -40,7 +50,7 @@ A review with screen ids from `app.json` shows its findings on the pages by itse
 
 The user approves a page when it is as they want it, then presses **Build**. You get it as you get marks, or with `book build .loupe`: for each page the design file, the original, the address, the code files, and every mark and hand edit. Never build a page that isn't approved; a page changed after approval has to be approved again.
 
-1. Change the project's own code, in its own patterns, as `loupe:stage-fix` does. A mark's file is where to start; "found by its text" is a guess to check. A change that belongs to all pages goes where they share it.
+1. Change the project's own code, in its own patterns, as `loupe:stage-fix` does. A mark's file is where to start; "found by its text" is a guess to check. A change that belongs to all pages goes where they share it. *In the design system* in the brief names the values to change: change the token or the component once.
 2. `book compare .loupe` copies those screens again and compares them with the design at desktop and phone size. It says how near each is and names what differs: the element, the value it should have, the value it has. While the booklet is open the same happens at each save, and the user sees it.
 3. Repeat until each says `built`. That page is then the app's own again, its marks are done and its findings fixed. Something that can't match (live numbers, a better way in the code): say what and why, and leave **Good enough** to the user. `--accept` only when they said so.
    A built page is checked once more by itself, and `compare` says what got worse: put it right in the code.

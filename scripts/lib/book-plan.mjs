@@ -74,19 +74,20 @@ export function built(root, id) {
 
 const slashes = (p) => p.replaceAll('\\', '/')
 /** One page for whoever builds it: what it should look like, what changed and why, where it is written. */
-export function brief(root, id) {
+export function brief(root, id, more = '') {
   const p = readBook(root).pages.find((x) => x.id === id), marks = readMarks(root).marks.filter((m) => m.page === id && m.status === 'done' && !m.built), edits = tellEdits(root, id), theme = themeOf(root)
   return [`## ${p.name}`, `design:   ${slashes(approvedFile(root, id))}`, `original: /book/page/${id}?original=1`, `app:      ${p.url}${p.path?.length ? `, then open ${p.path.join(', then ')}` : ''}`,
     p.files?.length && `code:     ${p.files.join(', ')}`,
     theme && `all pages: ${slashes(fileOf(root, 'theme'))} (empty it once its rules are in the code)`,
     ...marks.flatMap((m) => [`- ${m.id}: ${m.note}${placeOf(m.element) ? `  [${placeOf(m.element)}]` : ''}`, m.answer && `    on the page: ${m.answer}`]),
     ...edits.map((e) => `- by hand: ${e}`),
+    more,
     !marks.length && !edits.length && '- redrawn without a mark: compare the design with the original'].filter(Boolean).join('\n')
 }
 /** What the user pressed Build or Check for, said to whoever does it. */
-export function tellAsked(root, { build, check }, say = 'book.mjs') {
+export function tellAsked(root, { build, check }, say = 'book.mjs', more = () => '') {
   const pages = readBook(root).pages, name = (id) => pages.find((p) => p.id === id)
-  return [build.length && `The user approved ${build.length === 1 ? 'this page' : `these ${build.length} pages`} and pressed Build:\n\n${build.map((id) => brief(root, id)).join('\n\n')}\n\nChange the project's own code until the app looks like each design, in its own patterns. Then: ${say} compare. It says what still differs; a page that matches is done.`,
+  return [build.length && `The user approved ${build.length === 1 ? 'this page' : `these ${build.length} pages`} and pressed Build:\n\n${build.map((id) => brief(root, id, more(root, id))).join('\n\n')}\n\nChange the project's own code until the app looks like each design, in its own patterns. Then: ${say} compare. It says what still differs; a page that matches is done.`,
     check.length && `The user wants ${check.map((id) => `"${name(id).name}" (screen ${name(id).screen}, ${name(id).url})`).join(', ')} checked: review ${check.length === 1 ? 'it' : 'them'} with Loupe under that screen id. What you find shows on the page by itself.`].filter(Boolean).join('\n\n')
 }
 

@@ -79,7 +79,14 @@ Open the pictures of the parts that matter to the request, at phone and desktop;
 node "${CLAUDE_PLUGIN_ROOT}/scripts/research.mjs" --check
 ```
 
-**Research isn't done until this exits 0.** It names a part that was not taken, or taken and not looked at. Then compare across references: put the same part of each side by side (all menus, all footers), and say what the good ones share.
+**Research isn't done until this exits 0.** It names a part that was not taken, or taken and not looked at. Then propose what this project's design system should take from it, one line for each value or rule, with the reason and the address. It is a proposal: the user agrees or not at `/system`, or tells you (`system agree S1`, `system drop S1`).
+
+```
+node "${CLAUDE_PLUGIN_ROOT}/scripts/book.mjs" system set "Card corners" --was 16px --to 4px --from research --why "flat, tight lists fit more" --source <url>
+node "${CLAUDE_PLUGIN_ROOT}/scripts/book.mjs" system set "Menus" --to "Group by task, never more than seven in a group" --from research --why "…" --source <url>
+```
+
+Then compare across references: put the same part of each side by side (all menus, all footers), and say what the good ones share.
 
 ## 5. Present references visually & propose a concrete plan
 

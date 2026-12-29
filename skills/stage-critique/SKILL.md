@@ -17,7 +17,7 @@ Contract: `${CLAUDE_PLUGIN_ROOT}/docs/pipeline.md` §3. `cdp` = `node "${CLAUDE_
 
 ## Inputs — read all of them
 
-- **Yardsticks, in order:** this run's `instructions` and `references` (`run.json`), the brief's feel and constraints, `.loupe/system.json`, the references' `borrow` / `avoid`, `.loupe/decisions.json`, then `${CLAUDE_PLUGIN_ROOT}/docs/rubric.md`.
+- **Yardsticks, in order:** this run's `instructions` and `references` (`run.json`), the brief's feel and constraints, `.loupe/system.json` (with `decided`: what the user agreed to and the app doesn't follow yet), the references' `borrow` / `avoid`, `.loupe/decisions.json`, then `${CLAUDE_PLUGIN_ROOT}/docs/rubric.md`.
 - **Evidence, per screen-id in `scope.md`:**
   - `shots/<screen-id>-<width>.png` **and every** `shots/<screen-id>-scroll-<width>-<area>-NN.png` — a defect below the fold or inside a scrolled panel counts as much as one in the first view;
   - `notes.md` (first impressions, measurements);

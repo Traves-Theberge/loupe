@@ -5,18 +5,21 @@ import { existsSync, rmSync } from 'node:fs'
 import { SIZE, at, followMarks, historyOf, original, readBook, readMarks, readPage, savePage, trackedOn, write } from './book.mjs'
 import { copyPage } from './book-copy.mjs'
 import { onItsWay } from './book-plan.mjs'
+import { keepLook, pictures, refreshSystem } from './system.mjs'
+import { settleAims } from './system-aims.mjs'
 
 export const slug = (t) => t.toLowerCase().normalize('NFKD').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 50) || 'part'
 /** The `copy` rule for quiet-tab's visit(). */
 export const copier = (root, seen = new Map()) => {
   const put = (kind, name, body) => { const f = at(root, kind, name); if (!existsSync(f)) write(f, body) }
-  return (t) => copyPage(t, { put, seen, track: trackedOn(root) })
+  return (t) => copyPage(t, { put, seen, track: trackedOn(root), made: (look, take) => pictures(root, look, take) })
 }
 
 /** `got`: screen id → what visit() found. Answers { pages, changed: [ids], stayed: [ids] }. */
 export function takeIn(root, app, chosen, got, { again = false, flat = false } = {}) {
   const book = readBook(root), old = book?.pages ?? [], fresh = new Map(), changed = [], stayed = []
   const add = (page, c) => {
+    if (c.look) keepLook(root, page, c.look) // the app as it is, whatever was drawn on the page
     const known = old.some((p) => p.id === page.id), beside = at(root, 'fresh', `${page.id}.html`)
     if (known && !again && (historyOf(root, page.id).changed || onItsWay(root, page.id))) {
       stayed.push(page.id)
@@ -42,5 +45,7 @@ export function takeIn(root, app, chosen, got, { again = false, flat = false } =
   const pages = order.flatMap((id) => { const now = fresh.get(id), was = old.filter((p) => p.screen === id && (listed.has(id) || !listed.size || mine(p))); return now ? [...now, ...was.filter((p) => !now.some((n) => n.id === p.id) && (flat || mine(p)))] : was })
   if (!book || book.name !== app.name || JSON.stringify(pages) !== JSON.stringify(old)) write(at(root, 'book.json'), { name: app.name, at: new Date().toISOString(), size: SIZE, pages })
   if (!existsSync(at(root, 'theme.css'))) write(at(root, 'theme.css'), '/* Loaded last on every page of the booklet: a change here is a change everywhere. */\n')
-  return { pages, changed, stayed }
+  const system = refreshSystem(root, new Set(pages.map((p) => p.id)))
+  settleAims(root)
+  return { pages, changed, stayed, system }
 }

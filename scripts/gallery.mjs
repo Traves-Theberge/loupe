@@ -19,6 +19,7 @@
 //   /app                     the project's whole app: every screen in one list (lib/app-board.mjs)
 //   /book                    the booklet: the app's pages as mocks to mark and design in (lib/book-server.mjs)
 //   /refs                    references (images, borrow / avoid)
+//   /system                  what the app is made of, measured from every page (lib/system-page.mjs)
 //   /refs/<slug>/...         reference files
 //   /__version               changes whenever anything in .loupe changes (pages poll it)
 //   /__status                sidecar status (root, port, pid, recent projects)
@@ -40,6 +41,9 @@ import { fileURLToPath } from 'node:url'
 import { createBoard } from './lib/app-board.mjs'
 import { readApp } from './lib/app-list.mjs'
 import { createBooklet } from './lib/book-server.mjs'
+import { readBook } from './lib/book.mjs'
+import { pictureFile } from './lib/system.mjs'
+import { systemPage, systemStamp } from './lib/system-page.mjs'
 import { openPanel, rememberSession, rootKey } from './lib/orca.mjs'
 import { esc, fitsOf, openInBrowser, pngSize, progress, renderReport, shell, stepper } from './report.mjs'
 
@@ -180,8 +184,8 @@ export function createGalleryServer({
       if (!dir || depth > 4 || !existsSync(dir)) return
       for (const e of readdirSync(dir, { withFileTypes: true })) {
         const p = join(dir, e.name)
-        // The booklet follows its own changes; a mark there is no news to a report.
-        if (e.isDirectory()) { if (depth || e.name !== 'book') walk(p, depth + 1) }
+        // The booklet and the design system follow their own changes; those are no news to a report.
+        if (e.isDirectory()) { if (depth || (e.name !== 'book' && e.name !== 'system')) walk(p, depth + 1) }
         else if (!/^feedback\.json(\.\d+\.tmp)?$/.test(e.name)) newest = Math.max(newest, statSync(p).mtimeMs)
       }
     }
@@ -191,8 +195,8 @@ export function createGalleryServer({
 
   const navHtml = () => {
     const base = sidecar
-      ? '<a href="/book" title="The app as pages to mark and redraw">Booklet</a><a href="/" title="The newest review">Latest</a><a href="/app" title="Every screen, live">App</a><a href="/runs" title="Every review, newest first">Reviews</a><a href="/refs" title="What to borrow, from products you like">Refs</a><a href="/projects" title="Other projects Loupe has seen">Projects</a>'
-      : '<a href="/book" title="The app as pages to mark and redraw">Booklet</a><a href="/" title="The newest review">Latest</a><a href="/app" title="Every screen, live">App</a><a href="/runs" title="Every review, newest first">Reviews</a><a href="/refs" title="What to borrow, from products you like">References</a>'
+      ? '<a href="/book" title="The app as pages to mark and redraw">Booklet</a><a href="/" title="The newest review">Latest</a><a href="/app" title="Every screen, live">App</a><a href="/system" title="Colours, type and components, as the app draws them">System</a><a href="/runs" title="Every review, newest first">Reviews</a><a href="/refs" title="What to borrow, from products you like">Refs</a><a href="/projects" title="Other projects Loupe has seen">Projects</a>'
+      : '<a href="/book" title="The app as pages to mark and redraw">Booklet</a><a href="/" title="The newest review">Latest</a><a href="/app" title="Every screen, live">App</a><a href="/system" title="Colours, type and components, as the app draws them">System</a><a href="/runs" title="Every review, newest first">Reviews</a><a href="/refs" title="What to borrow, from products you like">References</a>'
     return base
   }
   const page = (title, body, here = '') => { const r = currentRoot(); return shell(title, body, { live: true, crumb: r ? esc(readApp(dirname(r))?.name || basename(dirname(r))) : '', nav: here ? navHtml().replace(`href="/${here}"`, `href="/${here}" aria-current="page"`) : navHtml(), sidecar }) }
@@ -392,6 +396,10 @@ ${shots.length ? `<section class="block" data-set><h3>Captured</h3><div class="t
         return send(res, 200, TYPES['.html'], page('Loupe — projects', `<header><h1>Projects</h1><p class="lede">Switch between workspaces that Loupe has inspected.</p></header><section class="block">${projectsHtml()}</section>`, 'projects'))
       }
       if (path === '/refs' || path === '/refs/') return send(res, 200, TYPES['.html'], page('Loupe — references', `<header><h1>References</h1><p class="lede">What to borrow and what to avoid, from the sites and images you chose.</p></header><section class="block">${refsHtml() || '<p class="empty">No references yet. Add one with /loupe:add-reference &lt;url or image&gt;.</p>'}</section>`, 'refs'))
+      if (path === '/system' || path === '/system/') { const r = currentRoot(); return send(res, 200, TYPES['.html'], page('Loupe: design system', systemPage(r, (r && readBook(r)?.pages) || [], { esc, pngSize }), 'system')) }
+      if (path === '/system/now') return send(res, 200, 'text/plain', currentRoot() ? systemStamp(currentRoot()) : '0')
+      m = path.match(/^\/system\/pictures\/([\w.]+)$/)
+      if (m) { const f = currentRoot() && pictureFile(currentRoot(), m[1]); return f && existsSync(f) ? send(res, 200, 'image/png', readFileSync(f)) : send(res, 404, 'text/plain', 'no such picture') }
       if (path === '/runs' || path === '/runs/') return send(res, 200, TYPES['.html'], page('Loupe — reviews', `<header><h1>Reviews</h1><p class="lede">Newest first.</p></header><section class="block">${runsHtml()}</section>`, 'runs'))
       m = path.match(/^\/run\/([^/]+)\/?$/)
       if (m) {

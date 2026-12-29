@@ -169,7 +169,7 @@ await main(async () => {
   const bare = screens.filter((s) => !s.pictures.size).map((s) => s.id)
   console.log(`keep    ${plural(screens.length, 'screen')}, ${plural(pictures, 'picture')} (the newest at each size)`)
   console.log(`keep    ${plural(findings.length, 'finding')}: ${n('open')} open, ${n('approved')} approved but not fixed, ${n('fixed')} fixed, ${n('declined') + n('wontfix')} turned down`)
-  console.log(`keep    ${['brief.json', 'system.json', 'system.md', 'decisions.json', 'app.json', 'references'].filter((f) => existsSync(join(loupe, f))).join(', ') || 'no brief, design system or references here'}`)
+  console.log(`keep    ${['brief.json', 'system.json', 'system.md', 'system', 'decisions.json', 'app.json', 'references'].filter((f) => existsSync(join(loupe, f))).join(', ') || 'no brief, design system or references here'}`)
   console.log(`remove  ${plural(runs.length, 'run folder')}, ${mb(runs.reduce((t, r) => t + sizeOf(r.dir), 0))}: ${runs.map((r) => r.id).join(', ')}`)
   for (const r of replaced) console.log(`drop    ${r.run} ${r.id}, reviewed again in ${r.by}: ${r.title}`)
   if (empty.length) console.log(`note    no findings were written in ${empty.join(', ')}; nothing of it is kept unless its pictures are of a screen above`)

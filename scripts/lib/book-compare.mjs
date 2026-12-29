@@ -6,6 +6,7 @@ import { existsSync, readFileSync } from 'node:fs'
 import { createServer } from 'node:http'
 import { extname } from 'node:path'
 import { at, original } from './book.mjs'
+import { settleAims } from './system-aims.mjs'
 import { approvedFile, built, freshFile, noteMatch, onItsWay, readPlan } from './book-plan.mjs'
 import { capture, decodePng, settle } from './cdp-connect.mjs'
 import { go, shoot } from './quiet-tab.mjs'
@@ -139,7 +140,7 @@ export async function bringIn(t, root, ids) {
     if (!onItsWay(root, id)) continue
     const c = await compare(t, root, id)
     out[id] = c
-    if (c?.same) built(root, id)
+    if (c?.same && built(root, id)) settleAims(root)
   }
   return out
 }

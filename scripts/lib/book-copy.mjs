@@ -4,9 +4,11 @@
 // development hooks. Runs in Loupe's quiet tab.
 import { createHash } from 'node:crypto'
 import { capture } from './cdp-connect.mjs'
+import { KINDS } from './component-kinds.mjs'
+import { look } from './system-look.mjs'
 
 /** In the page. { html, css, sheets, assets, known } */
-async function snapshot(track) {
+async function snapshot(track, look, kinds) {
   const from = document.documentElement, to = from.cloneNode(true)
   const mine = [from, ...from.querySelectorAll('*')], theirs = [to, ...to.querySelectorAll('*')]
   const assets = new Set(), abs = (u, base) => { try { return new URL(u, base).href } catch { return u } }
@@ -82,7 +84,8 @@ async function snapshot(track) {
     } catch {}
     try { const body = [...s.cssRules].map((r) => (r.type === 3 && r.styleSheet ? (() => { try { return [...r.styleSheet.cssRules].map((x) => css(x.cssText, r.styleSheet.href)).join('\n') } catch { return r.cssText } })() : css(r.cssText, s.href || location.href))).join('\n'); if (body) sheets.push({ media: s.media?.mediaText ?? '', body }) } catch { if (s.href) sheets.push({ media: s.media?.mediaText ?? '', href: s.href }) }
   }
-  return { html: to.outerHTML, title: document.title, sheets, assets: [...assets], known, found, frames }
+  let made = null; try { made = look(mine, known, kinds) } catch (e) { made = { failed: String(e.message) } }
+  return { made, html: to.outerHTML, title: document.title, sheets, assets: [...assets], known, found, frames }
 }
 /** In the page, with its own sign-in: a picture or font as base64, or null. */
 async function grab(url) {
@@ -95,10 +98,11 @@ const hash = (x) => createHash('sha1').update(x).digest('hex').slice(0, 12)
 /**
  * Copy what `t` shows now. `put(kind, name, body)` stores a file once: kind is styles or assets.
  * `seen` remembers assets between screens. `track`: marked elements to find again.
- * Returns { html, known, found, title }.
+ * `made`: is given what the page is made of (lib/system-look.mjs), to keep with it.
+ * Returns { html, known, found, title, look }.
  */
-export async function copyPage(t, { put, seen = new Map(), track = [] }) {
-  const got = await t.conn.evaluate(`(${snapshot.toString()})(${JSON.stringify(track)})`)
+export async function copyPage(t, { put, seen = new Map(), track = [], made = null }) {
+  const got = await t.conn.evaluate(`(${snapshot.toString()})(${JSON.stringify(track)}, ${look.toString()}, ${JSON.stringify(KINDS.map(({ kind, match }) => ({ kind, match })))})`)
   const local = async (url) => {
     if (seen.has(url)) return seen.get(url)
     let file = null, r = await t.conn.evaluate(`(${grab.toString()})(${JSON.stringify(url)})`).catch(() => null)
@@ -128,5 +132,5 @@ export async function copyPage(t, { put, seen = new Map(), track = [] }) {
   put('styles', sheet, css)
   const links = `<link rel="stylesheet" href="/book/styles/${sheet}"><link rel="stylesheet" href="/book/theme.css">`
   html = /<\/head>/i.test(html) ? html.replace(/<\/head>/i, () => `${links}</head>`) : html.replace(/<html[^>]*>/i, (m) => `${m}<head>${links}</head>`)
-  return { html: `<!doctype html>\n${html}\n`, known: got.known, found: got.found, title: got.title }
+  return { html: `<!doctype html>\n${html}\n`, known: got.known, found: got.found, title: got.title, look: made && got.made && !got.made.failed ? await made(got.made, (b) => capture(t.conn, { captureBeyondViewport: !got.made.layered, clip: { x: Math.max(0, b[0] - 8), y: Math.max(0, b[1] - 8), width: Math.min(b[2] + 16, 1600), height: Math.min(b[3] + 16, 1000), scale: 1 } })) : null }
 }

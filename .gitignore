@@ -2,6 +2,7 @@
 .loupe/references/
 .loupe/screens/
 .loupe/book/
+.loupe/system/
 node_modules/
 .DS_Store
 Thumbs.db

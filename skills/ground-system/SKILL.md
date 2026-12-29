@@ -26,7 +26,13 @@ Start from `node "${CLAUDE_PLUGIN_ROOT}/scripts/discover.mjs" .` (token sources 
 
 ## 2. Read the rendered system (live)
 
-On two or three representative screens (one dense, one form, one dialog), sample what is actually drawn:
+Copying the app into the booklet measures all of it: every page, found by its links too, and everything that opens there, menus inside menus included. It is measured again whenever a page is copied, saved or built. Read it with:
+
+```
+node "${CLAUDE_PLUGIN_ROOT}/scripts/book.mjs" system .loupe
+```
+
+`.loupe/system/found.json` holds all of it (each component's looks, with a picture and the pages it is on), `.loupe/system/changes.json` what changed since, and `/system` in the gallery shows it. No booklet yet: `book.mjs copy` makes one. What it couldn't open (a state behind data, a second role), and an app that can't be copied, sample by hand:
 
 ```
 node "${CLAUDE_PLUGIN_ROOT}/scripts/cdp.mjs" styles .loupe/system-sample-<screen>.json
@@ -61,5 +67,9 @@ Write **`.loupe/system.json`** (machine-readable — `cdp.mjs styles --tokens` r
 ```
 
 …and **`.loupe/system.md`**: the same as one page a human can read — principles, the scales, the component inventory, the words, the rules with sources, and a short *drift* list (values in use that aren't on a scale).
+
+`decided` holds what the user agreed to and the app doesn't do yet; rules with an `aim` came from the user or from research they agreed to. Loupe writes both (`book.mjs system set | agree | drop | done`): never by hand. A finding against a decision is a real one, and the old value is no excuse.
+
+Fields named under `auto` in `system.json` were filled in by the measuring: they say what the app *uses*, not what it *should* use. Go through them, correct them, and take each one you decide on out of `auto`; Loupe then leaves it as it is. The rest it keeps current by itself.
 
 Refresh when the token files or design doc change (compare `updated` with their mtimes). Never edit the project's own design files from here — that's Fix's job, and only when approved.

@@ -16,6 +16,7 @@
 //   POST /book/check              { page }: ask for a review of it
 //   POST /book/accept             { page }: built well enough, whatever still differs
 //   POST /book/fresh              { page }: take the app's new version of a redrawn page
+//   POST /book/aim                { add: { what, to } } | { agree } | { drop } | { ask }: the design system's decisions (/system)
 //   POST /book/step               { page, by: -1 | 1 }: undo, redo
 //
 // A page comes from the project's app, so it is served sandboxed, without its scripts and as an
@@ -35,6 +36,7 @@ import { createLive } from './book-live.mjs'
 import { captureSizes, loadProfile } from './cdp-connect.mjs'
 import { sendToChat } from './orca.mjs'
 import { findText } from './find-text.mjs'
+import { addAim, answerAim, askAims, readAims, settleAims, tellAsk, tellPage } from './system-aims.mjs'
 
 const JSON_TYPE = 'application/json', HTML = 'text/html; charset=utf-8'
 const TYPES = { '.css': 'text/css; charset=utf-8', '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.webp': 'image/webp', '.gif': 'image/gif', '.avif': 'image/avif', '.svg': 'image/svg+xml', '.woff2': 'font/woff2', '.woff': 'font/woff', '.ttf': 'font/ttf', '.otf': 'font/otf' }
@@ -110,7 +112,13 @@ export function createBooklet({ root, sidecar = false, nav = () => '', send, sam
       const ids = askBuild(r)
       if (!ids.length) return no(400, 'no page is approved')
       const many = `${ids.length} page${ids.length === 1 ? '' : 's'}`
-      return hand(tellAsked(r, { build: ids, check: [] }, `node "${SAY}"`), `Build ${many} I approved in the Loupe booklet (${ids.join(', ')}).`)
+      return hand(tellAsked(r, { build: ids, check: [] }, `node "${SAY}"`, tellPage), `Build ${many} I approved in the Loupe booklet (${ids.join(', ')}).`)
+    }
+    if (path === '/book/aim') {
+      if (b.add) { const what = str(b.add.what, 120).trim(), to = str(b.add.to, 600).trim(); return what && to ? ok({ aim: addAim(r, { what, to }) }) : no(400, 'say what, and how it should be') }
+      if (b.ask) { const ids = askAims(r); return ids.length ? hand(tellAsk(readAims(r).aims.filter((a) => ids.includes(a.id)), `node "${SAY}"`), `Make the app follow what I decided for its design system (${ids.join(', ')}).`) : no(400, 'nothing is waiting') }
+      const id = String(b.agree ?? b.drop ?? '')
+      return answerAim(r, id, b.agree ? 'decided' : 'dropped') ? ok() : no(404, 'no such decision')
     }
     if (!page) return no(404, 'no such page')
     if (path === '/book/finding') {
@@ -124,8 +132,8 @@ export function createBooklet({ root, sidecar = false, nav = () => '', send, sam
       }
       return made.length ? ok({ made }) : no(404, 'no such finding')
     }
-    if (path === '/book/approve') { try { b.back ? takeBack(r, page) : approve(r, page) } catch (e) { return no(400, e.message) } return ok() }
-    if (path === '/book/accept') return built(r, page) ? ok() : no(409, 'The app still looks as it did')
+    if (path === '/book/approve') { try { b.back ? takeBack(r, page) : approve(r, page) } catch (e) { return no(400, e.message) } settleAims(r); return ok() }
+    if (path === '/book/accept') return built(r, page) ? (settleAims(r), ok()) : no(409, 'The app still looks as it did')
     if (path === '/book/check') { askCheck(r, page); return hand(tellAsked(r, { build: [], check: [page] }, `node "${SAY}"`), `Check the page "${pages.find((p) => p.id === page).name}" of the Loupe booklet.`) }
     if (path === '/book/edit') { if (b.seen && b.seen !== stamps(r).pages[page]) return no(409, 'The page changed just now. Try that again.'); try { edit(r, page, b.op ?? {}, elementOf(r, page, b.element)) } catch (e) { return no(400, e.message) } return ok({ history: historyOf(r, page) }) }
     if (path === '/book/fresh') return takeFresh(r, page) ? ok({ history: historyOf(r, page) }) : no(409, 'the app has nothing newer')
