@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Loupe bench — the gallery's feedback flow, end to end, deterministic.
 //
-//   node bench/feedback.mjs [--port 9446] [--serve 4592] [--gallery 4478] [--keep] [--agent [--model <id>]]
+//   node bench/feedback.mjs [--port 9446] [--serve 4592] [--gallery <a free one>] [--keep] [--agent [--model <id>]]
 //
 // Builds a sample run from the settings fixture (real shots, a real `cdp mark`),
 // serves it with scripts/gallery.mjs on its own port, and drives the gallery in
@@ -29,6 +29,7 @@ import { fileURLToPath } from 'node:url'
 import { promisify } from 'node:util'
 import { serveFixtures } from './serve.mjs'
 import { connect, loaded, wait } from '../scripts/lib/cdp-connect.mjs'
+import { freePort } from '../scripts/lib/quiet-tab.mjs'
 
 const here = dirname(fileURLToPath(import.meta.url))
 const root = resolve(here, '..')
@@ -37,7 +38,7 @@ const args = process.argv.slice(2)
 const opt = (n, d) => (args.includes(`--${n}`) ? args[args.indexOf(`--${n}`) + 1] : d)
 const port = Number(opt('port', 9446))
 const serve = Number(opt('serve', 4592))
-const galleryPort = Number(opt('gallery', 4478))
+const galleryPort = Number(opt('gallery', await freePort()))
 const keep = args.includes('--keep') || args.includes('--agent')
 const agent = args.includes('--agent')
 const model = opt('model', '')
