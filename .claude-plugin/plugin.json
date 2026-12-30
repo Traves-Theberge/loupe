@@ -1,6 +1,6 @@
 {
   "name": "loupe",
-  "version": "0.31.1",
+  "version": "0.31.2",
   "description": "A design partner for Claude Code, GitHub Copilot, and Antigravity: runs Discovery → Review → Critique → Summary → Elicit → Fix with live screenshots, marked findings, your direction before changes, and a checked loop until the screens are clean.",
   "author": {
     "name": "Traves Theberge"

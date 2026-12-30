@@ -27,8 +27,9 @@ html,body{height:100%}body{overflow:hidden}
 .about{padding:9px 20px;font-size:13px;color:var(--mute);display:flex;flex-wrap:wrap;gap:2px 18px;align-items:baseline;border-bottom:1px solid var(--line)}
 .about h1{font-size:20px;line-height:1.25;color:var(--fg);letter-spacing:-.012em}.about .finding{flex:0 1 auto;min-width:0;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--fg)}.about .dot{margin-right:7px}.about .mono{color:var(--fg2);overflow-wrap:anywhere}
 #notice{margin:16px;padding:14px 16px;border:1px solid var(--line2);border-radius:var(--r3);background:var(--surface);font-size:14px;max-width:70ch}#notice p{margin:0 0 6px}#notice p:last-child{margin:0}#notice code{font-family:var(--mono);font-size:12.5px;background:var(--sunk);padding:3px 7px;border-radius:var(--r0);margin-right:8px;overflow-wrap:anywhere}
-#one{flex:1;min-height:0;position:relative;overflow:hidden;background:var(--sunk)}
+#one{flex:1;min-height:0;position:relative;overflow:auto;overscroll-behavior:contain;background:var(--sunk)}
 iframe:not(.up),#one .page:not(.up){opacity:0}#one .page{position:absolute;overflow:hidden;background:#fff}#one .page.sized{box-shadow:0 0 0 1px var(--line2)}#one iframe{position:absolute;inset:0;border:0;transform-origin:0 0;background:#fff}
+.zoom{display:flex;align-items:center;gap:2px}.zoom button{min-width:32px;padding:5px 8px}.zoom output{min-width:48px;text-align:center;font-size:12.5px;font-variant-numeric:tabular-nums;color:var(--fg2)}.zoom .fit{margin-left:2px}
 #grid{flex:1;min-height:0;overflow:auto;display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,var(--card,320px)),1fr));grid-auto-rows:max-content;gap:18px;padding:18px 16px;align-content:start}
 .card{border:1px solid var(--line);border-radius:var(--r3);overflow:hidden;background:var(--surface);min-width:0}.card button{display:flex;align-items:baseline;gap:8px;width:100%;border:0;border-top:1px solid var(--line);border-radius:0;text-align:left;background:none;overflow-wrap:anywhere}
 .card .view{position:relative;overflow:hidden;background:var(--sunk)}.card iframe{position:absolute;left:0;top:0;border:0;transform-origin:0 0;pointer-events:none;background:#fff}
@@ -47,11 +48,12 @@ const el = (tag, props = {}, ...kids) => { const e = document.createElement(tag)
 const get = async (path) => { const r = await ask(path, { cache: 'no-store' }); if (!r.ok) throw new Error(String(r.status)); return r.json() }
 const app = document.querySelector('.app')
 const gone = () => !!problem && problem.code !== 'slow'
-let data = { screens: [], errors: [], warnings: [], sizes: [] }, at = 0, group = false, size = '', problem = null, seen = null
+let data = { screens: [], errors: [], warnings: [], sizes: [] }, at = 0, group = false, size = '', zoom = 1, problem = null, seen = null
 
 // ---- the place, in the address: #screen=<id>&view=group&size=390x844
-const readPlace = () => { const q = new URLSearchParams(location.hash.slice(1)); return { id: q.get('screen'), group: q.get('view') === 'group', size: q.get('size') ?? '' } }
-const place = () => { const q = new URLSearchParams(); if (data.screens[at]) q.set('screen', data.screens[at].id); if (group) q.set('view', 'group'); if (size) q.set('size', size); return '#' + q }
+const zoomOf = (v) => Math.min(4, Math.max(1, Math.round((Number(v) || 100) / 5) * 5 / 100))
+const readPlace = () => { const q = new URLSearchParams(location.hash.slice(1)); return { id: q.get('screen'), group: q.get('view') === 'group', size: q.get('size') ?? '', zoom: zoomOf(q.get('zoom')) } }
+const place = () => { const q = new URLSearchParams(); if (data.screens[at]) q.set('screen', data.screens[at].id); if (group) q.set('view', 'group'); if (size) q.set('size', size); if (!group && zoom !== 1) q.set('zoom', String(Math.round(zoom * 100))); return '#' + q }
 const keep = (push) => { if (place() !== location.hash) history[push ? 'pushState' : 'replaceState'](null, '', place()) }
 
 // ---- the list
@@ -93,10 +95,27 @@ function fitOne() {
 function fitPage(page) {
   const box = $('one').getBoundingClientRect()
   const [w, h] = size ? wh(size) : [box.width, box.height], pad = size ? 24 : 0
-  const k = size ? Math.min(1, (box.width - pad) / w, (box.height - pad) / h) : 1
+  const base = size ? Math.min(1, (box.width - pad) / w, (box.height - pad) / h) : 1, k = base * zoom
   page.classList.toggle('sized', !!size)
-  Object.assign(page.style, { width: w * k + 'px', height: h * k + 'px', left: (box.width - w * k) / 2 + 'px', top: size ? (box.height - h * k) / 2 + 'px' : '0' })
+  Object.assign(page.style, { width: w * k + 'px', height: h * k + 'px', left: Math.max(0, (box.width - w * k) / 2) + 'px', top: Math.max(0, size ? (box.height - h * k) / 2 : 0) + 'px' })
   for (const f of page.children) Object.assign(f.style, { width: w + 'px', height: h + 'px', transform: 'scale(' + k + ')' })
+}
+function zoomBy(v) {
+  if (group || !data.screens.length) return
+  const box = $('one'), page = box.firstElementChild, before = page?.getBoundingClientRect(), b = box.getBoundingClientRect()
+  const x = before ? (b.left + b.width / 2 - before.left) / zoom : 0, y = before ? (b.top + b.height / 2 - before.top) / zoom : 0
+  zoom = zoomOf(Math.round((typeof v === 'number' ? zoom * v : 1) * 100))
+  keep(false); fitOne(); drawZoom()
+  if (page && before) {
+    const after = page.getBoundingClientRect()
+    box.scrollLeft = Math.max(0, after.left - b.left + x * zoom - b.width / 2)
+    box.scrollTop = Math.max(0, after.top - b.top + y * zoom - b.height / 2)
+  }
+}
+function drawZoom() {
+  $('zoom-out').disabled = group || zoom <= 1; $('zoom-in').disabled = group || zoom >= 4
+  $('zoom-fit').disabled = group || zoom === 1; $('zoom-value').textContent = Math.round(zoom * 100) + '%'
+  $('zoom-tools').hidden = group || !data.screens.length
 }
 function drawOne() {
   const last = [...$('one').children]; for (const f of $('one').querySelectorAll('iframe')) f.dataset.old = '1'
@@ -154,7 +173,7 @@ function draw(always = true) {
   $('tab').hidden = $('about').hidden = !some
   $('one').hidden = !some || group || gone(); $('grid').hidden = !some || !group || gone()
   $('whole').textContent = group ? 'Show one screen' : 'Show whole group'
-  drawNotice(); drawList()
+  drawNotice(); drawList(); drawZoom()
   if (!some) { drawn = ''; $('one').replaceChildren(); return $('grid').replaceChildren() }
   $('tab').href = data.screens[at].url
   drawAbout()
@@ -167,14 +186,14 @@ function draw(always = true) {
   if (group) { $('one').replaceChildren(); drawGrid() } else { watcher?.disconnect(); $('grid').replaceChildren(); drawOne() }
 }
 function go(i, push = true) { const n = data.screens.length; if (!n) return; at = (i + n) % n; keep(push); draw(); look() }
-function goTo({ id, group: g, size: s }) { group = g; size = data.sizes.includes(s) ? s : ''; $('size').value = size; at = Math.max(0, data.screens.findIndex((x) => x.id === id)) }
+function goTo({ id, group: g, size: s, zoom: z }) { group = g; size = data.sizes.includes(s) ? s : ''; zoom = group ? 1 : z ?? 1; $('size').value = size; at = Math.max(0, data.screens.findIndex((x) => x.id === id)) }
 
 function take(next) {
   const was = data.screens[at]
   data = next
   $('name').textContent = data.name ?? ''; document.title = (data.name ? data.name + ', ' : '') + 'Loupe app board'
   $('size').replaceChildren(new Option('Fill the window', ''), ...data.sizes.map((s) => new Option(s.replace('x', ' × '), s)))
-  goTo(was ? { id: was.id, group, size } : readPlace())
+  goTo(was ? { id: was.id, group, size, zoom } : readPlace())
   // The same screen under a new name keeps the place too.
   if (was && data.screens[at]?.id !== was.id) at = Math.max(0, data.screens.findIndex((s) => s.url === was.url))
   if (data.screens.length) keep(false)
@@ -224,17 +243,29 @@ $('grid').onscroll = () => { if ($('grid').firstChild) scrolled = { group: data.
 $('q').oninput = drawList
 $('q').onkeydown = (e) => { if (e.key === 'Enter') { const [first] = found(); if (first !== undefined) { app.classList.remove('listing'); go(first) } } }
 $('prev').onclick = () => go(at - 1); $('next').onclick = () => go(at + 1)
-$('whole').onclick = () => { group = !group; go(at) }
+$('whole').onclick = () => { group = !group; if (group) zoom = 1; go(at) }
 $('size').onchange = (e) => { size = e.target.value; keep(false); draw() }
+$('zoom-out').onclick = () => zoomBy(0.8)
+$('zoom-in').onclick = () => zoomBy(1.25)
+$('zoom-fit').onclick = () => zoomBy('fit')
 $('open-list').onclick = () => { app.classList.toggle('listing'); if (app.classList.contains('listing')) { showRow(); $('q').focus() } }
 $('close-list').onclick = () => { app.classList.remove('listing'); $('open-list').focus() }
 addEventListener('popstate', () => { goTo(readPlace()); draw(); look() })
 addEventListener('hashchange', () => { if (location.hash !== place()) { goTo(readPlace()); draw() } })
 addEventListener('resize', () => { fitOne(); document.querySelectorAll('#grid .view').forEach(fill) })
+$('one').addEventListener('wheel', (e) => {
+  if (!e.ctrlKey && !e.metaKey || group) return
+  e.preventDefault(); zoomBy(Math.exp(-e.deltaY * 0.002))
+}, { passive: false })
 addEventListener('keydown', (e) => {
-  if (e.ctrlKey || e.metaKey || e.altKey) return
+  if (e.altKey) return
   if (/^(INPUT|SELECT|TEXTAREA)$/.test(e.target.tagName)) { if (e.key === 'Escape') e.target.blur(); return }
-  if (e.key === '/') { e.preventDefault(); if (!$('list').offsetParent) app.classList.add('listing'); $('q').focus(); $('q').select() }
+  if ((e.ctrlKey || e.metaKey) && !group && /^[+=0-]$/.test(e.key)) {
+    e.preventDefault(); e.key === '0' ? zoomBy('fit') : zoomBy(e.key === '-' ? 0.8 : 1.25); return
+  }
+  if (e.ctrlKey || e.metaKey) return
+  if (!group && (e.key === '+' || e.key === '=' || e.key === '-' || e.key === '0')) { e.preventDefault(); e.key === '0' ? zoomBy('fit') : zoomBy(e.key === '-' ? 0.8 : 1.25) }
+  else if (e.key === '/') { e.preventDefault(); if (!$('list').offsetParent) app.classList.add('listing'); $('q').focus(); $('q').select() }
   else if (e.key === 'j' || e.key === 'ArrowRight') go(at + 1)
   else if (e.key === 'k' || e.key === 'ArrowLeft') go(at - 1)
 })
@@ -245,6 +276,6 @@ export const boardPage = ({ nav = '', sidecar = false, data = null } = {}) => `<
 <body><div class="app">
 ${brandBar({ crumb: '<span class="name" id="name"></span>', nav, end: REFRESH })}
 <div class="side"><div class="find"><input id="q" type="search" placeholder="Find a screen" aria-label="Find a screen" autocomplete="off"><button type="button" id="close-list">Close</button></div><p id="count" role="status"></p><div id="list" class="scrolls"></div></div>
-<main class="stage"><div class="tools"><button type="button" id="open-list">Screens</button><button type="button" id="prev">Previous</button><button type="button" id="next">Next</button><button type="button" id="whole">Show whole group</button><select id="size" aria-label="Size"></select><a id="tab" target="_blank" rel="noopener">Open in a tab</a><a href="/app/pictures">Pictures</a><a id="playbook" href="/app/playbook">Playbook</a><span class="end" id="live" role="status"></span></div>
+<main class="stage"><div class="tools"><button type="button" id="open-list">Screens</button><button type="button" id="prev">Previous</button><button type="button" id="next">Next</button><button type="button" id="whole">Show whole group</button><select id="size" aria-label="Size"></select><div class="zoom" id="zoom-tools" role="group" aria-label="Preview zoom"><button type="button" id="zoom-out" aria-label="Zoom out" title="Zoom out (-)">−</button><output id="zoom-value" aria-label="Zoom level">100%</output><button type="button" id="zoom-in" aria-label="Zoom in" title="Zoom in (+)">+</button><button type="button" id="zoom-fit" class="fit" title="Fit the preview (0)">Fit</button></div><a id="tab" target="_blank" rel="noopener">Open in a tab</a><a href="/app/pictures">Pictures</a><a id="playbook" href="/app/playbook">Playbook</a><span class="end" id="live" role="status"></span></div>
 <div class="about" id="about"></div><div id="notice" hidden></div><div id="one"></div><div id="grid" hidden></div></main>
 </div>${given(data)}<script>${SCRIPT}</script><i id="page-end" hidden></i></body></html>`.replace('<body>', () => (sidecar ? '<body data-sidecar>' : '<body>'));

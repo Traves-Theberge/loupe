@@ -45,6 +45,19 @@ export default async function ({ check, ports, shots }) {
         check('the sizes are the project’s', JSON.stringify(await js(`[...document.getElementById('size').options].map(o => o.value)`)) === JSON.stringify(['', '390x844', '768x1024', '1280x800', '1280x640', '1440x900']));
         await js(`(() => { const s = document.getElementById('size'); s.value = '390x844'; s.dispatchEvent(new Event('change')) })()`);
         check('a size is the app’s real width inside', await waitFor(() => b.framed('innerWidth'), 390) === 390);
+        const frameBefore = await js(`document.querySelector('#one iframe').getBoundingClientRect().width`);
+        for (let i = 0; i < 7; i++)
+            await click('#zoom-in');
+        check('Zoom in enlarges only the preview, and the viewport stays real', (await js(`document.querySelector('#one iframe').getBoundingClientRect().width`)) > frameBefore && await waitFor(() => b.framed('innerWidth'), 390) === 390);
+        check('a zoomed preview can be panned in its own area', await js(`document.getElementById('one').scrollWidth > document.getElementById('one').clientWidth || document.getElementById('one').scrollHeight > document.getElementById('one').clientHeight`));
+        check('zoom is shown and kept in the address', await js(`document.getElementById('zoom-value').textContent === '400%' && /zoom=400/.test(location.hash)`));
+        const zoomPlace = await js('location.href');
+        await b.open('about:blank');
+        await b.open(zoomPlace);
+        check('reopening the address restores the preview zoom', await until(`document.getElementById('zoom-value')?.textContent === '400%'`));
+        await click('#zoom-fit');
+        await js(`document.getElementById('one').dispatchEvent(new WheelEvent('wheel', { deltaY: -80, ctrlKey: true, bubbles: true, cancelable: true }))`);
+        check('Ctrl+wheel zooms and 0 fits it again', (await js(`parseInt(document.getElementById('zoom-value').textContent) > 100`)) && await js(`document.dispatchEvent(new KeyboardEvent('keydown', { key: '0', bubbles: true, cancelable: true })), document.getElementById('zoom-value').textContent === '100%'`));
         // ---- the place is in the address
         const place = await js('location.href');
         check('the address holds the screen and the size', /loans-overdue/.test(place) && /390x844/.test(place), place);
@@ -58,6 +71,7 @@ export default async function ({ check, ports, shots }) {
         await b.open('about:blank');
         await b.open(`${g.base}/app#screen=shelves-all-everyday&view=group`);
         check('a whole group shows as a grid', await until(`document.querySelectorAll('#grid .card').length === 60`));
+        check('group previews are not zoomed', await js(`document.getElementById('zoom-tools').hidden && !/zoom=/.test(location.hash)`));
         await until(`document.querySelectorAll('#grid iframe').length > 3`);
         const count = await js(`document.querySelectorAll('#grid iframe').length`);
         check('a grid of 60 loads only what is in view', count > 3 && count < 30, count);

@@ -148,6 +148,19 @@ try {
     await ev(`document.getElementById('begin').click()`);
     await until(() => ev(`frame && frame.shown && drawn && $('m-edit').click() === undefined`));
     await wait(500);
+    const pageWidth = await ev(`frame.getBoundingClientRect().width`);
+    const viewportWidth = await ev(`frame.style.width`);
+    for (let i = 0; i < 7; i++)
+        await ev(`$('zoom-in').click()`);
+    check('zooming a booklet page keeps its viewport but enlarges the paper', (await ev(`frame.getBoundingClientRect().width`)) > pageWidth && (await ev(`frame.style.width`)) === viewportWidth);
+    check('a zoomed page pans inside the desk', await ev(`$('view').scrollWidth > $('view').clientWidth || $('view').scrollHeight > $('view').clientHeight`));
+    check('booklet zoom is visible and remembered in the address', await ev(`$('zoom-value').textContent === '400%' && /zoom=400/.test(location.hash)`));
+    const zoomPlace = await ev('location.href');
+    await go(zoomPlace);
+    check('opening the address again restores the booklet zoom', await until(() => ev(`frame?.shown && $('zoom-value').textContent === '400%'`)));
+    await ev(`$('view').dispatchEvent(new WheelEvent('wheel', { deltaY: 80, ctrlKey: true, bubbles: true, cancelable: true }))`);
+    check('Ctrl+wheel changes booklet zoom and Fit resets it', await ev(`parseInt($('zoom-value').textContent) < 400 && ($('zoom-fit').click(), $('zoom-value').textContent === '100%')`));
+    await wait(200);
     /** Where something of the page is on the screen. */
     const spot = async (find) => {
         const [s, k] = await ev(`(() => { const r = frame.getBoundingClientRect(); return [[r.left, r.top], k] })()`);

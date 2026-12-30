@@ -4,6 +4,9 @@ From `git log --oneline`, newest first.
 
 ## Unreleased
 
+## 0.31.2 — 2026-12-29
+
+- **Zoom the app board and booklet previews without changing their real viewport.** Single-screen previews now have Zoom in, Zoom out, percentage, and Fit controls, with scrolling, Ctrl/Cmd+wheel, `+`/`-`/`0` shortcuts, and zoom retained in the page address. Group previews keep their existing fit-to-card view.
 - Added a tag-driven GitHub release workflow that validates `main`, repeats CI, checks every version and the matching changelog section, then creates or updates the release. Existing releases can be safely rerun with `workflow_dispatch`.
 
 ## 0.31.1 — 2026-12-29

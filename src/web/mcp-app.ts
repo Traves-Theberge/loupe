@@ -285,7 +285,7 @@ type AttrValue = string | number | boolean | AttrEventHandler | null | undefined
   // Two hosts, one page: Orca's plugin panel (its worker, orca/worker.mjs, answers under
   // the MCP tools' names), or an MCP App host such as Antigravity.
   const orca = window.orca?.plugin ? window.orca : null
-  const app = orca ? null : new App({ name: 'Loupe', version: '0.31.1' }, {})
+  const app = orca ? null : new App({ name: 'Loupe', version: '0.31.2' }, {})
   const call = async <T = unknown>(name: string, args: Record<string, unknown> = {}): Promise<T> => {
     // A request lost while the plugin restarts would otherwise be waited for forever.
     if (orca?.plugin) {

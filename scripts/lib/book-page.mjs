@@ -49,7 +49,7 @@ html,body{height:100%}body{overflow:hidden}[hidden]{display:none!important}
 .titles{display:flex;align-items:baseline;gap:16px;padding:20px 28px 14px;overflow:hidden;white-space:nowrap;-webkit-mask:linear-gradient(90deg,#000 70%,#0000);mask:linear-gradient(90deg,#000 70%,#0000);flex:none}
 .titles button,.titles span{font:italic 400 25px/1.2 var(--serif);letter-spacing:-.02em;color:var(--mute);padding:2px 0;border-radius:var(--r0);flex:none}.titles button:hover{color:var(--fg);text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:5px}
 .titles h1{font-size:33px;line-height:1.15;letter-spacing:-.028em;flex:none;max-width:none}
-#view{flex:1;min-height:0;position:relative;margin:0 28px}
+#view{flex:1;min-height:0;position:relative;margin:0 28px;overflow:auto;overscroll-behavior:contain}
 .sheet{position:absolute;overflow:hidden;border-radius:var(--r3);box-shadow:0 0 0 1px #0000001a,0 24px 60px -30px #0000006b,0 2px 6px #00000014}
 .sheet iframe{position:absolute;inset:0;border:0;transform-origin:0 0;background:#fff}.sheet:not(.up){opacity:0}
 /* the arrows keep their size and their distance from the tools at every window, page and size */
@@ -59,6 +59,7 @@ html,body{height:100%}body{overflow:hidden}[hidden]{display:none!important}
 .rail button,.rail select{min-height:38px;padding:0 14px;border-radius:calc(var(--r3) - 5px);white-space:nowrap;font-weight:500;flex:none}.rail button:hover:not(:disabled),.rail select:hover{background:var(--hover)}
 .rail button[aria-pressed=true]{background:var(--fg);color:var(--bg)}.rail button[aria-pressed=true]:hover{background:var(--fg)}
 .rail #size{width:106px}.rail #theme{width:64px;padding:0;text-align:center}
+.rail .zoom-value{min-width:42px;text-align:center;font-size:12.5px;font-variant-numeric:tabular-nums;color:var(--fg2)}.rail .zoom-control{width:36px;padding:0!important;font-size:17px}
 .rail hr{width:1px;height:20px;border:0;background:var(--line2);margin:0 6px;flex:none}
 /* the margin */
 .step{display:flex;flex-wrap:wrap;gap:4px 12px;align-items:center;margin:0 0 14px;padding:12px 16px;border-radius:var(--r3);background:var(--sunk);font-size:13.5px;line-height:1.45}.step b{font-weight:600;flex:1;min-width:0}.step button{font-size:12.5px;color:var(--mute);padding:3px 0;min-height:24px;text-decoration:underline;text-decoration-color:var(--line2);text-underline-offset:3px}.step button:hover{color:var(--fg)}
@@ -119,7 +120,7 @@ const $ = (id) => document.getElementById(id), ask = window.sidecar?.fetch ? win
 const el = (tag, props = {}, ...kids) => { const e = document.createElement(tag); for (const [k, v] of Object.entries(props)) if (v != null) k in e && k !== 'list' ? (e[k] = v) : e.setAttribute(k, v); e.append(...kids.flat().filter((x) => x != null && x !== false)); return e }
 const get = async (path) => { const r = await ask(path, { cache: 'no-store' }); if (!r.ok) throw new Error(await r.text()); return r.json() }
 const post = async (path, body) => { const r = await ask('/book/' + path, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) }); if (!r.ok) throw new Error(await r.text()); const d = await r.json(); now = d.now; return d }
-let data = { pages: [], marks: [], findings: [], sizes: [] }, at = null, size = '1440x900', mode = 'edit', original = false, now = null, known = {}, picked = null, area = null, on = null, k = 1, frame = null, scrolls = {}, editing = null, told = ''
+let data = { pages: [], marks: [], findings: [], sizes: [] }, at = null, size = '1440x900', zoom = 1, mode = 'edit', original = false, now = null, known = {}, picked = null, area = null, on = null, k = 1, frame = null, scrolls = {}, editing = null, told = ''
 const page = () => data.pages.find((p) => p.id === at) ?? null
 const many = (n, one) => n + ' ' + one + (n === 1 ? '' : 's')
 const toast = (t) => { $('say').textContent = t; $('say').hidden = false; clearTimeout(toast.t); toast.t = setTimeout(() => ($('say').hidden = true), 3600) }
@@ -127,12 +128,13 @@ const toast = (t) => { $('say').textContent = t; $('say').hidden = false; clearT
 const kindOf = (s) => { const w = parseInt(s); return w < 600 ? 'Phone' : w < 1100 ? 'Tablet' : 'Desktop' }
 const named = (s) => kindOf(s) + (data.sizes.filter((x) => kindOf(x) === kindOf(s)).length > 1 || !data.sizes.includes(s) ? ' ' + parseInt(s) : '')
 const tell = (msg) => frame?.contentWindow?.postMessage(msg, '*')
+const zoomOf = (v) => Math.min(4, Math.max(1, Math.round((Number(v) || 100) / 5) * 5 / 100))
 
 // ---- the place: #page=<id>&size=390x844; without a page, the cover
 /** On a phone, or in a narrow side pane, pages open at their phone size. */
 const usual = () => (innerWidth < 700 && data.sizes.find((s) => parseInt(s) < 600)) || data.sizes[0] || '1440x900'
-const readPlace = () => { const q = new URLSearchParams(location.hash.slice(1)); at = data.pages.some((p) => p.id === q.get('page')) ? q.get('page') : null; size = data.sizes.includes(q.get('size')) ? q.get('size') : usual() }
-const keepPlace = (push) => { const q = new URLSearchParams(); if (at) { q.set('page', at); if (size !== usual()) q.set('size', size) } const h = at ? '#' + q : location.pathname; if (at ? location.hash !== h : location.hash) history[push ? 'pushState' : 'replaceState'](null, '', h) }
+const readPlace = () => { const q = new URLSearchParams(location.hash.slice(1)); at = data.pages.some((p) => p.id === q.get('page')) ? q.get('page') : null; size = data.sizes.includes(q.get('size')) ? q.get('size') : usual(); zoom = zoomOf(q.get('zoom')) }
+const keepPlace = (push) => { const q = new URLSearchParams(); if (at) { q.set('page', at); if (size !== usual()) q.set('size', size); if (zoom !== 1) q.set('zoom', String(Math.round(zoom * 100))) } const h = at ? '#' + q : location.pathname; if (at ? location.hash !== h : location.hash) history[push ? 'pushState' : 'replaceState'](null, '', h) }
 
 // ---- the app as people know it: places, the screens in them, the states of each, what opens there
 let tree = [], order = []
@@ -218,6 +220,7 @@ function draw() {
   $('original').disabled = !p.changed && !original; $('original').setAttribute('aria-pressed', String(original))
   $('size').replaceChildren(...data.sizes.map((s) => new Option(named(s), s, s === size, s === size)))
   $('size').title = size.replace('x', ' × ') + ' pixels'
+  drawZoom()
   margin()
 }
 
@@ -414,11 +417,27 @@ function fit() {
   const box = $('view').getBoundingClientRect(), [w, h] = wh(), sheet = $('view').firstChild
   if (!sheet || !box.width) return
   // Wide pages fill the desk; what is lower is scrolled to.
-  const s = Math.min(1, box.width / w), high = Math.min(h * s, box.height)
+  const base = Math.min(1, box.width / w), s = base * zoom, high = Math.min(h * base, box.height)
   k = 1 / s
-  Object.assign(sheet.style, { width: w * s + 'px', height: high + 'px', left: (box.width - w * s) / 2 + 'px', top: Math.min(60, (box.height - high) / 3) + 'px' })
-  for (const f of sheet.children) Object.assign(f.style, { width: w + 'px', height: high / s + 'px', transform: 'scale(' + s + ')' })
+  Object.assign(sheet.style, { width: w * s + 'px', height: high * zoom + 'px', left: Math.max(0, (box.width - w * s) / 2) + 'px', top: Math.max(0, Math.min(60, (box.height - high * zoom) / 3)) + 'px' })
+  for (const f of sheet.children) Object.assign(f.style, { width: w + 'px', height: high / base + 'px', transform: 'scale(' + s + ')' })
   tell({ loupe: 'set', k }); bar()
+}
+function drawZoom() {
+  $('zoom-out').disabled = zoom <= 1; $('zoom-in').disabled = zoom >= 4
+  $('zoom-fit').disabled = zoom === 1; $('zoom-value').textContent = Math.round(zoom * 100) + '%'
+}
+function zoomBy(v) {
+  if (!at || document.querySelector('.cover').hidden === false) return
+  const view = $('view'), sheet = view.firstElementChild, before = sheet?.getBoundingClientRect(), b = view.getBoundingClientRect()
+  const x = before ? (b.left + b.width / 2 - before.left) / zoom : 0, y = before ? (b.top + b.height / 2 - before.top) / zoom : 0
+  zoom = zoomOf(Math.round((typeof v === 'number' ? zoom * v : 1) * 100))
+  keepPlace(); fit(); drawZoom()
+  if (sheet && before) {
+    const after = sheet.getBoundingClientRect()
+    view.scrollLeft = Math.max(0, after.left - b.left + x * zoom - b.width / 2)
+    view.scrollTop = Math.max(0, after.top - b.top + y * zoom - b.height / 2)
+  }
 }
 const stamp = () => at + '@' + (original ? 'original' : now?.pages[at])
 let drawn = ''
@@ -505,7 +524,7 @@ function keys(key) {
   else if (/^(Delete|Backspace)$/.test(key)) { if (mode === 'edit') drop() } else if (key === 'double') twice()
   else if (/^(j|k|ArrowLeft|ArrowRight)$/.test(key) && (key.length === 1 || mode === 'use' || (mode === 'edit' && !picked))) turn(/^(j|ArrowRight)$/.test(key) ? 1 : -1); else if (/^(Arrow|Enter)/.test(key) && mode !== 'use' && !(mode === 'draw' && key === 'Enter')) tell({ loupe: 'key', key })
 }
-addEventListener('keydown', (e) => { if (/^(INPUT|SELECT|TEXTAREA)$/.test(e.target.tagName)) return; if (e.ctrlKey || e.metaKey) { if (/^[zy]$/i.test(e.key)) { e.preventDefault(); keys(e.key === 'y' || e.shiftKey ? 'redo' : 'undo') } else if (/^d$/i.test(e.key) && picked && at) { e.preventDefault(); keys('double') } return } if (e.altKey || (e.key === 'Enter' && e.target.tagName === 'BUTTON')) return; if (/^Arrow/.test(e.key) && at && mode !== 'use') e.preventDefault(); keys(e.key) })
+addEventListener('keydown', (e) => { if (/^(INPUT|SELECT|TEXTAREA)$/.test(e.target.tagName)) return; if (e.ctrlKey || e.metaKey) { if (/^[+=0-]$/.test(e.key) && at) { e.preventDefault(); e.key === '0' ? zoomBy('fit') : zoomBy(e.key === '-' ? 0.8 : 1.25) } else if (/^[zy]$/i.test(e.key)) { e.preventDefault(); keys(e.key === 'y' || e.shiftKey ? 'redo' : 'undo') } else if (/^d$/i.test(e.key) && picked && at) { e.preventDefault(); keys('double') } return } if (e.altKey || (e.key === 'Enter' && e.target.tagName === 'BUTTON')) return; if (/^[+=0-]$/.test(e.key) && at) { e.preventDefault(); e.key === '0' ? zoomBy('fit') : zoomBy(e.key === '-' ? 0.8 : 1.25); return } if (/^Arrow/.test(e.key) && at && mode !== 'use') e.preventDefault(); keys(e.key) })
 for (const m of ['edit', 'draw', 'use']) $('m-' + m).onclick = () => setMode(m)
 $('q').oninput = drawList
 $('q').onkeydown = (e) => { if (e.key === 'Enter') $('list').querySelector('button')?.click(); if (e.key === 'Escape') { $('q').value = ''; drawList(); $('q').blur() } }
@@ -514,6 +533,9 @@ $('undo').onclick = () => stepBy(-1); $('redo').onclick = () => stepBy(1)
 $('theme').onclick = () => page()?.twin && go(page().twin.id)
 $('original').onclick = () => { original = !original; picked = area = null; bar(); draw(); show1() }
 $('size').onchange = (e) => { size = e.target.value; keepPlace(); form = ''; area = null; fit(); draw(); tell({ loupe: 'set', marks: marksIn(), area: null }) }
+$('zoom-out').onclick = () => zoomBy(0.8)
+$('zoom-in').onclick = () => zoomBy(1.25)
+$('zoom-fit').onclick = () => zoomBy('fit')
 $('begin').onclick = () => go(order[0].id)
 $('cover').onclick = () => go(null)
 $('to-pages').onclick = () => document.querySelector('.open').classList.toggle('pages'); $('to-marks').onclick = () => document.querySelector('.open').classList.toggle('marks')
@@ -537,6 +559,10 @@ addEventListener('popstate', () => { const was = at; readPlace(); const id = at;
 // Let go of outside the page: the drag in it ends too.
 addEventListener('pointerup', () => tell({ loupe: 'drop' }))
 addEventListener('resize', fit); new ResizeObserver(fit).observe($('view'))
+$('view').addEventListener('wheel', (e) => {
+  if (!e.ctrlKey && !e.metaKey) return
+  e.preventDefault(); zoomBy(Math.exp(-e.deltaY * 0.002))
+}, { passive: false })
 load().catch((e) => toast(e.message)).then(look)
 `;
 const B = (id, label, more = '') => `<button type="button" id="${id}"${more}>${label}</button>`;
@@ -547,6 +573,6 @@ ${brandBar({ crumb: B('cover', '<span id="name"></span>', ' title="To the cover"
 <main class="cover"><div class="face"><i class="lens"></i><i class="lens edge"></i><h1 id="title"></h1><p class="sub" id="sub"></p><div class="go">${B('begin', 'Open the booklet', ' class="main"')}<div class="empty-book" id="how" hidden><code class="mono" id="how-code"></code><p>${B('how-copy', 'Copy', ' class="main"')}</p></div></div></div><div class="contents scrolls" id="cover-list"></div></main>
 <div class="open" hidden><div class="rail-left"><div class="find"><svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="7" cy="7" r="4.5"/><path d="M10.5 10.5 14 14"/></svg><input id="q" type="search" placeholder="Find a screen" aria-label="Find a screen" autocomplete="off"></div><nav class="contents scrolls" id="list" aria-label="Screens"></nav></div>
 <main class="desk"><div class="titles" id="titles"></div><div id="view"></div><div id="bar" role="toolbar" aria-label="Change what is chosen" hidden></div><div id="adds" role="group" aria-label="Add" hidden></div><div id="say" role="status" hidden></div>
-<div class="rail">${B('back', '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M10 3 5 8l5 5"/></svg>', ' class="turn"')}<div role="toolbar" aria-label="Tools">${B('to-pages', 'Screens', ' title="All screens (/)"')}${B('m-edit', 'Edit', ' title="Click anything to change it (E)"')}${B('m-draw', 'Draw', ' title="Draw around an area and say what should change (D)"')}${B('add', 'Add', ' title="Add words, a picture or a shape (A)" aria-haspopup="true" aria-expanded="false"')}${B('m-use', 'Preview', ' title="Try the page: links lead to other pages (V)"')}<hr>${B('undo', 'Undo', ' title="Take back the last change to this page (Ctrl+Z)"')}${B('redo', 'Redo', ' title="Bring it back (Ctrl+Y)"')}${B('original', 'Original', ' title="Show the page as it is in the app"')}<hr>${B('theme', 'Light', ' title="See it in the other theme" hidden')}<select id="size" aria-label="Size" title="The size to see it at"></select>${B('to-marks', 'Marks')}</div>${B('on', '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="m6 3 5 5-5 5"/></svg>', ' class="turn"')}</div></main>
+<div class="rail">${B('back', '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M10 3 5 8l5 5"/></svg>', ' class="turn"')}<div role="toolbar" aria-label="Tools">${B('to-pages', 'Screens', ' title="All screens (/)"')}${B('m-edit', 'Edit', ' title="Click anything to change it (E)"')}${B('m-draw', 'Draw', ' title="Draw around an area and say what should change (D)"')}${B('add', 'Add', ' title="Add words, a picture or a shape (A)" aria-haspopup="true" aria-expanded="false"')}${B('m-use', 'Preview', ' title="Try the page: links lead to other pages (V)"')}<hr>${B('undo', 'Undo', ' title="Take back the last change to this page (Ctrl+Z)"')}${B('redo', 'Redo', ' title="Bring it back (Ctrl+Y)"')}${B('original', 'Original', ' title="Show the page as it is in the app"')}<hr>${B('theme', 'Light', ' title="See it in the other theme" hidden')}<select id="size" aria-label="Size" title="The size to see it at"></select><hr>${B('zoom-out', '−', ' class="zoom-control" aria-label="Zoom out" title="Zoom out (-)"')}<output id="zoom-value" class="zoom-value" aria-label="Zoom level">100%</output>${B('zoom-in', '+', ' class="zoom-control" aria-label="Zoom in" title="Zoom in (+)"')}${B('zoom-fit', 'Fit', ' title="Fit the preview (0)"')}${B('to-marks', 'Marks')}</div>${B('on', '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="m6 3 5 5-5 5"/></svg>', ' class="turn"')}</div></main>
 <aside class="margin" aria-label="Marks"><div class="write" id="write" hidden></div><div class="notes scrolls" id="notes"></div><div class="send"><p id="told" role="status"></p>${B('send', 'Redraw', ' class="main"')}${B('also', '', ' class="quiet" hidden')}${B('copy', 'Copy it', ' class="quiet" hidden')}</div></aside></div>
 </div>${given(data)}<script>${SCRIPT}</script><i id="page-end" hidden></i></body></html>`;
