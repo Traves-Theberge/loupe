@@ -5,6 +5,8 @@
 //                                                           how UI code is written here
 //   node scripts/patterns.mjs examples "<query>" [repo] [--n 5]
 //                                                           the existing files most like <query>
+//   node scripts/patterns.mjs history "<query>" [repo] [--n 5] [--json out.json]
+//                                                           commits where that pattern changed over time
 //
 // conventions — styling (Tailwind / CSS modules / styled-components / Sass /
 //   vanilla-extract / plain CSS), class helper (cn / clsx / classnames),
@@ -18,6 +20,7 @@
 //   copy the house pattern instead of inventing one.
 // --json writes conventions to a file as UTF-8 (no shell redirect needed).
 // Read-only apart from that file.
+import { execFileSync } from 'node:child_process'
 import { readFileSync, readdirSync, writeFileSync } from 'node:fs'
 import type { Dirent } from 'node:fs'
 import { basename, join, relative, resolve } from 'node:path'
@@ -31,13 +34,14 @@ interface ScoredComponent {
 
 const args = process.argv.slice(2)
 const cmd = args[0]
-const usage = 'usage: patterns.mjs conventions [repo] [--json out.json] | examples "<query>" [repo] [--n 5]'
+const usage =
+  'usage: patterns.mjs conventions [repo] [--json out.json] | examples "<query>" [repo] [--n 5] | history "<query>" [repo] [--n 5] [--json out.json]'
 
 if (cmd === '--help' || cmd === 'help') {
   console.log(usage)
   process.exit(0)
 }
-if (cmd !== 'conventions' && cmd !== 'examples') {
+if (cmd !== 'conventions' && cmd !== 'examples' && cmd !== 'history') {
   console.error(cmd ? `unknown command "${cmd}"\n${usage}` : usage)
   process.exit(2)
 }
@@ -48,8 +52,8 @@ const opt = <T,>(name: string, fallback: T): string | T =>
 const positional = args
   .slice(1)
   .filter((a, i, all) => !a.startsWith('--') && !(all[i - 1] ?? '').startsWith('--'))
-const query = cmd === 'examples' ? (positional[0] ?? '') : ''
-const root = resolve((cmd === 'examples' ? positional[1] : positional[0]) ?? '.')
+const query = cmd === 'conventions' ? '' : (positional[0] ?? '')
+const root = resolve((cmd === 'conventions' ? positional[0] : positional[1]) ?? '.')
 const n = Number(opt('n', 5))
 const jsonOut = opt('json', null)
 
@@ -180,7 +184,7 @@ if (cmd === 'conventions') {
   const json = JSON.stringify(result, null, 2)
   if (jsonOut) writeFileSync(jsonOut, json)
   console.log(json)
-} else {
+} else if (cmd === 'examples') {
   if (!query) {
     console.error('usage: patterns.mjs examples "<query>" [repo] [--n 5]')
     process.exit(2)
@@ -237,4 +241,83 @@ if (cmd === 'conventions') {
     for (const s of sig) console.log(`  ${s}`)
   }
   if (!scored.length) console.log(`no component matches "${query}" — try broader words`)
+} else {
+  if (!query) {
+    console.error('usage: patterns.mjs history "<query>" [repo] [--n 5]')
+    process.exit(2)
+  }
+  const terms = query
+    .toLowerCase()
+    .split(/[^a-z0-9]+/)
+    .filter((t) => t.length > 2)
+  const grep = terms.map((t) => t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|')
+  let raw = ''
+  try {
+    raw = execFileSync(
+      'git',
+      [
+        '-C',
+        root,
+        'log',
+        '--all',
+        '--no-merges',
+        '--date=short',
+        '--format=@@%h|%ad|%s',
+        '--name-only',
+        '-G',
+        grep,
+        '-n',
+        String(Math.max(20, n * 8)),
+        '--',
+        '.',
+      ],
+      { encoding: 'utf8', maxBuffer: 1 << 24, stdio: ['ignore', 'pipe', 'ignore'] },
+    )
+  } catch {
+    const out = { root: root.replaceAll('\\', '/'), query, commits: [], note: 'not a git repository, or git history is unavailable' }
+    const json = JSON.stringify(out, null, 2)
+    if (jsonOut) writeFileSync(jsonOut, json)
+    console.log(json)
+    process.exit(0)
+  }
+  const commits: Array<{ commit: string; date: string; subject: string; files: string[] }> = []
+  let current: (typeof commits)[number] | null = null
+  for (const line of raw.split(/\r?\n/)) {
+    if (line.startsWith('@@')) {
+      const [commit, date, ...subject] = line.slice(2).split('|')
+      current = { commit, date, subject: subject.join('|'), files: [] }
+      commits.push(current)
+    } else if (current && line.trim() && UI.test(line.trim())) {
+      current.files.push(line.trim().replaceAll('\\', '/'))
+    }
+  }
+  const ranked = commits
+    .map((c) => ({
+      ...c,
+      files: c.files.filter((f) => {
+        const name = f.toLowerCase()
+        return (
+          !/\.(test|spec|stories)\./.test(name) &&
+          !name.startsWith('node_modules/') &&
+          !name.startsWith('scripts/') &&
+          !name.startsWith('bench/') &&
+          name !== 'assets/mcp-app.html' &&
+          !name.startsWith('sidecars/')
+        )
+      }),
+    }))
+    .filter((c) => c.files.length && !/^copilot checkpoint:/i.test(c.subject))
+    .slice(0, n)
+  const out = {
+    root: root.replaceAll('\\', '/'),
+    query,
+    terms,
+    commits: ranked,
+    note: ranked.length
+      ? 'Open the newest matching source and at least one earlier implementation before changing the pattern.'
+      : 'No historical implementation matched; use the current repo examples and official standards instead.',
+  }
+  const json = JSON.stringify(out, null, 2)
+  if (jsonOut) writeFileSync(jsonOut, json)
+  console.log(json)
 }

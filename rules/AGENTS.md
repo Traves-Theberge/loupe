@@ -30,7 +30,7 @@ Always use Loupe's built-in zero-dependency Node 22+ scripts (`node "<plugin_roo
 | Stage | Script | Exact Invocation | Purpose / Output |
 | --- | --- | --- | --- |
 | **Discover** | `discover.mjs` | `node "<root>/scripts/discover.mjs" . --json <run>/discover.json` | Maps frameworks, routes, token files, components, design docs, Storybook |
-| **Discover** | `patterns.mjs` | `node "<root>/scripts/patterns.mjs" conventions . --json <run>/conventions.json` | Extracts house style (imports, naming, exports, comment voice) |
+| **Discover** | `patterns.mjs` | `node "<root>/scripts/patterns.mjs" conventions . --json <run>/conventions.json` · `history "<domain>" . --json <run>/precedent.json` | Extracts house style and historical implementations |
 | **Discover** | `owners.mjs` | `node "<root>/scripts/owners.mjs" <files...> --repo . --json <run>/owners.json` | Finds prime developers from `CODEOWNERS` + git history |
 | **Discover / Gallery** | `app.mjs` | `node "<root>/scripts/app.mjs" <check\|list\|init> .` · `scope <run> [--group <name>]… [--all]` | The project's whole app as one list (`.loupe/app.json`): checks it, prints it, writes `scope.md` from it. **When the project has one, `scope.md` comes from it** |
 | **Gallery** | `screens.mjs` | `node "<root>/scripts/screens.mjs" . [--group <name>]… [--screen <id>]… [--sizes WxH,…] [--flat]` | A clean picture of every screen in the list, and of what a press opens in it (menus, tabs, dialogs, sections), with no marks → `.loupe/screens/` and **Pictures** on the app board. Never presses what could change something; says which it left. |
@@ -51,7 +51,7 @@ Always use Loupe's built-in zero-dependency Node 22+ scripts (`node "<plugin_roo
 | **Summary / Fix** | `report.mjs` | `node "<root>/scripts/report.mjs" <run>/findings.json` | Generates `<run>/report.html` (marked images, Fits grid, Before/After wipe slider, References) |
 | **Summary / Gallery** | `gallery.mjs` | `node "<root>/scripts/gallery.mjs" .loupe` | Connects the running Antigravity sidecar to `.loupe/` and prints `[Loupe](sidecar://loupe/gallery/)` (or launches standalone browser on port `4477`). With `--app` it also prints the app board's address: **App** in the pane |
 | **Elicit / Fix** | `feedback.mjs` | `node "<root>/scripts/feedback.mjs" <read\|wait\|ack> <run>` | Reads verdicts/marks/note (`read`), wakes automatically when the user clicks **Send feedback** (`wait`), and marks `appliedAt` (`ack`) |
-| **Fix** | `patterns.mjs` | `node "<root>/scripts/patterns.mjs" examples "<what>" .` | Finds existing repo files to mirror before editing (prevents S6 regressions) |
+| **Fix** | `patterns.mjs` | `node "<root>/scripts/patterns.mjs" examples "<what>" .` · `history "<what>" .` | Finds current and historical repo examples to mirror (prevents S6 regressions) |
 | **Cleanup** | `clean.mjs` | `node "<root>/scripts/clean.mjs" .loupe --keep-gallery` | Closes Loupe-launched browsers and prunes old runs while keeping the gallery/sidecar up |
 | **Finish** | `finish.mjs` | `node "<root>/scripts/finish.mjs" .loupe` | "I'm done with this project": shows what one kept run would hold and what would go; with `--yes` does it. Skill `loupe:clean` |
 

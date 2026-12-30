@@ -8,6 +8,7 @@ From `git log --oneline`, newest first.
 
 - **Loupe's own screens are now fully responsive.** App-board, booklet, report/gallery, panel, system, and playbook toolbars adapt across desktop, sidebar, tablet, and phone widths with consistent Loupe icons and smooth overflow menus.
 - **Small-screen sheets are genuinely dismissible.** Screens, Marks, More, annotation editors, and panel dialogs now provide explicit close controls, click-away, Escape, and focus return; rewrite/comment forms pop over the page instead of squeezing it.
+- **Recommendations now follow the full evidence chain.** Loupe detects the project's core UI library, uses its official component and token docs, reads current repository examples plus their git history, and fills genuine gaps with cited primary research instead of inventing a pattern.
 
 ## 0.31.2 — 2026-12-29
 

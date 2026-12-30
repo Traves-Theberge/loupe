@@ -27,7 +27,7 @@ Always call Loupe's built-in scripts rather than ad-hoc commands:
 | Stage | Script | Invocation |
 | --- | --- | --- |
 | Discover | `discover.mjs` | `node "<loupe-root>/scripts/discover.mjs" . --json <run>/discover.json` |
-| Discover / Fix | `patterns.mjs` | `node "<loupe-root>/scripts/patterns.mjs" <conventions\|examples> ...` |
+| Discover / Fix | `patterns.mjs` | `node "<loupe-root>/scripts/patterns.mjs" <conventions\|examples\|history> ...` |
 | Discover / Handoff | `owners.mjs` | `node "<loupe-root>/scripts/owners.mjs" <files...> --repo . --json <run>/owners.json` |
 | Discover / Gallery | `app.mjs` | `node "<loupe-root>/scripts/app.mjs" <check\|list\|init>` · `scope <run> [--group <name>]… [--all]` (the whole app as one list, `.loupe/app.json`; the board is `gallery.mjs .loupe --app`) |
 | Gallery | `screens.mjs` | `node "<loupe-root>/scripts/screens.mjs" . [--group <name>]… [--sizes WxH,…] [--flat]` (a clean picture of every screen and what opens in it, no marks → `.loupe/screens/`) |

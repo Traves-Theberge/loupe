@@ -306,18 +306,29 @@ try {
         return ev(`(() => { const r = (q) => document.querySelector(q).getBoundingClientRect(), a = r('#back'), b = r('.rail>div'), c = r('#on'); return [a.width, a.height, c.width, c.height, b.x - a.right, c.x - b.right, r('.desk').bottom - a.bottom].map(Math.round).join() })()`);
     };
     const rows = new Set();
+    const rails = new Set();
     for (const w of [1600, 1280, 1000, 700, 390]) {
         await conn.call('Emulation.setDeviceMetricsOverride', { width: w, height: 800, deviceScaleFactor: 1, mobile: false });
         rows.add(await row());
+        rails.add(await ev(`(() => { const r = document.querySelector('.rail>div'); return r.scrollWidth <= r.clientWidth + 1 })()`));
     }
     const compact = await ev(`[...document.querySelectorAll('.rail .tool-button')].map((b) => { const l = b.querySelector('.tool-label'); return { id: b.id, icon: b.querySelector('.tool-icon')?.getBoundingClientRect().width ?? 0, label: l ? getComputedStyle(l).display : 'missing', shown: !!b.offsetParent } })`);
-    check('on small screens the editor becomes Loupe icons and an overflow menu', compact.filter((b) => b.shown).every((b) => b.icon > 0 && b.label === 'none') && await ev(`!!$('more').offsetParent && !$('undo').offsetParent && document.documentElement.scrollWidth <= innerWidth`), compact);
+    check('on small screens the editor keeps zoom on the dock and moves secondary tools into More', compact.filter((b) => b.shown).every((b) => b.icon > 0 && b.label === 'none') && await ev(`!!$('more').offsetParent && !!$('zoom-out').offsetParent && !!$('zoom-in').offsetParent && !$('undo').offsetParent && document.documentElement.scrollWidth <= innerWidth`) && rails.size === 1 && rails.has(true), { compact, rails: [...rails] });
     await ev(`$('more').click()`);
-    check('the ellipsis opens a smooth, complete tools popover', await until(() => ev(`$('more-tools').classList.contains('open') && $('more').getAttribute('aria-expanded') === 'true' && $('more-tools').querySelectorAll('button').length === 10 && !!$('close-more').offsetParent && !!$('more-size').offsetParent && !$('m-draw').offsetParent && !$('zoom-out').offsetParent`)));
+    check('the ellipsis opens a smooth secondary-tools popover without zoom', await until(() => ev(`$('more-tools').classList.contains('open') && $('more').getAttribute('aria-expanded') === 'true' && $('more-tools').querySelectorAll('button').length === 7 && !!$('close-more').offsetParent && !!$('more-size').offsetParent && !$('m-draw').offsetParent && !$('more-zoom-out')`)));
+    check('the compact tools popover stays in the viewport and can reach every action', await ev(`(() => { const m = $('more-tools'), r = m.getBoundingClientRect(); m.scrollTop = m.scrollHeight; return r.left >= 0 && r.right <= innerWidth && r.top >= 0 && r.bottom <= innerHeight && $('more-size').getBoundingClientRect().bottom <= r.bottom + 1 })()`));
     await ev(`$('more-tools').dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))`);
     check('Escape closes the tools popover and returns to More', await ev(`!$('more-tools').classList.contains('open') && document.activeElement === $('more')`));
+    await conn.call('Emulation.setDeviceMetricsOverride', { width: 1000, height: 800, deviceScaleFactor: 1, mobile: false });
+    await ev(`$('more').click()`);
+    check('the tablet tools popover clears the marks pane and stays reachable', await ev(`(() => { const m = $('more-tools'), r = m.getBoundingClientRect(); m.scrollTop = m.scrollHeight; return r.left >= 0 && r.right <= innerWidth - 300 && r.top >= 0 && r.bottom <= innerHeight && $('more-size').getBoundingClientRect().bottom <= r.bottom + 1 })()`));
+    await ev(`document.body.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true })); $('more-m-use').click()`);
+    check('the tools panel stays open for outside clicks and repeated actions', await ev(`$('more-tools').classList.contains('open') && $('more').getAttribute('aria-expanded') === 'true'`));
+    await ev(`$('zoom-in').click(); $('zoom-fit').click()`);
+    await ev(`$('more-tools').dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))`);
+    await conn.call('Emulation.setDeviceMetricsOverride', { width: 390, height: 800, deviceScaleFactor: 1, mobile: false });
     await ev(`$('to-pages').click()`);
-    check('small screens have an explicit screen-picker close button', await ev(`document.querySelector('.open').classList.contains('pages') && !!$('close-pages').offsetParent`));
+    check('small screens put the screen-picker close button beside the search', await ev(`(() => { const q = $('q').getBoundingClientRect(), x = $('close-pages').getBoundingClientRect(); return document.querySelector('.open').classList.contains('pages') && !!$('close-pages').offsetParent && Math.abs((q.top + q.height / 2) - (x.top + x.height / 2)) < 1 && x.left >= q.right + 5 })()`));
     await ev(`$('close-pages').click()`);
     await ev(`$('to-pages').click()`);
     await ev(`document.querySelector('.open').dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }))`);
@@ -328,6 +339,9 @@ try {
     await ev(`$('to-marks').click()`);
     await ev(`document.querySelector('.open').dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }))`);
     check('the redraw sheet closes by button or click away', await ev(`!document.querySelector('.open').classList.contains('marks') && document.activeElement === $('to-marks')`));
+    await ev(`$('to-marks').click(); $('write').hidden = false; $('write').replaceChildren(document.createElement('textarea'))`);
+    check('the redraw editor owns its close control', await ev(`!$('close-marks').offsetParent`));
+    await ev(`$('write').hidden = true; closeMarks(true)`);
     await conn.call('Emulation.setDeviceMetricsOverride', { width: 1600, height: 800, deviceScaleFactor: 1, mobile: false });
     check('wider screens keep the editor labels', await ev(`[...document.querySelectorAll('.rail .tool-button')].filter((b) => b.offsetParent && b.id !== 'more').every((b) => b.querySelector('.tool-label') && getComputedStyle(b.querySelector('.tool-label')).display !== 'none') && !$('more').offsetParent`));
     const where = () => ev(`Math.round($('back').getBoundingClientRect().x) + ',' + Math.round($('on').getBoundingClientRect().x)`);

@@ -241,6 +241,7 @@ Copying again leaves a page alone once it was redrawn (`--again` replaces it; un
 - **Tools.**
   `node "<loupe-root>/scripts/discover.mjs" . --json <run>/discover.json` ·
   `node "<loupe-root>/scripts/patterns.mjs" conventions . --json <run>/conventions.json` ·
+  `node "<loupe-root>/scripts/patterns.mjs" history "<domain or component>" . --json <run>/precedent.json` ·
   `node "<loupe-root>/scripts/owners.mjs" <source files> --repo . --json <run>/owners.json` ·
   `cdp pages` · `cdp launch <url>` · `loupe:ground-system` (missing or stale model) · `loupe:ground-references` (attached references) · `docs/frameworks.md`.
 - **Done when.** The app answers on the DevTools port; every scope line has a route and a way to reach it; `run.json` has `url` and `viewports`, and the sizes came from the user (this run's words, the brief, or asked now) unless the run is autonomous.
@@ -356,7 +357,7 @@ Box coordinates are image pixels of `image`. A verdict or mark is the user's own
   - `findings.json` → `fixed` (seen fixed on a screenshot) or `wontfix` (with the reason in `fix`); new findings from re-critique added as `open`.
   - `changes.json` — `{ "files": [{ "path", "why", "findings": ["F1"] }], "cycles": [{ "n": 1, "fixed": ["F1"], "new": [] }], "checks": { "typecheck": "pass", "tests": "12 passed", "build": "pass", "console": "clean", "health": "clean" } }`.
   - `report.html` rebuilt.
-- **Tools.** Edit, Write; `node "<loupe-root>/scripts/patterns.mjs" examples "<what>" .`; `cdp reload`; `cdp wait "document.readyState==='complete'"`; `cdp shot <run>/shots/<screen-id>-c<N>-<width>.png <W>x<H> [--scroll …]`; `health <run>/health-<screen-id>-c<N>.json --reload --seconds 6` (or `--seconds 6 --click "text=<label>"` for a state a click opens); `validate <run>/findings.json`; `report <run>/findings.json`; the profile's `verify` commands.
+- **Tools.** Edit, Write; `node "<loupe-root>/scripts/patterns.mjs" examples "<what>" .`; `node "<loupe-root>/scripts/patterns.mjs" history "<what>" . --json <run>/precedent-fix.json`; `cdp reload`; `cdp wait "document.readyState==='complete'"`; `cdp shot <run>/shots/<screen-id>-c<N>-<width>.png <W>x<H> [--scroll …]`; `health <run>/health-<screen-id>-c<N>.json --reload --seconds 6` (or `--seconds 6 --click "text=<label>"` for a state a click opens); `validate <run>/findings.json`; `report <run>/findings.json`; the profile's `verify` commands.
 - **Cycles.** At least `cycles.min` (default 1), at most `cycles.max` (default 5). One clean cycle is enough: Fix stops as soon as a fresh capture shows no medium or high finding, and loops again only while some remain, up to the max.
 - **Done when.** Each fixed finding's `accept` was checked and holds; a fresh capture shows no approved finding still `open` and no new high or medium, and health shows no new failures — or `cycles.max` is reached; the verify commands ran (a red check is reported as red).
 - **Shown to the user.** The progress line per cycle (`Loupe · 6/7 Fix — cycle 2 of 5`), then the after-fix summary (`summary-format.md` §3).

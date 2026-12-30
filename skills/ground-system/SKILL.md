@@ -25,6 +25,8 @@ Start from `node "<loupe-root>/scripts/discover.mjs" .` (token sources ranked by
 - **Deliberate style** — anything `tells` would flag that is a choice here (capitals in the brand, a gradient, monospace labels). Record it under `rules` with its source, so it isn't reported on every run. No source: ask the user, don't assume.
 - **Page container** — the shared width and side padding pages use.
 - **Components** — the shared folder (profile `components`; `components/ui`, a kit or design-system package). For each: name, variants and sizes (from `cva`/props), and what it's for. Note the form, button, dialog and table primitives especially — they decide most findings.
+- **Implemented precedent** — for each shared or domain component, run `node "<loupe-root>/scripts/patterns.mjs" examples "<component domain>" .` to find current call sites and `node "<loupe-root>/scripts/patterns.mjs" history "<component domain>" . --json <run>/precedent-<slug>.json` to see how the repository evolved that pattern. Treat a recent, repeated implementation as stronger evidence than an isolated old example; read the current source and at least one earlier change before calling something a house pattern.
+- **Published authority** — `node "<loupe-root>/scripts/components.mjs" standards <kind…>` names the published interaction/accessibility standard. Open the project's library page first, then the standard. If neither answers a domain-specific question, load `loupe:research`, search a primary source (official framework/docs, standards body, design system), and save its URL plus what was learned in `system.json` or a scoped reference. Never invent a source, threshold or library behaviour from memory.
 
 ## 2. Read the rendered system (live)
 
@@ -62,6 +64,8 @@ Write **`.loupe/system.json`** (machine-readable — `cdp.mjs styles --tokens` r
   "weights": [400, 500, 600, 700],
   "shadows": ["0 8px 24px rgba(0,0,0,.35)"],
   "components": { "Button": ["primary", "ghost", "danger"], "Dialog": [], "Field": [] },
+  "libraries": [{ "name": "Radix UI Primitives", "docs": "https://www.radix-ui.com/primitives/docs/overview/introduction", "components": "https://www.radix-ui.com/primitives/docs/components/dialog", "evidence": [{ "url": "https://www.radix-ui.com/primitives/docs/components/dialog", "learned": "focus stays in the dialog and returns to the trigger" }] }],
+  "precedent": [{ "query": "dialog editor", "current": ["src/components/ui/dialog.tsx"], "history": ["<commit>: dialog focus return"] }],
   "container": { "maxWidth": 1200, "paddingInline": 24 },
   "terms": { "project": "a customer's workspace; never \"workspace\" in the UI" },
   "rules": [{ "rule": "One solid button per group", "source": "DESIGN.md:42" }]

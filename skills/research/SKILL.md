@@ -28,6 +28,9 @@ node "<loupe-root>/scripts/research.mjs" --detect-stack .
   - **Pull in its official documentation, component APIs, and theming/token guides** (via the detected `docs` / `theming` / `components` URLs, web search, or documentation MCP tools like Context7 if available).
   - Ground every recommendation in the library's **native primitives, variants, and design tokens** — never propose custom CSS hacks that fight the library or duplicate components it already ships.
   - Record the library's docs & token rules in your plan (and in `.loupe/system.json` if running `ground-system`).
+  - For a domain question not answered there, search the framework/library's official domain guide, the standards body, or the project's saved references. Record each page actually opened as `{ url, learned }`. Do not research from generic examples when a primary source exists.
+- Whether or not a library is detected, run `patterns.mjs examples` for the current implementation and `patterns.mjs history` for its evolution. Historical precedent explains why the project looks and behaves this way; it does not override the library or a current standard.
+- If the evidence is still missing, state the gap explicitly, perform a narrow web search for current primary references, and save the strongest result. Recommendations without a cited answer remain labelled as Loupe judgement rather than being presented as a standard.
 
 ## 1b. Research the components and the standards, not only the look
 

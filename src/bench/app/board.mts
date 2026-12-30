@@ -28,6 +28,7 @@ export default async function ({ check, ports, shots }: BenchContext): Promise<v
     check('it names the app and counts its screens', await js(`document.querySelector('.brand').textContent.includes('Fernwood Library') && /300 screens/.test(document.getElementById('count').textContent)`))
     check('the first screen is open, in the running app', await until(`document.querySelector('#one iframe')?.src.endsWith('#view=home&state=everyday')`) && /Everyday/.test(String(await waitFor(() => b!.framed('document.body.innerText'), /Everyday/))))
     check('it says which files the screen comes from', await js(`document.getElementById('about').textContent.includes('src/app.js')`))
+    check('the board keeps review findings out of the app preview', await js(`!document.querySelector('#about .finding') && !document.getElementById('about').textContent.includes('Reviewed') && !document.getElementById('about').textContent.includes('open finding')`))
     if (shots) await b.shot(join(shots, 'board-1440x900.png'))
 
     await click('#next')
@@ -97,7 +98,10 @@ export default async function ({ check, ports, shots }: BenchContext): Promise<v
     }
     check('on a phone the list is behind a button', !(await js(`!!document.getElementById('list').offsetParent`)))
     await click('#more')
-    check('secondary board tools fold into a complete More popover', await until(`document.getElementById('board-more').classList.contains('open') && !!document.getElementById('close-board-more').offsetParent && !!document.getElementById('more-size').offsetParent && !document.getElementById('size').offsetParent`))
+    check('secondary board tools fold into More while zoom stays on the toolbar', await until(`document.getElementById('board-more').classList.contains('open') && !!document.getElementById('close-board-more').offsetParent && !!document.getElementById('more-size').offsetParent && !document.getElementById('size').offsetParent && !!document.getElementById('zoom-tools').offsetParent && !document.getElementById('more-zoom-in')`))
+    await js(`document.body.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true })); document.getElementById('zoom-in').click()`)
+    check('board More stays open for outside clicks and direct zoom actions', await js(`document.getElementById('board-more').classList.contains('open') && document.getElementById('more').getAttribute('aria-expanded') === 'true'`))
+    await click('#zoom-fit')
     await js(`document.getElementById('board-more').dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))`)
     check('Escape closes board More and returns focus', await js(`!document.getElementById('board-more').classList.contains('open') && document.activeElement.id === 'more'`))
     await click('#open-list')

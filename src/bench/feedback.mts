@@ -192,8 +192,15 @@ try {
   }
 
   // 1 · a mark: Annotate, drag a box on the marked image, a note, "issue", Save
+  const fitWidth = (await rect('#screen-settings .viewer .row a.shot img'))!.w
+  await c.evaluate(`document.querySelector('#screen-settings .zoom-controls [aria-label="Zoom in"]').click()`)
+  const zoomed = await until(`document.querySelector('#screen-settings .viewer').dataset.zoom === '125'`)
+  const zoomWidth = (await rect('#screen-settings .viewer .row a.shot img'))!.w
+  await c.evaluate(`document.querySelector('#screen-settings .viewer .row a.shot').dispatchEvent(new WheelEvent('wheel',{deltaY:-80,ctrlKey:true,bubbles:true,cancelable:true}))`)
+  const wheelZoomed = await until(`Number(document.querySelector('#screen-settings .viewer').dataset.zoom) > 125`)
+  await c.evaluate(`document.querySelector('#screen-settings .viewer').dispatchEvent(new KeyboardEvent('keydown',{key:'0',bubbles:true,cancelable:true}))`)
   await click('#screen-settings .ann')
-  check('Annotate turns marking on', await c.evaluate(`document.body.classList.contains('annotating')`))
+  check('preview zoom matches the other pages and Annotate turns on', zoomed && wheelZoomed && zoomWidth > fitWidth && await c.evaluate(`document.querySelector('#screen-settings .viewer').dataset.zoom === '100' && document.body.classList.contains('annotating')`))
   const img = (await rect('#screen-settings .viewer .row a.shot img'))!
   const nat = await c.evaluate<{ w: number; h: number }>(`(() => { const i = document.querySelector('#screen-settings .viewer .row a.shot img'); return { w: Number(i.getAttribute('width')) || i.naturalWidth, h: Number(i.getAttribute('height')) || i.naturalHeight } })()`)
   const k = nat.w / img.w
