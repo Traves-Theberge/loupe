@@ -285,7 +285,7 @@ type AttrValue = string | number | boolean | AttrEventHandler | null | undefined
   // Two hosts, one page: Orca's plugin panel (its worker, orca/worker.mjs, answers under
   // the MCP tools' names), or an MCP App host such as Antigravity.
   const orca = window.orca?.plugin ? window.orca : null
-  const app = orca ? null : new App({ name: 'Loupe', version: '0.31.2' }, {})
+  const app = orca ? null : new App({ name: 'Loupe', version: '0.31.3' }, {})
   const call = async <T = unknown>(name: string, args: Record<string, unknown> = {}): Promise<T> => {
     // A request lost while the plugin restarts would otherwise be waited for forever.
     if (orca?.plugin) {
@@ -1184,6 +1184,11 @@ type AttrValue = string | number | boolean | AttrEventHandler | null | undefined
         onclose: () => {
           box.remove()
         },
+        onclick: (e: MouseEvent) => {
+          if (e.target !== box) return
+          const r = box.getBoundingClientRect()
+          if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) box.remove()
+        },
         onkeydown: (e: KeyboardEvent) => {
           e.stopPropagation()
           if (e.key === 'Escape') {
@@ -1192,7 +1197,22 @@ type AttrValue = string | number | boolean | AttrEventHandler | null | undefined
           }
         },
       },
-      el('h2', { text: title }),
+      el(
+        'div',
+        { class: 'head' },
+        el('h2', { text: title }),
+        el(
+          'button',
+          {
+            type: 'button',
+            class: 'close',
+            title: 'Close',
+            'aria-label': 'Close ' + title,
+            onclick: () => box.remove(),
+          },
+          icon(CROSS, 16),
+        ),
+      ),
       ...kids,
     )
     const off = box.remove.bind(box)

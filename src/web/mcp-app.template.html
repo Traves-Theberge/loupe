@@ -255,7 +255,11 @@ svg{display:block;flex:none;fill:none;stroke:currentColor;stroke-width:1.75;stro
 .pop{position:fixed;background-clip:padding-box;inset:auto 12px 12px;width:min(420px,calc(100% - 24px));margin:0 auto;padding:12px;border-radius:var(--r3);color:var(--fg);background:var(--bg);border:1px solid var(--field);box-shadow:0 12px 40px rgba(0,0,0,.38)}
 .pop::backdrop{background:rgba(0,0,0,.24)}
 .pop .hint{margin:4px 0 0;font-size:12px;line-height:16px;color:var(--high)}
-.pop h2{margin:0 0 8px;font:500 17px/22px var(--serif)}
+.pop .head{display:flex;align-items:center;gap:10px;margin:-3px -3px 8px 0}
+.pop h2{flex:1;min-width:0;margin:0;font:500 17px/22px var(--serif)}
+.pop .close{display:grid;place-items:center;flex:none;width:28px;height:28px;padding:0;border-radius:var(--r1);color:var(--mute)}
+.pop .close:hover{background:var(--raise);color:var(--fg)}
+.pop .close svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
 .pop textarea{display:block;field-sizing:content;min-height:64px;max-height:200px;resize:none;scrollbar-width:thin}
 .kinds{display:flex;gap:2px;margin:8px 0 12px -4px}
 .choices{display:grid;gap:2px;margin:0 -4px 12px}

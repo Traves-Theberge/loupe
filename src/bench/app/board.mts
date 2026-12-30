@@ -86,7 +86,7 @@ export default async function ({ check, ports, shots }: BenchContext): Promise<v
     check('a card opens its screen', await until(`!document.getElementById('one').hidden && document.querySelector('#one iframe')?.src.endsWith('view=shelves&state=children-keyboard-help')`))
 
     // ---- small windows
-    for (const [w, h] of [[1280, 640], [390, 844]] as const) {
+    for (const [w, h] of [[1440, 900], [1152, 900], [700, 900], [1280, 640], [390, 844]] as const) {
       await b.size(w, h)
       await b.open('about:blank'); await b.open(`${g.base}/app#screen=loans-overdue`)
       await until(`document.querySelector('#one iframe')`)
@@ -96,6 +96,10 @@ export default async function ({ check, ports, shots }: BenchContext): Promise<v
       if (shots) await b.shot(join(shots, `board-${w}x${h}.png`))
     }
     check('on a phone the list is behind a button', !(await js(`!!document.getElementById('list').offsetParent`)))
+    await click('#more')
+    check('secondary board tools fold into a complete More popover', await until(`document.getElementById('board-more').classList.contains('open') && !!document.getElementById('close-board-more').offsetParent && !!document.getElementById('more-size').offsetParent && !document.getElementById('size').offsetParent`))
+    await js(`document.getElementById('board-more').dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))`)
+    check('Escape closes board More and returns focus', await js(`!document.getElementById('board-more').classList.contains('open') && document.activeElement.id === 'more'`))
     await click('#open-list')
     check('which opens it', await js(`!!document.getElementById('list').offsetParent && document.activeElement.id === 'q'`))
     if (shots) await b.shot(join(shots, 'list-390x844.png'))

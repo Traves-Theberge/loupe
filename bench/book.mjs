@@ -247,8 +247,8 @@ try {
     await until(() => ev(`picked?.what === 'Heading'`));
     const top = newest();
     await ev(`$('add').click()`);
-    check('Add offers words, pictures and shapes', (await ev(`[...$('adds').querySelectorAll('button')].map((b) => b.textContent).join()`)) === 'Heading,Text,Button,Picture,Box,Circle,Line');
-    await ev(`$('adds').querySelectorAll('button')[1].click()`);
+    check('Add offers words, pictures and shapes', (await ev(`[...$('adds').querySelectorAll('.things button')].map((b) => b.textContent).join()`)) === 'Heading,Text,Button,Picture,Box,Circle,Line');
+    await ev(`$('adds').querySelectorAll('.things button')[1].click()`);
     check("new text goes after what is chosen, dressed as the app's own, and is ready to be typed in", (await settled(top + 1)) && (await until(() => ev('typed'))) && new RegExp(`</h1><p(?=[^>]*data-lp="${top + 1}")(?=[^>]*class="lead")`).test(read(file)), read(file).match(/<\/h1>.{0,200}/s)?.[0]);
     await conn.call('Input.insertText', { text: 'Fresh words' });
     await key('Enter');
@@ -310,7 +310,26 @@ try {
         await conn.call('Emulation.setDeviceMetricsOverride', { width: w, height: 800, deviceScaleFactor: 1, mobile: false });
         rows.add(await row());
     }
-    await conn.call('Emulation.setDeviceMetricsOverride', { width: 1280, height: 800, deviceScaleFactor: 1, mobile: false });
+    const compact = await ev(`[...document.querySelectorAll('.rail .tool-button')].map((b) => { const l = b.querySelector('.tool-label'); return { id: b.id, icon: b.querySelector('.tool-icon')?.getBoundingClientRect().width ?? 0, label: l ? getComputedStyle(l).display : 'missing', shown: !!b.offsetParent } })`);
+    check('on small screens the editor becomes Loupe icons and an overflow menu', compact.filter((b) => b.shown).every((b) => b.icon > 0 && b.label === 'none') && await ev(`!!$('more').offsetParent && !$('undo').offsetParent && document.documentElement.scrollWidth <= innerWidth`), compact);
+    await ev(`$('more').click()`);
+    check('the ellipsis opens a smooth, complete tools popover', await until(() => ev(`$('more-tools').classList.contains('open') && $('more').getAttribute('aria-expanded') === 'true' && $('more-tools').querySelectorAll('button').length === 10 && !!$('close-more').offsetParent && !!$('more-size').offsetParent && !$('m-draw').offsetParent && !$('zoom-out').offsetParent`)));
+    await ev(`$('more-tools').dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))`);
+    check('Escape closes the tools popover and returns to More', await ev(`!$('more-tools').classList.contains('open') && document.activeElement === $('more')`));
+    await ev(`$('to-pages').click()`);
+    check('small screens have an explicit screen-picker close button', await ev(`document.querySelector('.open').classList.contains('pages') && !!$('close-pages').offsetParent`));
+    await ev(`$('close-pages').click()`);
+    await ev(`$('to-pages').click()`);
+    await ev(`document.querySelector('.open').dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }))`);
+    check('the screen picker closes by button or click away', await ev(`!document.querySelector('.open').classList.contains('pages') && document.activeElement === $('to-pages')`));
+    await ev(`$('to-marks').click()`);
+    check('small screens have an explicit redraw close button', await ev(`document.querySelector('.open').classList.contains('marks') && !!$('close-marks').offsetParent`));
+    await ev(`$('close-marks').click()`);
+    await ev(`$('to-marks').click()`);
+    await ev(`document.querySelector('.open').dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }))`);
+    check('the redraw sheet closes by button or click away', await ev(`!document.querySelector('.open').classList.contains('marks') && document.activeElement === $('to-marks')`));
+    await conn.call('Emulation.setDeviceMetricsOverride', { width: 1600, height: 800, deviceScaleFactor: 1, mobile: false });
+    check('wider screens keep the editor labels', await ev(`[...document.querySelectorAll('.rail .tool-button')].filter((b) => b.offsetParent && b.id !== 'more').every((b) => b.querySelector('.tool-label') && getComputedStyle(b.querySelector('.tool-label')).display !== 'none') && !$('more').offsetParent`));
     const where = () => ev(`Math.round($('back').getBoundingClientRect().x) + ',' + Math.round($('on').getBoundingClientRect().x)`);
     const spots = new Set();
     for (const s of ['390x844', '1440x900']) {

@@ -4,6 +4,11 @@ From `git log --oneline`, newest first.
 
 ## Unreleased
 
+## 0.31.3 — 2026-12-29
+
+- **Loupe's own screens are now fully responsive.** App-board, booklet, report/gallery, panel, system, and playbook toolbars adapt across desktop, sidebar, tablet, and phone widths with consistent Loupe icons and smooth overflow menus.
+- **Small-screen sheets are genuinely dismissible.** Screens, Marks, More, annotation editors, and panel dialogs now provide explicit close controls, click-away, Escape, and focus return; rewrite/comment forms pop over the page instead of squeezing it.
+
 ## 0.31.2 — 2026-12-29
 
 - **Zoom the app board and booklet previews without changing their real viewport.** Single-screen previews now have Zoom in, Zoom out, percentage, and Fit controls, with scrolling, Ctrl/Cmd+wheel, `+`/`-`/`0` shortcuts, and zoom retained in the page address. Group previews keep their existing fit-to-card view.

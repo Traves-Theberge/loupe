@@ -14,12 +14,13 @@ export interface PlaybookLook {
 
 const MOST = 2 * 1024 * 1024
 const STYLE = `<style>
-.pb{display:grid;gap:44px;margin-top:36px}.pb h2,.doc h2{font-size:18px}.pb ul,.pb ol{margin:10px 0 0;padding-left:20px}.pb .plain{list-style:none;padding:0}.pb .plain li{padding:9px 0;border-top:1px solid var(--line)}.pb .plain small{color:var(--mute);margin-left:10px;overflow-wrap:anywhere}
+.pb{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:36px 64px;margin-top:36px;align-items:start}.pb>*{min-width:0}.pb h2,.doc h2{font-size:18px}.pb ul,.pb ol{margin:10px 0 0;padding-left:20px}.pb .plain{list-style:none;padding:0}.pb .plain li{padding:9px 0;border-top:1px solid var(--line)}.pb .plain small{color:var(--mute);margin-left:10px;overflow-wrap:anywhere}
 .journey{margin-top:14px}.journey+.journey{margin-top:22px}.journey h3{color:var(--fg);font-size:15px;margin:0}.journey p{margin:8px 0 0;font-size:14px}
 .check{display:flex;flex-wrap:wrap;align-items:center;gap:6px 14px}.check code{font-family:var(--mono);font-size:13px;background:var(--sunk);padding:4px 8px;border-radius:var(--r0);overflow-wrap:anywhere}.check button{font:inherit;font-size:13px;color:var(--fg);background:var(--surface);border:1px solid var(--line2);border-radius:var(--r1);padding:4px 11px;min-height:32px;cursor:pointer}.check button:hover{border-color:var(--mute)}
 .doc{max-width:860px;margin-top:28px;overflow-wrap:anywhere}.doc h3{color:var(--fg);font-size:16px;margin:28px 0 8px}.doc :is(h4,h5,h6){font-size:14px;margin:22px 0 6px}.doc code{font-family:var(--mono);font-size:.88em;background:var(--sunk);padding:1px 5px;border-radius:var(--r0)}.doc pre{background:var(--sunk);padding:14px 16px;border-radius:var(--r2);overflow:auto;font-size:13px;line-height:1.55}.doc pre code{background:none;padding:0;font-size:inherit;overflow-wrap:normal}.doc .tw{margin:16px 0}.doc blockquote{margin:16px 0;padding:0 0 0 16px;border-left:2px solid var(--line2);color:var(--mute)}.doc :is(th,td):last-child{text-align:left}
 .ops td:nth-child(-n+2){font-family:var(--mono);font-size:12.5px}.ops td:first-child{white-space:nowrap;color:var(--mute)}.ops td:nth-child(2){overflow-wrap:anywhere}.ops :is(th,td):last-child{text-align:left}
-@media (max-width:640px){.wrap{padding:20px 16px 60px}.brand{flex-wrap:wrap;margin-bottom:24px}.ops tr{display:block;padding:8px 0;border-bottom:1px solid var(--line)}.ops thead{display:none}.ops td{display:block;border:0;padding:1px 0}}
+@media (max-width:900px){.pb{grid-template-columns:minmax(0,1fr);gap:32px}}
+@media (max-width:640px){.wrap{padding:20px 16px 72px}.brand{flex-wrap:wrap;margin-bottom:24px}.pb{margin-top:24px}.check{align-items:flex-start}.check code{max-width:100%}.check button{margin-left:auto}.ops tr{display:block;padding:8px 0;border-bottom:1px solid var(--line)}.ops thead{display:none}.ops td{display:block;border:0;padding:1px 0}}
 </style>`
 const COPY = `<script>for(const b of document.querySelectorAll('.check button'))b.onclick=async()=>{try{await navigator.clipboard.writeText(b.dataset.text);b.textContent='Copied'}catch{b.textContent='Select it and copy'}}</script>`
 

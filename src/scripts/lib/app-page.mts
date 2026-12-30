@@ -18,7 +18,7 @@ html,body{height:100%}body{overflow:hidden}
 .app button{cursor:pointer}.app button:hover{border-color:var(--mute)}.app button:disabled{color:var(--faint);cursor:default;border-color:var(--line)}
 .app ::placeholder{color:var(--mute)}
 .side{display:flex;flex-direction:column;min-height:0}
-.find{padding:12px 12px 8px;display:flex;gap:8px}.find input{flex:1;min-width:0;min-height:38px;border:0;padding:0 16px;background:var(--sunk);border-radius:var(--r3)}#close-list{display:none}
+.find{padding:12px 12px 8px;display:flex;gap:8px}.find input{flex:1;min-width:0;min-height:38px;border:0;padding:0 16px;background:var(--sunk);border-radius:var(--r3)}#close-list{display:none;width:38px;min-width:38px;padding:0;place-items:center}#close-list svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
 #count{padding:0 16px 8px;font-size:12px;color:var(--mute);margin:0}
 #list{overflow:auto;flex:1;min-height:0;padding:0 4px 24px 10px}
 #list summary{cursor:pointer;font-weight:600;font-size:13px;padding:7px 8px;border-radius:var(--r1)}#list summary span{font-weight:400;color:var(--mute);margin-left:6px;font-variant-numeric:tabular-nums}#list summary:hover{background:var(--sunk)}
@@ -28,26 +28,38 @@ html,body{height:100%}body{overflow:hidden}
 #list h3{font:500 13px/1.4 var(--sans);letter-spacing:0;color:var(--fg);margin:6px 8px 1px 22px}#list button.state{padding-left:34px}
 #list p{padding:8px;color:var(--mute);font-size:13px;margin:0}
 .stage{display:flex;flex-direction:column;min-width:0;min-height:0;margin:0 10px 10px 0;border-radius:var(--r4);overflow:hidden;background:var(--surface);box-shadow:0 0 0 1px var(--line),0 1px 3px #0000000a}
-.tools{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:14px 20px 12px;border-bottom:1px solid var(--line)}
+.tools{position:relative;display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:14px 20px 12px;border-bottom:1px solid var(--line)}
 .tools .end{margin-left:auto;font-size:12.5px;color:var(--mute);min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .tools a{font-size:13px;white-space:nowrap}#open-list{display:none}
+#more{display:none;width:36px;min-width:36px;padding:0;place-items:center}#more svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+#board-more{position:absolute;z-index:30;top:calc(100% - 6px);right:12px;width:min(270px,calc(100% - 24px));max-height:min(520px,calc(100vh - 140px));overflow:auto;padding:8px;background:var(--surface);border-radius:var(--r3);box-shadow:0 0 0 1px var(--line2),0 18px 44px -18px #0009;opacity:0;visibility:hidden;pointer-events:none;transform:translateY(-6px) scale(.98);transform-origin:top right;transition:opacity .14s,transform .14s,visibility .14s}
+#board-more.open{opacity:1;visibility:visible;pointer-events:auto;transform:translateY(0) scale(1)}
+#board-more .board-more-head{display:flex;align-items:center;gap:8px;padding:2px 2px 6px 8px;color:var(--fg2);font-size:13px;font-weight:600}#board-more .board-more-head span{flex:1}#board-more .board-more-head button{width:32px;min-width:32px;min-height:32px;padding:0;display:grid;place-items:center}
+#board-more button,#board-more a{display:flex;align-items:center;gap:10px;width:100%;min-height:40px;padding:6px 9px;border:0;background:none;text-align:left;text-decoration:none;border-radius:var(--r2);color:var(--fg2)}#board-more button:hover:not(:disabled),#board-more a:hover{background:var(--hover);color:var(--fg)}
+#board-more button:disabled{color:var(--faint);cursor:default}#board-more svg{width:16px;height:16px;flex:none;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+#board-more hr{height:1px;border:0;background:var(--line2);margin:5px 8px}#board-more label{display:flex;align-items:center;gap:10px;padding:7px 9px;color:var(--mute);font-size:13px}#board-more select{flex:1;min-width:0;min-height:34px;padding:5px 8px;background:var(--bg);border:1px solid var(--line2)}
+#board-more .phone-only{display:none}#board-more .more-zoom{display:flex;align-items:center;gap:4px;padding:3px 6px}#board-more .more-zoom button{width:40px;min-width:40px;justify-content:center;padding:0}#board-more .more-zoom output{flex:1;text-align:center;font-size:12.5px;font-variant-numeric:tabular-nums;color:var(--fg2)}
 .about{padding:9px 20px;font-size:13px;color:var(--mute);display:flex;flex-wrap:wrap;gap:2px 18px;align-items:baseline;border-bottom:1px solid var(--line)}
 .about h1{font-size:20px;line-height:1.25;color:var(--fg);letter-spacing:-.012em}.about .finding{flex:0 1 auto;min-width:0;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--fg)}.about .dot{margin-right:7px}.about .mono{color:var(--fg2);overflow-wrap:anywhere}
 #notice{margin:16px;padding:14px 16px;border:1px solid var(--line2);border-radius:var(--r3);background:var(--surface);font-size:14px;max-width:70ch}#notice p{margin:0 0 6px}#notice p:last-child{margin:0}#notice code{font-family:var(--mono);font-size:12.5px;background:var(--sunk);padding:3px 7px;border-radius:var(--r0);margin-right:8px;overflow-wrap:anywhere}
 #one{flex:1;min-height:0;position:relative;overflow:auto;overscroll-behavior:contain;background:var(--sunk)}
 iframe:not(.up),#one .page:not(.up){opacity:0}#one .page{position:absolute;overflow:hidden;background:#fff}#one .page.sized{box-shadow:0 0 0 1px var(--line2)}#one iframe{position:absolute;inset:0;border:0;transform-origin:0 0;background:#fff}
-.zoom{display:flex;align-items:center;gap:2px}.zoom button{min-width:32px;padding:5px 8px}.zoom output{min-width:48px;text-align:center;font-size:12.5px;font-variant-numeric:tabular-nums;color:var(--fg2)}.zoom .fit{margin-left:2px}
+.zoom{display:flex;align-items:center;gap:2px}.zoom button{display:grid;place-items:center;min-width:32px;padding:5px 8px}.zoom button svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}.zoom output{min-width:48px;text-align:center;font-size:12.5px;font-variant-numeric:tabular-nums;color:var(--fg2)}.zoom .fit{margin-left:2px}
 #grid{flex:1;min-height:0;overflow:auto;display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,var(--card,320px)),1fr));grid-auto-rows:max-content;gap:18px;padding:18px 16px;align-content:start}
 .card{border:1px solid var(--line);border-radius:var(--r3);overflow:hidden;background:var(--surface);min-width:0}.card button{display:flex;align-items:baseline;gap:8px;width:100%;border:0;border-top:1px solid var(--line);border-radius:0;text-align:left;background:none;overflow-wrap:anywhere}
 .card .view{position:relative;overflow:hidden;background:var(--sunk)}.card iframe{position:absolute;left:0;top:0;border:0;transform-origin:0 0;pointer-events:none;background:#fff}
 .app [hidden]{display:none!important}
 @media (max-width:820px){
-  .app{grid-template-columns:minmax(0,1fr)}.side{display:none}.app.listing .side{display:flex}.app.listing .stage{display:none}#open-list,#close-list{display:inline-block}
+  .app{grid-template-columns:minmax(0,1fr)}.side{display:none}.app.listing::after{content:"";position:fixed;z-index:19;inset:0;background:#0007;backdrop-filter:blur(2px)}.app.listing .side{display:flex;position:fixed;z-index:20;inset:10px 10px 10px auto;width:min(340px,calc(100% - 20px));padding-top:8px;background:var(--bg);border-radius:var(--r4);box-shadow:0 0 0 1px var(--line),0 22px 64px #0008}.app.listing .stage{display:flex}#open-list{display:inline-block}#close-list{display:grid}
   
   .stage{margin:0 6px 6px}.app>.brand{grid-template-columns:minmax(0,1fr) auto;gap:8px;padding:8px 12px}.app>.brand nav{grid-column:1/-1;grid-row:2}.app>.brand nav a{flex:1;text-align:center;padding:7px 10px}
-  .tools{padding:8px 12px;gap:6px}.tools button,.tools select{padding:5px 9px}.about{padding:7px 12px}#list button{min-height:40px;align-items:center}
+  .tools{padding:8px 12px;gap:6px;flex-wrap:nowrap}.tools button,.tools select{padding:5px 9px}.about{padding:7px 12px}#list button{min-height:40px;align-items:center}
+  .tools>#prev,.tools>#next,.tools>#whole,.tools>#size,.tools>#zoom-tools,.tools>#tab,.tools>#pictures,.tools>#playbook,.tools>#live{display:none!important}.tools>#open-list{margin-right:auto}.tools>#more{display:grid;margin-left:auto}
+  #board-more .phone-only{display:flex}
 }
 @media (max-width:820px){.about .files,.about .finding~.finding{display:none}}
+@media (min-width:821px) and (max-width:1152px){.tools>#tab,.tools>#pictures,.tools>#playbook,.tools>#live{display:none}.tools>#more{display:grid;margin-left:auto}}
+@media (prefers-reduced-motion:reduce){#board-more{transition:none}}
 `
 
 const SCRIPT = String.raw`
@@ -80,7 +92,7 @@ function drawList() {
   if (!hits.length && data.screens.length) $('list').append(el('p', { textContent: 'No screen has those words.' }))
   showRow()
 }
-function row(i, state) { const s = data.screens[i]; return el('button', { type: 'button', className: state ? 'state' : '', ...(state ? { 'aria-label': s.name } : {}), 'data-id': s.id, 'aria-current': String(i === at), ...foundWords(s), onclick: () => { app.classList.remove('listing'); go(i) } }, el('span', { className: 'n', textContent: state || s.name }), foundCount(s)) }
+function row(i, state) { const s = data.screens[i]; return el('button', { type: 'button', className: state ? 'state' : '', ...(state ? { 'aria-label': s.name } : {}), 'data-id': s.id, 'aria-current': String(i === at), ...foundWords(s), onclick: () => { app.classList.remove('listing'); $('open-list').setAttribute('aria-expanded', 'false'); go(i) } }, el('span', { className: 'n', textContent: state || s.name }), foundCount(s)) }
 const caption = (b, s) => { b.replaceChildren(...[el('span', { className: 'n', textContent: s.name }), foundCount(s)].filter(Boolean)); b.removeAttribute('aria-label'); for (const [k, v] of Object.entries(foundWords(s))) b.setAttribute(k, v); return b }
 const foundWords = (s) => (open(s).length ? { 'aria-label': s.name + ', ' + many(open(s).length) } : {})
 const foundCount = (s) => (open(s).length ? el('span', { className: 'found ' + open(s)[0].severity, textContent: open(s).length }) : null)
@@ -124,6 +136,8 @@ function drawZoom() {
   $('zoom-out').disabled = group || zoom <= 1; $('zoom-in').disabled = group || zoom >= 4
   $('zoom-fit').disabled = group || zoom === 1; $('zoom-value').textContent = Math.round(zoom * 100) + '%'
   $('zoom-tools').hidden = group || !data.screens.length
+  $('more-zoom-out').disabled = group || zoom <= 1; $('more-zoom-in').disabled = group || zoom >= 4
+  $('more-zoom-fit').disabled = group || zoom === 1; $('more-zoom-value').textContent = Math.round(zoom * 100) + '%'
 }
 function drawOne() {
   const last = [...$('one').children]; for (const f of $('one').querySelectorAll('iframe')) f.dataset.old = '1'
@@ -181,7 +195,7 @@ function draw(always = true) {
   $('tab').hidden = $('about').hidden = !some
   $('one').hidden = !some || group || gone(); $('grid').hidden = !some || !group || gone()
   $('whole').textContent = group ? 'Show one screen' : 'Show whole group'
-  drawNotice(); drawList(); drawZoom()
+  drawNotice(); drawList(); drawZoom(); drawBoardMore()
   if (!some) { drawn = ''; $('one').replaceChildren(); return $('grid').replaceChildren() }
   $('tab').href = data.screens[at].url
   drawAbout()
@@ -201,11 +215,30 @@ function take(next) {
   data = next
   $('name').textContent = data.name ?? ''; document.title = (data.name ? data.name + ', ' : '') + 'Loupe app board'
   $('size').replaceChildren(new Option('Fill the window', ''), ...data.sizes.map((s) => new Option(s.replace('x', ' × '), s)))
+  $('more-size').replaceChildren(new Option('Fill the window', ''), ...data.sizes.map((s) => new Option(s.replace('x', ' × '), s)))
   goTo(was ? { id: was.id, group, size, zoom } : readPlace())
   // The same screen under a new name keeps the place too.
   if (was && data.screens[at]?.id !== was.id) at = Math.max(0, data.screens.findIndex((s) => s.url === was.url))
   if (data.screens.length) keep(false)
   return draw(false) !== false
+}
+function drawBoardMore() {
+  $('more-prev').disabled = $('prev').disabled; $('more-next').disabled = $('next').disabled
+  $('more-whole').disabled = $('whole').disabled; $('more-whole').querySelector('span').textContent = group ? 'Show one screen' : 'Show whole group'
+  $('more-size').disabled = $('size').disabled; $('more-size').value = size
+  $('board-more').querySelector('.more-zoom').hidden = group || !data.screens.length
+  $('more-tab').href = $('tab').href
+}
+function closeBoardMore(back = false) {
+  $('board-more').classList.remove('open'); $('board-more').setAttribute('aria-hidden', 'true')
+  $('more').setAttribute('aria-expanded', 'false')
+  if (back) $('more').focus()
+}
+function toggleBoardMore() {
+  const open = !$('board-more').classList.contains('open')
+  if (!open) return closeBoardMore(true)
+  drawBoardMore(); $('board-more').classList.add('open'); $('board-more').setAttribute('aria-hidden', 'false'); $('more').setAttribute('aria-expanded', 'true')
+  ([...$('board-more').querySelectorAll('button.phone-only:not(:disabled),select#more-size')].find((x) => x.offsetParent) ?? $('more-tab') ?? $('close-board-more')).focus()
 }
 const given = () => { const g = $('given'); if (!g) return null; g.remove(); return JSON.parse(g.textContent) }
 const load = async () => take(given() ?? await get('/app/data.json')) // true when the frames were drawn anew
@@ -249,31 +282,38 @@ $('refresh').onclick = async () => {
 }
 $('grid').onscroll = () => { if ($('grid').firstChild) scrolled = { group: data.screens[at].group, top: $('grid').scrollTop } }
 $('q').oninput = drawList
-$('q').onkeydown = (e) => { if (e.key === 'Enter') { const [first] = found(); if (first !== undefined) { app.classList.remove('listing'); go(first) } } }
+$('q').onkeydown = (e) => { if (e.key === 'Enter') { const [first] = found(); if (first !== undefined) { app.classList.remove('listing'); $('open-list').setAttribute('aria-expanded', 'false'); go(first) } } }
 $('prev').onclick = () => go(at - 1); $('next').onclick = () => go(at + 1)
 $('whole').onclick = () => { group = !group; if (group) zoom = 1; go(at) }
 $('size').onchange = (e) => { size = e.target.value; keep(false); draw() }
 $('zoom-out').onclick = () => zoomBy(0.8)
 $('zoom-in').onclick = () => zoomBy(1.25)
 $('zoom-fit').onclick = () => zoomBy('fit')
-$('open-list').onclick = () => { app.classList.toggle('listing'); if (app.classList.contains('listing')) { showRow(); $('q').focus() } }
-$('close-list').onclick = () => { app.classList.remove('listing'); $('open-list').focus() }
+$('more').onclick = toggleBoardMore
+$('close-board-more').onclick = () => closeBoardMore(true)
+for (const [id, action] of [['more-prev', 'prev'], ['more-next', 'next'], ['more-whole', 'whole'], ['more-zoom-out', 'zoom-out'], ['more-zoom-in', 'zoom-in'], ['more-zoom-fit', 'zoom-fit']]) $(id).onclick = () => { $(action).click(); closeBoardMore(true) }
+$('more-size').onchange = (e) => { $('size').value = e.target.value; $('size').onchange({ target: $('size') }); closeBoardMore(true) }
+$('open-list').onclick = () => { app.classList.toggle('listing'); const open = app.classList.contains('listing'); $('open-list').setAttribute('aria-expanded', String(open)); if (open) { showRow(); $('q').focus() } else $('open-list').focus() }
+$('close-list').onclick = () => { app.classList.remove('listing'); $('open-list').setAttribute('aria-expanded', 'false'); $('open-list').focus() }
 addEventListener('popstate', () => { goTo(readPlace()); draw(); look() })
 addEventListener('hashchange', () => { if (location.hash !== place()) { goTo(readPlace()); draw() } })
-addEventListener('resize', () => { fitOne(); document.querySelectorAll('#grid .view').forEach(fill) })
+addEventListener('resize', () => { closeBoardMore(); fitOne(); document.querySelectorAll('#grid .view').forEach(fill) })
+$('board-more').addEventListener('keydown', (e) => { if (e.key === 'Escape') { e.stopPropagation(); closeBoardMore(true); return } const all = [...$('board-more').querySelectorAll('button:not(:disabled),a,select')].filter((x) => x.offsetParent), i = all.indexOf(document.activeElement), by = { ArrowDown: 1, ArrowRight: 1, ArrowUp: -1, ArrowLeft: -1 }[e.key]; if (by) { e.preventDefault(); e.stopPropagation(); all[(i + by + all.length) % all.length].focus() } })
+addEventListener('pointerdown', (e) => { if (!$('board-more').contains(e.target) && !$('more').contains(e.target)) closeBoardMore(); if (app.classList.contains('listing') && !document.querySelector('.side').contains(e.target) && !$('open-list').contains(e.target)) { app.classList.remove('listing'); $('open-list').setAttribute('aria-expanded', 'false'); $('open-list').focus() } })
 $('one').addEventListener('wheel', (e) => {
   if (!e.ctrlKey && !e.metaKey || group) return
   e.preventDefault(); zoomBy(Math.exp(-e.deltaY * 0.002))
 }, { passive: false })
 addEventListener('keydown', (e) => {
   if (e.altKey) return
-  if (/^(INPUT|SELECT|TEXTAREA)$/.test(e.target.tagName)) { if (e.key === 'Escape') e.target.blur(); return }
+  if (/^(INPUT|SELECT|TEXTAREA)$/.test(e.target.tagName)) { if (e.key === 'Escape') { if ($('board-more').classList.contains('open')) closeBoardMore(true); else if (app.classList.contains('listing')) { app.classList.remove('listing'); $('open-list').setAttribute('aria-expanded', 'false'); $('open-list').focus() } else e.target.blur() } return }
+  if (e.key === 'Escape') { if ($('board-more').classList.contains('open')) { e.preventDefault(); closeBoardMore(true) } else if (app.classList.contains('listing')) { e.preventDefault(); app.classList.remove('listing'); $('open-list').setAttribute('aria-expanded', 'false'); $('open-list').focus() } return }
   if ((e.ctrlKey || e.metaKey) && !group && /^[+=0-]$/.test(e.key)) {
     e.preventDefault(); e.key === '0' ? zoomBy('fit') : zoomBy(e.key === '-' ? 0.8 : 1.25); return
   }
   if (e.ctrlKey || e.metaKey) return
   if (!group && (e.key === '+' || e.key === '=' || e.key === '-' || e.key === '0')) { e.preventDefault(); e.key === '0' ? zoomBy('fit') : zoomBy(e.key === '-' ? 0.8 : 1.25) }
-  else if (e.key === '/') { e.preventDefault(); if (!$('list').offsetParent) app.classList.add('listing'); $('q').focus(); $('q').select() }
+  else if (e.key === '/') { e.preventDefault(); if (!$('list').offsetParent) { app.classList.add('listing'); $('open-list').setAttribute('aria-expanded', 'true') } $('q').focus(); $('q').select() }
   else if (e.key === 'j' || e.key === 'ArrowRight') go(at + 1)
   else if (e.key === 'k' || e.key === 'ArrowLeft') go(at - 1)
 })
@@ -285,8 +325,8 @@ export const boardPage = ({ nav = '', sidecar = false, data = null }: BoardPageO
 <html lang="en"><head><meta charset="utf-8"><meta name="color-scheme" content="light dark">${WHOLE}<meta name="viewport" content="width=device-width,initial-scale=1"><title>Loupe app board</title>${ICON}<style>${CSS}${STYLE}</style></head>
 <body><div class="app">
 ${brandBar({ crumb: '<span class="name" id="name"></span>', nav, end: REFRESH })}
-<div class="side"><div class="find"><input id="q" type="search" placeholder="Find a screen" aria-label="Find a screen" autocomplete="off"><button type="button" id="close-list">Close</button></div><p id="count" role="status"></p><div id="list" class="scrolls"></div></div>
-<main class="stage"><div class="tools"><button type="button" id="open-list">Screens</button><button type="button" id="prev">Previous</button><button type="button" id="next">Next</button><button type="button" id="whole">Show whole group</button><select id="size" aria-label="Size"></select><div class="zoom" id="zoom-tools" role="group" aria-label="Preview zoom"><button type="button" id="zoom-out" aria-label="Zoom out" title="Zoom out (-)">−</button><output id="zoom-value" aria-label="Zoom level">100%</output><button type="button" id="zoom-in" aria-label="Zoom in" title="Zoom in (+)">+</button><button type="button" id="zoom-fit" class="fit" title="Fit the preview (0)">Fit</button></div><a id="tab" target="_blank" rel="noopener">Open in a tab</a><a href="/app/pictures">Pictures</a><a id="playbook" href="/app/playbook">Playbook</a><span class="end" id="live" role="status"></span></div>
+<div class="side"><div class="find"><input id="q" type="search" placeholder="Find a screen" aria-label="Find a screen" autocomplete="off"><button type="button" id="close-list" aria-label="Close screens" title="Close screens"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 3.5 12.5 12.5M12.5 3.5 3.5 12.5"/></svg></button></div><p id="count" role="status"></p><div id="list" class="scrolls"></div></div>
+<main class="stage"><div class="tools"><button type="button" id="open-list" aria-haspopup="true" aria-expanded="false" aria-controls="list">Screens</button><button type="button" id="prev">Previous</button><button type="button" id="next">Next</button><button type="button" id="whole">Show whole group</button><select id="size" aria-label="Size"></select><div class="zoom" id="zoom-tools" role="group" aria-label="Preview zoom"><button type="button" id="zoom-out" aria-label="Zoom out" title="Zoom out (-)"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M7 12.2A5.2 5.2 0 1 0 7 1.8a5.2 5.2 0 0 0 0 10.4zM11 11l3.5 3.5M4.8 7h4.4"/></svg></button><output id="zoom-value" aria-label="Zoom level">100%</output><button type="button" id="zoom-in" aria-label="Zoom in" title="Zoom in (+)"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M7 12.2A5.2 5.2 0 1 0 7 1.8a5.2 5.2 0 0 0 0 10.4zM11 11l3.5 3.5M4.8 7h4.4M7 4.8v4.4"/></svg></button><button type="button" id="zoom-fit" class="fit" title="Fit the preview (0)">Fit</button></div><a id="tab" target="_blank" rel="noopener">Open in a tab</a><a id="pictures" href="/app/pictures">Pictures</a><a id="playbook" href="/app/playbook">Playbook</a><span class="end" id="live" role="status"></span><button type="button" id="more" aria-label="More tools" title="More tools" aria-haspopup="dialog" aria-expanded="false" aria-controls="board-more"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8h.01M8 8h.01M12.5 8h.01"/></svg></button><div id="board-more" role="dialog" aria-label="Board tools" aria-hidden="true"><div class="board-more-head"><span>Tools</span><button type="button" id="close-board-more" aria-label="Close tools" title="Close tools"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 3.5 12.5 12.5M12.5 3.5 3.5 12.5"/></svg></button></div><button type="button" id="more-prev" class="phone-only"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M10 3 5 8l5 5"/></svg><span>Previous</span></button><button type="button" id="more-next" class="phone-only"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="m6 3 5 5-5 5"/></svg><span>Next</span></button><button type="button" id="more-whole" class="phone-only"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2.5 2.5h4v4h-4zM9.5 2.5h4v4h-4zM2.5 9.5h4v4h-4zM9.5 9.5h4v4h-4z"/></svg><span>Show whole group</span></button><label class="phone-only">Size <select id="more-size" aria-label="Size"></select></label><div class="more-zoom phone-only" role="group" aria-label="Preview zoom"><button type="button" id="more-zoom-out" aria-label="Zoom out" title="Zoom out"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M7 12.2A5.2 5.2 0 1 0 7 1.8a5.2 5.2 0 0 0 0 10.4zM11 11l3.5 3.5M4.8 7h4.4"/></svg></button><output id="more-zoom-value" aria-label="Zoom level">100%</output><button type="button" id="more-zoom-in" aria-label="Zoom in" title="Zoom in"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M7 12.2A5.2 5.2 0 1 0 7 1.8a5.2 5.2 0 0 0 0 10.4zM11 11l3.5 3.5M4.8 7h4.4M7 4.8v4.4"/></svg></button><button type="button" id="more-zoom-fit" aria-label="Fit preview" title="Fit preview"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2.5 6V2.5H6M10 2.5h3.5V6M13.5 10v3.5H10M6 13.5H2.5V10"/></svg></button></div><hr><a id="more-tab" target="_blank" rel="noopener"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M6 3h7v7M13 3 5 11M11 13H3V5"/></svg><span>Open in a tab</span></a><a href="/app/pictures"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2.5 3h11v10h-11zM2.8 11l3-3.2 2.4 2.4 2-1.9 3 2.8M10.4 6.1h.1"/></svg><span>Pictures</span></a><a href="/app/playbook"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 2.5h8l2 2v9H3zM5 6h5M5 9h5M5 12h3"/></svg><span>Playbook</span></a></div></div>
 <div class="about" id="about"></div><div id="notice" hidden></div><div id="one"></div><div id="grid" hidden></div></main>
 </div>${given(data)}<script>${SCRIPT}</script><i id="page-end" hidden></i></body></html>`.replace(
     '<body>',

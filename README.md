@@ -3,7 +3,7 @@
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/version-0.31.2-345a3d?style=flat-square&labelColor=1c1e1c" alt="Version 0.31.2">
+  <img src="https://img.shields.io/badge/version-0.31.3-345a3d?style=flat-square&labelColor=1c1e1c" alt="Version 0.31.3">
   <img src="https://img.shields.io/badge/node-22%2B-345a3d?style=flat-square&labelColor=1c1e1c" alt="Node 22 or later">
   <img src="https://img.shields.io/badge/dependencies-0-345a3d?style=flat-square&labelColor=1c1e1c" alt="No dependencies">
   <img src="https://img.shields.io/badge/license-MIT-345a3d?style=flat-square&labelColor=1c1e1c" alt="MIT license">
@@ -275,7 +275,7 @@ updates the GitHub release.
 To rerun an existing release safely:
 
 ```bash
-gh workflow run release.yml -f tag=v0.31.2
+gh workflow run release.yml -f tag=v0.31.3
 ```
 
 ## License
